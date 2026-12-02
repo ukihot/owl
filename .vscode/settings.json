@@ -1,0 +1,7 @@
+{
+    "haskell.manageHLS": "PATH",
+    "haskell.formattingProvider": "fourmolu",
+    "[haskell]": {
+        "editor.formatOnSave": true
+    }
+}

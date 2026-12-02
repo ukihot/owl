@@ -1,0 +1,30 @@
+indentation: 4
+column-limit: 100
+
+function-arrows: leading
+comma-style: leading
+record-style: knr
+record-brace-space: true
+import-export-style: leading
+import-grouping: by-scope-then-qualified
+
+indent-wheres: true
+newlines-between-decls: 2
+
+let-style: newline
+in-style: left-align
+if-style: indented
+
+single-constraint-parens: never
+single-deriving-parens: never
+sort-constraints: true
+sort-derived-classes: true
+sort-deriving-clauses: true
+
+haddock-style: multi-line
+haddock-style-module: multi-line
+haddock-location-signature: trailing
+
+trailing-section-operators: true
+unicode: never
+respectful: false
