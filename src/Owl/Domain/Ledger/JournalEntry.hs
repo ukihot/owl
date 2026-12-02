@@ -1,0 +1,400 @@
+{- | 仕訳エンティティと台帳（設計書 6.8.1〜6.8.5）。
+
+集約ルートは 'JournalEntry'、子エンティティは 'JournalLine'。どちらも構成子を公開しない。
+明細を作る・変える・消すのはルートのメソッド（'addLine' 'editLine' 'removeLine'）だけで、
+各メソッドはまずルートが下書きであることを確かめる。
+自分の状態だけで判断できる規則（貸借一致・反対仕訳の生成など）はエンティティが持ち、
+科目表・会計期間・他の仕訳を読む必要がある規則は "Owl.Domain.Ledger.PostingService" が持つ。
+-}
+module Owl.Domain.Ledger.JournalEntry
+    ( -- * 識別子と値
+      EntryId
+    , LineId (..)
+    , EntryKind (..)
+    , EntryStatus (..)
+    , Origin (..)
+    , PostingKey (..)
+    , LineInput (..)
+    , DraftInput (..)
+    , JournalError (..)
+
+      -- * 子エンティティ
+    , JournalLine
+    , lineNo
+    , lineAccount
+    , lineSide
+    , lineAmount
+    , lineCounterparty
+    , lineDueDate
+    , lineMemo
+
+      -- * 集約ルート
+    , JournalEntry
+    , entryId
+    , entryKind
+    , accountingDate
+    , description
+    , journalLines
+    , origin
+    , postingKey
+    , entryStatus
+    , reversedBy
+    , lineIds
+    , findLine
+
+      -- ** 振る舞い
+    , createDraftEntry
+    , addLine
+    , editLine
+    , removeLine
+    , editHeader
+    , validateDraft
+    , debitTotal
+    , creditTotal
+    , validateBalance
+    , isActive
+    , hasSameEffect
+    , reverseEntry
+
+      -- * 台帳（集約の集合）
+    , LedgerState
+    , emptyLedger
+    , findEntry
+    , findLineById
+    , findActiveEntries
+    , deriveNetByAccount
+    , JournalEvent (..)
+    , applyEvent
+    )
+where
+
+import Data.List (sort)
+import Data.List.NonEmpty (NonEmpty)
+import Data.Map.Strict (Map)
+import Data.Text (Text)
+import Data.Time.Calendar (Day)
+
+import Data.Map.Strict qualified as Map
+
+import Owl.Domain.Book.Account (AccountId, Side (..), opposite)
+import Owl.Domain.Period.FiscalYear (PeriodId)
+import Owl.Domain.Shared.Id
+import Owl.Domain.Shared.Money
+import Owl.Domain.Shared.Reason
+
+
+type EntryId = Id 'KJournal
+
+
+-- | 仕訳明細の安定した参照（FR-JNL-012）。確定後は明細番号が変わらない。
+data LineId = LineId EntryId Int
+    deriving stock (Eq, Ord, Show)
+
+
+data EntryKind = Regular | Opening | Adjustment | Reversal
+    deriving stock (Eq, Show)
+
+
+data EntryStatus = Draft | Posted
+    deriving stock (Eq, Show)
+
+
+newtype PostingKey = PostingKey Text
+    deriving stock (Eq, Ord, Show)
+
+
+data Origin
+    = FromDecisions (NonEmpty (Id 'KDecision))
+    | Manual Reason
+    | ReversalOf EntryId Reason
+    | OpeningBalance
+    deriving stock (Eq, Show)
+
+
+data LineInput = LineInput
+    { liAccount :: AccountId
+    , liSide :: Side
+    , liAmount :: Positive
+    , liCounterparty :: Maybe Text
+    , liDueDate :: Maybe Day
+    , liMemo :: Maybe Text
+    }
+    deriving stock (Eq, Show)
+
+
+data DraftInput = DraftInput
+    { diKind :: EntryKind
+    , diDate :: Day
+    , diDescription :: Text
+    , diLines :: [LineInput]
+    , diOrigin :: Origin
+    , diPostingKey :: Maybe PostingKey
+    }
+    deriving stock (Eq, Show)
+
+
+data JournalError
+    = EntryNotFound EntryId
+    | DuplicateEntryId EntryId
+    | NotDraft EntryId
+    | LineNotFound EntryId Int
+    | ReversalOnlyViaReverse
+    | OriginKindMismatch
+    | NoDebitLine
+    | NoCreditLine
+    | Unbalanced Money Money
+    | UnknownAccountOnLine Int AccountId
+    | AggregateAccountOnLine Int AccountId
+    | InactiveAccountOnLine Int AccountId
+    | OutsideFiscalYears Day
+    | PeriodClosed PeriodId
+    | DuplicatePostingKey PostingKey EntryId
+    | PossibleDuplicate [EntryId]
+    | OpeningNotOnFirstDay Day
+    | OpeningExists EntryId
+    | NotPosted EntryId
+    | AlreadyReversed EntryId EntryId
+    | CannotReverseReversal EntryId
+    | ReversalBeforeOriginal Day
+    | HasActiveClearings EntryId [Id 'KClearing]
+    deriving stock (Eq, Show)
+
+
+-- 子エンティティ ------------------------------------------------------------
+
+data JournalLine = JournalLine
+    { lineNo :: Int
+    , lineAccount :: AccountId
+    , lineSide :: Side
+    , lineAmount :: Positive
+    , lineCounterparty :: Maybe Text
+    , lineDueDate :: Maybe Day
+    , lineMemo :: Maybe Text
+    }
+    deriving stock (Eq, Show)
+
+
+toLine :: Int -> LineInput -> JournalLine
+toLine n li =
+    JournalLine
+        n
+        (liAccount li)
+        (liSide li)
+        (liAmount li)
+        (liCounterparty li)
+        (liDueDate li)
+        (liMemo li)
+
+
+-- 集約ルート ----------------------------------------------------------------
+
+data JournalEntry = JournalEntry
+    { entryId :: EntryId
+    , entryKind :: EntryKind
+    , accountingDate :: Day
+    , description :: Text
+    , lines_ :: Map Int JournalLine
+    , nextLineNo :: Int
+    , origin :: Origin
+    , postingKey :: Maybe PostingKey
+    , entryStatus :: EntryStatus
+    , reversedBy :: Maybe EntryId
+    }
+    deriving stock (Eq, Show)
+
+
+journalLines :: JournalEntry -> [JournalLine]
+journalLines = Map.elems . lines_
+
+
+lineIds :: JournalEntry -> [LineId]
+lineIds e = [LineId (entryId e) (lineNo l) | l <- journalLines e]
+
+
+findLine :: Int -> JournalEntry -> Maybe JournalLine
+findLine n = Map.lookup n . lines_
+
+
+-- | 下書きを作る。種類と由来の整合はエンティティ自身が保証する（J8, J11）。
+createDraftEntry :: EntryId -> DraftInput -> Either [JournalError] JournalEntry
+createDraftEntry i di
+    | diKind di == Reversal || isReversalOrigin (diOrigin di) = Left [ReversalOnlyViaReverse]
+    | (diKind di == Opening) /= (diOrigin di == OpeningBalance) = Left [OriginKindMismatch]
+    | otherwise =
+        Right
+            JournalEntry
+                { entryId = i
+                , entryKind = diKind di
+                , accountingDate = diDate di
+                , description = diDescription di
+                , lines_ = Map.fromList [(n, toLine n li) | (n, li) <- zip [1 ..] (diLines di)]
+                , nextLineNo = length (diLines di) + 1
+                , origin = diOrigin di
+                , postingKey = diPostingKey di
+                , entryStatus = Draft
+                , reversedBy = Nothing
+                }
+    where
+        isReversalOrigin (ReversalOf _ _) = True
+        isReversalOrigin _ = False
+
+
+-- | 下書きでなければ拒否する。子への操作はすべてこれを通る（J6）。
+validateDraft :: JournalEntry -> Either [JournalError] JournalEntry
+validateDraft e
+    | entryStatus e == Draft = Right e
+    | otherwise = Left [NotDraft (entryId e)]
+
+
+-- | 明細番号は再利用しない（FR-JNL-012）。
+addLine :: LineInput -> JournalEntry -> Either [JournalError] JournalEntry
+addLine li e = do
+    d <- validateDraft e
+    pure
+        d
+            { lines_ = Map.insert (nextLineNo d) (toLine (nextLineNo d) li) (lines_ d)
+            , nextLineNo = nextLineNo d + 1
+            }
+
+
+editLine :: Int -> LineInput -> JournalEntry -> Either [JournalError] JournalEntry
+editLine n li e = do
+    d <- existingLine n e
+    pure d {lines_ = Map.insert n (toLine n li) (lines_ d)}
+
+
+removeLine :: Int -> JournalEntry -> Either [JournalError] JournalEntry
+removeLine n e = do
+    d <- existingLine n e
+    pure d {lines_ = Map.delete n (lines_ d)}
+
+
+editHeader :: Day -> Text -> JournalEntry -> Either [JournalError] JournalEntry
+editHeader day text e = do
+    d <- validateDraft e
+    pure d {accountingDate = day, description = text}
+
+
+existingLine :: Int -> JournalEntry -> Either [JournalError] JournalEntry
+existingLine n e = do
+    d <- validateDraft e
+    if Map.member n (lines_ d) then Right d else Left [LineNotFound (entryId d) n]
+
+
+debitTotal, creditTotal :: JournalEntry -> Integer
+debitTotal = sideTotal Debit
+creditTotal = sideTotal Credit
+
+
+sideTotal :: Side -> JournalEntry -> Integer
+sideTotal s e = sum [minor (toMoney (lineAmount l)) | l <- journalLines e, lineSide l == s]
+
+
+-- | 仕訳が自分自身について満たすべき規則の違反（J1, J2）。
+validateBalance :: JournalEntry -> [JournalError]
+validateBalance e =
+    [NoDebitLine | noDebit]
+        <> [NoCreditLine | noCredit]
+        <> [ Unbalanced (Money JPY (debitTotal e)) (Money JPY (creditTotal e))
+           | not noDebit
+           , not noCredit
+           , debitTotal e /= creditTotal e
+           ]
+    where
+        noDebit = not (any ((== Debit) . lineSide) (journalLines e))
+        noCredit = not (any ((== Credit) . lineSide) (journalLines e))
+
+
+-- | 会計上の効果を持つ確定仕訳か（取り消されておらず、反対仕訳でもない）。
+isActive :: JournalEntry -> Bool
+isActive e = entryStatus e == Posted && reversedBy e == Nothing && entryKind e /= Reversal
+
+
+-- | 会計日と明細（科目・貸借・金額）の組が同じか。手動仕訳の重複検出に使う（FR-JNL-013）。
+hasSameEffect :: JournalEntry -> JournalEntry -> Bool
+hasSameEffect a b = signature a == signature b
+    where
+        signature x = (accountingDate x, sort [(lineAccount l, lineSide l, lineAmount l) | l <- journalLines x])
+
+
+{- | この仕訳を取り消す反対仕訳を作る（FR-COR-001, J8, J9）。
+日付が元仕訳より前でないことは、2 つの仕訳の関係なので転記時に PostingService が確かめる。
+明細番号・科目・金額・取引先・期日・メモを保ったまま貸借だけを反転する。
+-}
+reverseEntry :: EntryId -> Day -> Reason -> JournalEntry -> Either [JournalError] JournalEntry
+reverseEntry new day r e
+    | entryStatus e /= Posted = Left [NotPosted (entryId e)]
+    | entryKind e == Reversal = Left [CannotReverseReversal (entryId e)]
+    | Just x <- reversedBy e = Left [AlreadyReversed (entryId e) x]
+    | otherwise =
+        Right
+            e
+                { entryId = new
+                , entryKind = Reversal
+                , accountingDate = day
+                , lines_ = Map.map (\l -> l {lineSide = opposite (lineSide l)}) (lines_ e)
+                , origin = ReversalOf (entryId e) r
+                , postingKey = Nothing
+                , entryStatus = Draft
+                , reversedBy = Nothing
+                }
+
+
+-- 台帳 ----------------------------------------------------------------------
+
+newtype LedgerState = LedgerState (Map EntryId JournalEntry)
+    deriving stock (Eq, Show)
+
+
+emptyLedger :: LedgerState
+emptyLedger = LedgerState Map.empty
+
+
+findEntry :: EntryId -> LedgerState -> Maybe JournalEntry
+findEntry i (LedgerState m) = Map.lookup i m
+
+
+findLineById :: LineId -> LedgerState -> Maybe (JournalEntry, JournalLine)
+findLineById (LineId i n) l = do
+    e <- findEntry i l
+    ln <- findLine n e
+    pure (e, ln)
+
+
+findActiveEntries :: LedgerState -> [JournalEntry]
+findActiveEntries (LedgerState m) = filter isActive (Map.elems m)
+
+
+-- | 確定仕訳の科目別純増減（借方を正）。下書きは含めない（J12）。
+deriveNetByAccount :: LedgerState -> Map AccountId Integer
+deriveNetByAccount (LedgerState m) =
+    Map.fromListWith
+        (+)
+        [(lineAccount l, signed l) | e <- Map.elems m, entryStatus e == Posted, l <- journalLines e]
+    where
+        signed l = let n = minor (toMoney (lineAmount l)) in if lineSide l == Debit then n else negate n
+
+
+data JournalEvent
+    = JournalDrafted JournalEntry
+    | JournalDraftEdited JournalEntry
+    | JournalDraftDiscarded EntryId
+    | JournalPosted EntryId
+    deriving stock (Eq, Show)
+
+
+-- | 検証済みのイベントを反映する。検証はしない（設計書 4.3 規則1）。
+applyEvent :: LedgerState -> JournalEvent -> LedgerState
+applyEvent (LedgerState m) ev = LedgerState $ case ev of
+    JournalDrafted e -> Map.insert (entryId e) e m
+    JournalDraftEdited e -> Map.insert (entryId e) e m
+    JournalDraftDiscarded i -> Map.delete i m
+    JournalPosted i -> case Map.lookup i m of
+        Nothing -> m
+        Just e ->
+            let
+                m' = Map.insert i e {entryStatus = Posted} m
+            in
+                case origin e of
+                    ReversalOf t _ -> Map.adjust (\x -> x {reversedBy = Just i}) t m'
+                    _ -> m'
