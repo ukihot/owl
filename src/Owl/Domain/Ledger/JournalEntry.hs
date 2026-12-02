@@ -1,3 +1,5 @@
+{-# LANGUAGE PatternSynonyms #-}
+
 {- | 仕訳エンティティと台帳（設計書 6.8.1〜6.8.5）。
 
 集約ルートは 'JournalEntry'、子エンティティは 'JournalLine'。どちらも構成子を公開しない。
@@ -27,6 +29,7 @@ module Owl.Domain.Ledger.JournalEntry
     , lineCounterparty
     , lineDueDate
     , lineMemo
+    , lineResource
 
       -- * 集約ルート
     , JournalEntry
@@ -62,6 +65,8 @@ module Owl.Domain.Ledger.JournalEntry
     , findEntry
     , findLineById
     , findActiveEntries
+    , findPostedEntries
+    , findDraftEntries
     , deriveNetByAccount
     , JournalEvent (..)
     , applyEvent
@@ -84,11 +89,6 @@ import Owl.Domain.Shared.Reason
 
 
 type EntryId = Id 'KJournal
-
-
--- | 仕訳明細の安定した参照（FR-JNL-012）。確定後は明細番号が変わらない。
-data LineId = LineId EntryId Int
-    deriving stock (Eq, Ord, Show)
 
 
 data EntryKind = Regular | Opening | Adjustment | Reversal
@@ -118,6 +118,7 @@ data LineInput = LineInput
     , liCounterparty :: Maybe Text
     , liDueDate :: Maybe Day
     , liMemo :: Maybe Text
+    , liResource :: Maybe (Id 'KResource)
     }
     deriving stock (Eq, Show)
 
@@ -162,16 +163,43 @@ data JournalError
 
 -- 子エンティティ ------------------------------------------------------------
 
-data JournalLine = JournalLine
-    { lineNo :: Int
-    , lineAccount :: AccountId
-    , lineSide :: Side
-    , lineAmount :: Positive
-    , lineCounterparty :: Maybe Text
-    , lineDueDate :: Maybe Day
-    , lineMemo :: Maybe Text
-    }
+data JournalLine
+    = JournalLine
+        Int
+        AccountId
+        Side
+        Positive
+        (Maybe Text)
+        (Maybe Day)
+        (Maybe Text)
+        (Maybe (Id 'KResource))
     deriving stock (Eq, Show)
+
+
+-- | 公開するアクセサは読み取り専用。明細の編集は仕訳の下書きを経由する。
+pattern LineView
+    :: Int
+    -> AccountId
+    -> Side
+    -> Positive
+    -> Maybe Text
+    -> Maybe Day
+    -> Maybe Text
+    -> Maybe (Id 'KResource)
+    -> JournalLine
+pattern LineView {lineNo, lineAccount, lineSide, lineAmount, lineCounterparty, lineDueDate, lineMemo, lineResource} <-
+    JournalLine
+        lineNo
+        lineAccount
+        lineSide
+        lineAmount
+        lineCounterparty
+        lineDueDate
+        lineMemo
+        lineResource
+
+
+{-# COMPLETE LineView #-}
 
 
 toLine :: Int -> LineInput -> JournalLine
@@ -184,6 +212,7 @@ toLine n li =
         (liCounterparty li)
         (liDueDate li)
         (liMemo li)
+        (liResource li)
 
 
 -- 集約ルート ----------------------------------------------------------------
@@ -332,12 +361,15 @@ reverseEntry new day r e
                 { entryId = new
                 , entryKind = Reversal
                 , accountingDate = day
-                , lines_ = Map.map (\l -> l {lineSide = opposite (lineSide l)}) (lines_ e)
+                , lines_ = Map.map reverseLine (lines_ e)
                 , origin = ReversalOf (entryId e) r
                 , postingKey = Nothing
                 , entryStatus = Draft
                 , reversedBy = Nothing
                 }
+    where
+        reverseLine (LineView n account side amount counterparty due memo resource) =
+            JournalLine n account (opposite side) amount counterparty due memo resource
 
 
 -- 台帳 ----------------------------------------------------------------------
@@ -363,6 +395,14 @@ findLineById (LineId i n) l = do
 
 findActiveEntries :: LedgerState -> [JournalEntry]
 findActiveEntries (LedgerState m) = filter isActive (Map.elems m)
+
+
+findPostedEntries :: LedgerState -> [JournalEntry]
+findPostedEntries (LedgerState m) = filter ((== Posted) . entryStatus) (Map.elems m)
+
+
+findDraftEntries :: LedgerState -> [JournalEntry]
+findDraftEntries (LedgerState m) = filter ((== Draft) . entryStatus) (Map.elems m)
 
 
 -- | 確定仕訳の科目別純増減（借方を正）。下書きは含めない（J12）。

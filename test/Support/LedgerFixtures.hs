@@ -63,6 +63,7 @@ line a s n =
         , liCounterparty = Nothing
         , liDueDate = Nothing
         , liMemo = Nothing
+        , liResource = Nothing
         }
 
 

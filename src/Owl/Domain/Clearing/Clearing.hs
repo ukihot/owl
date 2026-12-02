@@ -1,3 +1,5 @@
+{-# LANGUAGE PatternSynonyms #-}
+
 {- | 消込エンティティ（設計書 6.9.2）。
 
 集約ルートは 'Clearing'、子は充当 'Allocation'。どちらも構成子を公開しない。
@@ -54,7 +56,6 @@ import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
 
 import Owl.Domain.Book.Account (AccountId)
-import Owl.Domain.Ledger.JournalEntry (LineId)
 import Owl.Domain.Period.FiscalYear (PeriodId)
 import Owl.Domain.Shared.Id
 import Owl.Domain.Shared.Money
@@ -108,12 +109,13 @@ data ClearingStatus = Active | Cancelled Reason
     deriving stock (Eq, Show)
 
 
-data Allocation = Allocation
-    { origination :: LineId
-    , resolution :: LineId
-    , allocatedAmount :: Positive
-    }
+data Allocation = Allocation LineId LineId Positive
     deriving stock (Eq, Show)
+
+
+pattern AllocationView :: LineId -> LineId -> Positive -> Allocation
+pattern AllocationView {origination, resolution, allocatedAmount} <-
+    Allocation origination resolution allocatedAmount
 
 
 data Clearing = Clearing
@@ -189,7 +191,7 @@ calculateAllocatedOn l c
     | isCancelled c = 0
     | otherwise =
         sum
-            [ minor (toMoney (allocatedAmount a)) | a <- allocationList c, origination a == l || resolution a == l
+            [ minor (toMoney amount) | AllocationView from to amount <- allocationList c, from == l || to == l
             ]
 
 

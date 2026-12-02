@@ -26,7 +26,14 @@ library
         Owl.Domain.Shared.Id
         Owl.Domain.Shared.IdResolution
         Owl.Domain.Shared.Validation
+        Owl.Domain.Shared.Actor
+        Owl.Domain.Shared.Check
+        Owl.Domain.Shared.Ref
+        Owl.Domain.Shared.DateRange
+        Owl.Domain.Shared.ContentHash
         Owl.Domain.Book.Account
+        Owl.Domain.Book
+        Owl.Domain.Book.Settings
         Owl.Domain.Period.FiscalYear
         Owl.Domain.Ledger.JournalEntry
         Owl.Domain.Ledger.PostingService
@@ -36,12 +43,25 @@ library
         Owl.Domain.Clearing.ClearingService
         Owl.Domain.Clearing
         Owl.Domain.Correction
+        Owl.Domain.Evidence
+        Owl.Domain.Fact
+        Owl.Domain.Policy
+        Owl.Domain.Decision
+        Owl.Domain.Ingestion
+        Owl.Domain.Reconciliation
+        Owl.Domain.Asset
+        Owl.Domain.Closing
+        Owl.Domain.Reporting
         Owl.Domain.Event
         Owl.Query.OpenItemView
         Owl.Infrastructure.IdGen
+    other-modules:
+        Owl.Domain.Book.StandardChart
+        Owl.Domain.Book.Readiness
     build-depends:
         containers,
         bytestring,
+        cryptohash-sha256,
         entropy,
         text,
         time,
@@ -68,6 +88,7 @@ test-suite owl-test
         Owl.Domain.Shared.IdResolutionSpec
         Owl.Infrastructure.IdGenSpec
         Owl.Domain.Shared.ValidationSpec
+        Owl.Domain.Shared.KernelSpec
         Owl.Domain.Book.AccountSpec
         Owl.Domain.Book.AccountPropertySpec
         Owl.Domain.Period.FiscalYearSpec
@@ -77,6 +98,16 @@ test-suite owl-test
         Owl.Domain.ClearingPropertySpec
         Owl.Domain.CorrectionSpec
         Owl.Domain.CorrectionPropertySpec
+        Owl.Domain.EvidenceSpec
+        Owl.Domain.FactSpec
+        Owl.Domain.PolicySpec
+        Owl.Domain.DecisionSpec
+        Owl.Domain.IngestionSpec
+        Owl.Domain.ReconciliationSpec
+        Owl.Domain.AssetSpec
+        Owl.Domain.BookSpec
+        Owl.Domain.ClosingSpec
+        Owl.Domain.ReportingSpec
         Owl.Query.OpenItemViewSpec
     build-depends:
         owl,

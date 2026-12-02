@@ -1,0 +1,615 @@
+-- | 帳簿上の各集約を使うコマンドとイベントの再生（設計書 4.3、6.1）。
+module Owl.Domain.Book
+    ( module Owl.Domain.Book.Settings
+    , BookState
+    , emptyBookState
+    , bookIdentity
+    , bookChart
+    , bookYears
+    , bookPolicies
+    , bookFacts
+    , bookHead
+    , bookLedger
+    , bookEvidence
+    , bookDecisions
+    , bookIngestion
+    , bookClearing
+    , bookReconciliation
+    , bookAssets
+    , bookClosings
+    , bookReports
+    , CheckInputs (..)
+    , emptyCheckInputs
+    , readiness
+    , checkBook
+    , finalizeBookReport
+    , entityExists
+    , TxHeader (..)
+    , TransactionError (..)
+    , applyTransaction
+    , BookCommand (..)
+    , BookError (..)
+    , decide
+    , applyEvent
+    )
+where
+
+import Control.Monad (foldM)
+import Data.Bifunctor (bimap, first)
+import Data.Foldable (toList)
+import Data.List.NonEmpty (NonEmpty (..))
+import Data.Map.Strict (Map)
+import Data.Maybe (isJust)
+import Data.Time.Calendar (Day)
+import Data.Time.Clock (UTCTime)
+
+import Data.Map.Strict qualified as Map
+
+import Owl.Domain.Book.Readiness (CheckInputs (..), emptyCheckInputs)
+import Owl.Domain.Book.Settings hiding (applyEvent)
+import Owl.Domain.Book.StandardChart (standardAccountCommands)
+import Owl.Domain.Event
+import Owl.Domain.Shared.Actor (Actor)
+import Owl.Domain.Shared.Check (CheckResult)
+import Owl.Domain.Shared.DateRange (DateRange, mkDateRange)
+import Owl.Domain.Shared.Id
+import Owl.Domain.Shared.Money (minor, toMoney)
+import Owl.Domain.Shared.Reason (Reason, mkReason)
+import Owl.Domain.Shared.Ref (EntityRef (..))
+
+import Owl.Domain.Asset qualified as Asset
+import Owl.Domain.Book.Account qualified as Account
+import Owl.Domain.Book.Readiness qualified as Readiness
+import Owl.Domain.Book.Settings qualified as Settings
+import Owl.Domain.Clearing qualified as Clearing
+import Owl.Domain.Closing qualified as Closing
+import Owl.Domain.Correction qualified as Correction
+import Owl.Domain.Decision qualified as Decision
+import Owl.Domain.Evidence qualified as Evidence
+import Owl.Domain.Fact qualified as Fact
+import Owl.Domain.Ingestion qualified as Ingestion
+import Owl.Domain.Ledger.Journal qualified as Journal
+import Owl.Domain.Period.FiscalYear qualified as Period
+import Owl.Domain.Policy qualified as Policy
+import Owl.Domain.Reconciliation qualified as Reconciliation
+import Owl.Domain.Reporting qualified as Report
+
+
+data BookState = BookState
+    { identityState :: Maybe Book
+    , accountState :: Account.ChartState
+    , periodState :: Period.FiscalYearState
+    , policyState :: Policy.PolicyState
+    , factState :: Fact.FactState
+    , ledgerState :: Journal.LedgerState
+    , evidenceState :: Evidence.EvidenceState
+    , decisionState :: Decision.DecisionState
+    , ingestionState :: Ingestion.IngestionState
+    , clearingState :: Clearing.ClearingState
+    , reconciliationState :: Reconciliation.ReconciliationState
+    , assetState :: Asset.AssetState
+    , closingState :: Closing.ClosingState
+    , reportState :: Report.ReportState
+    , headState :: Maybe (Id 'KTx)
+    , transactions :: Map (Id 'KTx) TxHeader
+    }
+    deriving stock (Eq, Show)
+
+
+emptyBookState :: BookState
+emptyBookState =
+    BookState
+        Nothing
+        Account.emptyChart
+        Period.emptyYears
+        Policy.emptyPolicyState
+        Fact.emptyFactState
+        Journal.emptyLedger
+        Evidence.emptyEvidenceState
+        Decision.emptyDecisionState
+        Ingestion.emptyIngestion
+        Clearing.emptyClearingState
+        Reconciliation.emptyReconciliations
+        Asset.emptyAssets
+        Closing.emptyClosings
+        Report.emptyReports
+        Nothing
+        Map.empty
+
+
+bookIdentity :: BookState -> Maybe Book
+bookIdentity = identityState
+
+
+bookChart :: BookState -> Account.ChartState
+bookChart = accountState
+
+
+bookYears :: BookState -> Period.FiscalYearState
+bookYears = periodState
+
+
+bookPolicies :: BookState -> Policy.PolicyState
+bookPolicies = policyState
+
+
+bookFacts :: BookState -> Fact.FactState
+bookFacts = factState
+
+
+bookHead :: BookState -> Maybe (Id 'KTx)
+bookHead = headState
+
+
+bookLedger :: BookState -> Journal.LedgerState
+bookLedger = ledgerState
+
+
+bookEvidence :: BookState -> Evidence.EvidenceState
+bookEvidence = evidenceState
+
+
+bookDecisions :: BookState -> Decision.DecisionState
+bookDecisions = decisionState
+
+
+bookIngestion :: BookState -> Ingestion.IngestionState
+bookIngestion = ingestionState
+
+
+bookClearing :: BookState -> Clearing.ClearingState
+bookClearing = clearingState
+
+
+bookReconciliation :: BookState -> Reconciliation.ReconciliationState
+bookReconciliation = reconciliationState
+
+
+bookAssets :: BookState -> Asset.AssetState
+bookAssets = assetState
+
+
+bookClosings :: BookState -> Closing.ClosingState
+bookClosings = closingState
+
+
+bookReports :: BookState -> Report.ReportState
+bookReports = reportState
+
+
+data TxHeader = TxHeader
+    { txBook :: BookId
+    , txId :: Id 'KTx
+    , txParent :: Maybe (Id 'KTx)
+    , txActor :: Actor
+    , txRecordedAt :: UTCTime
+    }
+    deriving stock (Eq, Show)
+
+
+data TransactionError
+    = ForeignTransaction BookId BookId
+    | DuplicateTransaction (Id 'KTx)
+    | WrongTransactionParent (Maybe (Id 'KTx))
+    | MissingBookCreation
+    | RepeatedBookCreation
+    deriving stock (Eq, Show)
+
+
+applyTransaction
+    :: TxHeader -> NonEmpty DomainEvent -> BookState -> Either TransactionError BookState
+applyTransaction header events@(initial :| rest) state = do
+    case bookIdentity state of
+        Just book
+            | bookId book /= txBook header -> Left (ForeignTransaction (bookId book) (txBook header))
+            | otherwise -> Right ()
+        Nothing -> case initial of
+            BookEvent (BookCreated book)
+                | bookId book == txBook header -> Right ()
+                | otherwise -> Left (ForeignTransaction (bookId book) (txBook header))
+            _ -> Left MissingBookCreation
+    if Map.member (txId header) (transactions state)
+        then Left (DuplicateTransaction (txId header))
+        else Right ()
+    if txParent header /= bookHead state
+        then Left (WrongTransactionParent (bookHead state))
+        else Right ()
+    if any createsBook (if isJust (bookIdentity state) then initial : rest else rest)
+        then Left RepeatedBookCreation
+        else
+            Right
+                ( (foldl' applyEvent state events)
+                    { headState = Just (txId header)
+                    , transactions = Map.insert (txId header) header (transactions state)
+                    }
+                )
+    where
+        createsBook (BookEvent (BookCreated _)) = True
+        createsBook _ = False
+
+
+data BookCommand
+    = CreateBook BookId BookInput Day Day [Account.AccountId]
+    | ChangeBookSetting BookSetting Reason
+    | WriteFact Fact.FactCommand
+    | WriteJournal Journal.JournalCommand
+    | WriteEvidence Evidence.EvidenceCommand
+    | AdoptPolicy Policy.PolicyCommand
+    | WriteDecision Decision.DecisionCommand
+    | WriteIngestion Ingestion.IngestionCommand
+    | WriteReconciliation Reconciliation.ReconciliationCommand
+    | WriteAsset Asset.AssetCommand
+    | WriteAccount Account.AccountCommand
+    | WritePeriod Period.PeriodCommand
+    | WriteClearing Clearing.ClearingCommand
+    | CorrectJournal Correction.CorrectionCommand
+    | WriteClosing CheckInputs Closing.ClosingCommand
+    | FinalizeReport Report.ReportId Report.ReportSpec
+    deriving stock (Eq, Show)
+
+
+data BookError
+    = BookAlreadyCreated
+    | BookNotCreated
+    | InsufficientStandardAccountIds
+    | DefaultPolicyReasonInvalid
+    | BookSettingError BookSettingError
+    | BookPeriodError Period.PeriodError
+    | JournalDecisionUnavailable Decision.DecisionId
+    | JournalResourceUnavailable Asset.ResourceId
+    | BookJournalError Journal.JournalError
+    | BookFactError Fact.FactError
+    | BookEvidenceError Evidence.EvidenceError
+    | BookPolicyError Policy.PolicyError
+    | BookDecisionError Decision.DecisionError
+    | BookIngestionError Ingestion.IngestionError
+    | BookReconciliationError Reconciliation.ReconciliationError
+    | BookAssetError Asset.AssetError
+    | BookAccountError Account.AccountError
+    | BookClearingError Clearing.ClearingError
+    | BookCorrectionError Correction.CorrectionError
+    | MissingReportBase
+    | BookClosingError Closing.ClosingError
+    | BookReportError Report.ReportError
+    deriving stock (Eq, Show)
+
+
+decide :: BookCommand -> BookState -> Either [BookError] [DomainEvent]
+decide command state = case command of
+    CreateBook i settings yearStart yearEnd ids
+        | isJust (bookIdentity state) -> Left [BookAlreadyCreated]
+        | otherwise -> createInitialState state i settings yearStart yearEnd ids
+    _ -> case bookIdentity state of
+        Nothing -> Left [BookNotCreated]
+        Just book -> do
+            events <- decideInBook book command state
+            events <$ validatePlannedResources state events
+
+
+createInitialState
+    :: BookState
+    -> BookId
+    -> BookInput
+    -> Day
+    -> Day
+    -> [Account.AccountId]
+    -> Either [BookError] [DomainEvent]
+createInitialState state i settings start end ids = do
+    created <- BookEvent <$> first (map BookSettingError) (Settings.createBook i settings)
+    period <-
+        PeriodEvent
+            <$> first (map BookPeriodError) (Period.decide (Period.AddFiscalYear start end) (bookYears state))
+    accounts <- maybe (Left [InsufficientStandardAccountIds]) Right (standardAccountCommands ids)
+    (_, accountEvents) <- foldM addAccount (bookChart state, []) accounts
+    reason <- first (const [DefaultPolicyReasonInvalid]) (mkReason "帳簿作成時の既定方針")
+    policies <-
+        first
+            (map BookPolicyError)
+            ( Policy.decide
+                Nothing
+                (Policy.AdoptPolicyVersion Policy.defaultPolicyId Policy.defaultPolicyContent start reason)
+                (bookPolicies state)
+            )
+    pure (created : period : reverse accountEvents <> map PolicyEvent policies)
+    where
+        addAccount (chart, events) account = do
+            event <-
+                first
+                    (map BookAccountError)
+                    (Account.decide (const (Account.AccountUsage True False)) account chart)
+            pure (Account.applyEvent chart event, AccountEvent event : events)
+
+
+decideInBook :: Book -> BookCommand -> BookState -> Either [BookError] [DomainEvent]
+decideInBook book command state = case command of
+    CreateBook {} -> Left [BookAlreadyCreated]
+    ChangeBookSetting setting reason ->
+        single BookSettingError BookEvent $
+            Settings.changeSetting (not (null (Journal.findPostedEntries ledger))) setting reason book
+    WriteFact fact ->
+        events BookFactError FactEvent $
+            Fact.decide (Fact.FactContext (exists . RefObservation)) fact (bookFacts state)
+    WriteJournal journal -> do
+        validateJournalReferences state journal
+        events BookJournalError JournalEvent (Journal.decide posting journal ledger)
+    WriteEvidence evidence ->
+        events BookEvidenceError EvidenceEvent $
+            Evidence.decide (Evidence.EvidenceContext exists) evidence (bookEvidence state)
+    AdoptPolicy policy ->
+        events BookPolicyError PolicyEvent $
+            Policy.decide (Closing.closedThrough (bookClosings state)) policy (bookPolicies state)
+    WriteDecision decision ->
+        events BookDecisionError decisionEvent $
+            Decision.decide decisionContext decision (bookDecisions state)
+    WriteIngestion ingestion ->
+        events BookIngestionError ingestionEvent $
+            Ingestion.decide ingestionContext ingestion (bookIngestion state)
+    WriteReconciliation reconciliation ->
+        events BookReconciliationError ReconciliationEvent $
+            Reconciliation.decide (reconciliationContext state) reconciliation (bookReconciliation state)
+    WriteAsset asset ->
+        events BookAssetError assetEvent $
+            Asset.decide (Asset.AssetContext decisionContext (bookDecisions state)) asset (bookAssets state)
+    WriteAccount account ->
+        single BookAccountError AccountEvent (Account.decide (accountUsage state) account chart)
+    WritePeriod period ->
+        single BookPeriodError PeriodEvent (Period.decide period (bookYears state))
+    WriteClearing clearing ->
+        events BookClearingError ClearingEvent $
+            Clearing.decide (Correction.clearingContextFor context ledger) clearing (bookClearing state)
+    CorrectJournal correction -> do
+        result <-
+            first
+                (map BookCorrectionError)
+                (Correction.decideCorrection context correction ledger (bookClearing state))
+        pure
+            ( map ClearingEvent (Correction.clearingEvents result)
+                <> map JournalEvent (Correction.journalEvents result)
+            )
+    WriteClosing inputs closing -> do
+        snapshot <- bookReportContext [] state
+        let
+            closingContext =
+                Closing.ClosingContext
+                    (bookYears state)
+                    snapshot
+                    (flip (readiness inputs) state)
+                    (flip bookPoliciesDuring state)
+        events BookClosingError closingEvent $
+            Closing.decide closingContext closing (bookClosings state) (bookReports state)
+    FinalizeReport i specification ->
+        (\case Report.NewReport event -> [ReportEvent event]; Report.ExistingReport _ -> [])
+            <$> finalizeBookReport i specification state
+    where
+        events wrapError wrapEvent = bimap (map wrapError) (map wrapEvent)
+        single wrapError wrapEvent = bimap (map wrapError) (pure . wrapEvent)
+        exists = flip entityExists state
+        chart = bookChart state
+        ledger = bookLedger state
+        context =
+            Correction.CorrectionContext
+                chart
+                (findBookPeriod state)
+                (Period.findFirstDay (bookYears state))
+        posting = Correction.postingContextFor context ledger (bookClearing state)
+        decisionContext = Decision.DecisionContext (bookFacts state) (bookPolicies state) exists posting ledger
+        ingestionContext = Ingestion.IngestionContext (bookEvidence state) (exists . RefAccount) availableFact
+        availableFact i = (Fact.factStatus <$> Fact.findFact i (bookFacts state)) == Just Fact.Confirmed
+
+
+decisionEvent :: Decision.DecisionEffect -> DomainEvent
+decisionEvent = \case
+    Decision.DecisionChanged event -> DecisionEvent event
+    Decision.DecisionJournal event -> JournalEvent event
+
+
+ingestionEvent :: Ingestion.IngestionEffect -> DomainEvent
+ingestionEvent = \case
+    Ingestion.IngestionChanged event -> IngestionEvent event
+    Ingestion.IngestionEvidence event -> EvidenceEvent event
+
+
+assetEvent :: Asset.AssetEffect -> DomainEvent
+assetEvent = \case
+    Asset.AssetChanged event -> AssetEvent event
+    Asset.AssetDecisionEffect effect -> decisionEvent effect
+
+
+closingEvent :: Closing.ClosingEffect -> DomainEvent
+closingEvent = \case
+    Closing.ClosingChanged event -> ClosingEvent event
+    Closing.ClosingReport event -> ReportEvent event
+    Closing.ClosingPeriod event -> PeriodEvent event
+
+
+findBookPeriod :: BookState -> Day -> Period.PeriodLookupResult
+findBookPeriod state date = Period.findPeriod (Closing.closedPeriods (bookClosings state)) date (bookYears state)
+
+
+bookPoliciesDuring :: DateRange -> BookState -> [PolicyRef]
+bookPoliciesDuring range = map Policy.versionRef . Policy.policyVersionsDuring range . bookPolicies
+
+
+bookReportContext :: [PolicyRef] -> BookState -> Either [BookError] Report.ReportContext
+bookReportContext policies state = case bookHead state of
+    Nothing -> Left [MissingReportBase]
+    Just base ->
+        Right (Report.ReportContext (bookChart state) (bookLedger state) (bookYears state) base policies)
+
+
+finalizeBookReport
+    :: Report.ReportId -> Report.ReportSpec -> BookState -> Either [BookError] Report.Finalization
+finalizeBookReport i specification state = do
+    snapshot <- bookReportContext policies state
+    first (pure . BookReportError) (Report.finalize snapshot i specification (bookReports state))
+    where
+        range = case Report.reportRange specification of
+            Report.During covered -> Just covered
+            Report.AsOfDay date -> do
+                start <- Period.findFirstDay (bookYears state)
+                mkDateRange start date
+        policies = maybe [] (\covered -> bookPoliciesDuring covered state) range
+
+
+readiness :: CheckInputs -> DateRange -> BookState -> [CheckResult]
+readiness inputs range state =
+    Readiness.evaluate
+        inputs
+        range
+        Readiness.ReadinessState
+            { Readiness.readinessChart = bookChart state
+            , Readiness.readinessLedger = bookLedger state
+            , Readiness.readinessFacts = bookFacts state
+            , Readiness.readinessDecisions = bookDecisions state
+            , Readiness.readinessPolicies = bookPolicies state
+            , Readiness.readinessIngestion = bookIngestion state
+            , Readiness.readinessEvidence = bookEvidence state
+            , Readiness.readinessReconciliation = bookReconciliation state
+            , Readiness.readinessClearing = bookClearing state
+            , Readiness.readinessAssets = bookAssets state
+            , Readiness.readinessPeriodOf = findBookPeriod state
+            , Readiness.readinessReferenceExists = flip entityExists state
+            }
+
+
+checkBook :: CheckInputs -> BookState -> [CheckResult]
+checkBook inputs state = case Period.fiscalYears (bookYears state) of
+    [] -> externalChecks inputs
+    firstYear : remaining -> case mkDateRange
+        (Period.yearStart firstYear)
+        (foldl' (\_ year -> Period.yearEnd year) (Period.yearEnd firstYear) remaining) of
+        Just range -> readiness inputs range state
+        Nothing -> externalChecks inputs
+
+
+entityExists :: EntityRef -> BookState -> Bool
+entityExists ref state = case ref of
+    RefEvidence i -> isJust (Evidence.findEvidence i (bookEvidence state))
+    RefObservation i -> isJust (Ingestion.findObservation i (bookIngestion state))
+    RefFact i -> isJust (Fact.findFact i (bookFacts state))
+    RefPolicy i -> isJust (Policy.findPolicyVersion i (bookPolicies state))
+    RefDecision i -> isJust (Decision.findDecision i (bookDecisions state))
+    RefJournal i -> isJust (Journal.findEntry i (bookLedger state))
+    RefLine i -> isJust (Journal.findLineById i (bookLedger state))
+    RefClearing i -> isJust (Clearing.findClearing i (bookClearing state))
+    RefReconciliation i -> isJust (Reconciliation.findReconciliation i (bookReconciliation state))
+    RefResource i -> isJust (Asset.findResource i (bookAssets state))
+    RefImport i -> isJust (Ingestion.findImport i (bookIngestion state))
+    RefAccount i -> isJust (Account.findAccount i (bookChart state))
+    RefClose i -> isJust (Closing.findClose i (bookClosings state))
+    RefReport i -> isJust (Report.findReport i (bookReports state))
+
+
+validatePlannedResources :: BookState -> [DomainEvent] -> Either [BookError] ()
+validatePlannedResources state events =
+    case [ JournalResourceUnavailable i
+         | JournalEvent event <- events
+         , entry <- case event of
+            Journal.JournalDrafted drafted -> [drafted]
+            Journal.JournalDraftEdited edited -> [edited]
+            _ -> []
+         , line <- Journal.journalLines entry
+         , Just i <- [Journal.lineResource line]
+         , not (entityExists (RefResource i) state)
+         ] of
+        [] -> Right ()
+        errors -> Left errors
+
+
+validateJournalReferences :: BookState -> Journal.JournalCommand -> Either [BookError] ()
+validateJournalReferences state command = case problems of
+    [] -> Right ()
+    errors -> Left errors
+    where
+        problems = case command of
+            Journal.CreateDraft _ input ->
+                decisionErrors (Journal.diOrigin input)
+                    <> resourceErrors (map Journal.liResource (Journal.diLines input))
+            Journal.AddLine _ line -> resourceErrors [Journal.liResource line]
+            Journal.EditLine _ _ line -> resourceErrors [Journal.liResource line]
+            Journal.Post i _ -> maybe [] (decisionErrors . Journal.origin) (Journal.findEntry i (bookLedger state))
+            _ -> []
+        decisionErrors (Journal.FromDecisions ids) =
+            [ JournalDecisionUnavailable i
+            | i <- toList ids
+            , fmap Decision.decisionStatus (Decision.findDecision i (bookDecisions state))
+                /= Just Decision.Confirmed
+            ]
+        decisionErrors _ = []
+        resourceErrors ids = [JournalResourceUnavailable i | Just i <- ids, not (entityExists (RefResource i) state)]
+
+
+reconciliationContext :: BookState -> Reconciliation.ReconciliationContext
+reconciliationContext state = Reconciliation.ReconciliationContext side source (bookLedger state) trace evidence
+    where
+        side i = do
+            account <- Account.findAccount i (bookChart state)
+            if Account.reconcilable account && Account.postable account
+                then Just (Account.deriveNormalSide account)
+                else Nothing
+        source i = do
+            batch <- Ingestion.findImport i (bookIngestion state)
+            let
+                coverage = case Ingestion.batchCoverage batch of
+                    Just (Ingestion.DeclaredCoverage range) -> Just range
+                    Just (Ingestion.InferredCoverage range) -> Just range
+                    Nothing -> Nothing
+            pure
+                ( Reconciliation.StatementSource
+                    (Ingestion.batchAccount batch)
+                    coverage
+                    [ Reconciliation.StatementObservation
+                        (Ingestion.observationId observation)
+                        (Ingestion.rowDate row)
+                        (Ingestion.rowAmount row)
+                        (Ingestion.rowBalance row)
+                        matched
+                    | observation <- Ingestion.findBatchObservations i (bookIngestion state)
+                    , Just matched <- [traceable (Ingestion.observationResolution observation)]
+                    , let
+                        row = Ingestion.observationNormalized observation
+                    ]
+                )
+        traceable (Ingestion.Duplicate _ _) = Nothing
+        traceable (Ingestion.Ignored _) = Nothing
+        traceable (Ingestion.Identified i _ _) = Just (Just i)
+        traceable Ingestion.Unresolved = Just Nothing
+        trace i = Decision.confirmedDecisionsForFact i (bookDecisions state)
+        evidence i =
+            (Evidence.evidenceStatus <$> Evidence.findEvidence i (bookEvidence state)) == Just Evidence.Current
+
+
+accountUsage :: BookState -> Account.AccountId -> Account.AccountUsage
+accountUsage state account = Account.AccountUsage balanceIsZero (any hasRemaining lines')
+    where
+        ledger = bookLedger state
+        balanceIsZero = Map.findWithDefault 0 account (Journal.deriveNetByAccount ledger) == 0
+        lines' = concatMap Journal.lineIds (Journal.findActiveEntries ledger)
+        hasRemaining line = case Clearing.findOpenItem (bookChart state) ledger line of
+            Just item
+                | Clearing.itemAccount item == account ->
+                    let
+                        allocated =
+                            sum
+                                (map (Clearing.calculateAllocatedOn line) (Clearing.findActiveClearingsOn line (bookClearing state)))
+                    in
+                        allocated < minor (toMoney (Clearing.originalAmount item))
+            _ -> False
+
+
+applyEvent :: BookState -> DomainEvent -> BookState
+applyEvent state = \case
+    BookEvent event -> state {identityState = Settings.applyEvent (bookIdentity state) event}
+    AccountEvent event -> state {accountState = Account.applyEvent (bookChart state) event}
+    PeriodEvent event -> state {periodState = Period.applyEvent (bookYears state) event}
+    PolicyEvent event -> state {policyState = Policy.applyEvent (bookPolicies state) event}
+    FactEvent event -> state {factState = Fact.applyEvent (bookFacts state) event}
+    JournalEvent event -> state {ledgerState = Journal.applyEvent (bookLedger state) event}
+    EvidenceEvent event -> state {evidenceState = Evidence.applyEvent (bookEvidence state) event}
+    DecisionEvent event -> state {decisionState = Decision.applyEvent (bookDecisions state) event}
+    IngestionEvent event -> state {ingestionState = Ingestion.applyEvent (bookIngestion state) event}
+    ClearingEvent event -> state {clearingState = Clearing.applyEvent (bookClearing state) event}
+    ReconciliationEvent event -> state {reconciliationState = Reconciliation.applyEvent (bookReconciliation state) event}
+    AssetEvent event -> state {assetState = Asset.applyEvent (bookAssets state) event}
+    ClosingEvent event -> state {closingState = Closing.applyEvent (bookClosings state) event}
+    ReportEvent event -> state {reportState = Report.applyEvent (bookReports state) event}

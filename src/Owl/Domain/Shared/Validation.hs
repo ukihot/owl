@@ -10,10 +10,7 @@ where
 
 
 newtype Validation e a = Validation (Either e a)
-
-
-instance Functor (Validation e) where
-    fmap f (Validation x) = Validation (fmap f x)
+    deriving stock Functor
 
 
 instance Semigroup e => Applicative (Validation e) where

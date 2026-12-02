@@ -49,7 +49,6 @@ import Owl.Domain.Ledger.JournalEntry
     , EntryKind (..)
     , EntryStatus (..)
     , LedgerState
-    , LineId (..)
     , Origin
     , accountingDate
     , emptyLedger
@@ -63,6 +62,7 @@ import Owl.Domain.Ledger.JournalEntry
     , origin
     , reversedBy
     )
+import Owl.Domain.Shared.Id (LineId)
 import Owl.Domain.Shared.Money (minor, toMoney)
 import Owl.Domain.Shared.Reason
 
@@ -134,6 +134,16 @@ applyEvent p = \case
             p {openItemAccounts = Map.insert (accountId a) (deriveNormalSide a) (openItemAccounts p)}
     AccountEvent _ -> p
     PeriodEvent _ -> p
+    EvidenceEvent _ -> p
+    FactEvent _ -> p
+    PolicyEvent _ -> p
+    DecisionEvent _ -> p
+    IngestionEvent _ -> p
+    ReconciliationEvent _ -> p
+    AssetEvent _ -> p
+    BookEvent _ -> p
+    ClosingEvent _ -> p
+    ReportEvent _ -> p
     JournalEvent e -> p {entries = Journal.applyEvent (entries p) e}
     ClearingEvent (ClearingRecorded c) ->
         p

@@ -6,6 +6,7 @@
 module Owl.Domain.Ledger.PostingService
     ( PostingContext (..)
     , validatePosting
+    , validatePostingLines
     , validateNoActiveClearings
     )
 where
@@ -43,8 +44,7 @@ validateNoActiveClearings ctx e = case findActiveClearingsOnEntry ctx e of
 
 validatePosting :: PostingContext -> LedgerState -> JournalEntry -> [EntryId] -> [JournalError]
 validatePosting ctx ledger e acks =
-    validateBalance e
-        <> concatMap accountViolation (journalLines e)
+    validatePostingLines (chart ctx) e
         <> reversalDateViolation
         <> periodViolation
         <> openingViolation
@@ -52,12 +52,6 @@ validatePosting ctx ledger e acks =
         <> duplicateViolation
     where
         others = [x | x <- findActiveEntries ledger, entryId x /= entryId e]
-
-        accountViolation l = case derivePostability (lineAccount l) (chart ctx) of
-            Postable -> []
-            UnknownAccount -> [UnknownAccountOnLine (lineNo l) (lineAccount l)]
-            IsAggregate -> [AggregateAccountOnLine (lineNo l) (lineAccount l)]
-            IsInactive -> [InactiveAccountOnLine (lineNo l) (lineAccount l)]
 
         -- 反対仕訳は元仕訳より前の日付にできない（2 つの仕訳の関係）。
         reversalDateViolation = case origin e of
@@ -90,3 +84,13 @@ validatePosting ctx ledger e acks =
                 in
                     [PossibleDuplicate dups | not (null dups)]
             _ -> []
+
+
+validatePostingLines :: ChartState -> JournalEntry -> [JournalError]
+validatePostingLines chartState entry = validateBalance entry <> concatMap accountViolation (journalLines entry)
+    where
+        accountViolation l = case derivePostability (lineAccount l) chartState of
+            Postable -> []
+            UnknownAccount -> [UnknownAccountOnLine (lineNo l) (lineAccount l)]
+            IsAggregate -> [AggregateAccountOnLine (lineNo l) (lineAccount l)]
+            IsInactive -> [InactiveAccountOnLine (lineNo l) (lineAccount l)]

@@ -22,12 +22,13 @@ module Owl.Domain.Period.FiscalYear
     , applyEvent
     , findPeriod
     , findFirstDay
+    , fiscalYears
     )
 where
 
 import Data.Foldable (traverse_)
 import Data.List (sortOn)
-import Data.List.NonEmpty (NonEmpty)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Set (Set)
 import Data.Text (Text)
 import Data.Time.Calendar (Day, addDays, fromGregorian, gregorianMonthLength, toGregorian)
@@ -125,17 +126,18 @@ build s e =
         { fiscalYearId = FiscalYearId ("FY" <> yyyy s <> (if month s == 1 then "" else "-" <> mm s))
         , yearStart = s
         , yearEnd = e
-        , periods = NE.fromList (go s)
+        , periods = first :| following first
         }
     where
-        go d
-            | d > e = []
-            | otherwise =
-                let
-                    (y, m, _) = toGregorian d
-                    end = fromGregorian y m (gregorianMonthLength y m)
-                in
-                    Period (PeriodId (yyyy d <> "-" <> mm d)) d end : go (addDays 1 end)
+        first = makePeriod s
+        following previous
+            | start > e = []
+            | otherwise = let next = makePeriod start in next : following next
+            where
+                start = addDays 1 (periodEnd previous)
+        makePeriod d = Period (PeriodId (yyyy d <> "-" <> mm d)) d (fromGregorian y m (gregorianMonthLength y m))
+            where
+                (y, m, _) = toGregorian d
         month d = let (_, m, _) = toGregorian d in m
         yyyy d = let (y, _, _) = toGregorian d in T.pack (show y)
         mm d = T.justifyRight 2 '0' (T.pack (show (month d)))
@@ -157,3 +159,7 @@ findFirstDay :: FiscalYearState -> Maybe Day
 findFirstDay (FiscalYearState ys) = case ys of
     y : _ -> Just (yearStart y)
     [] -> Nothing
+
+
+fiscalYears :: FiscalYearState -> [FiscalYear]
+fiscalYears (FiscalYearState ys) = ys

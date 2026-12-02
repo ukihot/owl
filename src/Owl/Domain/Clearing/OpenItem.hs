@@ -21,7 +21,6 @@ import Owl.Domain.Book.Account (AccountId, ChartState, deriveNormalSide, findAcc
 import Owl.Domain.Clearing.Clearing
 import Owl.Domain.Ledger.JournalEntry
     ( LedgerState
-    , LineId
     , accountingDate
     , findLineById
     , isActive
@@ -29,6 +28,7 @@ import Owl.Domain.Ledger.JournalEntry
     , lineAmount
     , lineSide
     )
+import Owl.Domain.Shared.Id (LineId)
 import Owl.Domain.Shared.Money
 
 

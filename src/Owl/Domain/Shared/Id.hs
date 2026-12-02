@@ -2,6 +2,12 @@
 module Owl.Domain.Shared.Id
     ( Kind (..)
     , Id (..)
+    , LineId (..)
+    , PolicyId
+    , mkPolicyId
+    , PolicyRef (..)
+    , displayPolicyRef
+    , defaultPolicyId
     , HasPrefix (..)
     , displayId
     , parseId
@@ -36,6 +42,35 @@ data Kind
 
 newtype Id (k :: Kind) = Id UUID
     deriving stock (Eq, Ord, Show)
+
+
+-- | 仕訳明細の安定した参照（FR-JNL-012）。仕訳 ID と明細番号。確定後は変わらない。
+data LineId = LineId (Id 'KJournal) Int
+    deriving stock (Eq, Ord, Show)
+
+
+newtype PolicyId = PolicyId Text
+    deriving stock (Eq, Ord, Show)
+
+
+mkPolicyId :: Text -> Maybe PolicyId
+mkPolicyId raw
+    | all validPart (T.splitOn "-" raw) = Just (PolicyId raw)
+    | otherwise = Nothing
+    where
+        validPart part = not (T.null part) && T.all (\c -> ('a' <= c && c <= 'z') || ('0' <= c && c <= '9')) part
+
+
+data PolicyRef = PolicyRef PolicyId Integer
+    deriving stock (Eq, Ord, Show)
+
+
+displayPolicyRef :: PolicyRef -> Text
+displayPolicyRef (PolicyRef (PolicyId slug) version) = slug <> "@" <> T.pack (show version)
+
+
+defaultPolicyId :: PolicyId
+defaultPolicyId = PolicyId "owl-jp-ifrs-oriented"
 
 
 class HasPrefix (k :: Kind) where

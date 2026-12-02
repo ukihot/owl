@@ -44,12 +44,12 @@ import Owl.Domain.Ledger.Journal
     , JournalError
     , JournalEvent
     , LedgerState
-    , LineId
     , PostingContext (..)
     , findEntry
     , lineIds
     )
 import Owl.Domain.Period.FiscalYear (PeriodLookupResult)
+import Owl.Domain.Shared.Id (LineId)
 import Owl.Domain.Shared.Money (minor, toMoney)
 import Owl.Domain.Shared.Reason
 
