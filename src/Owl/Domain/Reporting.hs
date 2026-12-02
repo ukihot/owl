@@ -33,6 +33,7 @@ module Owl.Domain.Reporting
     , ReportState
     , emptyReports
     , findReport
+    , allReports
     , Finalization (..)
     , ReportEvent (..)
     , ReportError (..)
@@ -295,6 +296,10 @@ emptyReports = ReportState Map.empty
 
 findReport :: ReportId -> ReportState -> Maybe FinalizedReport
 findReport i (ReportState reports) = Map.lookup i reports
+
+
+allReports :: ReportState -> [FinalizedReport]
+allReports (ReportState reports) = Map.elems reports
 
 
 newtype ReportEvent = ReportFinalized FinalizedReport deriving stock (Eq, Show)

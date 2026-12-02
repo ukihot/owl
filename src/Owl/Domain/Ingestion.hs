@@ -41,6 +41,8 @@ module Owl.Domain.Ingestion
     , IngestionState
     , emptyIngestion
     , findImport
+    , allImports
+    , allProfiles
     , findObservation
     , allObservations
     , findBatchObservations
@@ -347,6 +349,15 @@ emptyIngestion = IngestionState Map.empty Map.empty Map.empty
 
 findImport :: ImportId -> IngestionState -> Maybe ImportBatch
 findImport i (IngestionState _ batches _) = Map.lookup i batches
+
+
+allImports :: IngestionState -> [ImportBatch]
+allImports (IngestionState _ batches _) = Map.elems batches
+
+
+-- | 定義済みの取込プロファイルの全版（名前と版の昇順）。
+allProfiles :: IngestionState -> [ProfileRef]
+allProfiles (IngestionState profiles _ _) = Map.keys profiles
 
 
 findObservation :: ObservationId -> IngestionState -> Maybe Observation

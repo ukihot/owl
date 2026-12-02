@@ -39,6 +39,7 @@ module Owl.Domain.Clearing.Clearing
     , ClearingState
     , emptyClearingState
     , findClearing
+    , findAllClearings
     , findActiveClearingsOn
     , ClearingEvent (..)
     , applyEvent
@@ -197,6 +198,10 @@ calculateAllocatedOn l c
 
 emptyClearingState :: ClearingState
 emptyClearingState = ClearingState Map.empty
+
+
+findAllClearings :: ClearingState -> [Clearing]
+findAllClearings (ClearingState m) = Map.elems m
 
 
 findClearing :: ClearingId -> ClearingState -> Maybe Clearing

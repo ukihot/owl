@@ -36,6 +36,7 @@ module Owl.Domain.Fact
     , findRevision
     , findFactLink
     , activeFactLinks
+    , allFactLinks
     , FactContext (..)
     , FactCommand (..)
     , FactEvent (..)
@@ -228,7 +229,12 @@ findFactLink i = Map.lookup i . factLinks
 
 
 activeFactLinks :: FactState -> [FactLink]
-activeFactLinks = filter ((== FactLinkActive) . factLinkStatus) . Map.elems . factLinks
+activeFactLinks = filter ((== FactLinkActive) . factLinkStatus) . allFactLinks
+
+
+-- | 取り消された関係も含むすべての関係（取消済みの関係も参照・説明できるように）。
+allFactLinks :: FactState -> [FactLink]
+allFactLinks = Map.elems . factLinks
 
 
 newtype FactContext = FactContext {observationExists :: Id 'KObservation -> Bool}

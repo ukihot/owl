@@ -25,6 +25,7 @@ module Owl.Domain.Asset
     , AssetState
     , emptyAssets
     , findResource
+    , allResources
     , findValuation
     , assetValuations
     , depreciationKey
@@ -247,6 +248,10 @@ emptyAssets = AssetState Map.empty Map.empty
 
 findResource :: ResourceId -> AssetState -> Maybe EconomicResource
 findResource i (AssetState resources _) = Map.lookup i resources
+
+
+allResources :: AssetState -> [EconomicResource]
+allResources (AssetState resources _) = Map.elems resources
 
 
 findValuation :: ResourceId -> AssetState -> Maybe AssetValuation

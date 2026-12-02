@@ -20,6 +20,7 @@ module Owl.Domain.Closing
     , ClosingState
     , emptyClosings
     , findClose
+    , allCloses
     , closedPeriods
     , closedThrough
     , ClosingContext (..)
@@ -130,6 +131,11 @@ emptyClosings = ClosingState Map.empty
 
 findClose :: CloseId -> ClosingState -> Maybe PeriodClose
 findClose i (ClosingState closings) = Map.lookup i closings
+
+
+-- | 再開された締めも含むすべての締め。
+allCloses :: ClosingState -> [PeriodClose]
+allCloses (ClosingState closings) = Map.elems closings
 
 
 closedPeriods :: ClosingState -> Set FY.PeriodId

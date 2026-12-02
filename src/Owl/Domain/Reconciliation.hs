@@ -28,6 +28,7 @@ module Owl.Domain.Reconciliation
     , ReconciliationState
     , emptyReconciliations
     , findReconciliation
+    , allReconciliations
     , proposeTracePairs
     , staleReconciliations
     , activeConfirmations
@@ -194,6 +195,11 @@ emptyReconciliations = ReconciliationState Map.empty
 
 findReconciliation :: ReconciliationId -> ReconciliationState -> Maybe Reconciliation
 findReconciliation i (ReconciliationState reconciliations) = Map.lookup i reconciliations
+
+
+-- | 置き換えられた照合も含むすべての照合。
+allReconciliations :: ReconciliationState -> [Reconciliation]
+allReconciliations (ReconciliationState reconciliations) = Map.elems reconciliations
 
 
 activeConfirmations :: ReconciliationState -> [Reconciliation]

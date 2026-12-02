@@ -45,9 +45,12 @@ module Owl.Domain.Evidence
     , EvidenceState
     , emptyEvidenceState
     , findEvidence
+    , findAllEvidence
     , findEvidenceByHash
     , findLink
+    , findAllLinks
     , findWaiver
+    , findAllWaivers
     , findLinksOf
     , deriveSubjectEvidenceStatus
     , deriveEvidenceRequirementStatus
@@ -308,12 +311,21 @@ findEvidence :: EvidenceId -> EvidenceState -> Maybe Evidence
 findEvidence i = Map.lookup i . evidences
 
 
+findAllEvidence :: EvidenceState -> [Evidence]
+findAllEvidence = Map.elems . evidences
+
+
 findEvidenceByHash :: ContentHash -> EvidenceState -> Maybe Evidence
 findEvidenceByHash hash = find ((== hash) . contentHash) . Map.elems . evidences
 
 
 findLink :: LinkId -> EvidenceState -> Maybe EvidenceLink
 findLink i = Map.lookup i . links
+
+
+-- | 解除された関連付けも含むすべての関連付け。
+findAllLinks :: EvidenceState -> [EvidenceLink]
+findAllLinks = Map.elems . links
 
 
 findLinksOf :: EntityRef -> EvidenceState -> [EvidenceLink]
@@ -324,6 +336,11 @@ findLinksOf subject = filter isLinked . Map.elems . links
 
 findWaiver :: LinkId -> EvidenceState -> Maybe EvidenceWaiver
 findWaiver i = Map.lookup i . waivers
+
+
+-- | 撤回された宣言も含むすべての証憑不要・取得不能の宣言。
+findAllWaivers :: EvidenceState -> [EvidenceWaiver]
+findAllWaivers = Map.elems . waivers
 
 
 findActiveWaiver :: EntityRef -> EvidenceState -> Maybe EvidenceWaiver
