@@ -16,8 +16,10 @@ module Owl.Domain.Correction
     )
 where
 
+import Data.Data (Data)
 import Data.List (sortOn)
 import Data.Time.Calendar (Day)
+import GHC.Generics (Generic)
 
 import Data.Map.Strict qualified as Map
 
@@ -68,7 +70,7 @@ data CorrectionContext = CorrectionContext
 data CorrectionCommand
     = -- | 対象仕訳、反対仕訳の識別子、取消日、理由。仕訳に充当している有効な消込もすべて取り消す
       ReverseWithClearings EntryId EntryId Day Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 -- | 消込を取り消すと一緒に外れる、対象仕訳と無関係な充当（消込は全体として取り消されるため）。
@@ -78,7 +80,7 @@ data CollateralAllocation = CollateralAllocation
     , collateralResolution :: LineId
     , collateralAmount :: Integer
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data CorrectionEvents = CorrectionEvents
@@ -86,13 +88,13 @@ data CorrectionEvents = CorrectionEvents
     , journalEvents :: [JournalEvent]
     , collateralAllocations :: [CollateralAllocation]
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data CorrectionError
     = ClearingRejected ClearingId [ClearingError]
     | JournalRejected [JournalError]
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 {- | 消込の取消と仕訳の取消を一つの判断として決める。

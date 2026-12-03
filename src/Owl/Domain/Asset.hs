@@ -42,6 +42,7 @@ where
 
 import Control.Monad (foldM)
 import Data.Bifunctor (first)
+import Data.Data (Data)
 import Data.Foldable (toList, traverse_)
 import Data.List (find)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -50,6 +51,7 @@ import Data.Maybe (fromMaybe, isJust)
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Time.Calendar (Day, addGregorianMonthsClip, fromGregorian, toGregorian)
+import GHC.Generics (Generic)
 
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
@@ -85,10 +87,11 @@ data ResourceInput = ResourceInput
     , serialNumber :: Maybe Text
     , acquisitionFacts :: [FactId]
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
-data EconomicResource = EconomicResource ResourceId ResourceInput deriving stock (Eq, Show)
+data EconomicResource = EconomicResource ResourceId ResourceInput
+    deriving stock (Data, Eq, Generic, Show)
 
 
 resourceId :: EconomicResource -> ResourceId
@@ -99,13 +102,15 @@ resourceInput :: EconomicResource -> ResourceInput
 resourceInput (EconomicResource _ input) = input
 
 
-data AssetAccounts = AssetAccounts AccountId AccountId AccountId deriving stock (Eq, Show)
+data AssetAccounts = AssetAccounts AccountId AccountId AccountId
+    deriving stock (Data, Eq, Generic, Show)
 
 
-data DisposalAccounts = DisposalAccounts AccountId AccountId AccountId deriving stock (Eq, Show)
+data DisposalAccounts = DisposalAccounts AccountId AccountId AccountId
+    deriving stock (Data, Eq, Generic, Show)
 
 
-data EstimateInput = EstimateInput Int Money deriving stock (Eq, Show)
+data EstimateInput = EstimateInput Int Money deriving stock (Data, Eq, Generic, Show)
 
 
 data EstimateVersion = EstimateVersion
@@ -116,7 +121,7 @@ data EstimateVersion = EstimateVersion
     , roundingMethod :: RoundingMethod
     , estimateTerms :: EstimateInput
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 estimateBase :: EstimateVersion -> Money
@@ -132,7 +137,7 @@ estimateEffectiveFrom = (.effectiveFrom)
 
 
 data Disposal = Disposal Day FactId Decision.DecisionId Journal.EntryId Money Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data AssetValuation = AssetValuation
@@ -143,7 +148,7 @@ data AssetValuation = AssetValuation
     , estimates :: NonEmpty EstimateVersion
     , disposal :: Maybe Disposal
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 valuationEstimates :: AssetValuation -> [EstimateVersion]
@@ -159,7 +164,7 @@ data ScheduledCharge = ScheduledCharge
     , chargeAmount :: Money
     , chargeCalculation :: Decision.Calculation
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 calculateStraightLine
@@ -239,7 +244,7 @@ data AssetContext = AssetContext
 
 
 data AssetState = AssetState (Map ResourceId EconomicResource) (Map ResourceId AssetValuation)
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 emptyAssets :: AssetState
@@ -285,7 +290,7 @@ data AssetCommand
         DisposalAccounts
         Reason
         Bool
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data AssetEvent
@@ -294,11 +299,11 @@ data AssetEvent
     | AssetValuationEstablished AssetValuation
     | AssetEstimateRevised ResourceId EstimateVersion
     | AssetDisposed ResourceId Disposal
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data AssetEffect = AssetChanged AssetEvent | AssetDecisionEffect Decision.DecisionEffect
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data AssetError
@@ -328,7 +333,7 @@ data AssetError
     | DepreciationNotPosted ResourceId PeriodId
     | AssetDecisionError Decision.DecisionError
     | InvalidAssetJournalAmount
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 decide :: AssetContext -> AssetCommand -> AssetState -> Either [AssetError] [AssetEffect]

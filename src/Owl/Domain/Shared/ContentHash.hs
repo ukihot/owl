@@ -9,7 +9,9 @@ module Owl.Domain.Shared.ContentHash
 where
 
 import Data.ByteString (ByteString)
+import Data.Data (Data)
 import Data.Text (Text)
+import GHC.Generics (Generic)
 import Numeric (showHex)
 
 import Crypto.Hash.SHA256 qualified as SHA256
@@ -19,7 +21,7 @@ import Data.Text.Encoding qualified as Text
 
 
 newtype ContentHash = ContentHash Text
-    deriving stock (Eq, Ord, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 parseContentHash :: Text -> Maybe ContentHash

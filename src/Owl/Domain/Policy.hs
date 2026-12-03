@@ -32,11 +32,13 @@ module Owl.Domain.Policy
     )
 where
 
+import Data.Data (Data)
 import Data.Foldable (find)
 import Data.Map.Strict (Map)
 import Data.Set (Set)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
+import GHC.Generics (Generic)
 
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -63,15 +65,15 @@ data Treatment
     | Depreciate
     | Dispose
     | OtherTreatment Text
-    deriving stock (Eq, Ord, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 data FrameworkRef = FullIFRS
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data ComplianceClaim = NotClaimed
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 policyFramework :: FrameworkRef
@@ -83,23 +85,23 @@ complianceClaim = NotClaimed
 
 
 data MeasurementBasis = HistoricalCost
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data StandardRef = ConceptualFramework | IAS1 | IAS8 | IAS16 | IFRS15
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data DepreciationMethod = StraightLine
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data DepreciationStart = FromAvailableMonth
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data DepreciationDefaults = DepreciationDefaults DepreciationMethod DepreciationStart Money
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data EvidenceRule = EvidenceRule
@@ -107,7 +109,7 @@ data EvidenceRule = EvidenceRule
     , requiresOpeningEvidence :: Bool
     , requiresManualJournalEvidence :: Bool
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data PolicyContent = PolicyContent
@@ -119,7 +121,7 @@ data PolicyContent = PolicyContent
     , supportedTreatments :: Set Treatment
     , evidenceRule :: EvidenceRule
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 defaultPolicyContent :: PolicyContent
@@ -161,7 +163,7 @@ defaultPolicyContent =
 
 
 data PolicyVersion = PolicyVersion PolicyRef Day PolicyContent Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 versionRef :: PolicyVersion -> PolicyRef
@@ -181,7 +183,7 @@ versionReason (PolicyVersion _ _ _ reason) = reason
 
 
 newtype PolicyState = PolicyState (Map Day PolicyVersion)
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 emptyPolicyState :: PolicyState
@@ -205,11 +207,11 @@ policyVersionsDuring range (PolicyState versions) =
 
 
 data PolicyCommand = AdoptPolicyVersion PolicyId PolicyContent Day Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 newtype PolicyEvent = PolicyVersionAdopted PolicyVersion
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data PolicyError
@@ -217,7 +219,7 @@ data PolicyError
     | PolicyDateInClosedPeriod Day
     | NegativeCapitalizationThreshold
     | NegativeDefaultResidual
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 decide :: Maybe Day -> PolicyCommand -> PolicyState -> Either [PolicyError] [PolicyEvent]

@@ -20,6 +20,7 @@ import Owl.Domain.Book
     ( BookCommand (..)
     , BookState
     , TxHeader (..)
+    , TxLink (..)
     , applyEvent
     , applyTransaction
     , bookHead
@@ -40,7 +41,7 @@ commitCommands env state commands = do
             TxHeader
                 { txBook = book
                 , txId = txIdOf env
-                , txParent = bookHead state
+                , txLink = maybe Genesis Follows (bookHead state)
                 , txActor = envActor env
                 , txRecordedAt = envRecordedAt env
                 }

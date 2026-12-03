@@ -12,8 +12,10 @@ module Owl.Domain.Ledger.Journal
     )
 where
 
+import Data.Data (Data)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
+import GHC.Generics (Generic)
 
 import Owl.Domain.Ledger.JournalEntry
 import Owl.Domain.Ledger.PostingService
@@ -29,7 +31,7 @@ data JournalCommand
     | DiscardDraft EntryId
     | Post EntryId [EntryId]
     | Reverse EntryId EntryId Day Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 decide :: PostingContext -> JournalCommand -> LedgerState -> Either [JournalError] [JournalEvent]

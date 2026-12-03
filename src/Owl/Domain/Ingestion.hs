@@ -62,6 +62,7 @@ where
 
 import Control.Applicative ((<|>))
 import Data.Bifunctor (first)
+import Data.Data (Data)
 import Data.Either (partitionEithers)
 import Data.Foldable (find, traverse_)
 import Data.List (mapAccumL, sortOn)
@@ -72,6 +73,7 @@ import Data.Set (Set)
 import Data.Text (Text)
 import Data.Time.Calendar (Day, diffDays)
 import Data.Time.Format (defaultTimeLocale, parseTimeM)
+import GHC.Generics (Generic)
 import Text.Read (readMaybe)
 
 import Data.Map.Strict qualified as Map
@@ -100,22 +102,22 @@ type ImportId = Id 'KImport
 type ObservationId = Id 'KObservation
 
 
-data Encoding = Utf8 | Cp932 deriving stock (Eq, Show)
+data Encoding = Utf8 | Cp932 deriving stock (Data, Eq, Generic, Show)
 
 
-data Column = Named Text | Numbered Int deriving stock (Eq, Show)
+data Column = Named Text | Numbered Int deriving stock (Data, Eq, Generic, Show)
 
 
-data DateFormat = YmdSlash | YmdHyphen deriving stock (Eq, Show)
+data DateFormat = YmdSlash | YmdHyphen deriving stock (Data, Eq, Generic, Show)
 
 
-data AmountColumns = Signed Column | InOut Column Column deriving stock (Eq, Show)
+data AmountColumns = Signed Column | InOut Column Column deriving stock (Data, Eq, Generic, Show)
 
 
-data NegativeFormat = Minus | Triangle | Parentheses deriving stock (Eq, Show)
+data NegativeFormat = Minus | Triangle | Parentheses deriving stock (Data, Eq, Generic, Show)
 
 
-data AmountFormat = AmountFormat Bool NegativeFormat deriving stock (Eq, Show)
+data AmountFormat = AmountFormat Bool NegativeFormat deriving stock (Data, Eq, Generic, Show)
 
 
 data ProfileInput = ProfileInput
@@ -130,10 +132,10 @@ data ProfileInput = ProfileInput
     , profileReference :: Maybe Column
     , profileBalance :: Maybe Column
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
-data ProfileRef = ProfileRef Text Integer deriving stock (Eq, Ord, Show)
+data ProfileRef = ProfileRef Text Integer deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 data NormalizedRow = NormalizedRow
@@ -144,10 +146,10 @@ data NormalizedRow = NormalizedRow
     , rowReference :: Maybe Text
     , rowBalance :: Maybe Money
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
-data RawRow = RawRow [Text] | UnreadableRow [Text] Text deriving stock (Eq, Show)
+data RawRow = RawRow [Text] | UnreadableRow [Text] Text deriving stock (Data, Eq, Generic, Show)
 
 
 data RowIssue
@@ -157,10 +159,10 @@ data RowIssue
     | InvalidAmount Text
     | InvalidInOut
     | MalformedRow Text
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
-data RowError = RowError Int [Text] [RowIssue] deriving stock (Eq, Show)
+data RowError = RowError Int [Text] [RowIssue] deriving stock (Data, Eq, Generic, Show)
 
 
 normalizeRow :: ProfileInput -> [Text] -> Int -> [Text] -> Either RowError NormalizedRow
@@ -235,7 +237,8 @@ parseAmount (AmountFormat grouped format) raw
             [] -> False
 
 
-data DuplicateBasis = FingerprintMatch | UserConfirmedDuplicate Reason deriving stock (Eq, Show)
+data DuplicateBasis = FingerprintMatch | UserConfirmedDuplicate Reason
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data Resolution
@@ -243,7 +246,7 @@ data Resolution
     | Duplicate ObservationId DuplicateBasis
     | Identified FactId Actor Reason
     | Ignored Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data Observation = Observation
@@ -257,7 +260,7 @@ data Observation = Observation
     , duplicateCandidate :: Maybe ObservationId
     , rejectedFacts :: Set FactId
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 observationId :: Observation -> ObservationId
@@ -292,10 +295,12 @@ observationDuplicateCandidate :: Observation -> Maybe ObservationId
 observationDuplicateCandidate = (.duplicateCandidate)
 
 
-data Coverage = DeclaredCoverage DateRange | InferredCoverage DateRange deriving stock (Eq, Show)
+data Coverage = DeclaredCoverage DateRange | InferredCoverage DateRange
+    deriving stock (Data, Eq, Generic, Show)
 
 
-data ImportResult = ImportResult Int Int Int Int Int [RowError] deriving stock (Eq, Show)
+data ImportResult = ImportResult Int Int Int Int Int [RowError]
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data ImportBatch
@@ -308,7 +313,7 @@ data ImportBatch
         AccountId
         (Maybe Coverage)
         ImportResult
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 importId :: ImportBatch -> ImportId
@@ -340,7 +345,7 @@ data IngestionState
         (Map ProfileRef ProfileInput)
         (Map ImportId ImportBatch)
         (Map ObservationId Observation)
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 emptyIngestion :: IngestionState
@@ -383,11 +388,11 @@ data MatchReason
     | ReferenceEqual Text
     | CounterpartySimilar [Text]
     | DescriptionSimilar [Text]
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data MatchCandidate = MatchCandidate EntityRef [MatchReason]
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 matchCandidates
@@ -472,7 +477,7 @@ data IngestionCommand
     | MarkDuplicate ObservationId ObservationId Reason
     | IgnoreObservation ObservationId Reason
     | UnresolveObservation ObservationId Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data IngestionEvent
@@ -483,11 +488,11 @@ data IngestionEvent
     | ObservationMarkedDuplicate ObservationId ObservationId Reason
     | ObservationIgnored ObservationId Reason
     | ObservationUnresolved ObservationId Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data IngestionEffect = IngestionChanged IngestionEvent | IngestionEvidence Evidence.EvidenceEvent
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data IngestionError
@@ -507,7 +512,7 @@ data IngestionError
     | DuplicateSelfReference ObservationId
     | DuplicateObservationTarget ObservationId
     | CandidateAlreadyRejected FactId
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 decide

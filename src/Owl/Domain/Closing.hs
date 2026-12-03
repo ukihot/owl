@@ -35,12 +35,14 @@ where
 
 import Control.Monad (foldM)
 import Data.Bifunctor (first)
+import Data.Data (Data)
 import Data.Foldable (find, toList)
 import Data.List (sortOn)
 import Data.Map.Strict (Map)
 import Data.Ord (Down (..))
 import Data.Set (Set)
 import Data.Time.Calendar (Day, addDays, addGregorianMonthsClip)
+import GHC.Generics (Generic)
 
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -58,17 +60,17 @@ type CloseId = Id 'KClose
 
 
 data CloseTarget = MonthlyPeriod FY.PeriodId | AnnualPeriod FY.FiscalYearId
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
-data CloseStatus = Active | Reopened Reason deriving stock (Eq, Show)
+data CloseStatus = Active | Reopened Reason deriving stock (Data, Eq, Generic, Show)
 
 
-data Ack = Ack CheckId Reason deriving stock (Eq, Show)
+data Ack = Ack CheckId Reason deriving stock (Data, Eq, Generic, Show)
 
 
 data CloseReportIds = CloseReportIds Report.ReportId Report.ReportId Report.ReportId
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data PeriodClose = PeriodClose
@@ -82,7 +84,7 @@ data PeriodClose = PeriodClose
     , finalizedReports :: [Report.ReportId]
     , recordedStatus :: CloseStatus
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 closeId :: PeriodClose -> CloseId
@@ -122,7 +124,7 @@ closeStatus = (.recordedStatus)
 
 
 newtype ClosingState = ClosingState (Map CloseId PeriodClose)
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 emptyClosings :: ClosingState
@@ -170,7 +172,7 @@ data ClosingCommand
     = ClosePeriod CloseId FY.PeriodId CloseReportIds [Ack]
     | CloseYear CloseId FY.FiscalYearId CloseReportIds [Ack]
     | ReopenClose CloseId Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data ClosingEvent
@@ -178,14 +180,14 @@ data ClosingEvent
     | FiscalYearClosed PeriodClose
     | PeriodReopened CloseId Reason
     | FiscalYearReopened CloseId Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data ClosingEffect
     = ClosingChanged ClosingEvent
     | ClosingReport Report.ReportEvent
     | ClosingPeriod FY.PeriodEvent
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data ClosingError
@@ -204,7 +206,7 @@ data ClosingError
     | ClosingReportError Report.ReportError
     | NextFiscalYearError FY.PeriodError
     | InvalidCloseRange
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 decide

@@ -7,11 +7,13 @@ module Owl.Domain.Shared.DateRange
     )
 where
 
+import Data.Data (Data)
 import Data.Time.Calendar (Day)
+import GHC.Generics (Generic)
 
 
 data DateRange = DateRange Day Day
-    deriving stock (Eq, Ord, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 mkDateRange :: Day -> Day -> Maybe DateRange

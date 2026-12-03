@@ -24,9 +24,16 @@ module Owl.Domain.Book
     , checkBook
     , finalizeBookReport
     , entityExists
+    , TxLink (..)
+    , txParents
     , TxHeader (..)
+    , Lineage (..)
+    , isDiverged
+    , LineageError (..)
+    , linearize
     , TransactionError (..)
     , applyTransaction
+    , replayTransaction
     , BookCommand (..)
     , BookError (..)
     , decide
@@ -34,22 +41,23 @@ module Owl.Domain.Book
     )
 where
 
-import Control.Monad (foldM)
+import Control.Monad (foldM, unless, when)
 import Data.Bifunctor (bimap, first)
-import Data.Foldable (toList)
+import Data.Data (Data)
+import Data.Foldable (for_, toList)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import Data.Maybe (isJust)
 import Data.Time.Calendar (Day)
-import Data.Time.Clock (UTCTime)
+import GHC.Generics (Generic)
 
 import Data.Map.Strict qualified as Map
 
 import Owl.Domain.Book.Readiness (CheckInputs (..), emptyCheckInputs)
 import Owl.Domain.Book.Settings hiding (applyEvent)
 import Owl.Domain.Book.StandardChart (standardAccountCommands)
+import Owl.Domain.Book.Transaction
 import Owl.Domain.Event
-import Owl.Domain.Shared.Actor (Actor)
 import Owl.Domain.Shared.Check (CheckResult)
 import Owl.Domain.Shared.DateRange (DateRange, mkDateRange)
 import Owl.Domain.Shared.Id
@@ -93,7 +101,7 @@ data BookState = BookState
     , headState :: Maybe (Id 'KTx)
     , transactions :: Map (Id 'KTx) TxHeader
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 emptyBookState :: BookState
@@ -177,55 +185,71 @@ bookReports :: BookState -> Report.ReportState
 bookReports = reportState
 
 
-data TxHeader = TxHeader
-    { txBook :: BookId
-    , txId :: Id 'KTx
-    , txParent :: Maybe (Id 'KTx)
-    , txActor :: Actor
-    , txRecordedAt :: UTCTime
-    }
-    deriving stock (Eq, Show)
-
-
 data TransactionError
     = ForeignTransaction BookId BookId
     | DuplicateTransaction (Id 'KTx)
     | WrongTransactionParent (Maybe (Id 'KTx))
     | MissingBookCreation
     | RepeatedBookCreation
-    deriving stock (Eq, Show)
+    | UnappliedParent (Id 'KTx)
+    | UnexpectedGenesis
+    | EmptyTransaction
+    | MergeWithEvents
+    | MergeWithSingleParent
+    deriving stock (Data, Eq, Generic, Show)
 
 
+-- | コマンドの記録：親は現在の末端でなければならない（帳簿の最初の Tx は 'Genesis'）。
 applyTransaction
     :: TxHeader -> NonEmpty DomainEvent -> BookState -> Either TransactionError BookState
-applyTransaction header events@(initial :| rest) state = do
-    case bookIdentity state of
-        Just book
+applyTransaction header events state = do
+    admit header (toList events) state
+    when (txLink header /= maybe Genesis Follows (bookHead state)) do
+        Left (WrongTransactionParent (bookHead state))
+    replayTransaction header (toList events) state
+
+
+{- | 保存した Tx を再生する。親がすべて適用済みであることだけを求めるので、分岐した系列と統合 Tx も再生できる。
+順序の妥当性は 'linearize' が決める。
+-}
+replayTransaction :: TxHeader -> [DomainEvent] -> BookState -> Either TransactionError BookState
+replayTransaction header events state = do
+    case (txLink header, events) of
+        (Merges (_ :| []) _, _) -> Left MergeWithSingleParent
+        (Merges _ _, _ : _) -> Left MergeWithEvents
+        (Merges _ _, []) -> Right ()
+        (_, []) -> Left EmptyTransaction
+        _ -> Right ()
+    admit header events state
+    case txLink header of
+        Genesis -> when (not (Map.null (transactions state))) (Left UnexpectedGenesis)
+        link -> for_ (txParents link) \p -> unless (Map.member p (transactions state)) (Left (UnappliedParent p))
+    when (any createsBook (if isJust (bookIdentity state) then events else drop 1 events)) do
+        Left RepeatedBookCreation
+    pure
+        (foldl' applyEvent state events)
+            { headState = Just (txId header)
+            , transactions = Map.insert (txId header) header (transactions state)
+            }
+    where
+        createsBook = \case
+            BookEvent (BookCreated _) -> True
+            _ -> False
+
+
+-- | 帳簿の一致（最初の Tx は帳簿を作るイベントで始まる）と Tx の重複。
+admit :: TxHeader -> [DomainEvent] -> BookState -> Either TransactionError ()
+admit header events state = do
+    case (bookIdentity state, events) of
+        (Just book, _)
             | bookId book /= txBook header -> Left (ForeignTransaction (bookId book) (txBook header))
             | otherwise -> Right ()
-        Nothing -> case initial of
-            BookEvent (BookCreated book)
-                | bookId book == txBook header -> Right ()
-                | otherwise -> Left (ForeignTransaction (bookId book) (txBook header))
-            _ -> Left MissingBookCreation
-    if Map.member (txId header) (transactions state)
-        then Left (DuplicateTransaction (txId header))
-        else Right ()
-    if txParent header /= bookHead state
-        then Left (WrongTransactionParent (bookHead state))
-        else Right ()
-    if any createsBook (if isJust (bookIdentity state) then initial : rest else rest)
-        then Left RepeatedBookCreation
-        else
-            Right
-                ( (foldl' applyEvent state events)
-                    { headState = Just (txId header)
-                    , transactions = Map.insert (txId header) header (transactions state)
-                    }
-                )
-    where
-        createsBook (BookEvent (BookCreated _)) = True
-        createsBook _ = False
+        (Nothing, BookEvent (BookCreated book) : _)
+            | bookId book == txBook header -> Right ()
+            | otherwise -> Left (ForeignTransaction (bookId book) (txBook header))
+        (Nothing, _) -> Left MissingBookCreation
+    when (Map.member (txId header) (transactions state)) do
+        Left (DuplicateTransaction (txId header))
 
 
 data BookCommand
@@ -245,7 +269,7 @@ data BookCommand
     | CorrectJournal Correction.CorrectionCommand
     | WriteClosing CheckInputs Closing.ClosingCommand
     | FinalizeReport Report.ReportId Report.ReportSpec
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data BookError
@@ -271,7 +295,7 @@ data BookError
     | MissingReportBase
     | BookClosingError Closing.ClosingError
     | BookReportError Report.ReportError
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 decide :: BookCommand -> BookState -> Either [BookError] [DomainEvent]

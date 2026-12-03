@@ -39,9 +39,11 @@ module Owl.Domain.Book.Account
     )
 where
 
+import Data.Data (Data)
 import Data.Foldable (find, traverse_)
 import Data.Map.Strict (Map)
 import Data.Text (Text)
+import GHC.Generics (Generic)
 
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
@@ -58,12 +60,12 @@ type AccountCode = Text
 
 
 data AccountType = Asset | Liability | Equity | Income | Expense
-    deriving stock (Bounded, Enum, Eq, Ord, Show)
+    deriving stock (Bounded, Data, Enum, Eq, Generic, Ord, Show)
 
 
 -- | 借方・貸方。識別子を持たず値そのものに意味がある値オブジェクト。
 data Side = Debit | Credit
-    deriving stock (Eq, Ord, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 opposite :: Side -> Side
@@ -72,7 +74,7 @@ opposite Credit = Debit
 
 
 data AccountStatus = Active | Inactive Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data Account = Account
@@ -87,15 +89,15 @@ data Account = Account
     , reconcilable :: Bool
     , status :: AccountStatus
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 newtype ChartState = ChartState (Map AccountId Account)
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data PostabilityStatus = Postable | IsAggregate | IsInactive | UnknownAccount
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data NewAccount = NewAccount
@@ -108,12 +110,12 @@ data NewAccount = NewAccount
     , naOpenItem :: Bool
     , naReconcilable :: Bool
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 -- | 他集約（LedgerState, Clearing）から得る科目の利用状況（A6）。
 data AccountUsage = AccountUsage {balanceIsZero :: Bool, hasOpenItems :: Bool}
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data AccountCommand
@@ -122,7 +124,7 @@ data AccountCommand
     | MoveAccount AccountId AccountId Reason
     | DeactivateAccount AccountId Reason
     | ReactivateAccount AccountId Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data AccountEvent
@@ -131,7 +133,7 @@ data AccountEvent
     | AccountMoved AccountId AccountId Reason
     | AccountDeactivated AccountId Reason
     | AccountReactivated AccountId Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data AccountError
@@ -158,7 +160,7 @@ data AccountError
     | CannotDeactivateRoot
     | AlreadyInactive AccountId
     | AlreadyActive AccountId
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 deriveNormalSide :: Account -> Side

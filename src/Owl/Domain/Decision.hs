@@ -40,12 +40,14 @@ module Owl.Domain.Decision
 where
 
 import Data.Bifunctor (first)
+import Data.Data (Data)
 import Data.Foldable (toList)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
+import GHC.Generics (Generic)
 
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -68,11 +70,11 @@ type DecisionId = Id 'KDecision
 
 
 data DecisionKind = Recognition | NonRecognition | Measurement | Classification | Estimate | Settlement
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data Outcome = Postings (NonEmpty Journal.LineInput) | NoPosting (Maybe Text)
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data EstimateBasis = EstimateBasis
@@ -82,7 +84,7 @@ data EstimateBasis = EstimateBasis
     , estimateAssumptions :: [Text]
     , estimateEffectiveOn :: Day
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data Calculation = Calculation
@@ -92,7 +94,7 @@ data Calculation = Calculation
     , calculationResult :: Money
     , calculationRounding :: Maybe RoundingResult
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data DecisionInput = DecisionInput
@@ -109,7 +111,7 @@ data DecisionInput = DecisionInput
     , inputEffectiveOn :: Day
     , inputManual :: Bool
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data JournalTarget = JournalTarget
@@ -119,11 +121,11 @@ data JournalTarget = JournalTarget
     , targetPost :: Bool
     , targetPostingKey :: Maybe Journal.PostingKey
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data DecisionStatus = Proposed | Confirmed | Superseded DecisionId Reason | Withdrawn Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data AccountingDecision = AccountingDecision
@@ -134,7 +136,7 @@ data AccountingDecision = AccountingDecision
     , factRevisions :: Map Fact.FactId Integer
     , recordedStatus :: DecisionStatus
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 decisionId :: AccountingDecision -> DecisionId
@@ -178,7 +180,7 @@ decisionStatus = (.recordedStatus)
 
 
 newtype DecisionState = DecisionState (Map DecisionId AccountingDecision)
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 emptyDecisionState :: DecisionState
@@ -207,7 +209,7 @@ data StaleReason
     = FactRevisionChanged Fact.FactId Integer Integer
     | DecisionFactRetracted Fact.FactId
     | DecisionFactMissing Fact.FactId
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 staleDecisions :: Fact.FactState -> DecisionState -> [(DecisionId, StaleReason)]
@@ -243,7 +245,7 @@ data DecisionCommand
     | RecordDecision DecisionId DecisionInput (Maybe JournalTarget)
     | WithdrawProposal DecisionId Reason
     | SupersedeDecision DecisionId DecisionId DecisionInput Reason (Maybe JournalTarget)
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data DecisionEvent
@@ -251,11 +253,11 @@ data DecisionEvent
     | DecisionConfirmed DecisionId
     | DecisionProposalWithdrawn DecisionId Reason
     | DecisionSuperseded DecisionId DecisionId Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data DecisionEffect = DecisionChanged DecisionEvent | DecisionJournal Journal.JournalEvent
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data DecisionError
@@ -271,7 +273,7 @@ data DecisionError
     | MissingJournalTarget
     | UnexpectedJournalTarget
     | DecisionBasisChanged
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 decide

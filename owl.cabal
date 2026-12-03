@@ -11,7 +11,7 @@ extra-doc-files: CHANGELOG.md
 
 common shared
     default-language: GHC2024
-    default-extensions: OverloadedStrings
+    default-extensions: OverloadedStrings, BlockArguments
     ghc-options:
         -Wall -Wcompat -Widentities -Wincomplete-record-updates
         -Wincomplete-uni-patterns -Wredundant-constraints -Wunused-packages
@@ -34,6 +34,7 @@ library
         Owl.Domain.Book.Account
         Owl.Domain.Book
         Owl.Domain.Book.Settings
+        Owl.Domain.Book.Transaction
         Owl.Domain.Period.FiscalYear
         Owl.Domain.Ledger.JournalEntry
         Owl.Domain.Ledger.PostingService
@@ -56,6 +57,7 @@ library
         Owl.Query.OpenItemView
         Owl.Application.Command.Env
         Owl.Application.Command.Error
+        Owl.Application.Command.Merge
         Owl.Application.Command.Run
         Owl.Application.Command.Book.CreateBook
         Owl.Application.Command.Transaction.RecordTransaction
@@ -189,18 +191,29 @@ library
         Owl.Application.Port.Evidence.RegisterEvidence
         Owl.Application.Port.Evidence.LinkEvidence
         Owl.Application.Port.Evidence.WaiveEvidence
+        Owl.Infrastructure.Codec
+        Owl.Infrastructure.Git
         Owl.Infrastructure.IdGen
+        Owl.Infrastructure.TxStore
     other-modules:
         Owl.Domain.Book.StandardChart
         Owl.Domain.Book.Readiness
     build-depends:
+        aeson,
         containers,
         bytestring,
         cryptohash-sha256,
+        directory,
         entropy,
+        filepath,
+        process,
         text,
         time,
         uuid-types
+    if os(windows)
+        build-depends: Win32
+    else
+        build-depends: unix
 
 executable owl
     import:           shared
@@ -214,6 +227,9 @@ test-suite owl-test
     main-is:            Main.hs
     other-modules:
         Support.AppFixtures
+        Support.History
+        Support.TempDir
+        Owl.Application.Command.MergeSpec
         Owl.Application.Command.RunSpec
         Owl.Application.Command.Closing.ClosePeriodSpec
         Owl.Application.Command.Closing.CloseYearSpec
@@ -288,7 +304,10 @@ test-suite owl-test
         Owl.Domain.Shared.ReasonSpec
         Owl.Domain.Shared.IdSpec
         Owl.Domain.Shared.IdResolutionSpec
+        Owl.Infrastructure.CodecSpec
+        Owl.Infrastructure.GitSpec
         Owl.Infrastructure.IdGenSpec
+        Owl.Infrastructure.TxStoreSpec
         Owl.Domain.Shared.ValidationSpec
         Owl.Domain.Shared.KernelSpec
         Owl.Domain.Book.AccountSpec
@@ -308,11 +327,17 @@ test-suite owl-test
         Owl.Domain.ReconciliationSpec
         Owl.Domain.AssetSpec
         Owl.Domain.BookSpec
+        Owl.Domain.Book.TransactionSpec
         Owl.Domain.ClosingSpec
         Owl.Domain.ReportingSpec
         Owl.Query.OpenItemViewSpec
     build-depends:
         owl,
+        aeson,
+        bytestring,
+        directory,
+        filepath,
+        process,
         containers,
         text,
         time,

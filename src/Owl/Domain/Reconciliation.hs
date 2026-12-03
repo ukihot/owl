@@ -42,12 +42,14 @@ module Owl.Domain.Reconciliation
     )
 where
 
+import Data.Data (Data)
 import Data.Foldable (toList, traverse_)
 import Data.List (sort)
 import Data.Map.Strict (Map)
 import Data.Maybe (isJust, mapMaybe)
 import Data.Set (Set)
 import Data.Time.Calendar (Day, addDays)
+import GHC.Generics (Generic)
 
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -72,35 +74,37 @@ type ReconciliationId = Id 'KReconciliation
 
 
 data StatementObservation = StatementObservation ObservationId Day Money (Maybe Money) (Maybe FactId)
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data StatementSource = StatementSource AccountId (Maybe DateRange) [StatementObservation]
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data ManualBalance = ManualBalance Day Money EvidenceId
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
-data PairChoice = UseTrace | ManualPair Reason deriving stock (Eq, Show)
+data PairChoice = UseTrace | ManualPair Reason deriving stock (Data, Eq, Generic, Show)
 
 
-data PairBasis = ViaTrace FactId DecisionId | ManuallyPaired Reason deriving stock (Eq, Show)
+data PairBasis = ViaTrace FactId DecisionId | ManuallyPaired Reason
+    deriving stock (Data, Eq, Generic, Show)
 
 
-data Pair = Pair ObservationId LineId PairBasis deriving stock (Eq, Show)
+data Pair = Pair ObservationId LineId PairBasis deriving stock (Data, Eq, Generic, Show)
 
 
 data TraceCandidate = TraceCandidate ObservationId LineId FactId DecisionId
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
-data DifferenceKind = TimingDifference | ExternalError | OtherDifference deriving stock (Eq, Show)
+data DifferenceKind = TimingDifference | ExternalError | OtherDifference
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data Justification = Justification (Either ObservationId LineId) DifferenceKind Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 pairObservation :: Pair -> ObservationId
@@ -136,14 +140,14 @@ data RecResult = RecResult
     , unexplained :: Maybe Money
     , coverageGaps :: [DateRange]
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data ReconciliationStatus
     = ReconciliationDraft
     | ReconciliationConfirmedStatus Actor RecResult
     | ReconciliationSupersededStatus ReconciliationId Actor RecResult
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data Reconciliation = Reconciliation
@@ -158,7 +162,7 @@ data Reconciliation = Reconciliation
     , recJustifications :: [Justification]
     , recStatus :: ReconciliationStatus
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 reconciliationId :: Reconciliation -> ReconciliationId
@@ -186,7 +190,7 @@ reconciliationJustifications = recJustifications
 
 
 newtype ReconciliationState = ReconciliationState (Map ReconciliationId Reconciliation)
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 emptyReconciliations :: ReconciliationState
@@ -262,7 +266,7 @@ data ReconciliationCommand
     | UnpairItems ReconciliationId ObservationId Reason
     | JustifyDifference ReconciliationId (Either ObservationId LineId) DifferenceKind Reason
     | ConfirmReconciliation ReconciliationId Actor
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data ReconciliationEvent
@@ -271,7 +275,7 @@ data ReconciliationEvent
     | ItemsUnpaired ReconciliationId ObservationId Reason
     | DifferenceJustified ReconciliationId Justification
     | ReconciliationConfirmed ReconciliationId Actor RecResult
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data ReconciliationError
@@ -292,7 +296,7 @@ data ReconciliationError
     | TraceNotUnique ObservationId
     | DifferenceAlreadyJustified (Either ObservationId LineId)
     | DifferenceAlreadyPaired (Either ObservationId LineId)
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 decide

@@ -47,11 +47,13 @@ module Owl.Domain.Clearing.Clearing
 where
 
 import Data.Containers.ListUtils (nubOrd)
+import Data.Data (Data)
 import Data.List (sortOn)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map.Strict (Map)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
+import GHC.Generics (Generic)
 
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
@@ -71,7 +73,7 @@ data AllocationInput = AllocationInput
     , aiResolution :: LineId
     , aiAmount :: Positive
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data ClearingInput = ClearingInput
@@ -80,7 +82,7 @@ data ClearingInput = ClearingInput
     , ciAllocations :: [AllocationInput]
     , ciMemo :: Maybe Text
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data ClearingError
@@ -98,20 +100,20 @@ data ClearingError
     | AppliedBeforeLine LineId Day
     | AppliedInClosedPeriod PeriodId
     | AppliedOutsideFiscalYears Day
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 -- | 未消込明細の種類。科目の通常残高側の明細が発生側、反対側が解消側（設計書 6.9.1）。
 data OpenItemKind = Origination | Resolution
-    deriving stock (Eq, Ord, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 data ClearingStatus = Active | Cancelled Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data Allocation = Allocation LineId LineId Positive
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 pattern AllocationView :: LineId -> LineId -> Positive -> Allocation
@@ -128,17 +130,17 @@ data Clearing = Clearing
     , replaces :: Maybe ClearingId
     , clearingStatus :: ClearingStatus
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 newtype ClearingState = ClearingState (Map ClearingId Clearing)
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data ClearingEvent
     = ClearingRecorded Clearing
     | ClearingCancelled ClearingId Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 allocationList :: Clearing -> [Allocation]

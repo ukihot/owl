@@ -5,7 +5,9 @@ module Owl.Domain.Shared.Ref
     )
 where
 
+import Data.Data (Data)
 import Data.Text (Text)
+import GHC.Generics (Generic)
 
 import Data.Text qualified as T
 
@@ -27,7 +29,7 @@ data EntityRef
     | RefAccount (Id 'KAccount)
     | RefClose (Id 'KClose)
     | RefReport (Id 'KReport)
-    deriving stock (Eq, Ord, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 displayRef :: EntityRef -> Text

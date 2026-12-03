@@ -46,12 +46,14 @@ module Owl.Domain.Fact
     )
 where
 
+import Data.Data (Data)
 import Data.Foldable (find, traverse_)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import Data.Set (Set)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
+import GHC.Generics (Generic)
 
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
@@ -73,7 +75,7 @@ data FactDates = FactDates
     , settledOn :: Maybe Day
     , availableOn :: Maybe Day
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data FactKind
@@ -92,7 +94,7 @@ data FactKind
     | Return
     | Refund
     | OtherFact Text
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data FactContent = FactContent
@@ -104,23 +106,23 @@ data FactContent = FactContent
     , items :: [Text]
     , contract :: Maybe Text
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data FactOrigin = Observed (NonEmpty (Id 'KObservation)) | Manual Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data InitialFactStatus = AsDraft | AsConfirmed
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data FactStatus = Draft | Confirmed | Retracted Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data Revision = Revision Integer FactContent (Maybe Reason)
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 revisionNumber :: Revision -> Integer
@@ -141,7 +143,7 @@ data BusinessEvent = BusinessEvent
     , recordedStatus :: FactStatus
     , revisions :: NonEmpty Revision
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 factId :: BusinessEvent -> FactId
@@ -165,15 +167,15 @@ currentRevision = NE.head . factRevisions
 
 
 data FactRelationKind = Settles | Returns | Refunds | RelatedTo
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data FactLinkStatus = FactLinkActive | FactLinkRevokedStatus Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data FactLink = FactLink (Id 'KLink) FactId FactId FactRelationKind (Maybe Money) FactLinkStatus
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 factLinkId :: FactLink -> Id 'KLink
@@ -205,7 +207,7 @@ data FactState = FactState
     , discardedFacts :: Set FactId
     , factLinks :: Map (Id 'KLink) FactLink
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 emptyFactState :: FactState
@@ -249,7 +251,7 @@ data FactCommand
     | RetractFact FactId Reason
     | LinkFacts (Id 'KLink) FactId FactId FactRelationKind (Maybe Money)
     | RevokeFactLink (Id 'KLink) Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data FactEvent
@@ -261,7 +263,7 @@ data FactEvent
     | FactRetracted FactId Reason
     | FactsLinked FactLink
     | FactLinkRevoked (Id 'KLink) Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data FactError
@@ -276,7 +278,7 @@ data FactError
     | SelfFactLink FactId
     | DuplicateFactRelation (Id 'KLink)
     | CyclicSettlement FactId FactId
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 decide :: FactContext -> FactCommand -> FactState -> Either [FactError] [FactEvent]

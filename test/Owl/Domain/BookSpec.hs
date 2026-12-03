@@ -46,7 +46,13 @@ withTransaction n command state verify =
     case decide command state of
         Right (event : events) ->
             let
-                header = TxHeader (mkId 1000) (mkId n) (bookHead state) (User "owner") (UTCTime (day 2027 1 10) 0)
+                header =
+                    TxHeader
+                        (mkId 1000)
+                        (mkId n)
+                        (maybe Genesis Follows (bookHead state))
+                        (User "owner")
+                        (UTCTime (day 2027 1 10) 0)
             in
                 either (expectationFailure . show) verify (applyTransaction header (event :| events) state)
         result -> expectationFailure ("missing transaction events: " <> show result)
@@ -77,13 +83,13 @@ spec = do
             case decide start emptyBookState of
                 Right (event : events) -> do
                     let
-                        header = TxHeader (mkId 1000) (mkId 1001) Nothing (User "owner") (UTCTime (day 2027 1 1) 0)
+                        header = TxHeader (mkId 1000) (mkId 1001) Genesis (User "owner") (UTCTime (day 2027 1 1) 0)
                     case applyTransaction header (event :| events) emptyBookState of
                         Left err -> expectationFailure (show err)
                         Right state -> do
                             bookHead state `shouldBe` Just (mkId 1001)
                             let
-                                wrongBook = header {txBook = mkId 3000, txId = mkId 1002, txParent = Just (mkId 1001)}
+                                wrongBook = header {txBook = mkId 3000, txId = mkId 1002, txLink = Follows (mkId 1001)}
                             applyTransaction wrongBook (event :| events) state
                                 `shouldBe` Left (ForeignTransaction (mkId 1000) (mkId 3000))
                             applyTransaction header (event :| events) state `shouldBe` Left (DuplicateTransaction (mkId 1001))

@@ -14,35 +14,37 @@ module Owl.Domain.Shared.Money
     )
 where
 
+import Data.Data (Data)
 import Data.Text (Text)
+import GHC.Generics (Generic)
 
 
 data Currency = JPY
-    deriving stock (Bounded, Enum, Eq, Ord, Show)
+    deriving stock (Bounded, Data, Enum, Eq, Generic, Ord, Show)
 
 
 data Money = Money {currency :: !Currency, minor :: !Integer}
-    deriving stock (Eq, Ord, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 -- | 0 より大きい金額。構成子は公開せず 'mkPositive' でのみ作る。
 newtype Positive = Positive Money
-    deriving stock (Eq, Ord, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 data MoneyError
     = UnsupportedCurrency Text
     | NonPositiveAmount Money
     | CurrencyMismatch Currency Currency
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data RoundingMethod = Down | Up | HalfUp | HalfEven
-    deriving stock (Bounded, Enum, Eq, Show)
+    deriving stock (Bounded, Data, Enum, Eq, Generic, Show)
 
 
 data RoundingResult = RoundingResult {exact :: Rational, rounded :: Integer, method :: RoundingMethod}
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 toMoney :: Positive -> Money

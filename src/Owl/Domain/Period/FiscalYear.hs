@@ -26,12 +26,14 @@ module Owl.Domain.Period.FiscalYear
     )
 where
 
+import Data.Data (Data)
 import Data.Foldable (traverse_)
 import Data.List (sortOn)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Set (Set)
 import Data.Text (Text)
 import Data.Time.Calendar (Day, addDays, fromGregorian, gregorianMonthLength, toGregorian)
+import GHC.Generics (Generic)
 
 import Data.List.NonEmpty qualified as NE
 import Data.Set qualified as Set
@@ -41,15 +43,15 @@ import Owl.Domain.Shared.Validation
 
 
 newtype FiscalYearId = FiscalYearId Text
-    deriving stock (Eq, Ord, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 newtype PeriodId = PeriodId Text
-    deriving stock (Eq, Ord, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 data Period = Period {periodId :: PeriodId, periodStart :: Day, periodEnd :: Day}
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data FiscalYear = FiscalYear
@@ -58,20 +60,20 @@ data FiscalYear = FiscalYear
     , yearEnd :: Day
     , periods :: NonEmpty Period
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 -- | 開始日の昇順。
 newtype FiscalYearState = FiscalYearState [FiscalYear]
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data PeriodCommand = AddFiscalYear Day Day
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 newtype PeriodEvent = FiscalYearAdded FiscalYear
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data PeriodError
@@ -81,15 +83,15 @@ data PeriodError
     | LongerThanTwelveMonths
     | Overlaps FiscalYearId
     | NotContiguous
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data PeriodStatus = Open | Closed
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data PeriodLookupResult = NoFiscalYear | InPeriod PeriodId PeriodStatus
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 emptyYears :: FiscalYearState

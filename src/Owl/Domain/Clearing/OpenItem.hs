@@ -15,7 +15,9 @@ module Owl.Domain.Clearing.OpenItem
     )
 where
 
+import Data.Data (Data)
 import Data.Time.Calendar (Day)
+import GHC.Generics (Generic)
 
 import Owl.Domain.Book.Account (AccountId, ChartState, deriveNormalSide, findAccount, openItem)
 import Owl.Domain.Clearing.Clearing
@@ -39,7 +41,7 @@ data OpenItem = OpenItem
     , originalAmount :: Positive
     , itemDate :: Day
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 {- | 消込の対象になる明細か。確定済みで取り消されていない仕訳の、未消込管理科目の明細だけが対象（FR-OPN-001）。

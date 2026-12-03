@@ -1,0 +1,241 @@
+-- | Tx の JSON 符号化（設計書 accounting-change-design §6.1・§6.7）。
+module Owl.Infrastructure.CodecSpec (spec) where
+
+import Data.Aeson (Value (..), decode, encode, toJSON)
+import Data.Foldable (toList)
+import Data.Kind (Type)
+import Data.List.NonEmpty (NonEmpty (..))
+import Data.Proxy (Proxy (..))
+import Data.Text (Text)
+import GHC.Generics
+import Test.Hspec
+
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
+import Data.ByteString.Lazy qualified as LBS
+import Data.Set qualified as Set
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+
+import Owl.Domain.Asset (AssetEvent)
+import Owl.Domain.Book (TxHeader (..), TxLink (..))
+import Owl.Domain.Book.Account (AccountEvent)
+import Owl.Domain.Book.Settings (BookEvent)
+import Owl.Domain.Clearing.Clearing (ClearingEvent)
+import Owl.Domain.Closing (ClosingEvent)
+import Owl.Domain.Decision (DecisionEvent)
+import Owl.Domain.Evidence (EvidenceEvent)
+import Owl.Domain.Fact (FactEvent)
+import Owl.Domain.Ingestion (IngestionEvent)
+import Owl.Domain.Ledger.JournalEntry (JournalEvent)
+import Owl.Domain.Period.FiscalYear (PeriodEvent)
+import Owl.Domain.Policy (PolicyEvent)
+import Owl.Domain.Reconciliation (ReconciliationEvent)
+import Owl.Domain.Reporting (ReportEvent)
+import Owl.Domain.Shared.DateRange (DateRange)
+import Owl.Domain.Shared.Id (Id, Kind (KFact))
+import Owl.Domain.Shared.Money (Currency (JPY), Money (..), Positive)
+import Owl.Domain.Shared.Reason (Reason)
+import Owl.Infrastructure.Codec
+import Support.Fixtures (day, mkId)
+import Support.History
+
+
+-- | 型の構成子名（Generic から求める。往復テストの網羅性の基準）。
+class ConNames (f :: Type -> Type) where
+    conNames :: Proxy f -> [Text]
+
+
+instance ConNames f => ConNames (D1 d f) where
+    conNames _ = conNames (Proxy :: Proxy f)
+
+
+instance (ConNames f, ConNames g) => ConNames (f :+: g) where
+    conNames _ = conNames (Proxy :: Proxy f) <> conNames (Proxy :: Proxy g)
+
+
+data At (c :: Meta) (f :: Type -> Type) a = At
+
+
+instance Constructor c => ConNames (C1 c f) where
+    conNames _ = [T.pack (conName (At :: At c f ()))]
+
+
+namesOf :: forall a. ConNames (Rep a) => Text -> Proxy a -> [(Text, Text)]
+namesOf outer _ = [(outer, n) | n <- conNames (Proxy :: Proxy (Rep a))]
+
+
+allEventTags :: [(Text, Text)]
+allEventTags =
+    concat
+        [ namesOf "AccountEvent" (Proxy :: Proxy AccountEvent)
+        , namesOf "PeriodEvent" (Proxy :: Proxy PeriodEvent)
+        , namesOf "JournalEvent" (Proxy :: Proxy JournalEvent)
+        , namesOf "ClearingEvent" (Proxy :: Proxy ClearingEvent)
+        , namesOf "EvidenceEvent" (Proxy :: Proxy EvidenceEvent)
+        , namesOf "FactEvent" (Proxy :: Proxy FactEvent)
+        , namesOf "PolicyEvent" (Proxy :: Proxy PolicyEvent)
+        , namesOf "DecisionEvent" (Proxy :: Proxy DecisionEvent)
+        , namesOf "IngestionEvent" (Proxy :: Proxy IngestionEvent)
+        , namesOf "ReconciliationEvent" (Proxy :: Proxy ReconciliationEvent)
+        , namesOf "AssetEvent" (Proxy :: Proxy AssetEvent)
+        , namesOf "BookEvent" (Proxy :: Proxy BookEvent)
+        , namesOf "ClosingEvent" (Proxy :: Proxy ClosingEvent)
+        , namesOf "ReportEvent" (Proxy :: Proxy ReportEvent)
+        ]
+
+
+-- | 符号化したイベントの二段の構成子（文脈とその中のイベント）。
+eventTags :: Value -> Maybe (Text, Text)
+eventTags = \case
+    Object o
+        | Just (String outer) <- KeyMap.lookup "tag" o
+        , Just inner <- KeyMap.lookup "contents" o ->
+            (outer,) <$> tagOf inner
+    _ -> Nothing
+    where
+        tagOf = \case
+            String t -> Just t
+            Object o | Just (String t) <- KeyMap.lookup "tag" o -> Just t
+            _ -> Nothing
+
+
+encodedEvents :: LBS.ByteString -> [Value]
+encodedEvents bytes = case decode bytes of
+    Just (Object o) | Just (Array es) <- KeyMap.lookup "events" o -> toList es
+    _ -> []
+
+
+encodedHistory :: History -> [LBS.ByteString]
+encodedHistory h = [encodeTx header (toList events) | (header, events) <- historyTxs h]
+
+
+-- | 符号化した Tx の一部を書き換える（壊れた・新しすぎるファイルの模擬）。
+tamper :: (Value -> Value) -> LBS.ByteString -> LBS.ByteString
+tamper f bytes = maybe bytes (encode . f) (decode bytes)
+
+
+atKey :: Text -> (Value -> Value) -> Value -> Value
+atKey k f = \case
+    Object o -> Object (KeyMap.mapWithKey (\key v -> if key == Key.fromText k then f v else v) o)
+    v -> v
+
+
+firstEvent :: (Value -> Value) -> Value -> Value
+firstEvent f = atKey "events" \case
+    Array es -> case toList es of
+        e : rest -> toJSON (f e : rest)
+        [] -> toJSON ([] :: [Value])
+    v -> v
+
+
+ambiguousLink :: Value
+ambiguousLink =
+    Object
+        (KeyMap.fromList [("genesis", Bool True), ("follows", String "0197a000-0000-7000-8000-000000000001")])
+
+
+rejected :: Either String a -> Bool
+rejected = either (const True) (const False)
+
+
+spec :: Spec
+spec = do
+    describe "ST1 NFR-REL-001 Tx の符号化と復号の往復" $ do
+        it "round-trips every transaction of the rich history" $ do
+            h <- richHistory
+            sequence_
+                [ decodeTx (encodeTx header (toList events)) `shouldBe` Right (header, toList events)
+                | (header, events) <- historyTxs h
+                ]
+        it "round-trips every transaction of the closing history" $ do
+            h <- closingHistory
+            sequence_
+                [ decodeTx (encodeTx header (toList events)) `shouldBe` Right (header, toList events)
+                | (header, events) <- historyTxs h
+                ]
+        it "round-trips the merge link with its order and a transaction without events" $ do
+            h <- closingHistory
+            case historyTxs h of
+                (g, _) : _ -> do
+                    let
+                        merge = g {txLink = Merges (mkId 1 :| [mkId 2, mkId 3]) [mkId 3, mkId 2]}
+                    decodeTx (encodeTx merge []) `shouldBe` Right (merge, [])
+                [] -> expectationFailure "empty history"
+        it "exercises every event constructor across the two histories (coverage of the round trip)" $ do
+            rich <- richHistory
+            closing <- closingHistory
+            let
+                seen =
+                    Set.fromList
+                        [ t
+                        | bytes <- encodedHistory rich <> encodedHistory closing
+                        , Just t <- map eventTags (encodedEvents bytes)
+                        ]
+            Set.toList (Set.fromList allEventTags `Set.difference` seen) `shouldBe` []
+            Set.toList (seen `Set.difference` Set.fromList allEventTags) `shouldBe` []
+
+    describe "ST2 §6.1 決定的な形式" $ do
+        it "writes a versioned header, versioned events and sorted, indented keys" $ do
+            h <- closingHistory
+            case encodedHistory h of
+                bytes : _ -> do
+                    let
+                        text = TE.decodeUtf8 (LBS.toStrict bytes)
+                        positions =
+                            [ T.length (fst (T.breakOn ("\"" <> k <> "\"") text))
+                            | k <- ["actor", "book", "events", "format", "link", "recordedAt", "tx"]
+                            ]
+                    positions `shouldBe` Set.toAscList (Set.fromList positions)
+                    T.isInfixOf "\n" text `shouldBe` True
+                    T.isInfixOf "\"format\": 1" text `shouldBe` True
+                    T.isInfixOf "\"v\": 1" text `shouldBe` True
+                    T.isInfixOf "\"genesis\": true" text `shouldBe` True
+                [] -> expectationFailure "empty history"
+        it "encodes the same transaction to the same bytes" $ do
+            h <- closingHistory
+            encodedHistory h `shouldBe` encodedHistory h
+
+    describe "ST3 §6.7 異常系：読込を拒否する" $ do
+        let
+            withFirstTx check = do
+                h <- closingHistory
+                case encodedHistory h of
+                    _ : bytes : _ -> check bytes
+                    _ -> expectationFailure "history too short"
+        it "rejects a newer transaction format" $
+            withFirstTx \bytes ->
+                decodeTx (tamper (atKey "format" (const (Number 2))) bytes) `shouldSatisfy` rejected
+        it "rejects a newer event version" $
+            withFirstTx \bytes ->
+                decodeTx (tamper (firstEvent (atKey "v" (const (Number 2)))) bytes) `shouldSatisfy` rejected
+        it "rejects an unknown event kind" $
+            withFirstTx \bytes ->
+                decodeTx (tamper (firstEvent (atKey "tag" (const (String "BogusEvent")))) bytes)
+                    `shouldSatisfy` rejected
+        it "rejects a malformed link, a malformed id and a file that is not JSON" $
+            withFirstTx \bytes -> do
+                decodeTx (tamper (atKey "link" (const (String "parent"))) bytes) `shouldSatisfy` rejected
+                -- 親子関係の種類が一つに決まらない
+                decodeTx (tamper (atKey "link" (const ambiguousLink)) bytes) `shouldSatisfy` rejected
+                decodeTx (tamper (atKey "tx" (const (String "TX-1234"))) bytes) `shouldSatisfy` rejected
+                decodeTx (LBS.take 40 bytes) `shouldSatisfy` rejected
+                decodeTx "" `shouldSatisfy` rejected
+        it "accepts the untouched file (the tampering above is what is rejected)" $
+            withFirstTx \bytes -> decodeTx (tamper id bytes) `shouldSatisfy` not . rejected
+
+    describe "ST4 値オブジェクトの不変条件は復号でも守る" $ do
+        it "rejects a zero or negative Positive and accepts a positive one" $ do
+            parseStored @Positive (toStored (Money JPY 0)) `shouldSatisfy` rejected
+            parseStored @Positive (toStored (Money JPY (-1))) `shouldSatisfy` rejected
+            parseStored @Positive (toStored (Money JPY 1)) `shouldSatisfy` not . rejected
+        it "rejects an empty reason, a reversed date range and a malformed id" $ do
+            parseStored @Reason (String "  ") `shouldSatisfy` rejected
+            parseStored @Reason (String "理由") `shouldSatisfy` not . rejected
+            parseStored @DateRange (toStored (day 2027 2 1, day 2027 1 1)) `shouldSatisfy` rejected
+            parseStored @DateRange (toStored (day 2027 1 1, day 2027 2 1)) `shouldSatisfy` not . rejected
+            parseStored @(Id 'KFact) (String "not-a-uuid") `shouldSatisfy` rejected
+        it "keeps amounts beyond Int64 exactly" $ do
+            let
+                huge = Money JPY (2 ^ (70 :: Int))
+            parseStored (toStored huge) `shouldBe` Right huge

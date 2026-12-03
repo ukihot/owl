@@ -15,13 +15,15 @@ module Owl.Domain.Shared.Check
     )
 where
 
+import Data.Data (Data)
 import Data.Text (Text)
+import GHC.Generics (Generic)
 
 import Owl.Domain.Shared.Ref (EntityRef)
 
 
 data CheckStatus = Passed | Info | Warning | Error | NotChecked | NotApplicable
-    deriving stock (Bounded, Enum, Eq, Ord, Show)
+    deriving stock (Bounded, Data, Enum, Eq, Generic, Ord, Show)
 
 
 type CheckId = Text
@@ -29,7 +31,7 @@ type CheckId = Text
 
 -- | 該当事項。対象の記録を指す。文言は持たない（設計書 5.7）。
 newtype Finding = Finding [EntityRef]
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data CheckResult = CheckResult
@@ -37,7 +39,7 @@ data CheckResult = CheckResult
     , checkStatus :: CheckStatus
     , checkFindings :: [Finding]
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 -- | 該当事項があれば検証項目の重大度、なければ Passed。

@@ -11,6 +11,9 @@ module Owl.Domain.Clearing
     )
 where
 
+import Data.Data (Data)
+import GHC.Generics (Generic)
+
 import Owl.Domain.Clearing.Clearing
 import Owl.Domain.Clearing.ClearingService
 import Owl.Domain.Clearing.OpenItem
@@ -22,7 +25,7 @@ data ClearingCommand
     | CancelClearing ClearingId Reason
     | -- | 旧消込の識別子、新しい消込の識別子、新しい内容、訂正理由
       CorrectClearing ClearingId ClearingId ClearingInput Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 decide

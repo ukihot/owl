@@ -23,7 +23,7 @@ spec = describe "createBook" $ do
         c <- expectCommitted (createBook (envOn 1) emptyBookState createRequest)
         fmap (const ()) (bookIdentity (committedState c)) `shouldBe` Just ()
         length (findAllAccounts (bookChart (committedState c))) `shouldBe` 65
-        txParent (committedTx c) `shouldBe` Nothing
+        txLink (committedTx c) `shouldBe` Genesis
         NE.head (committedEvents c) `shouldSatisfy` \case BookEvent _ -> True; _ -> False
     it "responds with the book's display id" $ do
         c <- expectCommitted (createBook (envOn 1) emptyBookState createRequest)

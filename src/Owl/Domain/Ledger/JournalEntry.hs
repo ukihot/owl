@@ -73,11 +73,13 @@ module Owl.Domain.Ledger.JournalEntry
     )
 where
 
+import Data.Data (Data)
 import Data.List (sort)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map.Strict (Map)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
+import GHC.Generics (Generic)
 
 import Data.Map.Strict qualified as Map
 
@@ -92,15 +94,15 @@ type EntryId = Id 'KJournal
 
 
 data EntryKind = Regular | Opening | Adjustment | Reversal
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data EntryStatus = Draft | Posted
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 newtype PostingKey = PostingKey Text
-    deriving stock (Eq, Ord, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 data Origin
@@ -108,7 +110,7 @@ data Origin
     | Manual Reason
     | ReversalOf EntryId Reason
     | OpeningBalance
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data LineInput = LineInput
@@ -120,7 +122,7 @@ data LineInput = LineInput
     , liMemo :: Maybe Text
     , liResource :: Maybe (Id 'KResource)
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data DraftInput = DraftInput
@@ -131,7 +133,7 @@ data DraftInput = DraftInput
     , diOrigin :: Origin
     , diPostingKey :: Maybe PostingKey
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data JournalError
@@ -158,7 +160,7 @@ data JournalError
     | CannotReverseReversal EntryId
     | ReversalBeforeOriginal Day
     | HasActiveClearings EntryId [Id 'KClearing]
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 -- 子エンティティ ------------------------------------------------------------
@@ -173,7 +175,7 @@ data JournalLine
         (Maybe Day)
         (Maybe Text)
         (Maybe (Id 'KResource))
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 -- | 公開するアクセサは読み取り専用。明細の編集は仕訳の下書きを経由する。
@@ -229,7 +231,7 @@ data JournalEntry = JournalEntry
     , entryStatus :: EntryStatus
     , reversedBy :: Maybe EntryId
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 journalLines :: JournalEntry -> [JournalLine]
@@ -375,7 +377,7 @@ reverseEntry new day r e
 -- 台帳 ----------------------------------------------------------------------
 
 newtype LedgerState = LedgerState (Map EntryId JournalEntry)
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 emptyLedger :: LedgerState
@@ -420,7 +422,7 @@ data JournalEvent
     | JournalDraftEdited JournalEntry
     | JournalDraftDiscarded EntryId
     | JournalPosted EntryId
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 -- | 検証済みのイベントを反映する。検証はしない（設計書 4.3 規則1）。

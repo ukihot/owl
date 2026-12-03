@@ -14,9 +14,11 @@ module Owl.Domain.Shared.Id
     )
 where
 
+import Data.Data (Data)
 import Data.Proxy (Proxy (..))
 import Data.Text (Text)
 import Data.UUID.Types (UUID)
+import GHC.Generics (Generic)
 
 import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
@@ -41,16 +43,16 @@ data Kind
 
 
 newtype Id (k :: Kind) = Id UUID
-    deriving stock (Eq, Ord, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 -- | 仕訳明細の安定した参照（FR-JNL-012）。仕訳 ID と明細番号。確定後は変わらない。
 data LineId = LineId (Id 'KJournal) Int
-    deriving stock (Eq, Ord, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 newtype PolicyId = PolicyId Text
-    deriving stock (Eq, Ord, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 mkPolicyId :: Text -> Maybe PolicyId
@@ -62,7 +64,7 @@ mkPolicyId raw
 
 
 data PolicyRef = PolicyRef PolicyId Integer
-    deriving stock (Eq, Ord, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 displayPolicyRef :: PolicyRef -> Text

@@ -44,11 +44,13 @@ module Owl.Domain.Reporting
     )
 where
 
+import Data.Data (Data)
 import Data.Foldable (find)
 import Data.List (sort, sortOn)
 import Data.Map.Strict (Map)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
+import GHC.Generics (Generic)
 
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
@@ -70,13 +72,14 @@ import Owl.Domain.Period.FiscalYear qualified as Year
 type ReportId = Id 'KReport
 
 
-data ReportKind = TrialBalance | BalanceSheet | IncomeStatement deriving stock (Eq, Ord, Show)
+data ReportKind = TrialBalance | BalanceSheet | IncomeStatement
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
-data ReportRange = AsOfDay Day | During DateRange deriving stock (Eq, Ord, Show)
+data ReportRange = AsOfDay Day | During DateRange deriving stock (Data, Eq, Generic, Ord, Show)
 
 
-data ReportBasis = PostedOnly | IncludingDrafts deriving stock (Eq, Ord, Show)
+data ReportBasis = PostedOnly | IncludingDrafts deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 data ReportSpec = ReportSpec
@@ -86,10 +89,10 @@ data ReportSpec = ReportSpec
     , reportAt :: Id 'KTx
     , specificationVersion :: Integer
     }
-    deriving stock (Eq, Ord, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
-data ReportStatus = Final | Provisional | IncludesDrafts deriving stock (Eq, Show)
+data ReportStatus = Final | Provisional | IncludesDrafts deriving stock (Data, Eq, Generic, Show)
 
 
 data Figure = Figure
@@ -101,7 +104,7 @@ data Figure = Figure
     , figureChildren :: [Figure]
     , figureContributions :: [(LineId, Money)]
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data Statement = Statement
@@ -112,7 +115,7 @@ data Statement = Statement
     , statementLimitations :: [Text]
     , statementCurrency :: Currency
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data ReportContext = ReportContext
@@ -263,7 +266,7 @@ limitations =
 
 
 data FinalizedReport = FinalizedReport ReportId ReportSpec Statement ContentHash
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 finalizedId :: FinalizedReport -> ReportId
@@ -287,7 +290,7 @@ finalizedDigest (FinalizedReport _ _ _ digest) = digest
 
 
 newtype ReportState = ReportState (Map ReportId FinalizedReport)
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 emptyReports :: ReportState
@@ -302,10 +305,11 @@ allReports :: ReportState -> [FinalizedReport]
 allReports (ReportState reports) = Map.elems reports
 
 
-newtype ReportEvent = ReportFinalized FinalizedReport deriving stock (Eq, Show)
+newtype ReportEvent = ReportFinalized FinalizedReport deriving stock (Data, Eq, Generic, Show)
 
 
-data Finalization = NewReport ReportEvent | ExistingReport ReportId deriving stock (Eq, Show)
+data Finalization = NewReport ReportEvent | ExistingReport ReportId
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data ReportError
@@ -315,10 +319,11 @@ data ReportError
     | UnsupportedReportVersion Integer
     | DuplicateReportId ReportId
     | ReportUnknownAccounts [Account.AccountId]
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
-data Reproduction = Reproduced | FiguresDiffer | CalculationVersionChanged deriving stock (Eq, Show)
+data Reproduction = Reproduced | FiguresDiffer | CalculationVersionChanged
+    deriving stock (Data, Eq, Generic, Show)
 
 
 verifyReport :: ReportContext -> FinalizedReport -> Either ReportError Reproduction

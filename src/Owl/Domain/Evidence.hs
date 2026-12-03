@@ -66,12 +66,14 @@ module Owl.Domain.Evidence
     )
 where
 
+import Data.Data (Data)
 import Data.Foldable (traverse_)
 import Data.List (find, nub)
 import Data.Map.Strict (Map)
 import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
+import GHC.Generics (Generic)
 
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
@@ -93,7 +95,7 @@ type LinkId = Id 'KLink
 
 
 data EvidenceKind = Invoice | Receipt | Contract | BankStatement | CardStatement | OtherEvidence
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data EvidenceInput = EvidenceInput
@@ -106,11 +108,11 @@ data EvidenceInput = EvidenceInput
     , eiIssuer :: Maybe Text
     , eiNote :: Maybe Text
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data EvidenceStatus = Current | Superseded EvidenceId Reason | Withdrawn Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data Evidence = Evidence
@@ -118,11 +120,11 @@ data Evidence = Evidence
     , registeredInput :: EvidenceInput
     , storedEvidenceStatus :: EvidenceStatus
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data LinkStatus = Linked | Unlinked Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data EvidenceLink = EvidenceLink
@@ -132,15 +134,15 @@ data EvidenceLink = EvidenceLink
     , storedLinkStatus :: LinkStatus
     , storedLinkNote :: Maybe Text
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data WaiverKind = NotRequired | Unobtainable
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data WaiverStatus = InEffect | Revoked Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data EvidenceWaiver = EvidenceWaiver
@@ -150,7 +152,7 @@ data EvidenceWaiver = EvidenceWaiver
     , storedWaiverReason :: Reason
     , storedWaiverStatus :: WaiverStatus
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 evidenceId :: Evidence -> EvidenceId
@@ -239,7 +241,7 @@ data SubjectEvidenceStatus
     | Waived WaiverKind Reason
     | NoEvidence
     | EvidenceNotApplicable
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data EvidenceState = EvidenceState
@@ -247,7 +249,7 @@ data EvidenceState = EvidenceState
     , links :: Map LinkId EvidenceLink
     , waivers :: Map LinkId EvidenceWaiver
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 newtype EvidenceContext = EvidenceContext {subjectExists :: EntityRef -> Bool}
@@ -263,7 +265,7 @@ data EvidenceCommand
     | UnlinkEvidence LinkId Reason
     | WaiveEvidence LinkId EntityRef WaiverKind Reason
     | RevokeWaiver LinkId Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data EvidenceEvent
@@ -274,7 +276,7 @@ data EvidenceEvent
     | EvidenceUnlinked LinkId Reason
     | EvidenceWaived EvidenceWaiver
     | EvidenceWaiverRevoked LinkId Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data EvidenceError
@@ -296,7 +298,7 @@ data EvidenceError
     | SubjectAlreadyEvidenced EntityRef
     | WaiverNotFound LinkId
     | AlreadyRevoked LinkId
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 mkContentHash :: Text -> Either EvidenceError ContentHash
@@ -378,7 +380,7 @@ deriveEvidenceRequirementStatus required subject state = case deriveSubjectEvide
 
 
 data FileStatus = Intact | Missing | Altered ContentHash | Redacted | NotHashed
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 checkEvidence :: Map EvidenceId FileStatus -> [EntityRef] -> EvidenceState -> [CheckResult]

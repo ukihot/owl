@@ -17,7 +17,9 @@ module Owl.Domain.Book.Settings
     )
 where
 
+import Data.Data (Data)
 import Data.Text (Text)
+import GHC.Generics (Generic)
 
 import Data.Text qualified as T
 
@@ -30,10 +32,10 @@ import Owl.Domain.Shared.Validation
 type BookId = Id 'KBook
 
 
-data EntityKind = SoleProprietor | Corporation | Individual deriving stock (Eq, Show)
+data EntityKind = SoleProprietor | Corporation | Individual deriving stock (Data, Eq, Generic, Show)
 
 
-data Entity = Entity Text EntityKind deriving stock (Eq, Show)
+data Entity = Entity Text EntityKind deriving stock (Data, Eq, Generic, Show)
 
 
 data BookInput = BookInput
@@ -42,10 +44,10 @@ data BookInput = BookInput
     , functionalCurrency :: Currency
     , displayTimeZone :: Text
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
-data Book = Book BookId BookInput deriving stock (Eq, Show)
+data Book = Book BookId BookInput deriving stock (Data, Eq, Generic, Show)
 
 
 bookId :: Book -> BookId
@@ -57,7 +59,7 @@ bookContents (Book _ input) = input
 
 
 data BookSetting = RenameBook Text | ChangeEntity Entity | ChangeCurrency Currency | ChangeTimeZone Text
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data BookSettingError
@@ -66,11 +68,11 @@ data BookSettingError
     | EmptyTimeZone
     | CurrencyLocked
     | BookSettingUnchanged
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data BookEvent = BookCreated Book | BookSettingChanged BookSetting BookSetting Reason
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 settingChange :: BookEvent -> Maybe (BookSetting, BookSetting, Reason)

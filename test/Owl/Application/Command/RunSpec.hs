@@ -20,7 +20,7 @@ spec = describe "commitCommands" $ do
     it "chains the new transaction to the current head" $ do
         s <- bookCreated
         c <- expectCommitted (recordTransaction (envOn 2) s purchase)
-        txParent (committedTx c) `shouldBe` bookHead s
+        txLink (committedTx c) `shouldBe` maybe Genesis Follows (bookHead s)
         bookHead (committedState c) `shouldBe` Just (txId (committedTx c))
     it "takes the transaction id from the id supply, never reusing one" $ do
         s <- bookCreated

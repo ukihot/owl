@@ -9,9 +9,11 @@ module Owl.Domain.Shared.IdResolution
 where
 
 import Data.Char (isAsciiUpper, isHexDigit)
+import Data.Data (Data)
 import Data.List (nub, sort)
 import Data.Proxy (Proxy (..))
 import Data.Text (Text)
+import GHC.Generics (Generic)
 
 import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
@@ -26,7 +28,7 @@ data ResolutionResult k
     | TooShort
     | WrongKind Text
     | Malformed
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 -- | 受け付ける形：正式な UUID、@接頭辞-末尾桁@、末尾 6 桁以上の 16 進数。

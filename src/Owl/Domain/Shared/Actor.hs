@@ -6,7 +6,9 @@ module Owl.Domain.Shared.Actor
     )
 where
 
+import Data.Data (Data)
 import Data.Text (Text)
+import GHC.Generics (Generic)
 
 import Data.Text qualified as T
 
@@ -17,11 +19,11 @@ data Actor
       System Text
     | -- | 判断規則とその版（P1）
       Rule Text Int
-    deriving stock (Eq, Ord, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 data ActorError = EmptyActorName
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 mkUser :: Text -> Either ActorError Actor

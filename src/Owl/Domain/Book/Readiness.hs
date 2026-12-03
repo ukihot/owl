@@ -8,8 +8,10 @@ module Owl.Domain.Book.Readiness
 where
 
 import Data.Containers.ListUtils (nubOrd)
+import Data.Data (Data)
 import Data.Map.Strict (Map)
 import Data.Time.Calendar (Day)
+import GHC.Generics (Generic)
 
 import Data.Map.Strict qualified as Map
 
@@ -36,7 +38,7 @@ data CheckInputs = CheckInputs
     { evidenceFiles :: Map Evidence.EvidenceId Evidence.FileStatus
     , externalChecks :: [CheckResult]
     }
-    deriving stock (Eq, Show)
+    deriving stock (Data, Eq, Generic, Show)
 
 
 emptyCheckInputs :: CheckInputs
