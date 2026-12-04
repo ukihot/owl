@@ -81,7 +81,7 @@ data Calculation = Calculation
 ```haskell
 decisionHistory :: Id 'KDecision -> BookState -> [AccountingDecision]  -- 改訂の連鎖（FR-DEC-011）
 staleDecisions  :: BookState -> [(Id 'KDecision, StaleReason)]
-  -- 対象事実の改訂（basedOn < 現行版）、対象事実の取消、方針外処理の未確認 等（FR-EVT-008）
+  -- 対象事実の改訂（basedOn < 現行版）、対象事実の取消、参照する誤謬の評価の改訂（6.17.4）等（FR-EVT-008）
 supersedeImpact :: Id 'KDecision -> BookState -> Impact                 -- FR-DEC-010（10.2）
 explainDecision :: Id 'KDecision -> BookState -> Explanation            -- FR-TRC-013
 ```

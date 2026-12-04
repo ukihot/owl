@@ -11,6 +11,7 @@ module Owl.Domain.Policy
     , DepreciationStart (..)
     , DepreciationDefaults (..)
     , EvidenceRule (..)
+    , PolicyTransition (..)
     , PolicyContent (..)
     , defaultPolicyId
     , defaultPolicyContent
@@ -112,8 +113,13 @@ data EvidenceRule = EvidenceRule
     deriving stock (Data, Eq, Generic, Show)
 
 
+data PolicyTransition = Prospective | Retrospective
+    deriving stock (Data, Eq, Generic, Show)
+
+
 data PolicyContent = PolicyContent
-    { policyRounding :: RoundingMethod
+    { policyTransition :: PolicyTransition
+    , policyRounding :: RoundingMethod
     , capitalizationThreshold :: Money
     , measurementBasis :: MeasurementBasis
     , standardReferences :: Map Treatment [StandardRef]
@@ -127,7 +133,8 @@ data PolicyContent = PolicyContent
 defaultPolicyContent :: PolicyContent
 defaultPolicyContent =
     PolicyContent
-        { policyRounding = Down
+        { policyTransition = Prospective
+        , policyRounding = Down
         , capitalizationThreshold = Money JPY 100_000
         , measurementBasis = HistoricalCost
         , standardReferences =

@@ -28,21 +28,27 @@ spec = describe "retractFact" $ do
             expectResolved (resolveDecision (bookDecisions earlier) (responseDecision (committedResponse p)))
         c <-
             expectCommitted
-                (retractFact (envOn 3) earlier (RetractFactRequest (responseFact (committedResponse p)) "誤って記録"))
+                ( retractFact
+                    (envOn 3)
+                    earlier
+                    (RetractFactRequest Nothing (responseFact (committedResponse p)) "誤って記録")
+                )
         let
             later = committedState c
-        (Fact.factStatus <$> Fact.findFact fact (bookFacts later)) `shouldSatisfy` \case Just (Fact.Retracted _) -> True; _ -> False
+        (Fact.factStatus <$> Fact.findFact fact (bookFacts later)) `shouldSatisfy` \case Just (Fact.Retracted _ _) -> True; _ -> False
         responseRetractStaleDecisions (committedResponse c)
             `shouldBe` [displayDecisionIn (bookDecisions later) decision]
     it "rejects retracting an already retracted fact through the domain" $ do
         (s, i) <- recordedFact 2 Fact.AsConfirmed =<< bookCreated
         c <-
-            expectCommitted (retractFact (envOn 3) s (RetractFactRequest (displayFactIn (bookFacts s) i) "誤り"))
+            expectCommitted
+                (retractFact (envOn 3) s (RetractFactRequest Nothing (displayFactIn (bookFacts s) i) "誤り"))
         let
             later = committedState c
-        retractFact (envOn 4) later (RetractFactRequest (displayFactIn (bookFacts later) i) "誤り")
+        retractFact (envOn 4) later (RetractFactRequest Nothing (displayFactIn (bookFacts later) i) "誤り")
             `shouldSatisfy` isRejected
     it "rejects an empty reason before reaching the domain" $ do
         (s, i) <- recordedFact 2 Fact.AsConfirmed =<< bookCreated
-        requestErrors (retractFact (envOn 3) s (RetractFactRequest (displayFactIn (bookFacts s) i) ""))
+        requestErrors
+            (retractFact (envOn 3) s (RetractFactRequest Nothing (displayFactIn (bookFacts s) i) ""))
             `shouldBe` [EmptyReason "reason"]

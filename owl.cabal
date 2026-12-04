@@ -31,6 +31,7 @@ library
         Owl.Domain.Shared.Ref
         Owl.Domain.Shared.DateRange
         Owl.Domain.Shared.ContentHash
+        Owl.Domain.Shared.Change
         Owl.Domain.Book.Account
         Owl.Domain.Book
         Owl.Domain.Book.Settings
@@ -50,10 +51,14 @@ library
         Owl.Domain.Decision
         Owl.Domain.Ingestion
         Owl.Domain.Reconciliation
+        Owl.Domain.Assessment
         Owl.Domain.Asset
         Owl.Domain.Closing
         Owl.Domain.Reporting
         Owl.Domain.Event
+        Owl.Query.History
+        Owl.Query.CorrectionView
+        Owl.Query.SubsequentEventView
         Owl.Query.OpenItemView
         Owl.Application.Command.Env
         Owl.Application.Command.Error
@@ -103,7 +108,15 @@ library
         Owl.Application.Port.Fact.RevokeFactLink
         Owl.Application.Command.Decision.ProposeDecision
         Owl.Application.Port.Decision.ProposeDecision
+        Owl.Application.Command.Assessment.ConfirmAssessment
+        Owl.Application.Command.Assessment.ProposeAssessment
+        Owl.Application.Command.Assessment.SupersedeAssessment
+        Owl.Application.Command.Assessment.WithdrawAssessment
         Owl.Application.Command.Decision.ConfirmDecision
+        Owl.Application.Port.Assessment.ConfirmAssessment
+        Owl.Application.Port.Assessment.ProposeAssessment
+        Owl.Application.Port.Assessment.SupersedeAssessment
+        Owl.Application.Port.Assessment.WithdrawAssessment
         Owl.Application.Port.Decision.ConfirmDecision
         Owl.Application.Command.Decision.RecordDecision
         Owl.Application.Port.Decision.RecordDecision
@@ -177,6 +190,10 @@ library
         Owl.Application.Port.Closing.CloseYear
         Owl.Application.Command.Closing.ReopenClose
         Owl.Application.Port.Closing.ReopenClose
+        Owl.Application.Command.Reporting.ApproveReport
+        Owl.Application.Port.Reporting.ApproveReport
+        Owl.Application.Command.Reporting.IssueReport
+        Owl.Application.Port.Reporting.IssueReport
         Owl.Application.Command.Reporting.FinalizeReport
         Owl.Application.Port.Reporting.FinalizeReport
         Owl.Application.Port.Resolve.Error
@@ -234,6 +251,8 @@ test-suite owl-test
         Owl.Application.Command.Closing.ClosePeriodSpec
         Owl.Application.Command.Closing.CloseYearSpec
         Owl.Application.Command.Closing.ReopenCloseSpec
+        Owl.Application.Command.Reporting.ApproveReportSpec
+        Owl.Application.Command.Reporting.IssueReportSpec
         Owl.Application.Command.Reporting.FinalizeReportSpec
         Owl.Application.Command.Reconciliation.StartReconciliationSpec
         Owl.Application.Command.Reconciliation.PairItemsSpec
@@ -274,6 +293,10 @@ test-suite owl-test
         Owl.Application.Command.Fact.LinkFactsSpec
         Owl.Application.Command.Fact.RevokeFactLinkSpec
         Owl.Application.Command.Decision.ProposeDecisionSpec
+        Owl.Application.Command.Assessment.ConfirmAssessmentSpec
+        Owl.Application.Command.Assessment.ProposeAssessmentSpec
+        Owl.Application.Command.Assessment.SupersedeAssessmentSpec
+        Owl.Application.Command.Assessment.WithdrawAssessmentSpec
         Owl.Application.Command.Decision.ConfirmDecisionSpec
         Owl.Application.Command.Decision.RecordDecisionSpec
         Owl.Application.Command.Decision.WithdrawProposalSpec
@@ -314,6 +337,7 @@ test-suite owl-test
         Owl.Domain.Book.AccountPropertySpec
         Owl.Domain.Period.FiscalYearSpec
         Owl.Domain.Ledger.JournalSpec
+        Owl.Domain.Ledger.AmendmentSpec
         Owl.Domain.Ledger.JournalPropertySpec
         Owl.Domain.ClearingSpec
         Owl.Domain.ClearingPropertySpec
@@ -325,11 +349,15 @@ test-suite owl-test
         Owl.Domain.DecisionSpec
         Owl.Domain.IngestionSpec
         Owl.Domain.ReconciliationSpec
+        Owl.Domain.AssessmentSpec
         Owl.Domain.AssetSpec
         Owl.Domain.BookSpec
         Owl.Domain.Book.TransactionSpec
         Owl.Domain.ClosingSpec
         Owl.Domain.ReportingSpec
+        Owl.Query.HistorySpec
+        Owl.Query.CorrectionViewSpec
+        Owl.Query.SubsequentEventViewSpec
         Owl.Query.OpenItemViewSpec
     build-depends:
         owl,

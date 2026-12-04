@@ -53,14 +53,17 @@ base = do
     ref <- newIORef ""
     h <- recording \r -> do
         _ <- commit r "create book" \e s -> createBook e s createRequest
-        f <- commit r "record fact" \e s -> recordFact e s (RecordFactRequest purchaseContent AsConfirmed "手入力")
+        f <- commit r "record fact" \e s -> recordFact e s (RecordFactRequest Nothing purchaseContent AsConfirmed "手入力")
         writeIORef ref (responseRecordedFact f)
     (h,) <$> readIORef ref
 
 
 recordOther :: Text -> CommandEnv -> BookState -> Either AppError (Committed RecordFactResponse)
 recordOther description e s =
-    recordFact e s (RecordFactRequest purchaseContent {fcDescription = description} AsConfirmed "手入力")
+    recordFact
+        e
+        s
+        (RecordFactRequest Nothing purchaseContent {fcDescription = description} AsConfirmed "手入力")
 
 
 addLeaf :: Text -> CommandEnv -> BookState -> Either AppError (Committed AddAccountResponse)
@@ -139,9 +142,15 @@ spec = do
             local <-
                 fork
                     300
-                    (\e s -> reviseFact e s (ReviseFactRequest fact purchaseContent {fcAmount = 1} "金額の誤り"))
+                    ( \e s ->
+                        reviseFact
+                            e
+                            s
+                            (ReviseFactRequest Nothing fact CorrectsRecord purchaseContent {fcAmount = 1} "金額の誤り")
+                    )
                     (historyState h)
-            incoming <- fork 301 (\e s -> retractFact e s (RetractFactRequest fact "二重登録")) (historyState h)
+            incoming <-
+                fork 301 (\e s -> retractFact e s (RetractFactRequest Nothing fact "二重登録")) (historyState h)
             mergeAt 302 (committedTx local) (baseTxs h <> [stored local, stored incoming])
                 `shouldSatisfy` rejectedWith \case SameRecords (_ :| _) -> True; _ -> False
         it "names exactly the records touched by both branches" $ do
@@ -149,9 +158,15 @@ spec = do
             local <-
                 fork
                     300
-                    (\e s -> reviseFact e s (ReviseFactRequest fact purchaseContent {fcAmount = 1} "金額の誤り"))
+                    ( \e s ->
+                        reviseFact
+                            e
+                            s
+                            (ReviseFactRequest Nothing fact CorrectsRecord purchaseContent {fcAmount = 1} "金額の誤り")
+                    )
                     (historyState h)
-            incoming <- fork 301 (\e s -> retractFact e s (RetractFactRequest fact "二重登録")) (historyState h)
+            incoming <-
+                fork 301 (\e s -> retractFact e s (RetractFactRequest Nothing fact "二重登録")) (historyState h)
             let
                 touched c = Set.fromList (concatMap (toList . touchedRecords) (snd (stored c)))
                 shared = Set.intersection (touched local) (touched incoming)
@@ -203,7 +218,12 @@ spec = do
             revised <-
                 fork
                     300
-                    (\e s -> reviseFact e s (ReviseFactRequest fact purchaseContent {fcAmount = 1} "金額の誤り"))
+                    ( \e s ->
+                        reviseFact
+                            e
+                            s
+                            (ReviseFactRequest Nothing fact CorrectsRecord purchaseContent {fcAmount = 1} "金額の誤り")
+                    )
                     (historyState h)
             chart <- fork 301 (addLeaf "5196") (historyState h)
             concatMap (toList . touchedRecords) (snd (stored revised)) `shouldSatisfy` (not . null)

@@ -30,7 +30,11 @@ spec = describe "reviseFact" $ do
         (s, i) <- recordedFact 2 AsConfirmed =<< bookCreated
         c <-
             expectCommitted
-                (reviseFact (envOn 3) s (ReviseFactRequest (displayFactIn (bookFacts s) i) revised "請求額の訂正"))
+                ( reviseFact
+                    (envOn 3)
+                    s
+                    (ReviseFactRequest Nothing (displayFactIn (bookFacts s) i) CorrectsRecord revised "請求額の訂正")
+                )
         let
             fact = Fact.findFact i (bookFacts (committedState c))
             amounts = map (Fact.amount . Fact.revisionContent) . toList . Fact.factRevisions
@@ -48,7 +52,7 @@ spec = describe "reviseFact" $ do
                 ( reviseFact
                     (envOn 3)
                     earlier
-                    (ReviseFactRequest (responseFact (committedResponse p)) revised "請求額の訂正")
+                    (ReviseFactRequest Nothing (responseFact (committedResponse p)) CorrectsRecord revised "請求額の訂正")
                 )
         decision <-
             expectResolved (resolveDecision (bookDecisions earlier) (responseDecision (committedResponse p)))
@@ -56,10 +60,17 @@ spec = describe "reviseFact" $ do
             `shouldBe` [displayDecisionIn (bookDecisions (committedState c)) decision]
     it "rejects revising a draft through the domain" $ do
         (s, i) <- recordedFact 2 AsDraft =<< bookCreated
-        reviseFact (envOn 3) s (ReviseFactRequest (displayFactIn (bookFacts s) i) revised "訂正")
+        reviseFact
+            (envOn 3)
+            s
+            (ReviseFactRequest Nothing (displayFactIn (bookFacts s) i) CorrectsRecord revised "訂正")
             `shouldSatisfy` isRejected
     it "rejects an empty reason before reaching the domain" $ do
         (s, i) <- recordedFact 2 AsConfirmed =<< bookCreated
         requestErrors
-            (reviseFact (envOn 3) s (ReviseFactRequest (displayFactIn (bookFacts s) i) revised ""))
+            ( reviseFact
+                (envOn 3)
+                s
+                (ReviseFactRequest Nothing (displayFactIn (bookFacts s) i) CorrectsRecord revised "")
+            )
             `shouldBe` [EmptyReason "reason"]

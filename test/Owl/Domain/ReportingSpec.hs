@@ -88,6 +88,72 @@ spec = do
                                     _ -> False
                                 Left _ -> False
     describe "FR-RPT-016 FR-RPT-017 確定報告と再現" $ do
+        it "RV1 RV4 RV7 freezes notes, title and replacement lineage and protects issued editions" $ do
+            let
+                context = snapshot (sampleLedger 500)
+                specification = specFor BalanceSheet (AsOfDay closeDate) PostedOnly
+                first = mkId 1110
+                second = mkId 1111
+                edition = ReportEdition "貸借対照表" ["訂正注記"] (Replaces first why)
+            case finalize context first specification emptyReports of
+                Right (NewReport e@(ReportFinalized original)) -> do
+                    let
+                        saved = applyEvent emptyReports e
+                        replace = finalizeEdition context second specification edition
+                    case replace saved of
+                        Right (NewReport replacement@(ReportFinalized revised)) -> do
+                            let
+                                both = applyEvent saved replacement
+                            findReport first both `shouldBe` Just original
+                            finalizedEdition revised `shouldBe` edition
+                            finalizedDigest revised `shouldNotBe` finalizedDigest original
+                            verifyReport context revised `shouldBe` Right Reproduced
+                            replace both `shouldBe` Right (ExistingReport second)
+                        other -> expectationFailure (show other)
+                    case do
+                        a <- approveReport first closeDate saved
+                        let
+                            approved = applyEvent saved a
+                        delivery <- issueReport first (Issuance closeDate Delivery "所有者" Nothing Nothing) approved
+                        replace (applyEvent approved delivery) of
+                        Left (IssuedReportCannotBeReplaced i) -> i `shouldBe` first
+                        other -> expectationFailure (show other)
+                other -> expectationFailure (show other)
+        it "RV1 RV2 RV3 FR-RPT-019 FR-RPT-020 records approval and each delivery against the frozen report" $ do
+            let
+                context = snapshot (sampleLedger 500)
+                i = mkId 1110
+                early = day 2027 2 27
+                first = Issuance closeDate Submission "提出先" (Just "受付-1") Nothing
+                second = Issuance (day 2027 3 1) Delivery "所有者" Nothing (Just "写し")
+            approveReport i closeDate emptyReports `shouldBe` Left (ReportNotFound i)
+            case finalize context i (specFor TrialBalance (AsOfDay closeDate) PostedOnly) emptyReports of
+                Right (NewReport event@(ReportFinalized saved)) -> do
+                    let
+                        stored = applyEvent emptyReports event
+                    approveReport i early stored `shouldBe` Left ApprovalBeforePeriodEnd
+                    issueReport i first stored `shouldBe` Left (ReportNotApproved i)
+                    case approveReport i closeDate stored of
+                        Right approval -> do
+                            let
+                                approved = applyEvent stored approval
+                            approveReport i closeDate approved `shouldBe` Left (ReportAlreadyApproved i)
+                            issueReport i first {issuedOn = early} approved `shouldBe` Left IssueBeforeApproval
+                            issueReport i first {recipient = " "} approved `shouldBe` Left EmptyIssueRecipient
+                            case do
+                                e <- issueReport i first approved
+                                let
+                                    once = applyEvent approved e
+                                e' <- issueReport i second once
+                                pure (findReport i (applyEvent once e')) of
+                                Right (Just issued) -> do
+                                    approvedOn issued `shouldBe` Just closeDate
+                                    issuances issued `shouldBe` [first, second]
+                                    finalizedStatement issued `shouldBe` finalizedStatement saved
+                                    finalizedDigest issued `shouldBe` finalizedDigest saved
+                                result -> expectationFailure (show result)
+                        result -> expectationFailure (show result)
+                result -> expectationFailure (show result)
         it "preserves the snapshot and digest and returns the existing report for a repeated specification" $ do
             let
                 context = snapshot (sampleLedger 500)
@@ -100,7 +166,7 @@ spec = do
                     let
                         stored = applyEvent emptyReports event
                     findReport i stored `shouldBe` Just saved
-                    parseContentHash "bb817cf583be60663437c9f00b416cfebc229fad7acf6e5340b759d68fa559b8"
+                    parseContentHash "f75d483ab689e7c5b681507005ec17e19bbe001f1363e7e5d45afda1e983a357"
                         `shouldBe` Just (finalizedDigest saved)
                     statementStatus (finalizedStatement saved) `shouldBe` Final
                     finalize context (mkId 1111) specification stored `shouldBe` Right (ExistingReport i)

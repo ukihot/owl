@@ -19,6 +19,7 @@ data EntityRef
     | RefObservation (Id 'KObservation)
     | RefFact (Id 'KFact)
     | RefPolicy PolicyRef
+    | RefAssessment (Id 'KAssessment)
     | RefDecision (Id 'KDecision)
     | RefJournal (Id 'KJournal)
     | RefLine LineId
@@ -38,6 +39,7 @@ displayRef = \case
     RefObservation i -> displayId i
     RefFact i -> displayId i
     RefPolicy i -> displayPolicyRef i
+    RefAssessment i -> displayId i
     RefDecision i -> displayId i
     RefJournal i -> displayId i
     RefLine (LineId i n) -> displayId i <> "/" <> T.pack (show n)

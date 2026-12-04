@@ -38,7 +38,11 @@ sold = do
                 }
     c <-
         expectCommitted
-            (recordFact (envOn 7) (committedState d) (RecordFactRequest content AsConfirmed "売買契約書に基づき手入力"))
+            ( recordFact
+                (envOn 7)
+                (committedState d)
+                (RecordFactRequest Nothing content AsConfirmed "売買契約書に基づき手入力")
+            )
     pure (a, committedState c, responseRecordedFact (committedResponse c))
 
 
@@ -83,7 +87,8 @@ spec = describe "disposeAsset" $ do
                     , fcAmount = 90000
                     }
         c <-
-            expectCommitted (recordFact (envOn 6) (asState a) (RecordFactRequest content AsConfirmed "売買契約書"))
+            expectCommitted
+                (recordFact (envOn 6) (asState a) (RecordFactRequest Nothing content AsConfirmed "売買契約書"))
         let
             s = committedState c
         disposeAsset (envOn 7) s (disposal s a (responseRecordedFact (committedResponse c)))

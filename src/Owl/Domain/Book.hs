@@ -11,6 +11,7 @@ module Owl.Domain.Book
     , bookHead
     , bookLedger
     , bookEvidence
+    , bookAssessments
     , bookDecisions
     , bookIngestion
     , bookClearing
@@ -44,7 +45,7 @@ where
 import Control.Monad (foldM, unless, when)
 import Data.Bifunctor (bimap, first)
 import Data.Data (Data)
-import Data.Foldable (for_, toList)
+import Data.Foldable (find, for_, toList)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import Data.Maybe (isJust)
@@ -59,12 +60,13 @@ import Owl.Domain.Book.StandardChart (standardAccountCommands)
 import Owl.Domain.Book.Transaction
 import Owl.Domain.Event
 import Owl.Domain.Shared.Check (CheckResult)
-import Owl.Domain.Shared.DateRange (DateRange, mkDateRange)
+import Owl.Domain.Shared.DateRange (DateRange, containsDay, mkDateRange)
 import Owl.Domain.Shared.Id
 import Owl.Domain.Shared.Money (minor, toMoney)
 import Owl.Domain.Shared.Reason (Reason, mkReason)
 import Owl.Domain.Shared.Ref (EntityRef (..))
 
+import Owl.Domain.Assessment qualified as A
 import Owl.Domain.Asset qualified as Asset
 import Owl.Domain.Book.Account qualified as Account
 import Owl.Domain.Book.Readiness qualified as Readiness
@@ -91,6 +93,7 @@ data BookState = BookState
     , factState :: Fact.FactState
     , ledgerState :: Journal.LedgerState
     , evidenceState :: Evidence.EvidenceState
+    , assessmentState :: A.AssessmentState
     , decisionState :: Decision.DecisionState
     , ingestionState :: Ingestion.IngestionState
     , clearingState :: Clearing.ClearingState
@@ -114,6 +117,7 @@ emptyBookState =
         Fact.emptyFactState
         Journal.emptyLedger
         Evidence.emptyEvidenceState
+        A.emptyAssessments
         Decision.emptyDecisionState
         Ingestion.emptyIngestion
         Clearing.emptyClearingState
@@ -155,6 +159,10 @@ bookLedger = ledgerState
 
 bookEvidence :: BookState -> Evidence.EvidenceState
 bookEvidence = evidenceState
+
+
+bookAssessments :: BookState -> A.AssessmentState
+bookAssessments = assessmentState
 
 
 bookDecisions :: BookState -> Decision.DecisionState
@@ -259,6 +267,7 @@ data BookCommand
     | WriteJournal Journal.JournalCommand
     | WriteEvidence Evidence.EvidenceCommand
     | AdoptPolicy Policy.PolicyCommand
+    | WriteAssessment A.AssessmentCommand
     | WriteDecision Decision.DecisionCommand
     | WriteIngestion Ingestion.IngestionCommand
     | WriteReconciliation Reconciliation.ReconciliationCommand
@@ -268,7 +277,9 @@ data BookCommand
     | WriteClearing Clearing.ClearingCommand
     | CorrectJournal Correction.CorrectionCommand
     | WriteClosing CheckInputs Closing.ClosingCommand
-    | FinalizeReport Report.ReportId Report.ReportSpec
+    | ApproveReport Report.ReportId Day
+    | IssueReport Report.ReportId Report.Issuance
+    | FinalizeReport Report.ReportId Report.ReportSpec Report.ReportEdition
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -285,6 +296,7 @@ data BookError
     | BookFactError Fact.FactError
     | BookEvidenceError Evidence.EvidenceError
     | BookPolicyError Policy.PolicyError
+    | BookAssessmentError A.AssessmentError
     | BookDecisionError Decision.DecisionError
     | BookIngestionError Ingestion.IngestionError
     | BookReconciliationError Reconciliation.ReconciliationError
@@ -362,6 +374,7 @@ decideInBook book command state = case command of
     AdoptPolicy policy ->
         events BookPolicyError PolicyEvent $
             Policy.decide (Closing.closedThrough (bookClosings state)) policy (bookPolicies state)
+    WriteAssessment assessment -> events BookAssessmentError AssessmentEvent (A.decide (assessmentContext state) assessment (bookAssessments state))
     WriteDecision decision ->
         events BookDecisionError decisionEvent $
             Decision.decide decisionContext decision (bookDecisions state)
@@ -401,9 +414,19 @@ decideInBook book command state = case command of
                     (flip bookPoliciesDuring state)
         events BookClosingError closingEvent $
             Closing.decide closingContext closing (bookClosings state) (bookReports state)
-    FinalizeReport i specification ->
+    ApproveReport i date ->
+        bimap
+            (pure . BookReportError)
+            (pure . ReportEvent)
+            (Report.approveReport i date (bookReports state))
+    IssueReport i delivery ->
+        bimap
+            (pure . BookReportError)
+            (pure . ReportEvent)
+            (Report.issueReport i delivery (bookReports state))
+    FinalizeReport i specification edition ->
         (\case Report.NewReport event -> [ReportEvent event]; Report.ExistingReport _ -> [])
-            <$> finalizeBookReport i specification state
+            <$> finalizeBookReport i specification edition state
     where
         events wrapError wrapEvent = bimap (map wrapError) (map wrapEvent)
         single wrapError wrapEvent = bimap (map wrapError) (pure . wrapEvent)
@@ -416,7 +439,7 @@ decideInBook book command state = case command of
                 (findBookPeriod state)
                 (Period.findFirstDay (bookYears state))
         posting = Correction.postingContextFor context ledger (bookClearing state)
-        decisionContext = Decision.DecisionContext (bookFacts state) (bookPolicies state) exists posting ledger
+        decisionContext = Decision.DecisionContext (bookFacts state) (bookPolicies state) exists posting ledger (A.isConfirmedError (bookAssessments state))
         ingestionContext = Ingestion.IngestionContext (bookEvidence state) (exists . RefAccount) availableFact
         availableFact i = (Fact.factStatus <$> Fact.findFact i (bookFacts state)) == Just Fact.Confirmed
 
@@ -446,6 +469,31 @@ closingEvent = \case
     Closing.ClosingPeriod event -> PeriodEvent event
 
 
+assessmentContext :: BookState -> A.AssessmentContext
+assessmentContext state = A.AssessmentContext periodFor (fmap Policy.versionRef . flip Policy.applicablePolicy (bookPolicies state))
+    where
+        periodFor ref = do
+            date <- case ref of
+                RefFact i -> Fact.occurredOn . Fact.dates . Fact.revisionContent . Fact.currentRevision <$> Fact.findFact i (bookFacts state)
+                RefDecision i -> Decision.inputEffectiveOn . Decision.decisionInput <$> Decision.findDecision i (bookDecisions state)
+                RefJournal i -> Journal.accountingDate <$> Journal.findEntry i (bookLedger state)
+                _ -> Nothing
+            Period.InPeriod period _ <- pure (findBookPeriod state date)
+            let closures = filter (containsDayAt date . Closing.closeCoverage) (Closing.allCloses (bookClosings state))
+                current = find (\c -> Closing.closeStatus c == Closing.Active && Closing.closeTarget c == Closing.MonthlyPeriod period) closures
+                covers report = case Report.reportRange (Report.finalizedSpec report) of
+                    Report.During range -> containsDay range date
+                    Report.AsOfDay end -> samePeriod period end || any (elem (Report.finalizedId report) . Closing.closeReports) closures
+            pure (A.AffectedPeriod period (Closing.closeId <$> current) [(Report.finalizedId r, stage r) | r <- Report.allReports (bookReports state), covers r])
+        containsDayAt = flip containsDay
+        samePeriod period date = case findBookPeriod state date of
+            Period.InPeriod p _ -> p == period
+            Period.NoFiscalYear -> False
+        stage r | not (null (Report.issuances r)) = A.Issued
+                | isJust (Report.approvedOn r) = A.Approved
+                | otherwise = A.Finalized
+
+
 findBookPeriod :: BookState -> Day -> Period.PeriodLookupResult
 findBookPeriod state date = Period.findPeriod (Closing.closedPeriods (bookClosings state)) date (bookYears state)
 
@@ -462,10 +510,16 @@ bookReportContext policies state = case bookHead state of
 
 
 finalizeBookReport
-    :: Report.ReportId -> Report.ReportSpec -> BookState -> Either [BookError] Report.Finalization
-finalizeBookReport i specification state = do
+    :: Report.ReportId
+    -> Report.ReportSpec
+    -> Report.ReportEdition
+    -> BookState
+    -> Either [BookError] Report.Finalization
+finalizeBookReport i specification edition state = do
     snapshot <- bookReportContext policies state
-    first (pure . BookReportError) (Report.finalize snapshot i specification (bookReports state))
+    first
+        (pure . BookReportError)
+        (Report.finalizeEdition snapshot i specification edition (bookReports state))
     where
         range = case Report.reportRange specification of
             Report.During covered -> Just covered
@@ -485,6 +539,7 @@ readiness inputs range state =
             , Readiness.readinessLedger = bookLedger state
             , Readiness.readinessFacts = bookFacts state
             , Readiness.readinessDecisions = bookDecisions state
+            , Readiness.readinessAssessments = bookAssessments state
             , Readiness.readinessPolicies = bookPolicies state
             , Readiness.readinessIngestion = bookIngestion state
             , Readiness.readinessEvidence = bookEvidence state
@@ -512,6 +567,7 @@ entityExists ref state = case ref of
     RefObservation i -> isJust (Ingestion.findObservation i (bookIngestion state))
     RefFact i -> isJust (Fact.findFact i (bookFacts state))
     RefPolicy i -> isJust (Policy.findPolicyVersion i (bookPolicies state))
+    RefAssessment i -> isJust (A.findAssessment i (bookAssessments state))
     RefDecision i -> isJust (Decision.findDecision i (bookDecisions state))
     RefJournal i -> isJust (Journal.findEntry i (bookLedger state))
     RefLine i -> isJust (Journal.findLineById i (bookLedger state))
@@ -630,6 +686,7 @@ applyEvent state = \case
     FactEvent event -> state {factState = Fact.applyEvent (bookFacts state) event}
     JournalEvent event -> state {ledgerState = Journal.applyEvent (bookLedger state) event}
     EvidenceEvent event -> state {evidenceState = Evidence.applyEvent (bookEvidence state) event}
+    AssessmentEvent event -> state {assessmentState = A.applyEvent (bookAssessments state) event}
     DecisionEvent event -> state {decisionState = Decision.applyEvent (bookDecisions state) event}
     IngestionEvent event -> state {ingestionState = Ingestion.applyEvent (bookIngestion state) event}
     ClearingEvent event -> state {clearingState = Clearing.applyEvent (bookClearing state) event}

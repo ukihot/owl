@@ -9,16 +9,20 @@ module Owl.Application.Command.Env
     , txIdOf
     , freshId
     , CommandEnv (..)
+    , factKnowledge
     , Committed (..)
     )
 where
 
 import Data.List.NonEmpty (NonEmpty)
+import Data.Time.Calendar (Day)
 import Data.Time.Clock (UTCTime)
+import Data.Time.LocalTime (TimeZone, localDay, utcToLocalTime)
 import Data.UUID.Types (UUID)
 
 import Owl.Domain.Book (BookState, TxHeader)
 import Owl.Domain.Event (DomainEvent)
+import Owl.Domain.Fact (KnowledgeInput (..))
 import Owl.Domain.Shared.Actor (Actor)
 import Owl.Domain.Shared.Id (Id (..), Kind (..))
 
@@ -45,8 +49,14 @@ freshId n env = let IdSupply f = envIds env in Id (f (max 1 n))
 data CommandEnv = CommandEnv
     { envActor :: Actor
     , envRecordedAt :: UTCTime
+    , envBookZone :: TimeZone
+    -- ^ 記録日時における帳簿の時間帯（夏時間を含むオフセット）。
     , envIds :: IdSupply
     }
+
+
+factKnowledge :: CommandEnv -> Maybe Day -> KnowledgeInput
+factKnowledge env = KnowledgeInput (localDay (utcToLocalTime (envBookZone env) (envRecordedAt env)))
 
 
 -- | 確定した一つの Tx と、その適用後の状態、利用者への応答。

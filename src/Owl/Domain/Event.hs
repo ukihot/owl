@@ -15,6 +15,7 @@ import GHC.Generics (Generic)
 
 import Data.Set qualified as Set
 
+import Owl.Domain.Assessment (AssessmentEvent)
 import Owl.Domain.Asset (AssetEvent)
 import Owl.Domain.Book.Account (AccountEvent)
 import Owl.Domain.Book.Settings (BookEvent)
@@ -40,6 +41,7 @@ data DomainEvent
     | EvidenceEvent EvidenceEvent
     | FactEvent FactEvent
     | PolicyEvent PolicyEvent
+    | AssessmentEvent AssessmentEvent
     | DecisionEvent DecisionEvent
     | IngestionEvent IngestionEvent
     | ReconciliationEvent ReconciliationEvent

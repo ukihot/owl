@@ -14,7 +14,7 @@ import Owl.Application.Port.Decision.RecordDecision
 import Owl.Application.Port.Resolve.Input (resolveDecisionInput, toJournalTarget)
 import Owl.Application.Port.Resolve.Reference (displayDecisionIn, displayEntryIn)
 import Owl.Domain.Book (BookCommand (..), BookState, bookDecisions, bookLedger)
-import Owl.Domain.Decision (DecisionCommand (..))
+import Owl.Domain.Decision (DecisionCommand (..), DecisionInput (..))
 
 
 recordDecision
@@ -30,7 +30,7 @@ recordDecision env state request = do
         commitCommands
             env
             state
-            (WriteDecision (RecordDecision decision input (toJournalTarget entry <$> rdJournal request)) :| [])
+            (WriteDecision (RecordDecision decision input (toJournalTarget (bookLedger state) (inputOutcome input) entry spare <$> rdJournal request)) :| [])
     pure $
         respond committed $ \after ->
             RecordDecisionResponse
@@ -39,3 +39,4 @@ recordDecision env state request = do
     where
         decision = freshId 1 env
         entry = freshId 2 env
+        spare = [freshId n env | n <- [3 ..]]

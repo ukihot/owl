@@ -43,7 +43,8 @@ adoptPolicyVersion env state request = do
     let
         content =
             base
-                { policyRounding = fromMaybe (policyRounding base) (apRounding request)
+                { policyTransition = apTransition request
+                , policyRounding = fromMaybe (policyRounding base) (apRounding request)
                 , capitalizationThreshold = maybe (capitalizationThreshold base) toMoney threshold
                 }
     committed <-

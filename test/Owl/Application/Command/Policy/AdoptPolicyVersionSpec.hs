@@ -8,13 +8,18 @@ import Owl.Application.Command.Policy.AdoptPolicyVersion
 import Owl.Application.Port.Policy.AdoptPolicyVersion
 import Owl.Application.Port.Resolve.Error (RequestError (..))
 import Owl.Domain.Book
-import Owl.Domain.Policy (applicablePolicy, policyRounding, versionContent)
+import Owl.Domain.Policy
+    ( applicablePolicy
+    , policyRounding
+    , policyTransition
+    , versionContent
+    )
 import Owl.Domain.Shared.Money (RoundingMethod (..))
 import Support.AppFixtures
 
 
 request :: AdoptPolicyVersionRequest
-request = AdoptPolicyVersionRequest (read "2027-07-01") (Just HalfUp) Nothing "端数処理を四捨五入に変更"
+request = AdoptPolicyVersionRequest Prospective (read "2027-07-01") (Just HalfUp) Nothing "端数処理を四捨五入に変更"
 
 
 spec :: Spec
@@ -29,6 +34,14 @@ spec = describe "adoptPolicyVersion" $ do
             `shouldBe` Just HalfUp
         (policyRounding . versionContent <$> applicablePolicy (read "2027-06-30") policies)
             `shouldBe` Just Down
+    it "PO2 FR-CHG-001 records retrospective application on its own policy version" $ do
+        s <- bookCreated
+        c <- expectCommitted (adoptPolicyVersion (envOn 2) s request {apTransition = Retrospective})
+        let
+            policies = bookPolicies (committedState c)
+            transitionOn date = policyTransition . versionContent <$> applicablePolicy date policies
+        transitionOn (read "2027-07-01") `shouldBe` Just Retrospective
+        transitionOn (read "2027-06-30") `shouldBe` Just Prospective
     it "rejects a non-positive capitalization threshold before reaching the domain" $ do
         s <- bookCreated
         requestErrors (adoptPolicyVersion (envOn 2) s request {apCapitalizationThreshold = Just 0})

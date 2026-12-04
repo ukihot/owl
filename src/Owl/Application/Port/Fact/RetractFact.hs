@@ -6,10 +6,12 @@ module Owl.Application.Port.Fact.RetractFact
 where
 
 import Data.Text (Text)
+import Data.Time.Calendar (Day)
 
 
 data RetractFactRequest = RetractFactRequest
-    { rtfFact :: Text
+    { rtfKnownOn :: Maybe Day
+    , rtfFact :: Text
     , rtfReason :: Text
     }
     deriving stock (Eq, Show)

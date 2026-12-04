@@ -46,23 +46,63 @@ run commands expect =
         step state command = foldl' applyEvent state <$> decide context command state
 
 
+defaultKnowledge :: KnowledgeInput
+defaultKnowledge = KnowledgeInput (day 2027 4 12) Nothing
+
+
 record :: FactId -> FactKind -> FactCommand
-record i kind = RecordFact i AsConfirmed (Manual why) (content kind)
+record i kind = RecordFact defaultKnowledge i AsConfirmed (Manual why) (content kind)
 
 
 draft :: FactCommand
-draft = RecordFact factA AsDraft (Manual why) (content Purchase)
+draft = RecordFact defaultKnowledge factA AsDraft (Manual why) (content Purchase)
 
 
 spec :: Spec
 spec = do
+    describe "FR-HIS-013 Known Time" $ do
+        let
+            recorded = day 2027 4 12
+            knowledge = KnowledgeInput recorded
+        it "preserves declared, defaulted and retraction dates independently"
+            $ run
+                [ RecordFact (knowledge Nothing) factA AsDraft (Manual why) (content Sale)
+                , EditDraftFact factA (content Return)
+                , ConfirmFact factA
+                , ReviseFact (knowledge (Just recorded)) factA AddsInformation (content Sale) why
+                , RetractFact (knowledge (Just (day 2027 4 11))) factA why
+                ]
+            $ \state -> do
+                fmap (fmap revisionKnownOn . factRevisions) (findFact factA state)
+                    `shouldBe` Just (Declared recorded :| [DefaultedToRecordedDay recorded])
+                fmap factStatus (findFact factA state) `shouldBe` Just (Retracted why (Declared (day 2027 4 11)))
+        it "rejects future knowledge on recording, revision and retraction" $
+            run [record factA Sale] $ \state -> do
+                let
+                    future = day 2027 4 13
+                    input = knowledge (Just future)
+                mapM_
+                    (\cmd -> decide context cmd state `shouldRejectWith` FutureKnownOn future recorded)
+                    [ RecordFact input factB AsConfirmed (Manual why) (content Sale)
+                    , ReviseFact input factA CorrectsRecord (content Sale) why
+                    , RetractFact input factA why
+                    ]
     describe "F1 F2 F6 FR-EVT-001 FR-EVT-003 FR-EVT-006 FR-EVT-007" $ do
+        it "FR-CHG-001 records the declared kind of each revision"
+            $ run
+                [ record factA Sale
+                , ReviseFact defaultKnowledge factA AddsInformation (content Sale) why
+                , ReviseFact defaultKnowledge factA CorrectsRecord (content Sale) why
+                ]
+            $ \state ->
+                fmap (fmap revisionKind . factRevisions) (findFact factA state)
+                    `shouldBe` Just (Just CorrectsRecord :| [Just AddsInformation, Nothing])
         it "retains manual origin, distinct dates and the ordered revisions with reasons"
             $ run
                 [ draft
                 , EditDraftFact factA (content Sale)
                 , ConfirmFact factA
-                , ReviseFact factA (content Return) (reason "訂正理由")
+                , ReviseFact defaultKnowledge factA CorrectsRecord (content Return) (reason "訂正理由")
                 ]
             $ \state -> do
                 factOrigin <$> findFact factA state `shouldBe` Just (Manual why)
@@ -89,32 +129,48 @@ spec = do
             run [draft] $ \state ->
                 mapM_
                     (\cmd -> decide context cmd state `shouldRejectWith` FactNotConfirmed factA)
-                    [ReviseFact factA (content Purchase) why, RetractFact factA why]
+                    [ ReviseFact defaultKnowledge factA CorrectsRecord (content Purchase) why
+                    , RetractFact defaultKnowledge factA why
+                    ]
         it "requires a known observation for an observed origin" $ do
             let
                 missing = mkId 599
             decide
                 context
-                (RecordFact factA AsConfirmed (Observed (observation :| [missing])) (content Purchase))
+                ( RecordFact
+                    defaultKnowledge
+                    factA
+                    AsConfirmed
+                    (Observed (observation :| [missing]))
+                    (content Purchase)
+                )
                 emptyFactState
                 `shouldRejectWith` ObservationNotFound missing
-            run [RecordFact factA AsConfirmed (Observed (observation :| [])) (content Purchase)] $ \state ->
-                factOrigin <$> findFact factA state `shouldBe` Just (Observed (observation :| []))
+            run
+                [RecordFact defaultKnowledge factA AsConfirmed (Observed (observation :| [])) (content Purchase)]
+                $ \state ->
+                    factOrigin <$> findFact factA state `shouldBe` Just (Observed (observation :| []))
         it "collects duplicate id and missing observation errors" $
             run [draft] $ \state -> do
                 let
                     missing = mkId 599
-                decide context (RecordFact factA AsConfirmed (Observed (missing :| [])) (content Purchase)) state
+                decide
+                    context
+                    (RecordFact defaultKnowledge factA AsConfirmed (Observed (missing :| [])) (content Purchase))
+                    state
                     `shouldBe` Left [DuplicateFactId factA, ObservationNotFound missing]
 
     describe "F3 F4 F5 FR-EVT-008 FR-COR-010" $ do
         it "keeps a real return as a separate confirmed fact and a retraction as a reasoned status" $
-            run [record factA Sale, record factB Return, RetractFact factA (reason "誤登録")] $ \state -> do
-                factStatus <$> findFact factA state `shouldBe` Just (Retracted (reason "誤登録"))
+            run [record factA Sale, record factB Return, RetractFact defaultKnowledge factA (reason "誤登録")] $ \state -> do
+                factStatus <$> findFact factA state
+                    `shouldBe` Just (Retracted (reason "誤登録") (DefaultedToRecordedDay (day 2027 4 12)))
                 factStatus <$> findFact factB state `shouldBe` Just Confirmed
                 findRevision factA 1 state `shouldSatisfy` maybe False ((== content Sale) . revisionContent)
-                decide context (ReviseFact factA (content Sale) why) state `shouldRejectWith` FactNotConfirmed factA
-                decide context (RetractFact factA why) state `shouldRejectWith` FactNotConfirmed factA
+                decide context (ReviseFact defaultKnowledge factA CorrectsRecord (content Sale) why) state
+                    `shouldRejectWith` FactNotConfirmed factA
+                decide context (RetractFact defaultKnowledge factA why) state
+                    `shouldRejectWith` FactNotConfirmed factA
 
     describe "FR-EVT-005 FR-TRC-005 FR-TRC-006 FR-TRC-007" $ do
         let
@@ -152,7 +208,11 @@ spec = do
             run [draft, record factB Purchase] $ \state -> do
                 decide context (settles recordLink factA factB) state `shouldRejectWith` FactNotConfirmed factA
                 run
-                    [record factA Payment, record factB Purchase, settles recordLink factA factB, RetractFact factA why]
+                    [ record factA Payment
+                    , record factB Purchase
+                    , settles recordLink factA factB
+                    , RetractFact defaultKnowledge factA why
+                    ]
                     $ \retracted -> do
                         map factLinkId (activeFactLinks retracted) `shouldBe` [recordLink]
                         decide context (settles otherLink factB factA) retracted `shouldRejectWith` FactNotConfirmed factA
@@ -161,6 +221,21 @@ spec = do
         it "detects indirect cycles and accepts an acyclic settlement" $
             run (facts <> [settles recordLink factA factB, settles otherLink factB factC]) $ \state ->
                 decide context (settles thirdLink factC factA) state `shouldRejectWith` CyclicSettlement factC factA
+        it "FR-EVT-005 rejects cycles between contract amendments independently of settlements" $ do
+            let
+                modifies i from to = LinkFacts i from to Modifies Nothing
+            run (facts <> [modifies recordLink factA factB, modifies otherLink factB factC]) $ \state -> do
+                decide context (modifies thirdLink factC factA) state
+                    `shouldRejectWith` CyclicModification factC factA
+                decide context (modifies thirdLink factA factA) state `shouldRejectWith` SelfFactLink factA
+                decide context (modifies thirdLink factA factB) state
+                    `shouldRejectWith` DuplicateFactRelation recordLink
+            run
+                ( facts
+                    <> [modifies recordLink factA factB, settles otherLink factB factC, modifies thirdLink factC factA]
+                )
+                $ \state ->
+                    map factLinkKind (activeFactLinks state) `shouldMatchList` [Modifies, Settles, Modifies]
         it "exercises both valid and cyclic settlement links" $
             checkCoverage $
                 forAll (elements [True, False]) $ \cyclic ->

@@ -34,7 +34,11 @@ spec = describe "recordObservedFact" $ do
                 ref = displayObservationIn (bookIngestion s) observation
             c <-
                 expectCommitted
-                    (recordObservedFact (envOn 4) s (RecordObservedFactRequest (ref :| []) observedPayment "明細の支払"))
+                    ( recordObservedFact
+                        (envOn 4)
+                        s
+                        (RecordObservedFactRequest Nothing (ref :| []) observedPayment "明細の支払")
+                    )
             let
                 later = committedState c
             fact <- expectResolved (resolveFact (bookFacts later) (responseObservedFact (committedResponse c)))
@@ -59,6 +63,7 @@ spec = describe "recordObservedFact" $ do
             (envOn 5)
             ignored
             ( RecordObservedFactRequest
+                Nothing
                 (displayObservationIn (bookIngestion ignored) observation :| [])
                 observedPayment
                 "明細の支払"
@@ -67,5 +72,9 @@ spec = describe "recordObservedFact" $ do
     it "reports an unknown observation and an empty reason at once" $ do
         s <- bookCreated
         requestErrors
-            (recordObservedFact (envOn 2) s (RecordObservedFactRequest ("OBS-00000000" :| []) observedPayment ""))
+            ( recordObservedFact
+                (envOn 2)
+                s
+                (RecordObservedFactRequest Nothing ("OBS-00000000" :| []) observedPayment "")
+            )
             `shouldBe` [UnknownReference "OBS-00000000", EmptyReason "reason"]

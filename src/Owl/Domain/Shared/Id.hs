@@ -29,6 +29,7 @@ data Kind
     | KImport
     | KObservation
     | KFact
+    | KAssessment
     | KDecision
     | KJournal
     | KClearing
@@ -89,6 +90,9 @@ instance HasPrefix 'KObservation where prefix _ = "OBS"
 
 
 instance HasPrefix 'KFact where prefix _ = "EVT"
+
+
+instance HasPrefix 'KAssessment where prefix _ = "ASM"
 
 
 instance HasPrefix 'KDecision where prefix _ = "DEC"

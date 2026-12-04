@@ -5,10 +5,20 @@
 -}
 module Support.AppFixtures where
 
+import Owl.Application.Command.Assessment.ConfirmAssessment (confirmAssessment)
+import Owl.Application.Command.Assessment.ProposeAssessment (proposeAssessment)
+import Owl.Application.Port.Assessment.ConfirmAssessment (ConfirmAssessmentRequest (..))
+import Owl.Application.Port.Assessment.ProposeAssessment
+    ( ProposeAssessmentRequest (..)
+    , ProposeAssessmentResponse (..)
+    )
+import Owl.Domain.Assessment (AssessmentId, ErrorConclusion (..))
+
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import Data.Time.Calendar (Day, fromGregorian)
 import Data.Time.Clock (UTCTime (..))
+import Data.Time.LocalTime (minutesToTimeZone)
 import Data.Word (Word64)
 
 import Data.Text qualified as T
@@ -46,6 +56,7 @@ import Owl.Domain.Asset (ResourceId)
 import Owl.Domain.Book
     ( BookError (..)
     , BookState
+    , bookAssessments
     , bookAssets
     , bookDecisions
     , bookFacts
@@ -71,7 +82,7 @@ import Owl.Domain.Ingestion
     , RawRow (..)
     )
 import Owl.Domain.Ledger.Journal (EntryId, EntryKind (..))
-import Owl.Domain.Policy (Treatment (..))
+import Owl.Domain.Policy (StandardRef (IAS8), Treatment (..))
 import Owl.Domain.Shared.Actor (Actor (..))
 import Owl.Domain.Shared.Check (checkId)
 
@@ -92,6 +103,7 @@ envOn seed =
     CommandEnv
         { envActor = User "owner"
         , envRecordedAt = at (fromGregorian 2027 3 1)
+        , envBookZone = minutesToTimeZone 540
         , envIds = supplyFrom seed
         }
 
@@ -234,7 +246,8 @@ purchaseContent =
 recordedFact :: Word64 -> InitialFactStatus -> BookState -> IO (BookState, FactId)
 recordedFact seed status s = do
     c <-
-        expectCommitted (recordFact (envOn seed) s (RecordFactRequest purchaseContent status "請求書に基づき手入力"))
+        expectCommitted
+            (recordFact (envOn seed) s (RecordFactRequest Nothing purchaseContent status "請求書に基づき手入力"))
     i <-
         expectResolved
             (resolveFact (bookFacts (committedState c)) (responseRecordedFact (committedResponse c)))
@@ -257,6 +270,7 @@ capitalize fact =
         , drBasisFacts = []
         , drEffectiveOn = fromGregorian 2027 2 10
         , drManual = False
+        , drChange = Nothing
         }
 
 
@@ -271,6 +285,45 @@ proposed = do
         expectResolved
             (resolveDecision (bookDecisions (committedState c)) (responseProposedDecision (committedResponse c)))
     pure (committedState c, fact, d)
+
+
+-- | 仕訳の誤りについての当期の誤謬の評価（報告版はまだない）。
+errorAssessment :: Text -> AssessmentRequest
+errorAssessment subject =
+    AssessmentRequest
+        ( ErrorRequest
+            (subject :| [])
+            Nothing
+            (YesBecause "請求書は記帳時に手元にあった")
+            (YesBecause "請求書の金額を確認できた")
+            (NoBecause "転記の誤り")
+            CurrentPeriodError
+        )
+        "請求書と仕訳の金額が違う"
+        [IAS8]
+
+
+-- | 購入の仕訳についての誤謬の評価の提案。
+proposedAssessment :: IO (BookState, AssessmentId)
+proposedAssessment = do
+    sc <- scenario
+    c <-
+        expectCommitted
+            (proposeAssessment (envOn 4) (scState sc) (ProposeAssessmentRequest (errorAssessment (scPurchase sc))))
+    i <-
+        expectResolved
+            (resolveAssessment (bookAssessments (committedState c)) (responseProposedAssessment (committedResponse c)))
+    pure (committedState c, i)
+
+
+-- | 確定した誤謬の評価。
+confirmedAssessment :: IO (BookState, AssessmentId)
+confirmedAssessment = do
+    (s, i) <- proposedAssessment
+    c <-
+        expectCommitted
+            (confirmAssessment (envOn 5) s (ConfirmAssessmentRequest (displayAssessmentIn (bookAssessments s) i)))
+    pure (committedState c, i)
 
 
 -- | 消耗品 3,000 円を現金で支払った手入力の仕訳下書き。

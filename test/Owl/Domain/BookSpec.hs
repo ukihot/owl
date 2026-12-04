@@ -137,7 +137,11 @@ spec = do
                             Nothing
                 let
                     i = mkId 1001
-                case decide (WriteFact (F.RecordFact i F.AsConfirmed (F.Manual why) fact)) state of
+                case decide
+                    ( WriteFact
+                        (F.RecordFact (F.KnowledgeInput (day 2027 4 12) Nothing) i F.AsConfirmed (F.Manual why) fact)
+                    )
+                    state of
                     Right events@[FactEvent (F.FactRecorded _)] ->
                         fmap
                             (F.revisionContent . F.currentRevision)

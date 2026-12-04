@@ -9,8 +9,15 @@ module Owl.Application.Port.Resolve.Input
     , LineRequest (..)
     , resolveLineInput
     , OutcomeRequest (..)
+    , AmendsRequest (..)
+    , ChangeRequest (..)
     , DecisionRequest (..)
     , resolveDecisionInput
+    , AnswerRequest (..)
+    , MeasureRequest (..)
+    , AssessmentContentRequest (..)
+    , AssessmentRequest (..)
+    , resolveAssessmentInput
     , JournalRequest (..)
     , toJournalTarget
     , AllocationRequest (..)
@@ -30,24 +37,41 @@ import Data.Text (Text)
 import Data.Time.Calendar (Day)
 
 import Owl.Application.Port.Resolve.Error
-import Owl.Application.Port.Resolve.Reference (resolveLine, resolveResource, resolveSubject)
+import Owl.Application.Port.Resolve.Reference
+    ( resolveAssessment
+    , resolveEntry
+    , resolveLine
+    , resolveResource
+    , resolveSubject
+    )
 import Owl.Application.Port.Resolve.Value
     ( resolveAccount
     , resolveAmount
     , resolveContentHash
     , resolveReason
     )
+import Owl.Domain.Assessment
+    ( Answer (..)
+    , AssessmentInput (..)
+    , ContentInput (..)
+    , ErrorConclusion
+    , Materiality
+    , Measure (..)
+    , QualitativeFactor
+    )
 import Owl.Domain.Asset (EstimateInput (..))
-import Owl.Domain.Book (BookState, bookAssets, bookChart, bookLedger)
+import Owl.Domain.Book (BookState, bookAssessments, bookAssets, bookChart, bookLedger)
 import Owl.Domain.Book.Account (Side)
 import Owl.Domain.Clearing (AllocationInput (..), ClearingInput (..))
 import Owl.Domain.Closing (Ack (..))
-import Owl.Domain.Decision (DecisionInput (..), DecisionKind, JournalTarget (..), Outcome (..))
+import Owl.Domain.Decision (Amends (..), DecisionInput (..), DecisionKind, JournalTarget (..), Outcome (..))
 import Owl.Domain.Evidence (EvidenceInput (..), EvidenceKind)
-import Owl.Domain.Fact (FactContent (..), FactDates, FactKind)
-import Owl.Domain.Ledger.Journal (EntryId, EntryKind (..), LineInput (..))
-import Owl.Domain.Policy (Treatment)
+import Owl.Domain.Fact (FactContent (..), FactDates, FactKind, KnowledgeInput)
+import Owl.Domain.Ledger.Journal (EntryId, EntryKind (..), LedgerState, LineInput (..), correctionGroup)
+import Owl.Domain.Policy (StandardRef, Treatment)
 import Owl.Domain.Shared.Actor (Actor)
+import Owl.Domain.Shared.Change (ChangeCategory (..))
+import Owl.Domain.Shared.Id (PolicyRef (..), mkPolicyId)
 import Owl.Domain.Shared.Money (Currency (..), Money (..), toMoney)
 
 
@@ -112,7 +136,26 @@ resolveLineInput state request =
         <*> traverse (resolved . resolveResource (bookAssets state)) (lrResource request)
 
 
-data OutcomeRequest = PostLines (NonEmpty LineRequest) | NoPostingBecause (Maybe Text)
+data OutcomeRequest
+    = PostLines (NonEmpty LineRequest)
+    | -- | 確定仕訳を訂正・差額修正する明細（6.17.6）
+      AmendLines AmendsRequest (NonEmpty LineRequest)
+    | NoPostingBecause (Maybe Text)
+    deriving stock (Eq, Show)
+
+
+-- | 訂正の方式と、対象の仕訳（@JE-@）。
+data AmendsRequest = CorrectEntry Text | AdjustEntry Text
+    deriving stock (Eq, Show)
+
+
+-- | 会計上の変更区分。方針は識別子と版、誤謬の評価は短縮 ID（@ASM-@）で指定する。
+data ChangeRequest
+    = ChangePolicy Text Integer
+    | ChangeEstimate
+    | ChangePresentation
+    | ChangeErrorCorrection (NonEmpty Text)
+    | ChangeNone
     deriving stock (Eq, Show)
 
 
@@ -128,6 +171,7 @@ data DecisionRequest = DecisionRequest
     , drBasisFacts :: [(Text, Text)]
     , drEffectiveOn :: Day
     , drManual :: Bool
+    , drChange :: Maybe ChangeRequest
     }
     deriving stock (Eq, Show)
 
@@ -135,7 +179,7 @@ data DecisionRequest = DecisionRequest
 -- | 判断者と判断日は、リクエストではなく実行の文脈から与える。
 resolveDecisionInput :: BookState -> Actor -> Day -> DecisionRequest -> Resolving DecisionInput
 resolveDecisionInput state actor decidedOn request =
-    ( \subjects outcome reason ->
+    ( \subjects outcome reason change ->
         DecisionInput
             { inputSubjects = subjects
             , inputKind = drKind request
@@ -149,15 +193,89 @@ resolveDecisionInput state actor decidedOn request =
             , inputDecidedOn = decidedOn
             , inputEffectiveOn = drEffectiveOn request
             , inputManual = drManual request
+            , inputChange = change
             }
     )
         <$> traverse (resolved . resolveSubject state) (drSubjects request)
         <*> outcomeOf (drOutcome request)
         <*> traverse (resolved . resolveReason "reason") (drReason request)
+        <*> traverse changeOf (drChange request)
     where
         outcomeOf = \case
-            PostLines ls -> Postings <$> traverse (resolveLineInput state) ls
+            PostLines ls -> (`Postings` Nothing) <$> traverse (resolveLineInput state) ls
+            AmendLines how ls -> flip Postings . Just <$> amendsOf how <*> traverse (resolveLineInput state) ls
             NoPostingBecause note -> pure (NoPosting note)
+        amendsOf = \case
+            CorrectEntry ref -> AmendsByCorrection <$> resolved (resolveEntry (bookLedger state) ref)
+            AdjustEntry ref -> AmendsByAdjustment <$> resolved (resolveEntry (bookLedger state) ref)
+        changeOf = \case
+            ChangePolicy slug version ->
+                resolved (maybe (Left [MalformedReference slug]) (Right . PolicyChange . (`PolicyRef` version)) (mkPolicyId slug))
+            ChangeEstimate -> pure EstimateChange
+            ChangePresentation -> pure PresentationChange
+            ChangeErrorCorrection refs ->
+                ErrorCorrection <$> traverse (resolved . resolveAssessment (bookAssessments state)) refs
+            ChangeNone -> pure NotAnAccountingChange
+
+
+-- | 評価の 3 つの問いへの回答と、その説明（E4）。
+data AnswerRequest = YesBecause Text | NoBecause Text | UndeterminedBecause Text
+    deriving stock (Eq, Show)
+
+
+-- | 定量的な要素。金額は機能通貨の整数で、誤謬の金額は負でもよい。
+data MeasureRequest = MeasureRequest
+    { mrName :: Text
+    , mrMisstatement :: Integer
+    , mrBenchmarkName :: Text
+    , mrBenchmark :: Integer
+    }
+    deriving stock (Eq, Show)
+
+
+{- | 評価の内容。誤謬の評価は対象の記録（@JE-@・@DEC-@・@EVT-@）と知った日（省略時は記録日）を、
+重要性の判断は対象と併せて評価した誤謬の評価（@ASM-@）を指定する。
+-}
+data AssessmentContentRequest
+    = ErrorRequest (NonEmpty Text) (Maybe Day) AnswerRequest AnswerRequest AnswerRequest ErrorConclusion
+    | MaterialityRequest (NonEmpty Text) [Text] [MeasureRequest] [QualitativeFactor] Materiality
+    deriving stock (Eq, Show)
+
+
+data AssessmentRequest = AssessmentRequest
+    { asContent :: AssessmentContentRequest
+    , asReason :: Text
+    , asStandards :: [StandardRef]
+    }
+    deriving stock (Eq, Show)
+
+
+-- | 判断者・判断日と、知った日の既定値は、リクエストではなく実行の文脈から与える。
+resolveAssessmentInput
+    :: BookState -> Actor -> Day -> (Maybe Day -> KnowledgeInput) -> AssessmentRequest -> Resolving AssessmentInput
+resolveAssessmentInput state actor decidedOn knowledge request =
+    (\content reason -> AssessmentInput content reason (asStandards request) actor decidedOn)
+        <$> contentOf (asContent request)
+        <*> resolved (resolveReason "reason" (asReason request))
+    where
+        contentOf = \case
+            ErrorRequest subjects knownOn existed obtainable reasonable conclusion ->
+                (\refs a b c -> ErrorInput refs (knowledge knownOn) a b c conclusion)
+                    <$> traverse (resolved . resolveSubject state) subjects
+                    <*> answer "information existed" existed
+                    <*> answer "reasonably obtainable" obtainable
+                    <*> answer "original judgement reasonable" reasonable
+            MaterialityRequest targets others measures factors conclusion ->
+                (\ts os -> MaterialityInput ts os (map measure measures) factors conclusion)
+                    <$> traverse assessment targets
+                    <*> traverse assessment others
+        assessment = resolved . resolveAssessment (bookAssessments state)
+        answer field = \case
+            YesBecause text -> Yes <$> resolved (resolveReason field text)
+            NoBecause text -> No <$> resolved (resolveReason field text)
+            UndeterminedBecause text -> Undetermined <$> resolved (resolveReason field text)
+        measure (MeasureRequest name amount benchmarkName benchmark) =
+            Measure name (Money JPY amount) benchmarkName (Money JPY benchmark)
 
 
 -- | 判断の確定時に作る仕訳。通常の仕訳として作り、@jrPost@ なら同じ Tx で確定する。
@@ -168,15 +286,23 @@ data JournalRequest = JournalRequest
     deriving stock (Eq, Show)
 
 
-toJournalTarget :: EntryId -> JournalRequest -> JournalTarget
-toJournalTarget entry request =
+{- | 判断の確定時に作る仕訳の指定。訂正なら、取り消すグループの各仕訳に @spare@ から反対仕訳の識別子を割り当てる。
+グループが要求の後に変わっていれば、ドメインが拒否する。
+-}
+toJournalTarget :: LedgerState -> Outcome -> EntryId -> [EntryId] -> JournalRequest -> JournalTarget
+toJournalTarget ledger outcome entry spare request =
     JournalTarget
         { targetEntry = entry
         , targetKind = Regular
         , targetDescription = jrDescription request
         , targetPost = jrPost request
         , targetPostingKey = Nothing
+        , targetReversals = zipWith const spare group
         }
+    where
+        group = case outcome of
+            Postings _ (Just (AmendsByCorrection root)) -> correctionGroup root ledger
+            _ -> []
 
 
 -- | 消込の配分。発生側と決済側の仕訳明細を @JE-xxxxxxxx/n@ の形で指定する。

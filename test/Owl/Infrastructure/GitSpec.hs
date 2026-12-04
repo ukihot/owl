@@ -59,54 +59,54 @@ recordOther seed description s =
         ( recordFact
             (historyEnv seed)
             s
-            (RecordFactRequest purchaseContent {fcDescription = description} AsConfirmed "手入力")
+            (RecordFactRequest Nothing purchaseContent {fcDescription = description} AsConfirmed "手入力")
         )
 
 
 spec :: Spec
 spec = do
     available <- runIO (findExecutable "git")
-    describe "GT1 §6.4 Git のブランチと統合" $
-        it
-            "commits transactions, unions branches by a Git merge and completes the merge with an OWL merge transaction" $
-            case available of
-                Nothing -> pendingWith "git が見つからない"
-                Just _ -> withTempDir \root -> do
-                    initRepo root
-                    -- 帳簿の作成
-                    h <- recording \r -> void (commit r "create book" \e s -> createBook e s createRequest)
-                    genesis <- case historyTxs h of
-                        [(g, es)] -> saveTx root [] g (toList es) >>= either (fail . show) (\p -> pure (g, p))
-                        other -> fail ("unexpected history: " <> show (length other))
-                    committed root [snd genesis] "帳簿の作成"
-                    trackedTxFiles root `shouldReturn` Right [txPath (fst genesis)]
-                    mainBranch <- takeWhile (/= '\n') <$> gitIn root ["rev-parse", "--abbrev-ref", "HEAD"]
-                    let
-                        base = historyState h
-                    -- 別のブランチで事実を記録する
-                    _ <- gitIn root ["checkout", "--quiet", "-b", "other"]
-                    incoming <- recordOther 401 "ブランチの記録" base
-                    incomingPath <- saved root [fst genesis] incoming
-                    committed root [incomingPath] "ブランチの記録"
-                    -- 元のブランチでも事実を記録し、Git で統合する
-                    _ <- gitIn root ["checkout", "--quiet", mainBranch]
-                    local <- recordOther 400 "端末の記録" base
-                    localPath <- saved root [fst genesis] local
-                    committed root [localPath] "端末の記録"
-                    _ <- gitIn root ["merge", "--quiet", "--no-edit", "other"]
-                    -- Git の統合だけでは、会計上は分岐したまま
-                    (lineage, _) <- loadBook root >>= either (fail . show) pure
-                    isDiverged lineage `shouldBe` True
-                    -- OWL の統合 Tx を追記して、初めて統合になる
-                    txs <- loadTxs root >>= either (fail . show) pure
-                    merged <- either (fail . show) pure (mergeBranches (historyEnv 402) (txId (committedTx local)) txs)
-                    mergePath <-
-                        saveTx root [txId (committedTx local), txId (committedTx incoming)] (mergedTx merged) []
-                            >>= either (fail . show) pure
-                    committed root [mergePath] "統合"
-                    (linear, state) <- loadBook root >>= either (fail . show) pure
-                    isDiverged linear `shouldBe` False
-                    state `shouldBe` mergedState merged
-                    files <- txFiles root
-                    files `shouldBe` sort [root </> txPath (fst genesis), localPath, incomingPath, mergePath]
-                    trackedTxFiles root `shouldReturn` Right (map (makeRelative root) files)
+    describe "GT1 §6.4 Git のブランチと統合"
+        $ it
+            "commits transactions, unions branches by a Git merge and completes the merge with an OWL merge transaction"
+        $ case available of
+            Nothing -> pendingWith "git が見つからない"
+            Just _ -> withTempDir \root -> do
+                initRepo root
+                -- 帳簿の作成
+                h <- recording \r -> void (commit r "create book" \e s -> createBook e s createRequest)
+                genesis <- case historyTxs h of
+                    [(g, es)] -> saveTx root [] g (toList es) >>= either (fail . show) (\p -> pure (g, p))
+                    other -> fail ("unexpected history: " <> show (length other))
+                committed root [snd genesis] "帳簿の作成"
+                trackedTxFiles root `shouldReturn` Right [txPath (fst genesis)]
+                mainBranch <- takeWhile (/= '\n') <$> gitIn root ["rev-parse", "--abbrev-ref", "HEAD"]
+                let
+                    base = historyState h
+                -- 別のブランチで事実を記録する
+                _ <- gitIn root ["checkout", "--quiet", "-b", "other"]
+                incoming <- recordOther 401 "ブランチの記録" base
+                incomingPath <- saved root [fst genesis] incoming
+                committed root [incomingPath] "ブランチの記録"
+                -- 元のブランチでも事実を記録し、Git で統合する
+                _ <- gitIn root ["checkout", "--quiet", mainBranch]
+                local <- recordOther 400 "端末の記録" base
+                localPath <- saved root [fst genesis] local
+                committed root [localPath] "端末の記録"
+                _ <- gitIn root ["merge", "--quiet", "--no-edit", "other"]
+                -- Git の統合だけでは、会計上は分岐したまま
+                (lineage, _) <- loadBook root >>= either (fail . show) pure
+                isDiverged lineage `shouldBe` True
+                -- OWL の統合 Tx を追記して、初めて統合になる
+                txs <- loadTxs root >>= either (fail . show) pure
+                merged <- either (fail . show) pure (mergeBranches (historyEnv 402) (txId (committedTx local)) txs)
+                mergePath <-
+                    saveTx root [txId (committedTx local), txId (committedTx incoming)] (mergedTx merged) []
+                        >>= either (fail . show) pure
+                committed root [mergePath] "統合"
+                (linear, state) <- loadBook root >>= either (fail . show) pure
+                isDiverged linear `shouldBe` False
+                state `shouldBe` mergedState merged
+                files <- txFiles root
+                files `shouldBe` sort [root </> txPath (fst genesis), localPath, incomingPath, mergePath]
+                trackedTxFiles root `shouldReturn` Right (map (makeRelative root) files)

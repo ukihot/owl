@@ -56,9 +56,11 @@ import Owl.Domain.Event (DomainEvent)
 import Owl.Domain.Shared.ContentHash (ContentHash, parseContentHash)
 import Owl.Domain.Shared.DateRange (DateRange, mkDateRange, rangeEnd, rangeStart)
 import Owl.Domain.Shared.Id (Id (..), PolicyId, mkPolicyId)
+import Owl.Domain.Shared.Change (ChangeCategory)
 import Owl.Domain.Shared.Money (Money, Positive, mkPositive, toMoney)
 import Owl.Domain.Shared.Reason (Reason, mkReason, reasonToText)
 
+import Owl.Domain.Assessment qualified as Assessment
 import Owl.Domain.Asset qualified as Asset
 import Owl.Domain.Book.Account qualified as Account
 import Owl.Domain.Book.Settings qualified as Settings
@@ -469,6 +471,42 @@ instance Stored Actor.Actor
 instance Stored Asset.AssetAccounts
 
 
+instance Stored Assessment.AssessmentEvent
+
+
+instance Stored Assessment.Assessment
+
+
+instance Stored Assessment.AssessmentContent
+
+
+instance Stored Assessment.AssessmentStatus
+
+
+instance Stored Assessment.ReportStage
+
+
+instance Stored Assessment.AffectedPeriod
+
+
+instance Stored Assessment.Materiality
+
+
+instance Stored Assessment.Answer
+
+
+instance Stored Assessment.ErrorConclusion
+
+
+instance Stored Assessment.Measure
+
+
+instance Stored Assessment.QualitativeFactor
+
+
+instance Stored Assessment.FactorKind
+
+
 instance Stored Asset.AssetEvent
 
 
@@ -527,6 +565,9 @@ instance Stored Closing.PeriodClose
 
 
 instance Stored Decision.AccountingDecision
+
+
+instance Stored Decision.Amends
 
 
 instance Stored Decision.Calculation
@@ -613,10 +654,19 @@ instance Stored Fact.FactRelationKind
 instance Stored Fact.FactStatus
 
 
+instance Stored Fact.KnownOn
+
+
+instance Stored Fact.RevisionKind
+
+
 instance Stored Fact.Revision
 
 
 instance Stored Id.PolicyRef
+
+
+instance Stored ChangeCategory
 
 
 instance Stored Ingestion.AmountColumns
@@ -742,6 +792,9 @@ instance Stored Policy.EvidenceRule
 instance Stored Policy.MeasurementBasis
 
 
+instance Stored Policy.PolicyTransition
+
+
 instance Stored Policy.PolicyContent
 
 
@@ -794,6 +847,18 @@ instance Stored Reporting.FinalizedReport
 
 
 instance Stored Reporting.ReportBasis
+
+
+instance Stored Reporting.IssueChannel
+
+
+instance Stored Reporting.Issuance
+
+
+instance Stored Reporting.ReportEdition
+
+
+instance Stored Reporting.ReportLineage
 
 
 instance Stored Reporting.ReportEvent

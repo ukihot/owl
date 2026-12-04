@@ -8,6 +8,7 @@ module Owl.Domain.Ledger.PostingService
     , validatePosting
     , validatePostingLines
     , validateNoActiveClearings
+    , validateNoActiveAdjustments
     )
 where
 
@@ -42,10 +43,19 @@ validateNoActiveClearings ctx e = case findActiveClearingsOnEntry ctx e of
     cs -> [HasActiveClearings e cs]
 
 
+{- | 有効な差額修正を持つ仕訳は単独で取り消せない（K4, FR-COR-012）。グループごと取り消すのは訂正（'Correct'）だけ。
+-}
+validateNoActiveAdjustments :: LedgerState -> EntryId -> [JournalError]
+validateNoActiveAdjustments ledger e = case activeAdjustments e ledger of
+    [] -> []
+    adjustments -> [HasActiveAdjustments e adjustments]
+
+
 validatePosting :: PostingContext -> LedgerState -> JournalEntry -> [EntryId] -> [JournalError]
 validatePosting ctx ledger e acks =
     validatePostingLines (chart ctx) e
         <> reversalDateViolation
+        <> amendmentDateViolation
         <> periodViolation
         <> openingViolation
         <> keyViolation
@@ -61,6 +71,17 @@ validatePosting ctx ledger e acks =
                 , accountingDate e < accountingDate o
                 ]
             _ -> []
+
+        -- 訂正・差額修正は元仕訳より前の日付にできない（K7）。
+        amendmentDateViolation = case origin e of
+            CorrectionOf t _ _ -> beforeRoot t
+            AdjustmentOf t _ -> beforeRoot t
+            _ -> []
+        beforeRoot t =
+            [ AmendmentBeforeOriginal (accountingDate o)
+            | Just o <- [findEntry t ledger]
+            , accountingDate e < accountingDate o
+            ]
 
         periodViolation = case findPeriodOf ctx (accountingDate e) of
             NoFiscalYear -> [OutsideFiscalYears (accountingDate e)]

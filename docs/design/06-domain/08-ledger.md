@@ -5,7 +5,7 @@
 ```haskell
 data JournalEntry = JournalEntry
   { entryId :: Id 'KJournal
-  , kind :: Regular | Opening | ClosingAdjustment | Reversal | Correction   -- ClosingAdjustment：決算整理（償却・処分）
+  , kind :: Regular | Opening | ClosingAdjustment | Reversal   -- ClosingAdjustment：決算整理（償却・処分）。訂正・差額修正は種類ではなく由来で表す
   , accountingDate :: Day                        -- 会計日
   , description :: Text
   , lines :: NonEmpty JournalLine
@@ -23,8 +23,8 @@ data Origin
   = FromDecisions (NonEmpty (Id 'KDecision))     -- 判断から生成
   | Manual Reason [EntityRef]                    -- 手動仕訳。関連情報を任意で参照（FR-JNL-009）
   | ReversalOf (Id 'KJournal) Reason
-  | CorrectionOf (Id 'KJournal) Reason [Id 'KDecision]   -- 訂正（グループ全体を取り消して正しい仕訳を記録）
-  | AdjustmentOf (Id 'KJournal) [Id 'KDecision]          -- 差額修正（元の仕訳を残し差額だけを記録）
+  | CorrectionOf (Id 'KJournal) Reason (NonEmpty (Id 'KDecision))   -- 訂正（グループ全体を取り消して正しい仕訳を記録）
+  | AdjustmentOf (Id 'KJournal) (NonEmpty (Id 'KDecision))          -- 差額修正（元の仕訳を残し差額だけを記録）
   | OpeningBalance                               -- 期首残高（証憑要求の対象）
 ```
 
@@ -81,9 +81,9 @@ validate :: BookState -> JournalEntry -> [Violation]   -- post と同じ検証�
 
 | コマンド | 内容 | 要件 |
 | --- | --- | --- |
-| `Reverse { entry, date, reason }` | 反対仕訳を作成・転記する。`ReversalOf` を持つ。 | FR-COR-001, FR-COR-003, AC-032 |
-| `Correct { entry, lines, date, reason, decisions }` | 訂正グループ全体の反対仕訳と訂正仕訳を同じ Tx で作成・転記する。訂正仕訳は `CorrectionOf` を持つ。 | FR-COR-002, FR-COR-011 |
-| `Adjust { entry, lines, date, decisions }` | 差額だけの仕訳を作成・転記する。`AdjustmentOf` を持つ。 | FR-COR-011 |
+| `Reverse { entry, date, reason }` | 反対仕訳を作成・転記する。`ReversalOf` を持つ。有効な差額修正を持つ仕訳は拒否する（K4） | FR-COR-001, FR-COR-003, AC-032 |
+| `Correct { reversals, entry, draft }` | 訂正グループ全体の反対仕訳と訂正仕訳を同じ判断で作成・転記する。訂正仕訳は `CorrectionOf` を持つ。判断（`Amends`）からだけ生成する | FR-COR-002, FR-COR-011 |
+| `Adjust { entry, draft }` | 差額だけの仕訳を作成・転記する。`AdjustmentOf` を持つ。判断（`Amends`）からだけ生成する | FR-COR-011 |
 
 訂正方式の不変条件（K1〜K11）、訂正の連鎖、当期訂正と再開訂正の区別は 6.17.6 に定める。
 

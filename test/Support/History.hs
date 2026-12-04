@@ -20,9 +20,11 @@ import Control.Monad (void)
 import Data.Foldable (for_)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Time.Calendar (fromGregorian)
 import Data.Time.Clock (UTCTime (..), secondsToDiffTime)
+import Data.Time.LocalTime (minutesToTimeZone)
 import Data.Word (Word64)
 
 import Data.Text qualified as T
@@ -52,6 +54,10 @@ import Owl.Application.Command.Decision.ProposeDecision (proposeDecision)
 import Owl.Application.Command.Decision.RecordDecision (recordDecision)
 import Owl.Application.Command.Decision.SupersedeDecision (supersedeDecision)
 import Owl.Application.Command.Decision.WithdrawProposal (withdrawProposal)
+import Owl.Application.Command.Assessment.ConfirmAssessment (confirmAssessment)
+import Owl.Application.Command.Assessment.ProposeAssessment (proposeAssessment)
+import Owl.Application.Command.Assessment.SupersedeAssessment (supersedeAssessment)
+import Owl.Application.Command.Assessment.WithdrawAssessment (withdrawAssessment)
 import Owl.Application.Command.Env
 import Owl.Application.Command.Error (AppError (..))
 import Owl.Application.Command.Evidence.LinkEvidence (linkEvidence)
@@ -92,7 +98,9 @@ import Owl.Application.Command.Reconciliation.JustifyDifference (justifyDifferen
 import Owl.Application.Command.Reconciliation.PairItems (pairItems)
 import Owl.Application.Command.Reconciliation.StartReconciliation (startReconciliation)
 import Owl.Application.Command.Reconciliation.UnpairItems (unpairItems)
+import Owl.Application.Command.Reporting.ApproveReport (approveReport)
 import Owl.Application.Command.Reporting.FinalizeReport (finalizeReport)
+import Owl.Application.Command.Reporting.IssueReport (issueReport)
 import Owl.Application.Command.Transaction.RecordTransaction (recordTransaction)
 import Owl.Application.Port.Asset.DisposeAsset
 import Owl.Application.Port.Asset.MarkAvailable
@@ -111,6 +119,10 @@ import Owl.Application.Port.Clearing.RecordClearing (RecordClearingResponse (..)
 import Owl.Application.Port.Closing.ClosePeriod
 import Owl.Application.Port.Closing.CloseYear
 import Owl.Application.Port.Closing.ReopenClose
+import Owl.Application.Port.Assessment.ConfirmAssessment
+import Owl.Application.Port.Assessment.ProposeAssessment
+import Owl.Application.Port.Assessment.SupersedeAssessment
+import Owl.Application.Port.Assessment.WithdrawAssessment
 import Owl.Application.Port.Decision.ConfirmDecision
 import Owl.Application.Port.Decision.ProposeDecision
 import Owl.Application.Port.Decision.RecordDecision
@@ -154,10 +166,16 @@ import Owl.Application.Port.Reconciliation.JustifyDifference
 import Owl.Application.Port.Reconciliation.PairItems
 import Owl.Application.Port.Reconciliation.StartReconciliation
 import Owl.Application.Port.Reconciliation.UnpairItems
+import Owl.Application.Port.Reporting.ApproveReport (ApproveReportRequest (..))
 import Owl.Application.Port.Reporting.FinalizeReport
+import Owl.Application.Port.Reporting.IssueReport (IssueReportRequest (..))
 import Owl.Application.Port.Resolve.Input
 import Owl.Application.Port.Transaction.RecordTransaction
-import Owl.Domain.Book (BookError (..), BookState, TxHeader, emptyBookState, emptyCheckInputs)
+import Owl.Application.Port.Resolve.Error (RequestError)
+import Owl.Application.Port.Resolve.Reference (displayAssessmentIn, displayEntryIn, resolveAssessment, resolveEntry)
+import Owl.Domain.Assessment (FactorKind (..), Materiality (..), QualitativeFactor (..))
+import Owl.Domain.Book (BookError (..), BookState, TxHeader, bookAssessments, bookLedger, emptyBookState, emptyCheckInputs)
+import Owl.Domain.Policy (StandardRef (IAS1))
 import Owl.Domain.Book.Account (Side (..))
 import Owl.Domain.Closing (ClosingError (..))
 import Owl.Domain.Event (DomainEvent)
@@ -166,7 +184,7 @@ import Owl.Domain.Fact (FactKind (..), FactRelationKind (..), InitialFactStatus 
 import Owl.Domain.Ingestion (RawRow (..))
 import Owl.Domain.Policy (Treatment (..))
 import Owl.Domain.Reconciliation (DifferenceKind (..))
-import Owl.Domain.Reporting (ReportBasis (..), ReportKind (..))
+import Owl.Domain.Reporting (Issuance (..), IssueChannel (..), ReportBasis (..), ReportKind (..))
 import Owl.Domain.Shared.Actor (Actor (..))
 import Owl.Domain.Shared.Check (checkId)
 import Support.AppFixtures
@@ -174,6 +192,7 @@ import Support.AppFixtures
     , capitalize
     , createRequest
     , draftRequest
+    , errorAssessment
     , evidenceRequest
     , payment
     , purchase
@@ -204,6 +223,7 @@ historyEnv seed =
     CommandEnv
         { envActor = User "owner"
         , envRecordedAt = UTCTime (fromGregorian 2027 3 1) (secondsToDiffTime (fromIntegral seed))
+        , envBookZone = minutesToTimeZone 540
         , envIds =
             mkIdSupply \n ->
                 UUID.fromWords64 (0x0197000000007000 + seed) (0x8000000000000000 + seed * 0x10000 + fromIntegral n)
@@ -218,6 +238,18 @@ recording steps = do
     ref <- newIORef (History emptyBookState [])
     steps (Recorder ref)
     readIORef ref
+
+
+-- | 応答の短縮 ID を確定直後の状態で正式な ID に解決する（後の記録と衝突し得るため）。
+keepId
+    :: (BookState -> Text -> Either [RequestError] i)
+    -> (r -> Text)
+    -> Either AppError (Committed r)
+    -> Either AppError (Committed i)
+keepId resolve field result = do
+    c <- result
+    i <- either (Left . InvalidRequest) Right (resolve (committedState c) (field (committedResponse c)))
+    pure (i <$ c)
 
 
 -- | ユースケースを次の Tx として実行し、応答を返す。拒否されたらテスト失敗（どの手順かを示す）。
@@ -274,32 +306,76 @@ richHistory = recording \r -> do
         adoptPolicyVersion
             e
             s
-            (AdoptPolicyVersionRequest (fromGregorian 2027 7 1) Nothing (Just 200000) "資産計上基準の見直し")
+            (AdoptPolicyVersionRequest Prospective (fromGregorian 2027 7 1) Nothing (Just 200000) "資産計上基準の見直し")
 
     -- 経済的事実
     discarded <-
         responseRecordedFact <$> commit r "record draft fact" \e s ->
-            recordFact e s (RecordFactRequest purchaseContent AsDraft "請求書に基づき手入力")
+            recordFact e s (RecordFactRequest Nothing purchaseContent AsDraft "請求書に基づき手入力")
     _ <- commit r "edit draft fact" \e s ->
         editDraftFact e s (EditDraftFactRequest discarded purchaseContent {fcAmount = 110000})
     _ <- commit r "discard draft fact" \e s -> discardDraftFact e s (DiscardDraftFactRequest discarded)
     equipment <-
         responseRecordedFact <$> commit r "record fact to confirm" \e s ->
-            recordFact e s (RecordFactRequest purchaseContent AsDraft "請求書に基づき手入力")
+            recordFact e s (RecordFactRequest Nothing purchaseContent AsDraft "請求書に基づき手入力")
     _ <- commit r "confirm fact" \e s -> confirmFact e s (ConfirmFactRequest equipment)
     revised <-
         responseRecordedFact <$> commit r "record fact to revise" \e s ->
-            recordFact e s (RecordFactRequest purchaseContent {fcDescription = "別の購入"} AsConfirmed "手入力")
+            recordFact
+                e
+                s
+                (RecordFactRequest Nothing purchaseContent {fcDescription = "別の購入"} AsConfirmed "手入力")
     _ <- commit r "revise fact" \e s ->
-        reviseFact e s (ReviseFactRequest revised purchaseContent {fcAmount = 90000} "金額の誤り")
+        reviseFact
+            e
+            s
+            (ReviseFactRequest Nothing revised CorrectsRecord purchaseContent {fcAmount = 90000} "金額の誤り")
     factLink <-
         responseFactLink <$> commit r "link facts" \e s ->
             linkFacts e s (LinkFactsRequest revised equipment RelatedTo Nothing)
     _ <- commit r "revoke fact link" \e s -> revokeFactLink e s (RevokeFactLinkRequest factLink "関係の誤り")
     retracted <-
         responseRecordedFact <$> commit r "record fact to retract" \e s ->
-            recordFact e s (RecordFactRequest purchaseContent AsConfirmed "手入力")
-    _ <- commit r "retract fact" \e s -> retractFact e s (RetractFactRequest retracted "二重登録")
+            recordFact e s (RecordFactRequest Nothing purchaseContent AsConfirmed "手入力")
+    _ <- commit r "retract fact" \e s -> retractFact e s (RetractFactRequest Nothing retracted "二重登録")
+
+    -- 評価判断
+    original <- commit r "propose error assessment" \e s ->
+        keepId (resolveAssessment . bookAssessments) responseProposedAssessment $
+            proposeAssessment e s (ProposeAssessmentRequest (errorAssessment equipment))
+    _ <- commit r "confirm assessment" \e s ->
+        confirmAssessment e s (ConfirmAssessmentRequest (displayAssessmentIn (bookAssessments s) original))
+    assessed <- commit r "supersede assessment" \e s ->
+        keepId (resolveAssessment . bookAssessments) responseSupersedingAssessment $
+            supersedeAssessment
+                e
+                s
+                (SupersedeAssessmentRequest (displayAssessmentIn (bookAssessments s) original) (errorAssessment equipment) "回答の見直し")
+    withdrawnAssessment <- commit r "propose another assessment" \e s ->
+        keepId (resolveAssessment . bookAssessments) responseProposedAssessment $
+            proposeAssessment e s (ProposeAssessmentRequest (errorAssessment equipment))
+    _ <- commit r "withdraw assessment" \e s ->
+        withdrawAssessment e s (WithdrawAssessmentRequest (displayAssessmentIn (bookAssessments s) withdrawnAssessment) "取下げ")
+    materiality <- commit r "propose materiality" \e s ->
+        keepId (resolveAssessment . bookAssessments) responseProposedAssessment $
+            proposeAssessment
+                e
+                s
+                ( ProposeAssessmentRequest
+                    ( AssessmentRequest
+                        ( MaterialityRequest
+                            (displayAssessmentIn (bookAssessments s) assessed :| [])
+                            []
+                            [MeasureRequest "誤謬の金額" 10000 "税引前利益" 0]
+                            [QualitativeFactor Fraud False "不正の兆候なし"]
+                            NotMaterial
+                        )
+                        "重要でない"
+                        [IAS1]
+                    )
+                )
+    _ <- commit r "confirm materiality" \e s ->
+        confirmAssessment e s (ConfirmAssessmentRequest (displayAssessmentIn (bookAssessments s) materiality))
 
     -- 会計判断
     withdrawn <-
@@ -309,8 +385,9 @@ richHistory = recording \r -> do
     proposal <-
         responseProposedDecision <$> commit r "propose decision" \e s ->
             proposeDecision e s (ProposeDecisionRequest (capitalize equipment))
-    _ <- commit r "confirm decision" \e s ->
-        confirmDecision e s (ConfirmDecisionRequest proposal (Just (JournalRequest "機材の購入" True)))
+    acquired <- commit r "confirm decision" \e s ->
+        keepId (\state -> resolveEntry (bookLedger state)) (fromMaybe "" . responseConfirmedEntry) $
+            confirmDecision e s (ConfirmDecisionRequest proposal (Just (JournalRequest "機材の購入" True)))
     _ <- commit r "supersede decision" \e s ->
         supersedeDecision
             e
@@ -321,9 +398,36 @@ richHistory = recording \r -> do
                     { drTreatment = Expense
                     , drOutcome = PostLines (line "5110" Debit 100000 :| [line "2012" Credit 100000])
                     , drReason = Just "少額のため費用処理"
+                    , drChange = Just ChangeNone
                     }
                 "費用処理に変更"
                 (Just (JournalRequest "消耗品として費用処理" False))
+            )
+
+    -- 仕訳の訂正方式（誤謬の訂正として）
+    let
+        amend how lines' s =
+            (capitalize equipment)
+                { drOutcome = AmendLines (how (displayEntryIn (bookLedger s) acquired)) lines'
+                , drEffectiveOn = fromGregorian 2027 2 25
+                , drReason = Just "請求書の金額に合わせる"
+                , drChange = Just (ChangeErrorCorrection (displayAssessmentIn (bookAssessments s) assessed :| []))
+                }
+    _ <- commit r "adjust journal" \e s ->
+        recordDecision
+            e
+            s
+            ( RecordDecisionRequest
+                (amend AdjustEntry (line "2012" Debit 10000 :| [line "1111" Credit 10000]) s)
+                (Just (JournalRequest "取得原価の差額修正" True))
+            )
+    _ <- commit r "correct journal" \e s ->
+        recordDecision
+            e
+            s
+            ( RecordDecisionRequest
+                (amend CorrectEntry (line "1111" Debit 80000 :| [line "2012" Credit 80000]) s)
+                (Just (JournalRequest "機材の購入（訂正）" True))
             )
 
     -- 手入力の仕訳
@@ -415,6 +519,7 @@ richHistory = recording \r -> do
             e
             s
             ( RecordObservedFactRequest
+                Nothing
                 (interestRow :| [])
                 purchaseContent {fcKind = Receipt, fcDescription = "利息", fcAmount = 1, fcCounterparty = Nothing}
                 "明細から記録"
@@ -450,7 +555,7 @@ richHistory = recording \r -> do
             recordFact
                 e
                 s
-                (RecordFactRequest purchaseContent {fcKind = ResourceAcquisition} AsConfirmed "請求書に基づき手入力")
+                (RecordFactRequest Nothing purchaseContent {fcKind = ResourceAcquisition} AsConfirmed "請求書に基づき手入力")
     resource <-
         responseResource <$> commit r "register resource" \e s ->
             registerResource e s (resourceRequest acquisition) {rgAvailableOn = Nothing}
@@ -488,6 +593,7 @@ richHistory = recording \r -> do
                 e
                 s
                 ( RecordFactRequest
+                    Nothing
                     purchaseContent {fcKind = ResourceDisposal, fcDescription = "機材の売却", fcAmount = 30000}
                     AsConfirmed
                     "売買契約に基づき手入力"
@@ -509,8 +615,18 @@ richHistory = recording \r -> do
             )
 
     -- 確定報告と締め
-    _ <- commit r "finalize report" \e s ->
-        finalizeReport e s (FinalizeReportRequest TrialBalance (AsOf (fromGregorian 2027 3 31)) PostedOnly)
+    ref <-
+        responseReport <$> commit r "finalize report" \e s ->
+            finalizeReport
+                e
+                s
+                (FinalizeReportRequest TrialBalance (AsOf (fromGregorian 2027 3 31)) PostedOnly Nothing [] Nothing)
+    _ <- commit r "approve report" \e s -> approveReport e s (ApproveReportRequest ref (fromGregorian 2027 3 31))
+    _ <- commit r "issue report" \e s ->
+        issueReport
+            e
+            s
+            (IssueReportRequest ref (Issuance (fromGregorian 2027 4 1) Submission "提出先" Nothing Nothing))
     january <-
         responseClose <$> commitWithAcks r "close january" \acks e s ->
             closePeriod e s (ClosePeriodRequest "2027-01" acks emptyCheckInputs)

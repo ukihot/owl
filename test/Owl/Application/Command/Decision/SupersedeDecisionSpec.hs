@@ -7,11 +7,13 @@ import Test.Hspec
 
 import Owl.Application.Command.Decision.SupersedeDecision
 import Owl.Application.Command.Env
+import Owl.Application.Command.Error (AppError (..))
 import Owl.Application.Command.Transaction.RecordTransaction (recordTransaction)
 import Owl.Application.Port.Decision.SupersedeDecision
 import Owl.Application.Port.Resolve.Error (RequestError (..))
 import Owl.Application.Port.Resolve.Input
-    ( DecisionRequest (..)
+    ( ChangeRequest (..)
+    , DecisionRequest (..)
     , JournalRequest (..)
     , LineRequest (..)
     , OutcomeRequest (..)
@@ -21,6 +23,7 @@ import Owl.Application.Port.Transaction.RecordTransaction (RecordTransactionResp
 import Owl.Domain.Book
 import Owl.Domain.Book.Account (Side (..))
 import Owl.Domain.Policy (Treatment (..))
+import Owl.Domain.Shared.Change (ChangeCategory (..))
 import Support.AppFixtures
 
 import Owl.Domain.Decision qualified as Decision
@@ -36,6 +39,7 @@ expensed fact =
                     :| [LineRequest "2012" Credit 100000 (Just "機材商事") Nothing Nothing Nothing]
                 )
         , drReason = Just "少額のため費用処理"
+        , drChange = Just ChangeNone
         }
 
 
@@ -96,3 +100,26 @@ spec = describe "supersedeDecision" $ do
                 )
             )
             `shouldBe` [EmptyReason "reason"]
+    it "C1 AC-068 rejects a supersession without a change category and records the chosen one" $ do
+        s <- bookCreated
+        p <- expectCommitted (recordTransaction (envOn 2) s purchase)
+        let
+            earlier = committedState p
+            response = committedResponse p
+            supersede change =
+                supersedeDecision
+                    (envOn 3)
+                    earlier
+                    ( SupersedeDecisionRequest
+                        (responseDecision response)
+                        (expensed (responseFact response)) {drChange = change}
+                        "判断の誤り"
+                        (Just (JournalRequest "機材の購入（費用処理）" False))
+                    )
+        supersede Nothing `shouldBe` Left (Rejected [BookDecisionError Decision.ChangeCategoryRequired])
+        supersede (Just ChangeEstimate)
+            `shouldBe` Left (Rejected [BookDecisionError (Decision.EstimateChangeOnKind Decision.Recognition)])
+        c' <- expectCommitted (supersede (Just ChangePresentation))
+        new <- expectResolved (resolveDecision (bookDecisions (committedState c')) (responseSupersedingDecision (committedResponse c')))
+        (Decision.decisionChange <$> Decision.findDecision new (bookDecisions (committedState c')))
+            `shouldBe` Just (Just PresentationChange)

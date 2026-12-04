@@ -1,3 +1,5 @@
+{-# LANGUAGE MultiWayIf #-}
+
 -- | 試算表、貸借対照表、損益計算書と確定報告（設計書 6.12）。
 module Owl.Domain.Reporting
     ( ReportId
@@ -24,12 +26,23 @@ module Owl.Domain.Reporting
     , ReportContext (..)
     , currentSpecificationVersion
     , report
+    , ReportEdition (..)
+    , ReportLineage (..)
+    , originalEdition
+    , finalizedEdition
+    , finalizeEdition
     , FinalizedReport
     , finalizedId
     , finalizedKind
     , finalizedStatement
     , finalizedSpec
     , finalizedDigest
+    , IssueChannel (..)
+    , Issuance (..)
+    , approvedOn
+    , issuances
+    , approveReport
+    , issueReport
     , ReportState
     , emptyReports
     , findReport
@@ -60,9 +73,10 @@ import Owl.Domain.Book.Account (Account, AccountType (..), ChartState, Side (..)
 import Owl.Domain.Ledger.Journal (LedgerState)
 import Owl.Domain.Period.FiscalYear (FiscalYearState)
 import Owl.Domain.Shared.ContentHash (ContentHash, frameFields, hashText)
-import Owl.Domain.Shared.DateRange (DateRange, containsDay)
+import Owl.Domain.Shared.DateRange (DateRange, containsDay, rangeEnd)
 import Owl.Domain.Shared.Id
 import Owl.Domain.Shared.Money (Currency (JPY), Money (..), toMoney)
+import Owl.Domain.Shared.Reason (Reason, reasonToText)
 
 import Owl.Domain.Book.Account qualified as Account
 import Owl.Domain.Ledger.Journal qualified as Journal
@@ -265,28 +279,83 @@ limitations =
     ]
 
 
-data FinalizedReport = FinalizedReport ReportId ReportSpec Statement ContentHash
+data IssueChannel = Publication | Submission | Delivery
+    deriving stock (Data, Eq, Generic, Show)
+
+
+data Issuance = Issuance
+    { issuedOn :: Day
+    , channel :: IssueChannel
+    , recipient :: Text
+    , externalRef :: Maybe Text
+    , issueNote :: Maybe Text
+    }
+    deriving stock (Data, Eq, Generic, Show)
+
+
+data ReportLineage = Original | Replaces ReportId Reason
+    deriving stock (Data, Eq, Generic, Show)
+
+
+data ReportEdition = ReportEdition
+    { reportTitle :: Text
+    , reportNotes :: [Text]
+    , reportLineage :: ReportLineage
+    }
+    deriving stock (Data, Eq, Generic, Show)
+
+
+originalEdition :: ReportKind -> ReportEdition
+originalEdition kind = ReportEdition title [] Original
+    where
+        title = case kind of
+            TrialBalance -> "試算表"
+            BalanceSheet -> "貸借対照表"
+            IncomeStatement -> "損益計算書"
+
+
+finalizedEdition :: FinalizedReport -> ReportEdition
+finalizedEdition = savedEdition
+
+
+data FinalizedReport = FinalizedReport
+    { savedId :: ReportId
+    , savedSpec :: ReportSpec
+    , savedStatement :: Statement
+    , savedEdition :: ReportEdition
+    , savedDigest :: ContentHash
+    , approvalDate :: Maybe Day
+    , deliveries :: [Issuance]
+    }
     deriving stock (Data, Eq, Generic, Show)
 
 
 finalizedId :: FinalizedReport -> ReportId
-finalizedId (FinalizedReport i _ _ _) = i
+finalizedId = savedId
 
 
 finalizedKind :: FinalizedReport -> ReportKind
-finalizedKind (FinalizedReport _ spec _ _) = reportKind spec
+finalizedKind = reportKind . finalizedSpec
 
 
 finalizedStatement :: FinalizedReport -> Statement
-finalizedStatement (FinalizedReport _ _ statement _) = statement
+finalizedStatement = savedStatement
 
 
 finalizedSpec :: FinalizedReport -> ReportSpec
-finalizedSpec (FinalizedReport _ spec _ _) = spec
+finalizedSpec = savedSpec
 
 
 finalizedDigest :: FinalizedReport -> ContentHash
-finalizedDigest (FinalizedReport _ _ _ digest) = digest
+finalizedDigest = savedDigest
+
+
+approvedOn :: FinalizedReport -> Maybe Day
+approvedOn = approvalDate
+
+
+issuances :: FinalizedReport -> [Issuance]
+issuances = deliveries
 
 
 newtype ReportState = ReportState (Map ReportId FinalizedReport)
@@ -305,7 +374,11 @@ allReports :: ReportState -> [FinalizedReport]
 allReports (ReportState reports) = Map.elems reports
 
 
-newtype ReportEvent = ReportFinalized FinalizedReport deriving stock (Data, Eq, Generic, Show)
+data ReportEvent
+    = ReportFinalized FinalizedReport
+    | ReportApproved ReportId Day
+    | ReportIssued ReportId Issuance
+    deriving stock (Data, Eq, Generic, Show)
 
 
 data Finalization = NewReport ReportEvent | ExistingReport ReportId
@@ -317,6 +390,15 @@ data ReportError
     | ReportBasisMismatch
     | ReportContainsDrafts
     | UnsupportedReportVersion Integer
+    | ReportNotFound ReportId
+    | ReportAlreadyApproved ReportId
+    | ReportNotApproved ReportId
+    | ApprovalBeforePeriodEnd
+    | IssueBeforeApproval
+    | IssuedReportCannotBeReplaced ReportId
+    | ReportAlreadyReplaced ReportId
+    | EmptyReportTitle
+    | EmptyIssueRecipient
     | DuplicateReportId ReportId
     | ReportUnknownAccounts [Account.AccountId]
     deriving stock (Data, Eq, Generic, Show)
@@ -333,7 +415,7 @@ verifyReport context finalized
     | otherwise = do
         statement <- report context spec
         pure
-            ( if digestFigures (statementFigures statement) == finalizedDigest finalized
+            ( if digestReport (finalizedEdition finalized) (statementFigures statement) == finalizedDigest finalized
                 then Reproduced
                 else FiguresDiffer
             )
@@ -343,30 +425,95 @@ verifyReport context finalized
 
 finalize
     :: ReportContext -> ReportId -> ReportSpec -> ReportState -> Either ReportError Finalization
-finalize context i spec (ReportState reports)
+finalize context i spec = finalizeEdition context i spec (originalEdition (reportKind spec))
+
+
+finalizeEdition
+    :: ReportContext
+    -> ReportId
+    -> ReportSpec
+    -> ReportEdition
+    -> ReportState
+    -> Either ReportError Finalization
+finalizeEdition context i spec edition state@(ReportState reports)
     | reportBasis spec == IncludingDrafts = Left ReportContainsDrafts
     | reportAt spec /= snapshotTransaction context = Left ReportBasisMismatch
-    | Just existing <- find ((== spec) . finalizedSpec) reports =
+    | T.null (T.strip (reportTitle edition)) = Left EmptyReportTitle
+    | Just existing <- find sameVersion reports =
         Right (ExistingReport (finalizedId existing))
     | Map.member i reports = Left (DuplicateReportId i)
-    | otherwise = NewReport . ReportFinalized . freeze <$> report context spec
+    | otherwise = do
+        case reportLineage edition of
+            Original -> pure ()
+            Replaces target _ -> case findReport target state of
+                Nothing -> Left (ReportNotFound target)
+                Just old
+                    | not (null (issuances old)) -> Left (IssuedReportCannotBeReplaced target)
+                    | replaced target state -> Left (ReportAlreadyReplaced target)
+                    | otherwise -> pure ()
+        NewReport . ReportFinalized . freeze <$> report context spec
     where
+        sameVersion saved = finalizedSpec saved == spec && reportLineage (finalizedEdition saved) == reportLineage edition
         freeze statement =
             FinalizedReport
                 i
                 spec
                 (statement {statementStatus = Final})
-                (digestFigures (statementFigures statement))
+                edition
+                (digestReport edition (statementFigures statement))
+                Nothing
+                []
 
 
 applyEvent :: ReportState -> ReportEvent -> ReportState
-applyEvent (ReportState reports) (ReportFinalized finalized) =
-    ReportState (Map.insert (finalizedId finalized) finalized reports)
+applyEvent (ReportState reports) event = ReportState $ case event of
+    ReportFinalized saved -> Map.insert (finalizedId saved) saved reports
+    ReportApproved i date -> Map.adjust (\saved -> saved {approvalDate = Just date}) i reports
+    ReportIssued i delivery -> Map.adjust (\saved -> saved {deliveries = deliveries saved <> [delivery]}) i reports
 
 
-digestFigures :: [Figure] -> ContentHash
-digestFigures = hashText . encodeList encodeFigure
+replaced :: ReportId -> ReportState -> Bool
+replaced target = any pointsTo . allReports
     where
+        pointsTo saved = case reportLineage (finalizedEdition saved) of
+            Replaces i _ -> i == target
+            Original -> False
+
+
+approveReport :: ReportId -> Day -> ReportState -> Either ReportError ReportEvent
+approveReport i date reports = case findReport i reports of
+    Nothing -> Left (ReportNotFound i)
+    Just saved
+        | replaced i reports -> Left (ReportAlreadyReplaced i)
+        | Just _ <- approvedOn saved -> Left (ReportAlreadyApproved i)
+        | date < endOf (reportRange (finalizedSpec saved)) -> Left ApprovalBeforePeriodEnd
+        | otherwise -> Right (ReportApproved i date)
+    where
+        endOf (AsOfDay end) = end
+        endOf (During range) = rangeEnd range
+
+
+issueReport :: ReportId -> Issuance -> ReportState -> Either ReportError ReportEvent
+issueReport i delivery reports = do
+    saved <- maybe (Left (ReportNotFound i)) Right (findReport i reports)
+    date <- maybe (Left (ReportNotApproved i)) Right (approvedOn saved)
+    if
+        | replaced i reports -> Left (ReportAlreadyReplaced i)
+        | issuedOn delivery < date -> Left IssueBeforeApproval
+        | T.null (T.strip (recipient delivery)) -> Left EmptyIssueRecipient
+        | otherwise -> Right (ReportIssued i delivery)
+
+
+digestReport :: ReportEdition -> [Figure] -> ContentHash
+digestReport edition figures =
+    hashText
+        ( frameFields
+            [reportTitle edition, frameFields (reportNotes edition), lineage, encodeList encodeFigure figures]
+        )
+    where
+        lineage = case reportLineage edition of
+            Original -> "original"
+            Replaces (Id target) why -> frameFields ["replaces", UUID.toText target, reasonToText why]
         encodeFigure figure =
             frameFields
                 [ figureKey figure

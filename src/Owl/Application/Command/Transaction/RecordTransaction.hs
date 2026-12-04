@@ -83,7 +83,7 @@ recordTransaction env state request = do
                 { Decision.inputSubjects = RefFact fact :| []
                 , Decision.inputKind = Decision.Recognition
                 , Decision.inputTreatment = rtTreatment request
-                , Decision.inputOutcome = Decision.Postings (line debit Debit :| [line credit Credit])
+                , Decision.inputOutcome = Decision.Postings (line debit Debit :| [line credit Credit]) Nothing
                 , Decision.inputReason = decisionReason
                 , Decision.inputBasisFacts = []
                 , Decision.inputEstimates = []
@@ -92,6 +92,7 @@ recordTransaction env state request = do
                 , Decision.inputDecidedOn = utctDay (envRecordedAt env)
                 , Decision.inputEffectiveOn = rtDate request
                 , Decision.inputManual = False
+                , Decision.inputChange = Nothing
                 }
         target =
             Decision.JournalTarget
@@ -100,10 +101,12 @@ recordTransaction env state request = do
                 , Decision.targetDescription = rtDescription request
                 , Decision.targetPost = rtPost request
                 , Decision.targetPostingKey = Nothing
+                , Decision.targetReversals = []
                 }
     committed <-
         commitCommands env state $
-            WriteFact (Fact.RecordFact fact Fact.AsConfirmed (Fact.Manual recordReason) content)
+            WriteFact
+                (Fact.RecordFact (factKnowledge env Nothing) fact Fact.AsConfirmed (Fact.Manual recordReason) content)
                 :| ( WriteDecision (Decision.RecordDecision decision decisionInput (Just target))
                         : [WriteEvidence (Evidence.LinkEvidence l (RefFact fact) e) | (l, e) <- zip links evidence]
                    )

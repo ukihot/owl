@@ -10,6 +10,12 @@ module Owl.Domain.Fact
     , FactOrigin (..)
     , InitialFactStatus (..)
     , FactStatus (..)
+    , KnownOn (..)
+    , KnowledgeInput (..)
+    , knownOn
+    , revisionKnownOn
+    , RevisionKind (..)
+    , revisionKind
     , Revision
     , revisionNumber
     , revisionContent
@@ -117,24 +123,50 @@ data InitialFactStatus = AsDraft | AsConfirmed
     deriving stock (Data, Eq, Generic, Show)
 
 
-data FactStatus = Draft | Confirmed | Retracted Reason
+data KnownOn = Declared Day | DefaultedToRecordedDay Day
     deriving stock (Data, Eq, Generic, Show)
 
 
-data Revision = Revision Integer FactContent (Maybe Reason)
+data KnowledgeInput = KnowledgeInput Day (Maybe Day)
+    deriving stock (Data, Eq, Generic, Show)
+
+
+knownOn :: KnowledgeInput -> Validation [FactError] KnownOn
+knownOn (KnowledgeInput recorded Nothing) = ok (DefaultedToRecordedDay recorded)
+knownOn (KnowledgeInput recorded (Just declared)) =
+    Declared declared <$ check (declared <= recorded) (FutureKnownOn declared recorded)
+
+
+data FactStatus = Draft | Confirmed | Retracted Reason KnownOn
+    deriving stock (Data, Eq, Generic, Show)
+
+
+data RevisionKind = CorrectsRecord | AddsInformation
+    deriving stock (Data, Eq, Generic, Show)
+
+
+data Revision = Revision Integer FactContent (Maybe (RevisionKind, Reason)) KnownOn
     deriving stock (Data, Eq, Generic, Show)
 
 
 revisionNumber :: Revision -> Integer
-revisionNumber (Revision n _ _) = n
+revisionNumber (Revision n _ _ _) = n
 
 
 revisionContent :: Revision -> FactContent
-revisionContent (Revision _ content _) = content
+revisionContent (Revision _ content _ _) = content
 
 
 revisionReason :: Revision -> Maybe Reason
-revisionReason (Revision _ _ reason) = reason
+revisionReason (Revision _ _ change _) = snd <$> change
+
+
+revisionKind :: Revision -> Maybe RevisionKind
+revisionKind (Revision _ _ change _) = fst <$> change
+
+
+revisionKnownOn :: Revision -> KnownOn
+revisionKnownOn (Revision _ _ _ date) = date
 
 
 data BusinessEvent = BusinessEvent
@@ -166,7 +198,7 @@ currentRevision :: BusinessEvent -> Revision
 currentRevision = NE.head . factRevisions
 
 
-data FactRelationKind = Settles | Returns | Refunds | RelatedTo
+data FactRelationKind = Settles | Returns | Refunds | RelatedTo | Modifies
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -243,12 +275,12 @@ newtype FactContext = FactContext {observationExists :: Id 'KObservation -> Bool
 
 
 data FactCommand
-    = RecordFact FactId InitialFactStatus FactOrigin FactContent
+    = RecordFact KnowledgeInput FactId InitialFactStatus FactOrigin FactContent
     | EditDraftFact FactId FactContent
     | DiscardDraftFact FactId
     | ConfirmFact FactId
-    | ReviseFact FactId FactContent Reason
-    | RetractFact FactId Reason
+    | ReviseFact KnowledgeInput FactId RevisionKind FactContent Reason
+    | RetractFact KnowledgeInput FactId Reason
     | LinkFacts (Id 'KLink) FactId FactId FactRelationKind (Maybe Money)
     | RevokeFactLink (Id 'KLink) Reason
     deriving stock (Data, Eq, Generic, Show)
@@ -260,7 +292,7 @@ data FactEvent
     | DraftFactDiscarded FactId
     | FactConfirmed FactId
     | FactRevised FactId Revision
-    | FactRetracted FactId Reason
+    | FactRetracted FactId Reason KnownOn
     | FactsLinked FactLink
     | FactLinkRevoked (Id 'KLink) Reason
     deriving stock (Data, Eq, Generic, Show)
@@ -272,23 +304,29 @@ data FactError
     | FactNotDraft FactId
     | FactNotConfirmed FactId
     | ObservationNotFound (Id 'KObservation)
+    | FutureKnownOn Day Day
     | DuplicateFactLinkId (Id 'KLink)
     | FactLinkNotFound (Id 'KLink)
     | FactLinkAlreadyRevoked (Id 'KLink)
     | SelfFactLink FactId
     | DuplicateFactRelation (Id 'KLink)
+    | CyclicModification FactId FactId
     | CyclicSettlement FactId FactId
     deriving stock (Data, Eq, Generic, Show)
 
 
 decide :: FactContext -> FactCommand -> FactState -> Either [FactError] [FactEvent]
 decide ctx command state = fmap (: []) . toEither $ case command of
-    RecordFact i initial origin content -> recordFact ctx state i initial origin content
+    RecordFact input i initial origin content -> recordFact ctx state i initial origin content <*> knownOn input
     EditDraftFact i content -> DraftFactEdited i content <$ validateFactStatus state Draft FactNotDraft i
     DiscardDraftFact i -> DraftFactDiscarded i <$ validateFactStatus state Draft FactNotDraft i
     ConfirmFact i -> FactConfirmed i <$ validateFactStatus state Draft FactNotDraft i
-    ReviseFact i content reason -> reviseFact content reason <$> validateFactStatus state Confirmed FactNotConfirmed i
-    RetractFact i reason -> FactRetracted i reason <$ validateFactStatus state Confirmed FactNotConfirmed i
+    ReviseFact input i change content reason ->
+        reviseFact change content reason
+            <$> validateFactStatus state Confirmed FactNotConfirmed i
+            <*> knownOn input
+    RetractFact input i reason ->
+        FactRetracted i reason <$ validateFactStatus state Confirmed FactNotConfirmed i <*> knownOn input
     LinkFacts i from to relation value -> linkFacts state i from to relation value
     RevokeFactLink i reason -> revokeFactLink state i reason
 
@@ -300,9 +338,9 @@ recordFact
     -> InitialFactStatus
     -> FactOrigin
     -> FactContent
-    -> Validation [FactError] FactEvent
+    -> Validation [FactError] (KnownOn -> FactEvent)
 recordFact ctx state i initial origin content =
-    FactRecorded (BusinessEvent i origin status (Revision 1 content Nothing :| []))
+    (\date -> FactRecorded (BusinessEvent i origin status (Revision 1 content Nothing date :| [])))
         <$ (check unused (DuplicateFactId i) *> validateOrigin)
     where
         unused = Map.notMember i (facts state) && Set.notMember i (discardedFacts state)
@@ -319,11 +357,11 @@ validateFactStatus state required invalid i = case findFact i state of
     Just fact -> fact <$ check (factStatus fact == required) (invalid i)
 
 
-reviseFact :: FactContent -> Reason -> BusinessEvent -> FactEvent
-reviseFact content reason fact =
+reviseFact :: RevisionKind -> FactContent -> Reason -> BusinessEvent -> KnownOn -> FactEvent
+reviseFact change content reason fact date =
     FactRevised
         (factId fact)
-        (Revision (revisionNumber (currentRevision fact) + 1) content (Just reason))
+        (Revision (revisionNumber (currentRevision fact) + 1) content (Just (change, reason)) date)
 
 
 linkFacts
@@ -341,9 +379,13 @@ linkFacts state i from to relation value =
                 *> validateFactStatus state Confirmed FactNotConfirmed from
                 *> validateFactStatus state Confirmed FactNotConfirmed to
                 *> maybe (ok ()) (failure . (: []) . DuplicateFactRelation . factLinkId) (find sameRelation active)
-                *> check (relation /= Settles || from == to || not (reaches to from active)) (CyclicSettlement from to)
+                *> case relation of
+                    Settles -> rejectCycle CyclicSettlement
+                    Modifies -> rejectCycle CyclicModification
+                    _ -> ok ()
            )
     where
+        rejectCycle err = check (from == to || not (reaches relation to from active)) (err from to)
         active = activeFactLinks state
         sameRelation link =
             factLinkKind link == relation
@@ -352,13 +394,13 @@ linkFacts state i from to relation value =
                    )
 
 
-reaches :: FactId -> FactId -> [FactLink] -> Bool
-reaches start target links = visit Set.empty [start]
+reaches :: FactRelationKind -> FactId -> FactId -> [FactLink] -> Bool
+reaches relation start target links = visit Set.empty [start]
     where
         successors =
             Map.fromListWith
                 (<>)
-                [(factLinkFrom link, [factLinkTo link]) | link <- links, factLinkKind link == Settles]
+                [(factLinkFrom link, [factLinkTo link]) | link <- links, factLinkKind link == relation]
         visit _ [] = False
         visit seen (i : rest)
             | i == target = True
@@ -377,12 +419,12 @@ applyEvent :: FactState -> FactEvent -> FactState
 applyEvent state = \case
     FactRecorded fact -> state {facts = Map.insert (factId fact) fact (facts state)}
     DraftFactEdited i content ->
-        changeFact i \fact -> fact {revisions = Revision 1 content Nothing :| []}
+        changeFact i \fact -> fact {revisions = Revision 1 content Nothing (revisionKnownOn (currentRevision fact)) :| []}
     DraftFactDiscarded i -> state {facts = Map.delete i (facts state), discardedFacts = Set.insert i (discardedFacts state)}
     FactConfirmed i -> changeFact i (setStatus Confirmed)
     FactRevised i rev ->
         changeFact i \fact -> fact {revisions = rev NE.<| fact.revisions}
-    FactRetracted i reason -> changeFact i (setStatus (Retracted reason))
+    FactRetracted i reason date -> changeFact i (setStatus (Retracted reason date))
     FactsLinked link -> state {factLinks = Map.insert (factLinkId link) link (factLinks state)}
     FactLinkRevoked i reason -> state {factLinks = Map.adjust (revoke reason) i (factLinks state)}
     where

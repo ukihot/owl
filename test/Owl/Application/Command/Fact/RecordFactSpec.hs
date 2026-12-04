@@ -21,7 +21,8 @@ recorded :: InitialFactStatus -> IO (BookState, Maybe Fact.BusinessEvent)
 recorded status = do
     s <- bookCreated
     c <-
-        expectCommitted (recordFact (envOn 2) s (RecordFactRequest purchaseContent status "請求書に基づき手入力"))
+        expectCommitted
+            (recordFact (envOn 2) s (RecordFactRequest Nothing purchaseContent status "請求書に基づき手入力"))
     let
         later = committedState c
     i <- expectResolved (resolveFact (bookFacts later) (responseRecordedFact (committedResponse c)))
@@ -42,5 +43,5 @@ spec = describe "recordFact" $ do
     it "reports a non-positive amount and an empty reason at once" $ do
         s <- bookCreated
         requestErrors
-            (recordFact (envOn 2) s (RecordFactRequest purchaseContent {fcAmount = 0} AsConfirmed " "))
+            (recordFact (envOn 2) s (RecordFactRequest Nothing purchaseContent {fcAmount = 0} AsConfirmed " "))
             `shouldBe` [NonPositiveAmount 0, EmptyReason "reason"]

@@ -16,7 +16,7 @@ import Owl.Domain.Reporting qualified as Report
 
 
 trialBalance :: FinalizeReportRequest
-trialBalance = FinalizeReportRequest TrialBalance (AsOf (read "2027-02-28")) PostedOnly
+trialBalance = FinalizeReportRequest TrialBalance (AsOf (read "2027-02-28")) PostedOnly Nothing [] Nothing
 
 
 spec :: Spec

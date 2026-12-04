@@ -17,7 +17,9 @@ import Owl.Application.Port.Resolve.Error (resolved)
 import Owl.Application.Port.Resolve.Input (resolveFactContent)
 import Owl.Application.Port.Resolve.Reference (displayDecisionIn, displayFactIn, resolveFact)
 import Owl.Application.Port.Resolve.Value (resolveReason)
-import Owl.Domain.Book (BookCommand (..), BookState, bookDecisions, bookFacts)
+import Owl.Domain.Book (BookCommand (..), BookState, bookAssessments, bookDecisions, bookFacts)
+
+import Owl.Domain.Assessment qualified as A
 import Owl.Domain.Decision (StaleReason (..), staleDecisions)
 import Owl.Domain.Fact (FactCommand (..), FactId, currentRevision, findFact, revisionNumber)
 
@@ -32,7 +34,14 @@ reviseFact env state request = do
                 <*> resolveFactContent (rvfContent request)
                 <*> resolved (resolveReason "reason" (rvfReason request))
             )
-    committed <- commitCommands env state (WriteFact (ReviseFact fact content reason) :| [])
+    committed <-
+        commitCommands
+            env
+            state
+            ( WriteFact
+                (ReviseFact (factKnowledge env (rvfKnownOn request)) fact (rvfKind request) content reason)
+                :| []
+            )
     pure $
         respond committed $ \after ->
             ReviseFactResponse
@@ -46,11 +55,12 @@ reviseFact env state request = do
 staleDecisionsOf :: FactId -> BookState -> [Text]
 staleDecisionsOf fact after =
     [ displayDecisionIn (bookDecisions after) decision
-    | (decision, reason) <- staleDecisions (bookFacts after) (bookDecisions after)
-    , staleFact reason == fact
+    | (decision, reason) <- staleDecisions (bookFacts after) (A.isConfirmedError (bookAssessments after)) (bookDecisions after)
+    , staleFact reason == Just fact
     ]
     where
         staleFact = \case
-            FactRevisionChanged f _ _ -> f
-            DecisionFactRetracted f -> f
-            DecisionFactMissing f -> f
+            FactRevisionChanged f _ _ -> Just f
+            DecisionFactRetracted f -> Just f
+            DecisionFactMissing f -> Just f
+            ErrorAssessmentNotCurrent _ -> Nothing

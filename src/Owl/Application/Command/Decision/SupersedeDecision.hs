@@ -18,7 +18,7 @@ import Owl.Application.Port.Resolve.Input (resolveDecisionInput, toJournalTarget
 import Owl.Application.Port.Resolve.Reference (displayDecisionIn, displayEntryIn, resolveDecision)
 import Owl.Application.Port.Resolve.Value (resolveReason)
 import Owl.Domain.Book (BookCommand (..), BookState, bookDecisions, bookLedger)
-import Owl.Domain.Decision (DecisionCommand (..))
+import Owl.Domain.Decision (DecisionCommand (..), DecisionInput (..))
 
 
 supersedeDecision
@@ -37,7 +37,7 @@ supersedeDecision env state request = do
     committed <-
         commitCommands env state $
             WriteDecision
-                (SupersedeDecision old decision input reason (toJournalTarget entry <$> sdJournal request))
+                (SupersedeDecision old decision input reason (toJournalTarget (bookLedger state) (inputOutcome input) entry spare <$> sdJournal request))
                 :| []
     pure $
         respond committed $ \after ->
@@ -47,3 +47,4 @@ supersedeDecision env state request = do
     where
         decision = freshId 1 env
         entry = freshId 2 env
+        spare = [freshId n env | n <- [3 ..]]

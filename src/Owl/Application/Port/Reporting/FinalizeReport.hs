@@ -21,6 +21,10 @@ data FinalizeReportRequest = FinalizeReportRequest
     { frKind :: ReportKind
     , frRange :: ReportRangeRequest
     , frBasis :: ReportBasis
+    , frTitle :: Maybe Text
+    , frNotes :: [Text]
+    , frReplaces :: Maybe (Text, Text)
+    -- ^ 差し替える版の参照と理由。
     }
     deriving stock (Eq, Show)
 

@@ -17,6 +17,7 @@ import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 
+import Owl.Domain.Assessment (AssessmentEvent)
 import Owl.Domain.Asset (AssetEvent)
 import Owl.Domain.Book (TxHeader (..), TxLink (..))
 import Owl.Domain.Book.Account (AccountEvent)
@@ -78,6 +79,7 @@ allEventTags =
         , namesOf "DecisionEvent" (Proxy :: Proxy DecisionEvent)
         , namesOf "IngestionEvent" (Proxy :: Proxy IngestionEvent)
         , namesOf "ReconciliationEvent" (Proxy :: Proxy ReconciliationEvent)
+        , namesOf "AssessmentEvent" (Proxy :: Proxy AssessmentEvent)
         , namesOf "AssetEvent" (Proxy :: Proxy AssetEvent)
         , namesOf "BookEvent" (Proxy :: Proxy BookEvent)
         , namesOf "ClosingEvent" (Proxy :: Proxy ClosingEvent)

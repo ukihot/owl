@@ -6,13 +6,15 @@ module Owl.Application.Port.Fact.RecordFact
 where
 
 import Data.Text (Text)
+import Data.Time.Calendar (Day)
 
 import Owl.Application.Port.Resolve.Input (FactContentRequest)
 import Owl.Domain.Fact (InitialFactStatus)
 
 
 data RecordFactRequest = RecordFactRequest
-    { rfContent :: FactContentRequest
+    { rfKnownOn :: Maybe Day
+    , rfContent :: FactContentRequest
     , rfStatus :: InitialFactStatus
     , rfReason :: Text
     -- ^ 手入力で記録する理由

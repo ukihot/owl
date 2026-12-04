@@ -62,6 +62,7 @@ import Data.UUID.Types qualified as UUID
 import Owl.Domain.Book.Account (AccountId, Side (..))
 import Owl.Domain.Fact (FactId)
 import Owl.Domain.Period.FiscalYear (PeriodId (..), PeriodLookupResult (..), PeriodStatus (..))
+import Owl.Domain.Shared.Change (ChangeCategory (EstimateChange))
 import Owl.Domain.Shared.Actor (Actor (System))
 import Owl.Domain.Shared.DateRange (DateRange, rangeEnd, rangeStart)
 import Owl.Domain.Shared.Id
@@ -427,7 +428,7 @@ decide context command state = case command of
                     (RefFact fact :| [RefResource i])
                     Decision.Recognition
                     Policy.Dispose
-                    (Decision.Postings lines')
+                    (Decision.Postings lines' Nothing)
                     (Just reason)
                     date
         events <-
@@ -437,7 +438,7 @@ decide context command state = case command of
                 ( Decision.RecordDecision
                     decision
                     input
-                    (Just (Decision.JournalTarget entry Journal.Adjustment "固定資産の処分" post Nothing))
+                    (Just (Decision.JournalTarget entry Journal.ClosingAdjustment "固定資産の処分" post Nothing []))
                 )
         pure (events <> changed (AssetDisposed i (Disposal date fact decision entry proceeds reason)))
     where
@@ -493,7 +494,7 @@ validateRecognition context resource recognition (AssetAccounts asset _ _) cost 
             , Decision.inputKind input == Decision.Recognition
             , Decision.inputTreatment input == Policy.CapitalizePPE
             , any (`elem` allowedSubjects) (Decision.inputSubjects input)
-            , Decision.Postings lines' <- Decision.decisionOutcome decision ->
+            , Decision.Postings lines' _ <- Decision.decisionOutcome decision ->
                 let
                     recognized =
                         sum
@@ -562,6 +563,7 @@ recordEstimate context state i version old reason =
                 date
             )
                 { Decision.inputBasisFacts = [("policy", displayPolicyRef version.policyRef)]
+                , Decision.inputChange = EstimateChange <$ old
                 , Decision.inputEstimates =
                     [ Decision.EstimateBasis "Useful life" (fromIntegral life) "months" ["Straight-line"] date
                     , Decision.EstimateBasis "Residual value" (fromInteger (minor residual)) "JPY" [] date
@@ -592,6 +594,7 @@ systemDecision subjects kind treatment outcome reason date =
         date
         date
         False
+        Nothing
 
 
 assetDecide
@@ -670,7 +673,7 @@ runDepreciation context state period date ids post = do
                             (RefResource i :| [])
                             Decision.Measurement
                             Policy.Depreciate
-                            (Decision.Postings (debit :| [credit]))
+                            (Decision.Postings (debit :| [credit]) Nothing)
                             Nothing
                             date
                         )
@@ -683,7 +686,7 @@ runDepreciation context state period date ids post = do
                         ( Decision.RecordDecision
                             decision
                             input
-                            (Just (Decision.JournalTarget entry Journal.Adjustment "固定資産の減価償却" post (Just key)))
+                            (Just (Decision.JournalTarget entry Journal.ClosingAdjustment "固定資産の減価償却" post (Just key) []))
                         )
                 pure (foldl' applyEffect working extra, events <> extra)
             where

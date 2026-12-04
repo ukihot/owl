@@ -19,12 +19,15 @@ module Owl.Application.Port.Resolve.Reference
     , resolveReconciliation
     , resolveResource
     , resolveStatementItem
+    , resolveReport
+    , resolveAssessment
     , resolveClose
     , resolveLine
     , resolveSubject
     , displayEntryIn
     , displayFactIn
     , displayDecisionIn
+    , displayAssessmentIn
     , displayEvidenceIn
     , displayClearingIn
     , displayFactLinkIn
@@ -50,7 +53,8 @@ import Data.Text qualified as T
 
 import Owl.Application.Port.Resolve.Error
 import Owl.Domain.Asset (AssetState, ResourceId, allResources, resourceId)
-import Owl.Domain.Book (BookState, bookDecisions, bookFacts, bookIngestion, bookLedger)
+import Owl.Domain.Assessment qualified as A
+import Owl.Domain.Book (BookState, bookAssessments, bookDecisions, bookFacts, bookIngestion, bookLedger)
 import Owl.Domain.Clearing (ClearingId, ClearingState, clearingId, findAllClearings)
 import Owl.Domain.Closing (CloseId, ClosingState, allCloses, closeId)
 import Owl.Domain.Decision (DecisionId, DecisionState, allDecisions, decisionId)
@@ -155,6 +159,14 @@ resolveStatementItem state text = case T.takeWhile (/= '-') text of
     _ -> Left [WrongReferenceKind text]
 
 
+resolveReport :: ReportState -> Text -> Either [RequestError] ReportId
+resolveReport = resolveAmong . reportIds
+
+
+resolveAssessment :: A.AssessmentState -> Text -> Either [RequestError] A.AssessmentId
+resolveAssessment = resolveAmong . map A.assessmentId . A.allAssessments
+
+
 resolveClose :: ClosingState -> Text -> Either [RequestError] CloseId
 resolveClose = resolveAmong . closeIds
 
@@ -199,6 +211,7 @@ resolveLine ledger text = case T.breakOn "/" text of
 resolveSubject :: BookState -> Text -> Either [RequestError] EntityRef
 resolveSubject state text = case T.takeWhile (/= '-') text of
     "EVT" -> RefFact <$> resolveFact (bookFacts state) text
+    "ASM" -> RefAssessment <$> resolveAssessment (bookAssessments state) text
     "DEC" -> RefDecision <$> resolveDecision (bookDecisions state) text
     "JE"
         | "/" `T.isInfixOf` text -> RefLine <$> resolveLine (bookLedger state) text
@@ -241,6 +254,10 @@ displayEntryIn = displayIdAmong . entryIds
 
 displayFactIn :: FactState -> FactId -> Text
 displayFactIn = displayIdAmong . factIds
+
+
+displayAssessmentIn :: A.AssessmentState -> A.AssessmentId -> Text
+displayAssessmentIn = displayIdAmong . map A.assessmentId . A.allAssessments
 
 
 displayDecisionIn :: DecisionState -> DecisionId -> Text

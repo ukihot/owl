@@ -9,10 +9,11 @@ import Data.Map.Strict qualified as Map
 import Owl.Domain.Book.Account (Side (..))
 import Owl.Domain.Decision hiding (decisionId)
 import Owl.Domain.Shared.Actor (Actor (User))
+import Owl.Domain.Shared.Change (ChangeCategory (..))
 import Owl.Domain.Shared.Id (PolicyRef (..))
 import Owl.Domain.Shared.Ref (EntityRef (..))
 import Support.Fixtures
-import Support.LedgerFixtures (ctx, decisionId, eid, line)
+import Support.LedgerFixtures (ctx, decisionId, eid, given, line, posted, purchase)
 
 import Owl.Domain.Fact qualified as F
 import Owl.Domain.Ledger.Journal qualified as J
@@ -47,13 +48,20 @@ withContext verify = case (initialFact, initialPolicy) of
                 , otherSubjectExists = const False
                 , decisionPostingContext = ctx
                 , decisionLedger = J.emptyLedger
+                , isConfirmedErrorAssessment = const False
                 }
     results -> expectationFailure ("fixture commands rejected: " <> show results)
     where
         initialFact =
             F.decide
                 (F.FactContext (const False))
-                (F.RecordFact fact F.AsConfirmed (F.Manual why) factContent)
+                ( F.RecordFact
+                    (F.KnowledgeInput (day 2027 4 12) Nothing)
+                    fact
+                    F.AsConfirmed
+                    (F.Manual why)
+                    factContent
+                )
                 F.emptyFactState
         initialPolicy =
             P.decide
@@ -68,7 +76,7 @@ input =
         { inputSubjects = RefFact fact :| []
         , inputKind = Recognition
         , inputTreatment = P.Expense
-        , inputOutcome = Postings (line supplies Debit 100 :| [line payable Credit 100])
+        , inputOutcome = Postings (line supplies Debit 100 :| [line payable Credit 100]) Nothing
         , inputReason = Nothing
         , inputBasisFacts = [("資料", "請求書")]
         , inputEstimates = []
@@ -77,6 +85,7 @@ input =
         , inputDecidedOn = day 2027 2 10
         , inputEffectiveOn = day 2027 2 9
         , inputManual = False
+        , inputChange = Nothing
         }
 
 
@@ -91,7 +100,7 @@ noPosting =
 
 
 target :: Maybe JournalTarget
-target = Just (JournalTarget (eid 1) J.Regular "仕入" False Nothing)
+target = Just (JournalTarget (eid 1) J.Regular "仕入" False Nothing [])
 
 
 withEffects
@@ -131,7 +140,7 @@ spec = do
         it "reports unbalanced entries and missing accounts together" $
             withContext $ \context -> do
                 let
-                    bad = input {inputOutcome = Postings (line (mkId 0) Debit 100 :| [line payable Credit 99])}
+                    bad = input {inputOutcome = Postings (line (mkId 0) Debit 100 :| [line payable Credit 99]) Nothing}
                 decide context (RecordDecision (decisionId 1) bad target) emptyDecisionState
                     `shouldBe` Left
                         [ DecisionPostingError (J.Unbalanced (yen 100) (yen 99))
@@ -149,7 +158,7 @@ spec = do
                     jan = input {inputEffectiveOn = day 2027 1 20}
                 decide
                     context
-                    (RecordDecision (decisionId 1) jan (Just (JournalTarget (eid 1) J.Regular "仕入" True Nothing)))
+                    (RecordDecision (decisionId 1) jan (Just (JournalTarget (eid 1) J.Regular "仕入" True Nothing [])))
                     emptyDecisionState
                     `shouldSatisfy` (\case Left [DecisionPostingError (J.PeriodClosed _)] -> True; _ -> False)
         it "exercises allowed and rejected postings across the balance boundary" $
@@ -162,7 +171,7 @@ spec = do
                                     context
                                     ( RecordDecision
                                         (decisionId 1)
-                                        input {inputOutcome = Postings (line supplies Debit 100 :| [line payable Credit credit])}
+                                        input {inputOutcome = Postings (line supplies Debit 100 :| [line payable Credit credit]) Nothing}
                                         target
                                     )
                                     emptyDecisionState of
@@ -223,7 +232,7 @@ spec = do
                     withEffects
                         ( decide
                             context
-                            (SupersedeDecision (decisionId 1) (decisionId 2) noPosting (reason "再判断") Nothing)
+                            (SupersedeDecision (decisionId 1) (decisionId 2) noPosting {inputChange = Just NotAnAccountingChange} (reason "再判断") Nothing)
                             old
                         )
                         $ \effects -> do
@@ -244,10 +253,13 @@ spec = do
                         facts = decisionFacts context
                     let
                         changed command = foldl' F.applyEvent facts <$> F.decide (F.FactContext (const True)) command facts
-                    case (changed (F.ReviseFact fact factContent why), changed (F.RetractFact fact why)) of
+                    case ( changed
+                            (F.ReviseFact (F.KnowledgeInput (day 2027 4 12) Nothing) fact F.CorrectsRecord factContent why)
+                         , changed (F.RetractFact (F.KnowledgeInput (day 2027 4 12) Nothing) fact why)
+                         ) of
                         (Right revised, Right retracted) -> do
-                            staleDecisions revised state `shouldBe` [(decisionId 1, FactRevisionChanged fact 1 2)]
-                            staleDecisions retracted state `shouldBe` [(decisionId 1, DecisionFactRetracted fact)]
+                            staleDecisions revised (const True) state `shouldBe` [(decisionId 1, FactRevisionChanged fact 1 2)]
+                            staleDecisions retracted (const True) state `shouldBe` [(decisionId 1, DecisionFactRetracted fact)]
                             withEffects (decide context (ProposeDecision (decisionId 2) noPosting) state) $ \proposal ->
                                 decide
                                     context {decisionFacts = revised}
@@ -255,3 +267,84 @@ spec = do
                                     (decisionState state proposal)
                                     `shouldRejectWith` DecisionBasisChanged
                         result -> expectationFailure ("fact change rejected: " <> show result)
+    describe "C1〜C6 FR-CHG-001 AC-068 会計上の変更区分" $ do
+        let
+            record context i x = decide context (RecordDecision (decisionId i) x Nothing) emptyDecisionState
+            supersede context x old = decide context (SupersedeDecision (decisionId 1) (decisionId 2) x (reason "再判断") Nothing) old
+            withRecorded context x verify = withEffects (record context 1 x) (verify . decisionState emptyDecisionState)
+        it "C1 requires a change category to supersede and records it on the new decision" $
+            withContext $ \context ->
+                withRecorded context noPosting $ \old -> do
+                    supersede context noPosting old `shouldRejectWith` ChangeCategoryRequired
+                    withEffects (supersede context noPosting {inputChange = Just NotAnAccountingChange} old) $ \effects ->
+                        (decisionChange <$> findDecision (decisionId 2) (decisionState old effects))
+                            `shouldBe` Just (Just NotAnAccountingChange)
+        it "C6 keeps a decision without a change category as entered" $
+            withContext $ \context ->
+                withRecorded context noPosting $ \state ->
+                    (decisionChange <$> findDecision (decisionId 1) state) `shouldBe` Just Nothing
+        it "C3 accepts only confirmed error assessments for an error correction" $
+            withContext $ \context0 -> do
+                let
+                    context = context0 {isConfirmedErrorAssessment = (== mkId 31)}
+                    correcting ids = noPosting {inputChange = Just (ErrorCorrection ids)}
+                record context 1 (correcting (mkId 32 :| [mkId 31])) `shouldRejectWith` ErrorAssessmentUnavailable (mkId 32)
+                record context 1 (correcting (mkId 31 :| [])) `shouldSatisfy` either (const False) (const True)
+        it "C4 requires the policy change to name the version applied to the decision" $
+            withContext $ \context -> do
+                let
+                    other = PolicyRef P.defaultPolicyId 2
+                    applied = PolicyRef P.defaultPolicyId 1
+                record context 1 noPosting {inputChange = Just (PolicyChange other)}
+                    `shouldRejectWith` PolicyChangeMismatch other (Just applied)
+                record context 1 noPosting {inputChange = Just (PolicyChange applied)}
+                    `shouldSatisfy` either (const False) (const True)
+        it "C5 accepts an estimate change only when the old decision is an estimate or a measurement" $
+            withContext $ \context -> do
+                let
+                    estimate = noPosting {inputChange = Just EstimateChange}
+                withRecorded context noPosting $ \old ->
+                    supersede context estimate old `shouldRejectWith` EstimateChangeOnKind NonRecognition
+                withRecorded context noPosting {inputKind = Measurement} $ \old ->
+                    supersede context estimate old `shouldSatisfy` either (const False) (const True)
+                withRecorded context noPosting {inputKind = Estimate} $ \old ->
+                    supersede context estimate old `shouldSatisfy` either (const False) (const True)
+    describe "K10 C2 FR-COR-011 訂正・差額修正は判断から生成する" $ do
+        let
+            original = eid 9
+            ledger = given (posted original purchase)
+            onLedger context = context {decisionLedger = ledger}
+            lines900k = line equipment Debit 900000 :| [line payable Credit 900000]
+            amend how = input {inputEffectiveOn = day 2027 2 20, inputOutcome = Postings lines900k (Just (how original)), inputChange = Just NotAnAccountingChange, inputReason = Just why}
+            posting = JournalTarget (eid 1) J.Regular "訂正" True Nothing []
+        it "C2 requires a change category for an amending decision" $
+            withContext $ \context ->
+                decide (onLedger context) (RecordDecision (decisionId 1) (amend AmendsByAdjustment) {inputChange = Nothing} (Just posting)) emptyDecisionState
+                    `shouldRejectWith` ChangeCategoryRequired
+        it "creates and posts an adjustment from the decision" $
+            withContext $ \context ->
+                withEffects (decide (onLedger context) (RecordDecision (decisionId 1) (amend AmendsByAdjustment) (Just posting)) emptyDecisionState) $ \effects ->
+                    [J.origin e | DecisionJournal (J.JournalDrafted e) <- effects] `shouldBe` [J.AdjustmentOf original (decisionId 1 :| [])]
+        it "corrects the whole group from the decision with the reversal ids it was given" $
+            withContext $ \context -> do
+                decide (onLedger context) (RecordDecision (decisionId 1) (amend AmendsByCorrection) (Just posting)) emptyDecisionState
+                    `shouldRejectWith` DecisionPostingError (J.CorrectionGroupMismatch [original])
+                withEffects (decide (onLedger context) (RecordDecision (decisionId 1) (amend AmendsByCorrection) (Just posting {targetReversals = [eid 2]})) emptyDecisionState) $ \effects ->
+                    [J.origin e | DecisionJournal (J.JournalDrafted e) <- effects]
+                        `shouldBe` [J.ReversalOf original why, J.CorrectionOf original why (decisionId 1 :| [])]
+        it "requires an amending decision to post immediately" $
+            withContext $ \context ->
+                decide (onLedger context) (RecordDecision (decisionId 1) (amend AmendsByAdjustment) (Just posting {targetPost = False})) emptyDecisionState
+                    `shouldRejectWith` AmendmentRequiresPosting
+    describe "6.17.4 CHK-DEC-02 誤謬の評価の改訂" $
+        it "derives staleness when an error assessment it corrects is no longer a confirmed error" $
+            withContext $ \context0 -> do
+                let
+                    context = context0 {isConfirmedErrorAssessment = const True}
+                    correcting = noPosting {inputChange = Just (ErrorCorrection (mkId 31 :| []))}
+                withEffects (decide context (RecordDecision (decisionId 1) correcting Nothing) emptyDecisionState) $ \effects -> do
+                    let
+                        state = decisionState emptyDecisionState effects
+                    staleDecisions (decisionFacts context) (const True) state `shouldBe` []
+                    staleDecisions (decisionFacts context) (const False) state
+                        `shouldBe` [(decisionId 1, ErrorAssessmentNotCurrent (mkId 31))]

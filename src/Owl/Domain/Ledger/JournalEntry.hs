@@ -1,3 +1,4 @@
+{-# LANGUAGE OrPatterns #-}
 {-# LANGUAGE PatternSynonyms #-}
 
 {- | 仕訳エンティティと台帳（設計書 6.8.1〜6.8.5）。
@@ -57,7 +58,10 @@ module Owl.Domain.Ledger.JournalEntry
     , validateBalance
     , isActive
     , hasSameEffect
+    , netEffect
     , reverseEntry
+    , createAmendment
+    , validateAmendable
 
       -- * 台帳（集約の集合）
     , LedgerState
@@ -68,6 +72,9 @@ module Owl.Domain.Ledger.JournalEntry
     , findPostedEntries
     , findDraftEntries
     , deriveNetByAccount
+    , activeAdjustments
+    , correctionGroup
+    , correctedBy
     , JournalEvent (..)
     , applyEvent
     )
@@ -93,7 +100,7 @@ import Owl.Domain.Shared.Reason
 type EntryId = Id 'KJournal
 
 
-data EntryKind = Regular | Opening | Adjustment | Reversal
+data EntryKind = Regular | Opening | ClosingAdjustment | Reversal
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -109,6 +116,10 @@ data Origin
     = FromDecisions (NonEmpty (Id 'KDecision))
     | Manual Reason
     | ReversalOf EntryId Reason
+    | -- | 訂正：グループ全体を取り消して正しい仕訳を記録する（K2）。対象はグループの根
+      CorrectionOf EntryId Reason (NonEmpty (Id 'KDecision))
+    | -- | 差額修正：元の仕訳を残し差額だけを記録する（K5）。対象はグループの根
+      AdjustmentOf EntryId (NonEmpty (Id 'KDecision))
     | OpeningBalance
     deriving stock (Data, Eq, Generic, Show)
 
@@ -160,6 +171,12 @@ data JournalError
     | CannotReverseReversal EntryId
     | ReversalBeforeOriginal Day
     | HasActiveClearings EntryId [Id 'KClearing]
+    | HasActiveAdjustments EntryId [EntryId]
+    | CannotAmendAdjustment EntryId
+    | AmendmentBeforeOriginal Day
+    | AmendmentOnlyViaCommand
+    | CorrectionGroupMismatch [EntryId]
+    | NoEffectiveChange
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -248,7 +265,20 @@ findLine n = Map.lookup n . lines_
 
 -- | 下書きを作る。種類と由来の整合はエンティティ自身が保証する（J8, J11）。
 createDraftEntry :: EntryId -> DraftInput -> Either [JournalError] JournalEntry
-createDraftEntry i di
+createDraftEntry i di = case diOrigin di of
+    (CorrectionOf {}; AdjustmentOf {}) -> Left [AmendmentOnlyViaCommand]
+    _ -> draftEntry i di
+
+
+{- | 訂正・差額修正の仕訳を作る（K2, K5）。由来が訂正・差額修正であることは呼び出し側（'Correct'・'Adjust'）が確かめる。
+転記はコマンドが同じ判断の中で行う。
+-}
+createAmendment :: EntryId -> DraftInput -> Either [JournalError] JournalEntry
+createAmendment = draftEntry
+
+
+draftEntry :: EntryId -> DraftInput -> Either [JournalError] JournalEntry
+draftEntry i di
     | diKind di == Reversal || isReversalOrigin (diOrigin di) = Left [ReversalOnlyViaReverse]
     | (diKind di == Opening) /= (diOrigin di == OpeningBalance) = Left [OriginKindMismatch]
     | otherwise =
@@ -348,6 +378,35 @@ hasSameEffect a b = signature a == signature b
         signature x = (accountingDate x, sort [(lineAccount l, lineSide l, lineAmount l) | l <- journalLines x])
 
 
+{- | 訂正・差額修正の対象にできるか（K1, K3, K6）。対象は確定済みで取り消されていないグループの根。
+-}
+validateAmendable :: JournalEntry -> Either [JournalError] JournalEntry
+validateAmendable e
+    | entryStatus e /= Posted = Left [NotPosted (entryId e)]
+    | entryKind e == Reversal = Left [CannotReverseReversal (entryId e)]
+    | Just x <- reversedBy e = Left [AlreadyReversed (entryId e) x]
+    | AdjustmentOf _ _ <- origin e = Left [CannotAmendAdjustment (entryId e)]
+    | otherwise = Right e
+
+
+{- | 仕訳の集まりの正味の効果。科目・取引先・期日・資源ごとの借方を正とした合計で、零は除く（K8）。
+摘要・メモ・会計日は効果に含めない。
+-}
+netEffect :: [JournalEntry] -> Map (AccountId, Maybe Text, Maybe Day, Maybe (Id 'KResource)) Integer
+netEffect entries =
+    Map.filter (/= 0) $
+        Map.fromListWith
+            (+)
+            [ ((lineAccount l, lineCounterparty l, lineDueDate l, lineResource l), signedAmount l)
+            | e <- entries
+            , l <- journalLines e
+            ]
+
+
+signedAmount :: JournalLine -> Integer
+signedAmount l = let n = minor (toMoney (lineAmount l)) in if lineSide l == Debit then n else negate n
+
+
 {- | この仕訳を取り消す反対仕訳を作る（FR-COR-001, J8, J9）。
 日付が元仕訳より前でないことは、2 つの仕訳の関係なので転記時に PostingService が確かめる。
 明細番号・科目・金額・取引先・期日・メモを保ったまま貸借だけを反転する。
@@ -412,9 +471,7 @@ deriveNetByAccount :: LedgerState -> Map AccountId Integer
 deriveNetByAccount (LedgerState m) =
     Map.fromListWith
         (+)
-        [(lineAccount l, signed l) | e <- Map.elems m, entryStatus e == Posted, l <- journalLines e]
-    where
-        signed l = let n = minor (toMoney (lineAmount l)) in if lineSide l == Debit then n else negate n
+        [(lineAccount l, signedAmount l) | e <- Map.elems m, entryStatus e == Posted, l <- journalLines e]
 
 
 data JournalEvent
@@ -440,3 +497,27 @@ applyEvent (LedgerState m) ev = LedgerState $ case ev of
                 case origin e of
                     ReversalOf t _ -> Map.adjust (\x -> x {reversedBy = Just i}) t m'
                     _ -> m'
+
+
+-- | 根に対する有効な差額修正（確定済み・未取消。識別子順）。
+activeAdjustments :: EntryId -> LedgerState -> [EntryId]
+activeAdjustments root (LedgerState m) =
+    [ entryId e
+    | e <- Map.elems m
+    , isActive e
+    , AdjustmentOf target _ <- [origin e]
+    , target == root
+    ]
+
+
+-- | 訂正で取り消す仕訳：根と、その有効な差額修正（K2）。
+correctionGroup :: EntryId -> LedgerState -> [EntryId]
+correctionGroup root ledger = root : activeAdjustments root ledger
+
+
+-- | 根を訂正した仕訳 N（導出。K3）。
+correctedBy :: EntryId -> LedgerState -> Maybe EntryId
+correctedBy root (LedgerState m) =
+    case [entryId e | e <- Map.elems m, entryStatus e == Posted, CorrectionOf target _ _ <- [origin e], target == root] of
+        i : _ -> Just i
+        [] -> Nothing

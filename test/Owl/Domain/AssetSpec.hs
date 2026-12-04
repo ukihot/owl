@@ -47,6 +47,7 @@ recognition =
         P.CapitalizePPE
         ( D.Postings
             ((line equipment Debit 1000000) {J.liResource = Just resource} :| [line payable Credit 1000000])
+            Nothing
         )
         (Just why)
         []
@@ -56,6 +57,7 @@ recognition =
         acquired
         acquired
         False
+        Nothing
 
 
 withContext :: (AssetContext -> Expectation) -> Expectation
@@ -69,13 +71,13 @@ withContext verify =
             let
                 policies = foldl' P.applyEvent P.emptyPolicyState events
             let
-                context = D.DecisionContext F.emptyFactState policies (== RefResource resource) ctxOpen J.emptyLedger
+                context = D.DecisionContext F.emptyFactState policies (== RefResource resource) ctxOpen J.emptyLedger (const False)
             case D.decide
                 context
                 ( D.RecordDecision
                     (decisionId 91)
                     recognition
-                    (Just (D.JournalTarget (eid 91) J.Regular "取得" True Nothing))
+                    (Just (D.JournalTarget (eid 91) J.Regular "取得" True Nothing []))
                 )
                 D.emptyDecisionState of
                 Left errors -> expectationFailure ("recognition rejected: " <> show errors)
@@ -269,7 +271,13 @@ spec = do
                             Nothing
                 case F.decide
                     (F.FactContext (const False))
-                    (F.RecordFact disposalFact F.AsConfirmed (F.Manual why) content)
+                    ( F.RecordFact
+                        (F.KnowledgeInput (day 2027 4 12) Nothing)
+                        disposalFact
+                        F.AsConfirmed
+                        (F.Manual why)
+                        content
+                    )
                     facts of
                     Left errors -> expectationFailure (show errors)
                     Right events -> do

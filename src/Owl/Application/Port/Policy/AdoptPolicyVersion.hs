@@ -1,6 +1,7 @@
 -- | 会計方針の新しい版の採用（FR-POL-003〜005）：リクエストとレスポンス（Port）。
 module Owl.Application.Port.Policy.AdoptPolicyVersion
     ( AdoptPolicyVersionRequest (..)
+    , PolicyTransition (..)
     , AdoptPolicyVersionResponse (..)
     )
 where
@@ -8,6 +9,7 @@ where
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
 
+import Owl.Domain.Policy (PolicyTransition (..))
 import Owl.Domain.Shared.Money (RoundingMethod)
 
 
@@ -15,7 +17,8 @@ import Owl.Domain.Shared.Money (RoundingMethod)
 版は変更できず、変更は常に理由付きの新しい版として記録される（PO4）。
 -}
 data AdoptPolicyVersionRequest = AdoptPolicyVersionRequest
-    { apEffectiveFrom :: Day
+    { apTransition :: PolicyTransition
+    , apEffectiveFrom :: Day
     , apRounding :: Maybe RoundingMethod
     , apCapitalizationThreshold :: Maybe Integer
     , apReason :: Text

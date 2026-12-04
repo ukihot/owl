@@ -16,7 +16,9 @@ import Owl.Application.Port.Fact.RetractFact
 import Owl.Application.Port.Resolve.Error (resolved)
 import Owl.Application.Port.Resolve.Reference (displayDecisionIn, displayFactIn, resolveFact)
 import Owl.Application.Port.Resolve.Value (resolveReason)
-import Owl.Domain.Book (BookCommand (..), BookState, bookDecisions, bookFacts)
+import Owl.Domain.Book (BookCommand (..), BookState, bookAssessments, bookDecisions, bookFacts)
+
+import Owl.Domain.Assessment qualified as A
 import Owl.Domain.Decision (StaleReason (..), staleDecisions)
 import Owl.Domain.Fact (FactCommand (..), FactId)
 
@@ -30,7 +32,11 @@ retractFact env state request = do
                 <$> resolved (resolveFact (bookFacts state) (rtfFact request))
                 <*> resolved (resolveReason "reason" (rtfReason request))
             )
-    committed <- commitCommands env state (WriteFact (RetractFact fact reason) :| [])
+    committed <-
+        commitCommands
+            env
+            state
+            (WriteFact (RetractFact (factKnowledge env (rtfKnownOn request)) fact reason) :| [])
     pure $
         respond committed $ \after ->
             RetractFactResponse
@@ -43,11 +49,12 @@ retractFact env state request = do
 staleDecisionsOf :: FactId -> BookState -> [Text]
 staleDecisionsOf fact after =
     [ displayDecisionIn (bookDecisions after) decision
-    | (decision, reason) <- staleDecisions (bookFacts after) (bookDecisions after)
-    , staleFact reason == fact
+    | (decision, reason) <- staleDecisions (bookFacts after) (A.isConfirmedError (bookAssessments after)) (bookDecisions after)
+    , staleFact reason == Just fact
     ]
     where
         staleFact = \case
-            FactRevisionChanged f _ _ -> f
-            DecisionFactRetracted f -> f
-            DecisionFactMissing f -> f
+            FactRevisionChanged f _ _ -> Just f
+            DecisionFactRetracted f -> Just f
+            DecisionFactMissing f -> Just f
+            ErrorAssessmentNotCurrent _ -> Nothing

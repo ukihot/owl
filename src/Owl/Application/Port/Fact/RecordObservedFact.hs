@@ -7,12 +7,14 @@ where
 
 import Data.List.NonEmpty (NonEmpty)
 import Data.Text (Text)
+import Data.Time.Calendar (Day)
 
 import Owl.Application.Port.Resolve.Input (FactContentRequest)
 
 
 data RecordObservedFactRequest = RecordObservedFactRequest
-    { roObservations :: NonEmpty Text
+    { roKnownOn :: Maybe Day
+    , roObservations :: NonEmpty Text
     , roContent :: FactContentRequest
     , roReason :: Text
     -- ^ 観測情報がこの事実を表すと判断した理由

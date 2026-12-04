@@ -37,7 +37,8 @@ recordObservedFact env state request = do
             )
     committed <-
         commitCommands env state $
-            WriteFact (RecordFact fact AsConfirmed (Observed observations) content)
+            WriteFact
+                (RecordFact (factKnowledge env (roKnownOn request)) fact AsConfirmed (Observed observations) content)
                 :| [WriteIngestion (IdentifyObservation o fact (envActor env) reason) | o <- toList observations]
     pure (respond committed (RecordObservedFactResponse . flip displayFactIn fact . bookFacts))
     where

@@ -31,7 +31,10 @@ recordFact env state request = do
         commitCommands
             env
             state
-            (WriteFact (RecordFact fact (rfStatus request) (Manual reason) content) :| [])
+            ( WriteFact
+                (RecordFact (factKnowledge env (rfKnownOn request)) fact (rfStatus request) (Manual reason) content)
+                :| []
+            )
     pure (respond committed (RecordFactResponse . flip displayFactIn fact . bookFacts))
     where
         fact = freshId 1 env

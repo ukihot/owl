@@ -22,6 +22,7 @@ import Owl.Domain.Shared.Id (LineId (..))
 import Owl.Domain.Shared.Money (minor, toMoney)
 import Owl.Domain.Shared.Ref
 
+import Owl.Domain.Assessment qualified as Assessment
 import Owl.Domain.Asset qualified as Asset
 import Owl.Domain.Book.Account qualified as Account
 import Owl.Domain.Clearing qualified as Clearing
@@ -50,6 +51,7 @@ data ReadinessState = ReadinessState
     , readinessLedger :: Journal.LedgerState
     , readinessFacts :: Fact.FactState
     , readinessDecisions :: Decision.DecisionState
+    , readinessAssessments :: Assessment.AssessmentState
     , readinessPolicies :: Policy.PolicyState
     , readinessIngestion :: Ingestion.IngestionState
     , readinessEvidence :: Evidence.EvidenceState
@@ -73,6 +75,7 @@ evaluate inputs range state =
         <> workflowChecks range state
         <> reconciliationChecks range state
         <> assetChecks range state
+        <> changeChecks state
         <> openItemChecks range state
 
 
@@ -247,7 +250,7 @@ workflowChecks range state =
         Warning
         (not (null allDecisions))
         ( nubOrd
-            ( [ RefDecision i | (i, _) <- Decision.staleDecisions (readinessFacts state) (readinessDecisions state)
+            ( [ RefDecision i | (i, _) <- Decision.staleDecisions (readinessFacts state) (Assessment.isConfirmedError (readinessAssessments state)) (readinessDecisions state)
               ]
                 <> superseded
             )
@@ -357,6 +360,23 @@ reconciliationChecks range state =
                     )
             where
                 justified = map Reconciliation.justificationTarget (Reconciliation.reconciliationJustifications rec)
+
+
+{- | 誤謬の評価と重要性の判断から処理を決めず、警告だけを示す（FR-CHG-004）。
+期間ではなく帳簿全体の評価を対象とする。
+-}
+changeChecks :: ReadinessState -> [CheckResult]
+changeChecks state =
+    [ checkRefs "CHK-CHG-01" Warning applicable (map RefAssessment (Assessment.materialPriorPeriodErrors assessments))
+    , checkRefs
+        "CHK-CHG-02"
+        Warning
+        applicable
+        (map RefAssessment (Assessment.priorPeriodErrorsWithoutMateriality assessments))
+    ]
+    where
+        assessments = readinessAssessments state
+        applicable = not (null (Assessment.allAssessments assessments))
 
 
 assetChecks :: DateRange -> ReadinessState -> [CheckResult]
