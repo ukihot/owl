@@ -6,18 +6,18 @@
 owl（Haskell。CLI）              コマンドごとに起動。記帳・照会・検証。正本へ直接書く（9.5）
 owl serve（Haskell。常駐）       同期の間だけ動く。受信データの検証と昇格、統合、認証の署名、鍵の管理
   ⇅ IPC（Protocol Buffers・版付き）
-owl-network-engine（Rust）       owl serve の子プロセス。QUIC・mDNS・Gossip・Anti-Entropy・転送・帯域制御、ファイル探索
+hushway（Rust）       owl serve の子プロセス。QUIC・mDNS・Gossip・Anti-Entropy・転送・帯域制御、ファイル探索
 ```
 
-- 利用者には単一の製品として見せる。`owl sync start` が `owl serve` を起動し、`owl serve` が owl-network-engine を子プロセスとして起動する。`owl sync stop` で両方を止める。
-- **記帳は同期のプロセスに依存しない。** CLI は `owl serve` や owl-network-engine が動いていなくても、正本に直接書く（FR-DST-002、AC-090）。`owl serve` は自端末の Manifest の更新を検知して（ファイルの変更通知と定期的な確認）、新しい末端を他の端末に知らせる。
+- 利用者には単一の製品として見せる。`owl sync start` が `owl serve` を起動し、`owl serve` が hushway を子プロセスとして起動する。`owl sync stop` で両方を止める。
+- **記帳は同期のプロセスに依存しない。** CLI は `owl serve` や hushway が動いていなくても、正本に直接書く（FR-DST-002、AC-090）。`owl serve` は自端末の Manifest の更新を検知して（ファイルの変更通知と定期的な確認）、新しい末端を他の端末に知らせる。
 - `owl serve` と CLI の書込は、同じロック（9.5）で排他する。受信データの昇格も Tx の追加と同じ手順で行う。
 - `owl serve` は同期の状態を `.owl/state/sync-status.json` に書き、`owl sync status` はそれを読む（端末ごとの接続状態・最終同期日時・未同期の件数・隔離中の件数、FR-SYN-009）。会計データの平文は書かない。
-- owl-network-engine が異常終了したら、`owl serve` は記録を残して再起動を試みる（回数に上限を設ける）。再起動できなくても記帳は止めない。
+- hushway が異常終了したら、`owl serve` は記録を残して再起動を試みる（回数に上限を設ける）。再起動できなくても記帳は止めない。
 
 ## 9.9.2. 責務の分担
 
-| 処理 | owl（Haskell） | owl-network-engine（Rust） |
+| 処理 | owl（Haskell） | hushway（Rust） |
 | --- | --- | --- |
 | 会計・税務・法定保存の判断 | ○ | 持たない |
 | 暗号化・復号・署名・鍵の管理 | ○ | 使い捨ての TLS 鍵だけ |
@@ -55,8 +55,10 @@ owl-network-engine（Rust）       owl serve の子プロセス。QUIC・mDNS・
 | engine → owl | `AuthChallenge` | 接続ごとの Exporter の値と役割、相手が名乗る Peer ID |
 | engine → owl | `PeerProof` | 相手から受け取った証明 |
 | engine → owl | `Received` | Quarantine に置いたオブジェクトの ID・`ObjectHash`・送信元 |
+| engine → owl | `ManifestAnnounced` | 他の端末の Manifest の更新の告知（告知を届けた接続・告知した端末・seq・`ObjectHash`）。同期の要否は owl が決める（9.11.2） |
 | engine → owl | `OriginalRequested` | 他の端末からの原本の要求（許可は owl が判断する） |
 | engine → owl | `PeerStatus` | 接続状態・到達性・転送の進捗 |
+| engine → owl | `Telemetry` | 通信の様子（待受・接続・認証の成否・拒否したストリーム・告知の送受信・送受信の失敗の種類）。型の決まった値だけで、自由な文字列・Exporter の値・証明を含まない。揮発性で、owl が受け取りきれなければ engine が捨てる。owl は保存せず、画面の通信の表示に使う |
 
 - 秘密鍵・包装を解いた鍵・平文の会計データを IPC に流さない。Exporter の値は認証の署名に必要なので IPC で渡すが、どちらのプロセスもログに出さず、保存しない（CR2）。
 - IPC の受信データも信頼できない入力として扱い、長さ・型・版・識別子を検証する（NFR-SEC-014）。

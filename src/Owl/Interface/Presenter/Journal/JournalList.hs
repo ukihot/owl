@@ -1,7 +1,9 @@
 -- | プレゼンター：仕訳の一覧（読み取りモデル 'Owl.Query.JournalView'）を表の行にする（FR-TRC-001）。
 module Owl.Interface.Presenter.Journal.JournalList
     ( RowView (..)
+    , JournalScreen (..)
     , journalRows
+    , presentJournal
     , groupDigits
     )
 where
@@ -11,7 +13,9 @@ import Data.Text (Text)
 import Data.Text qualified as T
 
 import Owl.Application.Port.Resolve.Reference (displayEntryIn)
-import Owl.Domain.Ledger.Journal (EntryStatus (..), LedgerState, Origin (..))
+import Owl.Domain.Ledger.Journal (LedgerState, Origin (..))
+import Owl.Interface.Catalog.Journal.JournalList
+import Owl.Interface.Catalog.Language (Language)
 import Owl.Query.JournalView (JournalRow (..), journalView)
 
 
@@ -23,32 +27,49 @@ data RowView = RowView
     deriving stock (Eq, Show)
 
 
--- | 日付・短縮 ID・状態・金額・摘要・取消の関係。
-journalRows :: LedgerState -> [RowView]
-journalRows ledger = map toView (journalView ledger)
+-- | 一覧の画面：題・枠の名前・空のときの案内・操作の案内・行。
+data JournalScreen = JournalScreen
+    { screenTitle :: Text
+    , screenLabel :: Text
+    , screenEmpty :: Text
+    , screenHelp :: Text
+    , screenRows :: [RowView]
+    }
+    deriving stock (Eq, Show)
+
+
+-- | 開いている帳簿の名前（まだなければ 'Nothing'）と仕訳。
+presentJournal :: Language -> Maybe Text -> LedgerState -> JournalScreen
+presentJournal lang name ledger =
+    JournalScreen
+        (maybe appTitle bookTitle name)
+        (say JournalLabel)
+        (say NoEntriesYet)
+        (say JournalHelp)
+        (journalRows lang ledger)
     where
+        say = journalText lang
+
+
+-- | 日付・短縮 ID・状態・金額・摘要・取消の関係。
+journalRows :: Language -> LedgerState -> [RowView]
+journalRows lang ledger = map toView (journalView ledger)
+    where
+        say = journalText lang
         display = displayEntryIn ledger
         toView row =
             RowView
                 (display (rowEntry row))
                 [ T.pack (show (rowDate row))
                 , display (rowEntry row)
-                , case rowStatus row of
-                    Posted -> "posted"
-                    Draft -> "draft"
+                , say (StatusText (rowStatus row))
                 , groupDigits (rowAmount row)
                 , rowDescription row
                 , relation row
                 ]
         relation row = case (rowReversedBy row, rowOrigin row) of
-            (Just r, _) -> "reversed by " <> display r
-            (Nothing, ReversalOf e _) -> "reverses " <> display e
-            (Nothing, CorrectionOf e _ _) -> "corrects " <> display e
-            (Nothing, AdjustmentOf e _) -> "adjusts " <> display e
-            _ -> ""
-
-
-groupDigits :: Integer -> Text
-groupDigits n
-    | n < 0 = "-" <> groupDigits (negate n)
-    | otherwise = T.reverse (T.intercalate "," (T.chunksOf 3 (T.reverse (T.pack (show n)))))
+            (Just r, _) -> say (ReversedBy (display r))
+            (Nothing, ReversalOf e _) -> say (Reverses (display e))
+            (Nothing, CorrectionOf e _ _) -> say (Corrects (display e))
+            (Nothing, AdjustmentOf e _) -> say (Adjusts (display e))
+            _ -> mempty

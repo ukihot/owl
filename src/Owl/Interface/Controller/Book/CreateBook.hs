@@ -1,6 +1,7 @@
 -- | コントローラー：帳簿の作成（UC-001）。入力欄を 'CreateBookRequest' に詰め替える。
 module Owl.Interface.Controller.Book.CreateBook
-    ( bookFields
+    ( BookField (..)
+    , bookFields
     , bookRequest
     , bookUseCase
     )
@@ -11,43 +12,56 @@ import Data.Time.Calendar (Day, fromGregorian, toGregorian)
 
 import Owl.Application.Command.Book.CreateBook (createBook)
 import Owl.Application.Port.Book.CreateBook
-import Owl.Domain.Book.Settings (EntityKind (..))
 import Owl.Domain.Shared.Validation (toEither)
+import Owl.Interface.Catalog.Token
+    ( defaultCurrency
+    , defaultEntityKind
+    , defaultTimeZone
+    , entityKindTokens
+    , tokenOf
+    )
 import Owl.Interface.Controller.Form
 
 
+data BookField
+    = BookNameField
+    | EntityNameField
+    | EntityKindField
+    | CurrencyField
+    | TimeZoneField
+    | YearStartField
+    | YearEndField
+    deriving stock (Bounded, Enum, Eq, Ord, Show)
+
+
 -- | 入力欄と初期値。会計年度の初期値は今日を含む暦年。
-bookFields :: Day -> [(Text, Text)]
+bookFields :: Day -> [(BookField, Text)]
 bookFields today =
-    [ ("Book name", "")
-    , ("Entity name", "")
-    , ("Entity kind", "sole-proprietor")
-    , ("Currency", "JPY")
-    , ("Time zone", "Asia/Tokyo")
-    , ("Year start", showDay (fromGregorian year 1 1))
-    , ("Year end", showDay (fromGregorian year 12 31))
+    [ (BookNameField, mempty)
+    , (EntityNameField, mempty)
+    , (EntityKindField, tokenOf entityKindTokens defaultEntityKind)
+    , (CurrencyField, defaultCurrency)
+    , (TimeZoneField, defaultTimeZone)
+    , (YearStartField, showDay (fromGregorian year 1 1))
+    , (YearEndField, showDay (fromGregorian year 12 31))
     ]
     where
         (year, _, _) = toGregorian today
 
 
-bookRequest :: Form -> Either [FieldError] CreateBookRequest
+bookRequest :: Form BookField -> Either [FieldError BookField] CreateBookRequest
 bookRequest form =
     toEither
         ( CreateBookRequest
-            <$> text form "Book name"
-            <*> text form "Entity name"
-            <*> choice form "Entity kind" entityKindNames
-            <*> text form "Currency"
-            <*> text form "Time zone"
-            <*> date form "Year start"
-            <*> date form "Year end"
+            <$> text form BookNameField
+            <*> text form EntityNameField
+            <*> choice form EntityKindField entityKindTokens
+            <*> text form CurrencyField
+            <*> text form TimeZoneField
+            <*> date form YearStartField
+            <*> date form YearEndField
         )
 
 
-bookUseCase :: Form -> Either [FieldError] (UseCase CreateBookResponse)
+bookUseCase :: Form BookField -> Either [FieldError BookField] (UseCase CreateBookResponse)
 bookUseCase form = (\r env s -> createBook env s r) <$> bookRequest form
-
-
-entityKindNames :: [(Text, EntityKind)]
-entityKindNames = [("sole-proprietor", SoleProprietor), ("corporation", Corporation), ("individual", Individual)]

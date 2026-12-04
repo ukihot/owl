@@ -35,3 +35,6 @@ cabal.project.local~
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Rust build artifacts
+crates/target/

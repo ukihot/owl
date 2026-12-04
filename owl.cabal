@@ -59,6 +59,7 @@ library
         Owl.Query.History
         Owl.Query.CorrectionView
         Owl.Query.JournalView
+        Owl.Query.NetworkPulse
         Owl.Query.SubsequentEventView
         Owl.Query.OpenItemView
         Owl.Application.Command.Env
@@ -214,6 +215,21 @@ library
         Owl.Infrastructure.IdGen
         Owl.Infrastructure.TxStore
         Owl.Interface.Session
+        Owl.Interface.Preferences
+        Owl.Interface.Catalog.Language
+        Owl.Interface.Catalog.Book.CreateBook
+        Owl.Interface.Catalog.Failure
+        Owl.Interface.Catalog.Form
+        Owl.Interface.Catalog.Journal.JournalList
+        Owl.Interface.Catalog.Journal.ReverseJournal
+        Owl.Interface.Catalog.Network.Pulse
+        Owl.Interface.Catalog.Preferences.Settings
+        Owl.Interface.Catalog.Transaction.RecordTransaction
+        Owl.Interface.Controller.Preferences.Settings
+        Owl.Interface.Presenter.Preferences.Settings
+        Owl.Interface.View.Preferences.Settings
+        Owl.Interface.Catalog.Token
+        Owl.Interface.NetworkDemo
         Owl.Interface.Controller.Form
         Owl.Interface.Controller.Book.CreateBook
         Owl.Interface.Controller.Transaction.RecordTransaction
@@ -224,11 +240,13 @@ library
         Owl.Interface.Presenter.Transaction.RecordTransaction
         Owl.Interface.Presenter.Journal.ReverseJournal
         Owl.Interface.Presenter.Journal.JournalList
+        Owl.Interface.Presenter.Network.Pulse
         Owl.Interface.View.Name
         Owl.Interface.View.Theme
         Owl.Interface.View.Notice
         Owl.Interface.View.Form
         Owl.Interface.View.Journal.JournalList
+        Owl.Interface.View.Network.Pulse
         Owl.Interface.Tui
     other-modules:
         Owl.Domain.Book.StandardChart
@@ -383,6 +401,7 @@ test-suite owl-test
         Owl.Query.SubsequentEventViewSpec
         Owl.Query.OpenItemViewSpec
         Owl.Query.JournalViewSpec
+        Owl.Query.NetworkPulseSpec
         Owl.Interface.Controller.Book.CreateBookSpec
         Owl.Interface.Controller.Transaction.RecordTransactionSpec
         Owl.Interface.Controller.Journal.ReverseJournalSpec
@@ -391,7 +410,12 @@ test-suite owl-test
         Owl.Interface.Presenter.Transaction.RecordTransactionSpec
         Owl.Interface.Presenter.Journal.ReverseJournalSpec
         Owl.Interface.Presenter.Journal.JournalListSpec
+        Owl.Interface.Presenter.Network.PulseSpec
         Owl.Interface.SessionSpec
+        Owl.Interface.PreferencesSpec
+        Owl.Interface.Controller.Preferences.SettingsSpec
+        Owl.Interface.Presenter.Preferences.SettingsSpec
+        Owl.Interface.LiteralSpec
         Owl.Interface.TuiSpec
     build-depends:
         owl,

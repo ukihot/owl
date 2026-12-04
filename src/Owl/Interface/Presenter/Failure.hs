@@ -16,61 +16,47 @@ import Data.Text qualified as T
 
 import Owl.Application.Command.Error (AppError (..))
 import Owl.Infrastructure.TxStore (StoreError (..))
-import Owl.Interface.Controller.Form (FieldError (..), FieldProblem (..))
+import Owl.Interface.Catalog.Failure
+import Owl.Interface.Catalog.Form (fieldErrorText)
+import Owl.Interface.Catalog.Language (Language)
+import Owl.Interface.Controller.Form (FieldError (..))
 import Owl.Interface.Presenter.Notice (Notice (..), Tone (..))
 import Owl.Interface.Session (Failure (..))
 
 
-presentFieldErrors :: [FieldError] -> Notice
-presentFieldErrors = Notice Failed . map line
-    where
-        line (FieldError key problem) =
-            key <> ": " <> case problem of
-                Missing -> "required"
-                NotADate -> "not a date (YYYY-MM-DD)"
-                NotAnAmount -> "not an amount (digits, with or without commas)"
-                NotOneOf names -> "choose one of " <> T.intercalate ", " names
+-- | 読めない欄ごとに、欄の名前（@label@ が画面の言語で引く）と受け付ける入力を示す。
+presentFieldErrors :: Language -> (f -> Text) -> [FieldError f] -> Notice
+presentFieldErrors lang label = Notice Failed . map (\(FieldError key problem) -> fieldErrorText lang (label key) problem)
 
 
-presentFailure :: Failure -> Notice
-presentFailure =
+presentFailure :: Language -> Failure -> Notice
+presentFailure lang =
     Notice Failed . \case
         Refused e -> refused e
         NotSaved e -> notSaved e
-        Diverged ->
-            [ "The book has diverged into branches, so nothing was recorded."
-            , "Merge the branches before recording again."
-            ]
+        Diverged -> [say DivergedMessage, say MergeFirst]
     where
+        say = failureText lang
         refused = \case
-            InvalidRequest es ->
-                "The request could not be read; nothing was recorded:" : map (("  " <>) . T.pack . show) es
-            Rejected es ->
-                ("The book refused the change; nothing was recorded:" : map (("  " <>) . errorName) es)
-                    <> ["Correct the input and try again."]
-            TransactionRejected e -> ["The transaction could not be applied: " <> errorName e]
-            NothingToRecord -> ["There is nothing to record."]
+            InvalidRequest es -> say RequestUnreadable : map ((detailIndent <>) . T.pack . show) es
+            Rejected es -> (say BookRefused : map ((detailIndent <>) . errorName) es) <> [say CorrectAndRetry]
+            TransactionRejected e -> [say (TransactionNotApplied (errorName e))]
+            NothingToRecord -> [say NothingToRecordMessage]
         notSaved = \case
-            Locked _ -> ["Another process is writing the book; nothing was recorded. Try again."]
-            Stale _ _ ->
-                [ "The book changed on disk since it was opened; nothing was recorded."
-                , "Quit and reopen owl to see the latest book."
-                ]
-            AlreadyStored _ -> ["A transaction with the same id is already stored; nothing was overwritten. Try again."]
-            Corrupt path _ -> ["A transaction file cannot be read: " <> T.pack path, "Restore it from a backup."]
-            StoreLineage es -> ["The stored transactions do not form one history: " <> T.intercalate ", " (map errorName es)]
-            StoreReplay e -> ["The stored transactions cannot be replayed: " <> errorName e]
-            StoreFailed message ->
-                [ "The book could not be written: " <> T.pack message
-                , "Check the folder's permissions and free space."
-                ]
+            Locked _ -> [say LockedMessage]
+            Stale _ _ -> [say StaleMessage, say ReopenToSeeLatest]
+            AlreadyStored _ -> [say AlreadyStoredMessage]
+            Corrupt path _ -> [say (CorruptFile (T.pack path)), say RestoreFromBackup]
+            StoreLineage es -> [say (NotOneHistory (T.intercalate listSeparator (map errorName es)))]
+            StoreReplay e -> [say (CannotReplay (errorName e))]
+            StoreFailed message -> [say (WriteFailed (T.pack message)), say CheckFolder]
 
 
 {- | 規則の名前（構成子）だけを示す。包む構成子（@…Error@）は中身の名前まで辿る。
 値（識別子・金額・摘要）は出さない（NFR-SEC-007）。詳しい値は、識別子で記録を照会して確かめる。
 -}
 errorName :: Data a => a -> Text
-errorName = T.intercalate " / " . path
+errorName = T.intercalate nameSeparator . path
     where
         path :: Data d => d -> [Text]
         path x =
@@ -78,5 +64,5 @@ errorName = T.intercalate " / " . path
                 name = showConstr (toConstr x)
             in
                 T.pack name : case gmapQ path x of
-                    [inner] | "Error" `isSuffixOf` name -> inner
+                    [inner] | wrapperSuffix `isSuffixOf` name -> inner
                     _ -> []

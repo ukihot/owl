@@ -1,0 +1,1546 @@
+{
+    "actor": {
+        "contents": "tokunaga.y",
+        "tag": "User"
+    },
+    "book": "01a23ff4-d83e-7669-98e5-fa6450eb71c0",
+    "events": [
+        {
+            "contents": {
+                "contents": {
+                    "contents": [
+                        "01a23ff4-d83e-7669-98e5-fa6450eb71c0",
+                        {
+                            "accountingEntity": {
+                                "contents": [
+                                    "test 2",
+                                    "SoleProprietor"
+                                ],
+                                "tag": "Entity"
+                            },
+                            "bookName": "test",
+                            "displayTimeZone": "Asia/Tokyo",
+                            "functionalCurrency": "JPY",
+                            "tag": "BookInput"
+                        }
+                    ],
+                    "tag": "Book"
+                },
+                "tag": "BookCreated"
+            },
+            "tag": "BookEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "fiscalYearId": "FY2026",
+                    "periods": [
+                        {
+                            "periodEnd": "2026-01-31",
+                            "periodId": "2026-01",
+                            "periodStart": "2026-01-01",
+                            "tag": "Period"
+                        },
+                        {
+                            "periodEnd": "2026-02-28",
+                            "periodId": "2026-02",
+                            "periodStart": "2026-02-01",
+                            "tag": "Period"
+                        },
+                        {
+                            "periodEnd": "2026-03-31",
+                            "periodId": "2026-03",
+                            "periodStart": "2026-03-01",
+                            "tag": "Period"
+                        },
+                        {
+                            "periodEnd": "2026-04-30",
+                            "periodId": "2026-04",
+                            "periodStart": "2026-04-01",
+                            "tag": "Period"
+                        },
+                        {
+                            "periodEnd": "2026-05-31",
+                            "periodId": "2026-05",
+                            "periodStart": "2026-05-01",
+                            "tag": "Period"
+                        },
+                        {
+                            "periodEnd": "2026-06-30",
+                            "periodId": "2026-06",
+                            "periodStart": "2026-06-01",
+                            "tag": "Period"
+                        },
+                        {
+                            "periodEnd": "2026-07-31",
+                            "periodId": "2026-07",
+                            "periodStart": "2026-07-01",
+                            "tag": "Period"
+                        },
+                        {
+                            "periodEnd": "2026-08-31",
+                            "periodId": "2026-08",
+                            "periodStart": "2026-08-01",
+                            "tag": "Period"
+                        },
+                        {
+                            "periodEnd": "2026-09-30",
+                            "periodId": "2026-09",
+                            "periodStart": "2026-09-01",
+                            "tag": "Period"
+                        },
+                        {
+                            "periodEnd": "2026-10-31",
+                            "periodId": "2026-10",
+                            "periodStart": "2026-10-01",
+                            "tag": "Period"
+                        },
+                        {
+                            "periodEnd": "2026-11-30",
+                            "periodId": "2026-11",
+                            "periodStart": "2026-11-01",
+                            "tag": "Period"
+                        },
+                        {
+                            "periodEnd": "2026-12-31",
+                            "periodId": "2026-12",
+                            "periodStart": "2026-12-01",
+                            "tag": "Period"
+                        }
+                    ],
+                    "tag": "FiscalYear",
+                    "yearEnd": "2026-12-31",
+                    "yearStart": "2026-01-01"
+                },
+                "tag": "FiscalYearAdded"
+            },
+            "tag": "PeriodEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71c1",
+                    "accountType": "Asset",
+                    "code": "1",
+                    "contra": false,
+                    "name": "資産",
+                    "openItem": false,
+                    "parent": null,
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71c2",
+                    "accountType": "Asset",
+                    "code": "10",
+                    "contra": false,
+                    "name": "流動資産",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71c1",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71c3",
+                    "accountType": "Asset",
+                    "code": "101",
+                    "contra": false,
+                    "name": "現金及び現金同等物",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71c2",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71c4",
+                    "accountType": "Asset",
+                    "code": "1011",
+                    "contra": false,
+                    "name": "現金",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71c3",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71c5",
+                    "accountType": "Asset",
+                    "code": "1012",
+                    "contra": false,
+                    "name": "普通預金",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71c3",
+                    "postable": true,
+                    "reconcilable": true,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71c6",
+                    "accountType": "Asset",
+                    "code": "102",
+                    "contra": false,
+                    "name": "営業債権及びその他の債権",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71c2",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71c7",
+                    "accountType": "Asset",
+                    "code": "1021",
+                    "contra": false,
+                    "name": "売掛金",
+                    "openItem": true,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71c6",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71c8",
+                    "accountType": "Asset",
+                    "code": "1022",
+                    "contra": false,
+                    "name": "未収入金",
+                    "openItem": true,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71c6",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71c9",
+                    "accountType": "Asset",
+                    "code": "103",
+                    "contra": false,
+                    "name": "その他の流動資産",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71c2",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71ca",
+                    "accountType": "Asset",
+                    "code": "1031",
+                    "contra": false,
+                    "name": "前払金",
+                    "openItem": true,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71c9",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71cb",
+                    "accountType": "Asset",
+                    "code": "1032",
+                    "contra": false,
+                    "name": "前払費用",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71c9",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71cc",
+                    "accountType": "Asset",
+                    "code": "1033",
+                    "contra": false,
+                    "name": "仮払金",
+                    "openItem": true,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71c9",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71cd",
+                    "accountType": "Asset",
+                    "code": "11",
+                    "contra": false,
+                    "name": "非流動資産",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71c1",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71ce",
+                    "accountType": "Asset",
+                    "code": "111",
+                    "contra": false,
+                    "name": "有形固定資産",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71cd",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71cf",
+                    "accountType": "Asset",
+                    "code": "1111",
+                    "contra": false,
+                    "name": "工具器具備品",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ce",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71d0",
+                    "accountType": "Asset",
+                    "code": "1112",
+                    "contra": false,
+                    "name": "車両運搬具",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ce",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71d1",
+                    "accountType": "Asset",
+                    "code": "1119",
+                    "contra": true,
+                    "name": "減価償却累計額",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ce",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71d2",
+                    "accountType": "Liability",
+                    "code": "2",
+                    "contra": false,
+                    "name": "負債",
+                    "openItem": false,
+                    "parent": null,
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71d3",
+                    "accountType": "Liability",
+                    "code": "20",
+                    "contra": false,
+                    "name": "流動負債",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71d2",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71d4",
+                    "accountType": "Liability",
+                    "code": "201",
+                    "contra": false,
+                    "name": "営業債務及びその他の債務",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71d3",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71d5",
+                    "accountType": "Liability",
+                    "code": "2011",
+                    "contra": false,
+                    "name": "買掛金",
+                    "openItem": true,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71d4",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71d6",
+                    "accountType": "Liability",
+                    "code": "2012",
+                    "contra": false,
+                    "name": "未払金",
+                    "openItem": true,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71d4",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71d7",
+                    "accountType": "Liability",
+                    "code": "2013",
+                    "contra": false,
+                    "name": "未払費用",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71d4",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71d8",
+                    "accountType": "Liability",
+                    "code": "2014",
+                    "contra": false,
+                    "name": "預り金",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71d4",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71d9",
+                    "accountType": "Liability",
+                    "code": "202",
+                    "contra": false,
+                    "name": "借入金（流動）",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71d3",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71da",
+                    "accountType": "Liability",
+                    "code": "2021",
+                    "contra": false,
+                    "name": "短期借入金",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71d9",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71db",
+                    "accountType": "Liability",
+                    "code": "203",
+                    "contra": false,
+                    "name": "その他の流動負債",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71d3",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71dc",
+                    "accountType": "Liability",
+                    "code": "2031",
+                    "contra": false,
+                    "name": "前受金",
+                    "openItem": true,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71db",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71dd",
+                    "accountType": "Liability",
+                    "code": "2032",
+                    "contra": false,
+                    "name": "仮受金",
+                    "openItem": true,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71db",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71de",
+                    "accountType": "Liability",
+                    "code": "21",
+                    "contra": false,
+                    "name": "非流動負債",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71d2",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71df",
+                    "accountType": "Liability",
+                    "code": "211",
+                    "contra": false,
+                    "name": "借入金（非流動）",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71de",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71e0",
+                    "accountType": "Liability",
+                    "code": "2111",
+                    "contra": false,
+                    "name": "長期借入金",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71df",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71e1",
+                    "accountType": "Equity",
+                    "code": "3",
+                    "contra": false,
+                    "name": "資本",
+                    "openItem": false,
+                    "parent": null,
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71e2",
+                    "accountType": "Equity",
+                    "code": "30",
+                    "contra": false,
+                    "name": "元入金及び事業主勘定",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71e1",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71e3",
+                    "accountType": "Equity",
+                    "code": "3001",
+                    "contra": false,
+                    "name": "元入金",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71e2",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71e4",
+                    "accountType": "Equity",
+                    "code": "3002",
+                    "contra": true,
+                    "name": "事業主貸",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71e2",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71e5",
+                    "accountType": "Equity",
+                    "code": "3003",
+                    "contra": false,
+                    "name": "事業主借",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71e2",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71e6",
+                    "accountType": "Income",
+                    "code": "4",
+                    "contra": false,
+                    "name": "収益",
+                    "openItem": false,
+                    "parent": null,
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71e7",
+                    "accountType": "Income",
+                    "code": "40",
+                    "contra": false,
+                    "name": "売上収益",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71e6",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71e8",
+                    "accountType": "Income",
+                    "code": "4001",
+                    "contra": false,
+                    "name": "売上高",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71e7",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71e9",
+                    "accountType": "Income",
+                    "code": "41",
+                    "contra": false,
+                    "name": "その他の収益",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71e6",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71ea",
+                    "accountType": "Income",
+                    "code": "4101",
+                    "contra": false,
+                    "name": "雑収入",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71e9",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71eb",
+                    "accountType": "Income",
+                    "code": "4102",
+                    "contra": false,
+                    "name": "固定資産売却益",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71e9",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71ec",
+                    "accountType": "Expense",
+                    "code": "5",
+                    "contra": false,
+                    "name": "費用",
+                    "openItem": false,
+                    "parent": null,
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71ed",
+                    "accountType": "Expense",
+                    "code": "50",
+                    "contra": false,
+                    "name": "売上原価",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ec",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71ee",
+                    "accountType": "Expense",
+                    "code": "5001",
+                    "contra": false,
+                    "name": "仕入高",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ed",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71ef",
+                    "accountType": "Expense",
+                    "code": "51",
+                    "contra": false,
+                    "name": "販売費及び一般管理費",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ec",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71f0",
+                    "accountType": "Expense",
+                    "code": "5101",
+                    "contra": false,
+                    "name": "租税公課",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ef",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71f1",
+                    "accountType": "Expense",
+                    "code": "5102",
+                    "contra": false,
+                    "name": "荷造運賃",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ef",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71f2",
+                    "accountType": "Expense",
+                    "code": "5103",
+                    "contra": false,
+                    "name": "水道光熱費",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ef",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71f3",
+                    "accountType": "Expense",
+                    "code": "5104",
+                    "contra": false,
+                    "name": "旅費交通費",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ef",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71f4",
+                    "accountType": "Expense",
+                    "code": "5105",
+                    "contra": false,
+                    "name": "通信費",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ef",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71f5",
+                    "accountType": "Expense",
+                    "code": "5106",
+                    "contra": false,
+                    "name": "広告宣伝費",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ef",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71f6",
+                    "accountType": "Expense",
+                    "code": "5107",
+                    "contra": false,
+                    "name": "接待交際費",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ef",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71f7",
+                    "accountType": "Expense",
+                    "code": "5108",
+                    "contra": false,
+                    "name": "損害保険料",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ef",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71f8",
+                    "accountType": "Expense",
+                    "code": "5109",
+                    "contra": false,
+                    "name": "修繕費",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ef",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71f9",
+                    "accountType": "Expense",
+                    "code": "5110",
+                    "contra": false,
+                    "name": "消耗品費",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ef",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71fa",
+                    "accountType": "Expense",
+                    "code": "5111",
+                    "contra": false,
+                    "name": "減価償却費",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ef",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71fb",
+                    "accountType": "Expense",
+                    "code": "5112",
+                    "contra": false,
+                    "name": "外注工賃",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ef",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71fc",
+                    "accountType": "Expense",
+                    "code": "5113",
+                    "contra": false,
+                    "name": "地代家賃",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ef",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71fd",
+                    "accountType": "Expense",
+                    "code": "5114",
+                    "contra": false,
+                    "name": "支払手数料",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ef",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71fe",
+                    "accountType": "Expense",
+                    "code": "5199",
+                    "contra": false,
+                    "name": "雑費",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ef",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb71ff",
+                    "accountType": "Expense",
+                    "code": "52",
+                    "contra": false,
+                    "name": "金融費用",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ec",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb7200",
+                    "accountType": "Expense",
+                    "code": "5201",
+                    "contra": false,
+                    "name": "支払利息",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ff",
+                    "postable": true,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "accountId": "01a23ff4-d83e-7669-98e5-fa6450eb7201",
+                    "accountType": "Expense",
+                    "code": "53",
+                    "contra": false,
+                    "name": "その他の費用",
+                    "openItem": false,
+                    "parent": "01a23ff4-d83e-7669-98e5-fa6450eb71ec",
+                    "postable": false,
+                    "reconcilable": false,
+                    "status": "Active",
+                    "tag": "Account"
+                },
+                "tag": "AccountAdded"
+            },
+            "tag": "AccountEvent",
+            "v": 1
+        },
+        {
+            "contents": {
+                "contents": {
+                    "contents": [
+                        {
+                            "contents": [
+                                "owl-jp-ifrs-oriented",
+                                1
+                            ],
+                            "tag": "PolicyRef"
+                        },
+                        "2026-01-01",
+                        {
+                            "capitalizationThreshold": {
+                                "currency": "JPY",
+                                "minor": 100000,
+                                "tag": "Money"
+                            },
+                            "depreciationDefaults": {
+                                "contents": [
+                                    "StraightLine",
+                                    "FromAvailableMonth",
+                                    {
+                                        "currency": "JPY",
+                                        "minor": 0,
+                                        "tag": "Money"
+                                    }
+                                ],
+                                "tag": "DepreciationDefaults"
+                            },
+                            "evidenceRule": {
+                                "requiresManualFactEvidence": true,
+                                "requiresManualJournalEvidence": true,
+                                "requiresOpeningEvidence": true,
+                                "tag": "EvidenceRule"
+                            },
+                            "measurementBasis": "HistoricalCost",
+                            "policyRounding": "Down",
+                            "policyTransition": "Prospective",
+                            "standardReferences": [
+                                [
+                                    "Expense",
+                                    [
+                                        "ConceptualFramework"
+                                    ]
+                                ],
+                                [
+                                    "CapitalizePPE",
+                                    [
+                                        "ConceptualFramework",
+                                        "IAS16"
+                                    ]
+                                ],
+                                [
+                                    "RecognizePayable",
+                                    [
+                                        "ConceptualFramework"
+                                    ]
+                                ],
+                                [
+                                    "RecognizeReceivable",
+                                    [
+                                        "ConceptualFramework"
+                                    ]
+                                ],
+                                [
+                                    "RecognizeRevenue",
+                                    [
+                                        "ConceptualFramework",
+                                        "IFRS15"
+                                    ]
+                                ],
+                                [
+                                    "NoEntry",
+                                    [
+                                        "ConceptualFramework"
+                                    ]
+                                ],
+                                [
+                                    "Depreciate",
+                                    [
+                                        "IAS16",
+                                        "IAS8"
+                                    ]
+                                ],
+                                [
+                                    "Dispose",
+                                    [
+                                        "IAS16"
+                                    ]
+                                ]
+                            ],
+                            "supportedTreatments": [
+                                "Expense",
+                                "CapitalizePPE",
+                                "RecognizePayable",
+                                "RecognizeReceivable",
+                                "RecognizeRevenue",
+                                "SettleOpenItem",
+                                "TransferFunds",
+                                "OwnerEquity",
+                                "Borrow",
+                                "Repay",
+                                "NoEntry",
+                                "Depreciate",
+                                "Dispose"
+                            ],
+                            "tag": "PolicyContent"
+                        },
+                        "帳簿作成時の既定方針"
+                    ],
+                    "tag": "PolicyVersion"
+                },
+                "tag": "PolicyVersionAdopted"
+            },
+            "tag": "PolicyEvent",
+            "v": 1
+        }
+    ],
+    "format": 1,
+    "link": {
+        "genesis": true
+    },
+    "recordedAt": "2026-12-04T07:29:00.4782949Z",
+    "tx": "01a23ff4-d83e-7669-98e5-fa6450eb71bf"
+}

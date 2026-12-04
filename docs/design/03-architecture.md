@@ -5,9 +5,9 @@
 ```
 owl（Haskell）                 会計・税務・法定保存の判断、受信データの検証と正本への昇格、暗号鍵の管理
   owl <コマンド>               CLI。コマンドごとに起動し、正本へ直接書く
-  owl serve                    同期の間だけ常駐する。owl-network-engine を子プロセスとして起動する
+  owl serve                    同期の間だけ常駐する。hushway を子プロセスとして起動する
     ⇅ IPC（Protocol Buffers・版付き。Unix Domain Socket／Windows Named Pipe。同じ利用者・起動した子プロセスに限定）
-owl-network-engine（Rust）     QUIC（quiche・ALPN owl/1）・mDNS・Gossip・Anti-Entropy・転送・帯域制御、ファイル探索
+hushway（Rust）     QUIC（quiche・ALPN owl/1）・mDNS・Gossip・Anti-Entropy・転送・帯域制御、ファイル探索
 ```
 
 - Rust のプロセスには、平文の会計データ・証憑、データを復号できる鍵、端末の身元を表す鍵を渡さない。例外は通信路専用の使い捨ての TLS 鍵だけである（NFR-SEC-011）。
@@ -77,7 +77,7 @@ owl <query>
 
 ## 3.4. モジュール構成
 
-モノレポに Haskell の cabal パッケージと Rust の Cargo workspace（Phase 7 から）を置き、justfile でまとめる（`just build` / `just test` / `just lint` が cabal と cargo の両方を実行する）。
+モノレポに Haskell の cabal パッケージと Rust の Cargo workspace（`crates/`）を置き、justfile でまとめる（`just build` / `just test` / `just lint` が cabal と cargo の両方を実行する）。
 
 ```
 owl.cabal  cabal.project  cabal.project.freeze  fourmolu.yaml
@@ -111,7 +111,7 @@ src/Owl/
     Store/                        -- Canonical Store：Envelope・Tx・Manifest・ロック・原子的な書込（9.2〜9.6）
     Codec.hs                      -- 正規化 JSON の符号化・復号・アップキャスト（9.2.3, 9.7）
     Crypto/                       -- AEAD・署名・鍵の包装・KeyStore（OS の資格情報ストア）（9.8）
-    Ipc/                          -- owl-network-engine との IPC（9.9）
+    Ipc/                          -- hushway との IPC（9.9）
     Sync/                         -- owl serve：Quarantine・昇格・統合の実行（9.11）
     Storage/                      -- Storage Provider のアダプタ（9.12）
     Index/                        -- 状態キャッシュ・SQLite の索引（9.13）
@@ -121,10 +121,10 @@ test/
   Main.hs                         -- 標準出力を UTF-8 に固定
   Owl/Domain/...  Owl/Application/Command/<コンテキスト>/<ユースケース>Spec.hs
   Owl/Query/...  Owl/Infrastructure/...  Support/...
-rust/                             -- Phase 7 から
-  rust-toolchain.toml  Cargo.toml  Cargo.lock
-  owl-network-engine/             -- QUIC・mDNS・Gossip・Anti-Entropy・転送
-  owl-ipc/                        -- prost による IPC の型
+crates/                           -- Rust の Cargo workspace
+  rust-toolchain.toml  Cargo.toml  Cargo.lock  rustfmt.toml  clippy.toml
+  hushway/                        -- Peer 同士の QUIC の専用通信路：Full Mesh・Gossip・Anti-Entropy・転送・mDNS
+  owl-ipc/                        -- prost による IPC の型（Phase 7）
 ```
 
 命名上の注意：経済的事実（Business Event）と、永続化の単位であるドメインイベント（DomainEvent）を混同しないため、経済的事実のコンテキストを `Fact`、型を `BusinessEvent` と呼ぶ。
@@ -153,15 +153,20 @@ NFR-MNT-006 に従い、以下に限定する。Haskell 側はネットワーク
 | optparse-applicative | CLI の引数解析 | Interface |
 | hspec, QuickCheck, temporary | テスト | test |
 
-**Rust**（Phase 7 から。`Cargo.lock` で固定）
+**Rust**（`crates/`。ツールチェーンは `rust-toolchain.toml` で 1.100.1、依存は `Cargo.lock` で固定）
 
 | クレート | 用途 |
 | --- | --- |
-| quiche（**0.29.3 以上**。0.29.2 以下は CVE-2026-11941・12707・12523 により不可） | Raw QUIC |
+| quiche（**0.29.3 以上**。0.29.2 以下は CVE-2026-11941・12707・12523 により不可。現在は 0.30.1） | Raw QUIC |
+| boring（quiche が使う版と同じ） | 使い捨ての証明書の作成と TLS Exporter の取出し（公開 API だけ） |
+| zeroize | Exporter の値をメモリから消す |
 | prost | IPC の Protocol Buffers |
 | mDNS のクレート（Phase 7 で選定） | Peer の発見 |
-| tokio | 非同期 I/O |
+| tokio | 非同期 I/O。quiche は hushway が 1 つの UDP ソケットの上で直接駆動し、受け取ったデータグラムを宛先の接続 ID で振り分ける。tokio-quiche は使わない（依存が 300 を超え、保守の終わったクレートを含むため。供給網を小さく保つ） |
+| proptest | テスト（性質テスト） |
 
+- 静的検査を厳しく強制する：`unsafe_code` は `forbid`。clippy の `all`・`pedantic`・`nursery`・`cargo` を `deny` とし、本体では `unwrap`・`expect`・`panic`・添字・`as` の変換・標準出力への出力を禁止する（テストでは許す）。`cargo fmt --check` と `cargo clippy --all-targets -- -D warnings` が通らなければ CI を止める。
+- 速度：release は `lto = "fat"`・`codegen-units = 1`・`opt-level = 3`。速さのために安全性の検査・`unsafe` を足さない。
 - quiche の下限を `Cargo.toml` と CI で検査し、CI で `cargo audit` を実行する。既知の脆弱性があればリリースを止める。例外にする場合は責任者・理由・期限・代替策を記録する（NFR-SEC-015）。
 - Git は任意の外部コマンドである（9.16）。なくても全機能が動く。
 

@@ -8,6 +8,7 @@ import Brick.Types (ViewportType (..), Widget)
 import Brick.Widgets.Border (borderWithLabel)
 import Brick.Widgets.Core
     ( Padding (..)
+    , emptyWidget
     , hBox
     , hLimit
     , padLeft
@@ -19,34 +20,33 @@ import Brick.Widgets.Core
     , withAttr
     , (<+>)
     )
-import Data.Text (Text)
 
-import Owl.Interface.Presenter.Journal.JournalList (RowView (..))
+import Owl.Interface.Presenter.Journal.JournalList (JournalScreen (..), RowView (..))
 import Owl.Interface.Presenter.Notice (Notice)
 import Owl.Interface.View.Name (Name (..))
 import Owl.Interface.View.Notice (drawHelp, drawNotice)
 import Owl.Interface.View.Theme (selectedAttr)
 
 
-drawJournal :: Text -> [RowView] -> Int -> Maybe Notice -> Widget Name
-drawJournal title rows selected notice =
+drawJournal :: JournalScreen -> Int -> Maybe Notice -> Widget Name
+drawJournal screen selected notice =
     vBox
-        [ txt title
-        , borderWithLabel (txt " Journal ") body
+        [ txt (screenTitle screen)
+        , borderWithLabel (txt (screenLabel screen)) body
         , drawNotice notice
-        , drawHelp "↑/↓ select   n new transaction   r reverse selected   q quit"
+        , drawHelp (screenHelp screen)
         ]
     where
+        rows = screenRows screen
         body
-            | null rows =
-                txt "No journal entries yet. Press n to record a transaction." <+> padRight Max (txt " ")
+            | null rows = txt (screenEmpty screen) <+> padRight Max emptyWidget
             | otherwise = viewport JournalList Vertical (vBox (zipWith row [0 ..] rows))
         row i r
             | i == selected = visible (withAttr selectedAttr (cells r))
             | otherwise = cells r
         cells r = hBox (zipWith cell columns (rowCells r))
         cell (width, alignRight) c
-            | alignRight = hLimit width (padLeft Max (txt c)) <+> txt "  "
+            | alignRight = padRight (Pad 2) (hLimit width (padLeft Max (txt c)))
             | width == 0 = txt c
             | otherwise = hLimit width (padRight Max (txt c))
         -- 日付・短縮 ID・状態・金額（右寄せ）・摘要・取消の関係（幅 0 は可変）

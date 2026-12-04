@@ -5,8 +5,10 @@ module Owl.Interface.Presenter.Book.CreateBook
 where
 
 import Owl.Application.Port.Book.CreateBook (CreateBookResponse (..))
+import Owl.Interface.Catalog.Book.CreateBook (createdBookText)
+import Owl.Interface.Catalog.Language (Language)
 import Owl.Interface.Presenter.Notice (Notice (..), Tone (..))
 
 
-presentCreatedBook :: CreateBookResponse -> Notice
-presentCreatedBook (CreateBookResponse book) = Notice Succeeded ["Created book " <> book <> "."]
+presentCreatedBook :: Language -> CreateBookResponse -> Notice
+presentCreatedBook lang (CreateBookResponse book) = Notice Succeeded [createdBookText lang book]

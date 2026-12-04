@@ -5,18 +5,13 @@ module Owl.Interface.Presenter.Transaction.RecordTransaction
 where
 
 import Owl.Application.Port.Transaction.RecordTransaction (RecordTransactionResponse (..))
+import Owl.Interface.Catalog.Language (Language)
+import Owl.Interface.Catalog.Transaction.RecordTransaction (recordedText)
 import Owl.Interface.Presenter.Notice (Notice (..), Tone (..))
 
 
-presentRecorded :: RecordTransactionResponse -> Notice
-presentRecorded r =
+presentRecorded :: Language -> RecordTransactionResponse -> Notice
+presentRecorded lang r =
     Notice
         Succeeded
-        [ "Recorded fact "
-            <> responseFact r
-            <> ", decision "
-            <> responseDecision r
-            <> " and journal entry "
-            <> responseEntry r
-            <> if responsePosted r then " (posted)." else " (draft, not posted)."
-        ]
+        [recordedText lang (responseFact r) (responseDecision r) (responseEntry r) (responsePosted r)]

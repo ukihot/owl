@@ -31,7 +31,7 @@
 | DEC-022 | 保存・削除 | 確定記録は原則不変とし、例外的な削除手順を定義する。法定保存の対象の削除・抹消は、適用される保存義務を評価してから行う（DEC-031） |
 | DEC-023 | 期間再開 | 明示的な操作、理由の記録、旧確定状態の保持 |
 | DEC-024 | Gitの位置付け | Gitは任意の履歴・バックアップ用アダプタとする。会計上の正本・因果関係・同期・統合・確定条件に使わない。Gitが存在しなくても全機能が動作する。Gitに渡すのは暗号化済みの保存オブジェクトだけとする |
-| DEC-025 | プロセス構成 | 会計・税務・法定保存の判断、検証、鍵の管理をHaskellのプロセス（owl）が担う。通信とファイル探索をRustのプロセス（owl-network-engine）が担う。両者は版付きのProtocol BuffersでIPCを行う（Unix Domain Socket／Windows Named Pipe）。利用者には単一の製品として見せる。Rustのプロセスが停止しても記帳を継続できる |
+| DEC-025 | プロセス構成 | 会計・税務・法定保存の判断、検証、鍵の管理をHaskellのプロセス（owl）が担う。通信とファイル探索をRustのプロセス（hushway）が担う。両者は版付きのProtocol BuffersでIPCを行う（Unix Domain Socket／Windows Named Pipe）。利用者には単一の製品として見せる。Rustのプロセスが停止しても記帳を継続できる |
 | DEC-026 | 通信方式 | Cloudflare quiche（0.29.3以上）によるRaw QUIC（ALPN `owl/1`）とする。HTTP/3を採用しない。LAN内のPeerの発見にmDNSを使う。Gossipは軽量な通知に、Anti-Entropyは同期の完全性の担保に、QUIC Streamsは実データの転送に使う。接続の移行（connection migration）は無効にする |
 | DEC-027 | Peerと権限 | 各端末は対等なPeerとし、中央Hub・常時稼働ノードを必須としない。Peerの追加・失効・権限はOrganization単位の署名付きイベント（Membership）で管理する |
 | DEC-028 | 暗号 | 保存データと証憑のメタデータをAEADで暗号化する（方式は基本設計で確定する）。Tx・Manifest・重要なイベントにEd25519で署名する。鍵は用途別に分離し（Organization Root・Peer署名・データ暗号化・証憑暗号化・復旧）、OSの資格情報ストアに保存する。Rustのプロセスは、データを復号できる鍵とPeerの身元を表す鍵を持たず、通信路専用の使い捨てのTLS鍵（起動ごとにメモリ上で生成し、保存しない）だけを持つ。Peerの認証は、HaskellによるTLS Exporterの値への署名（チャネルバインディング）で行う。署名の対象は、Exporterの値・双方のPeer ID・Organization ID・Repository ID・ALPN・Membership Epoch・プロトコルの版・接続上の役割とする。Exporterの値と秘密鍵は、ログに出さず、保存せず、Gossipで共有しない |

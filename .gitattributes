@@ -7,6 +7,10 @@
 *.cabal           text eol=lf
 cabal.project*    text eol=lf
 
+# Rust
+*.rs              text eol=lf
+Cargo.lock        text eol=lf
+
 # Configuration
 *.json            text eol=lf
 *.yaml            text eol=lf

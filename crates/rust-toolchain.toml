@@ -1,0 +1,5 @@
+# hushway の Rust ツールチェーン（固定）。勝手に変えない。
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

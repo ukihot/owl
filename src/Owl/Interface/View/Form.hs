@@ -14,15 +14,17 @@ import Data.Text qualified as T
 
 import Owl.Interface.Presenter.Notice (Notice)
 import Owl.Interface.View.Name (Name)
-import Owl.Interface.View.Notice (drawHelp, drawNotice)
+import Owl.Interface.View.Notice (blankLine, drawHelp, drawNotice)
 
 
-drawForm :: Text -> FocusRing Name -> [(Text, Editor Text Name)] -> Maybe Notice -> Widget Name
-drawForm title ring fields notice =
+-- | 題・操作の案内・（欄の名前・入力欄）の並び・知らせ。
+drawForm
+    :: Text -> Text -> FocusRing Name -> [(Text, Editor Text Name)] -> Maybe Notice -> Widget Name
+drawForm title help ring fields notice =
     vBox
-        ( [txt title, txt " "]
+        ( [txt title, blankLine]
             <> map field fields
-            <> [txt " ", drawNotice notice, drawHelp "Tab/Shift+Tab move   Enter save   Esc cancel"]
+            <> [blankLine, drawNotice notice, drawHelp help]
         )
     where
         field (label, editor) =

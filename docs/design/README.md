@@ -7,7 +7,7 @@
 | バージョン | 1.0 |
 | 作成日 | 2026年12月4日 |
 | 入力文書 | OWL 要件定義書（[../requirements/README.md](../requirements/README.md)） |
-| 開発言語 | Haskell（GHC 9.14 系 / base 4.22、GHC2024）：会計の中核。Rust（Phase 7 から）：通信とファイル探索 |
+| 開発言語 | Haskell（GHC 9.14 系 / base 4.22、GHC2024）：会計の中核。Rust（`crates/`。1.100.1）：Peer の通信路 hushway とファイル探索 |
 | 設計方法 | Domain-Driven Design / Clean Architecture / Event Sourcing / CQRS / Test-Driven Development |
 
 ## 目次

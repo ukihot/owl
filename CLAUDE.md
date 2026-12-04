@@ -22,9 +22,9 @@
 - Haskell：GHC 9.14.1 / cabal 3.18.2.0 / HLS 2.15.0.0（ghcup）。`cabal.project` の `with-compiler` と `index-state`、`cabal.project.freeze` で固定している。勝手に変えない。
 - `default-language: GHC2024`、`OverloadedStrings`、`-Wall` ほか警告ゼロを保つ。
 - テストは `cabal test`。テストの main（`test/Main.hs`）で標準出力を UTF-8 に固定している（Windows コンソールで日本語のテスト名が落ちるため）。
-- Rust：Phase 7 で `rust/` に Cargo workspace を置き、`rust-toolchain.toml` と `Cargo.lock` で版を固定する。それまで Rust のコードを足さない。
+- Rust：`crates/` に Cargo workspace を置く（Peer の通信路 `crates/hushway`）。Rust 1.100.1（`rust-toolchain.toml`）・edition 2024・`Cargo.lock` で固定し、勝手に変えない。lint は `crates/Cargo.toml` の `[workspace.lints]`（`unsafe_code` は forbid、clippy の all・pedantic・nursery・cargo を deny）。`cargo fmt --check` と `cargo clippy --all-targets -- -D warnings` を通す。テストは cargo-nextest で実行する（`crates/` で `cargo nextest run --locked`）。nextest は doctest を実行しないので、doctest を書いたら `cargo test --doc` も通す。hushway 単体は Haskell の Phase 3〜6 と並行して進め、IPC と `owl serve` の結合は Phase 7 で行う。
 - quiche は **0.29.3 以上が必須**（CVE-2026-11941・12707・12523。0.29.2 以下は不可）。下限を Cargo.toml と CI で検査し、CI で `cargo audit` を実行して、既知の脆弱性があればリリースを止める。例外にするなら責任者・理由・期限・代替策を記録する。
-- **quiche 0.29.3 の公開 API で TLS Exporter の値を取り出せることを、最初のプロトタイプで実コードによって確かめる**（阻止条件）。取り出せなければ、代わりの方式を勝手に作らず、Architecture Decision としてレビューに出す。内部 API への依存や unsafe なメモリ操作を足さない。
+- **使用する quiche（0.29.3 以上。現在は 0.30.1）の公開 API で TLS Exporter の値を取り出せることを、最初のプロトタイプで実コードによって確かめる**（阻止条件）。取り出せなければ、代わりの方式を勝手に作らず、Architecture Decision としてレビューに出す。内部 API への依存や unsafe なメモリ操作を足さない。
 - Phase 7 以降のビルドとテストは justfile（`just build` / `just test` / `just lint`）にまとめ、cabal と cargo の両方を実行する。
 
 ## 3. アーキテクチャ
@@ -34,7 +34,7 @@
   ```
   owl（Haskell）               会計・税務・法定保存の判断、受信データの検証と正本への昇格、暗号鍵の管理
     ⇅ IPC（Protocol Buffers・版付き。Unix Domain Socket／Windows Named Pipe。ローカルユーザーに限定）
-  owl-network-engine（Rust）   QUIC（quiche・ALPN owl/1）・mDNS・Gossip・Anti-Entropy・転送・帯域制御、ファイル探索
+  hushway（Rust）   QUIC（quiche・ALPN owl/1）・mDNS・Gossip・Anti-Entropy・転送・帯域制御、ファイル探索
   ```
 
 - 層と配置（Haskell）：
@@ -51,7 +51,7 @@
     Query/              Query の入口と読み取りモデル（アプリケーション層と同じ高さ）。検索・集計・複雑なフィルタもここ
     Domain/             Command 側の業務判断（純粋）。集約・decide・ドメインサービス
     Infrastructure/     IO（Canonical Store・暗号と鍵・Storage Provider・IPC・乱数・時計。Git は任意のアダプタ）
-  rust/                 owl-network-engine ほか（Phase 7 以降）
+  crates/               Rust の Cargo workspace（hushway：QUIC の専用通信路）
   ```
 
 - アプリケーション層は**ユースケースごとに 1 モジュール**とし、まとめファイル（`Handlers.hs`・`Request.hs` など）を作らない。ユースケースを足すときは `Port/<コンテキスト>/<ユースケース>.hs`（リクエスト・レスポンス DTO）と `Command/<コンテキスト>/<ユースケース>.hs`（ハンドラ）を 1 つずつ足し、テストも同じ単位で `test/Owl/Application/Command/<コンテキスト>/<ユースケース>Spec.hs` に置く。共通部分だけを `Command/{Env,Error,Run}`・`Port/Resolve/{Error,Value,Reference,Input}` に置く（`Input` は複数のユースケースが共有する入力：事実の内容・仕訳明細・会計判断）。

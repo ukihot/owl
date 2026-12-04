@@ -9,7 +9,7 @@
 - Bounded Context、集約、エンティティ、値オブジェクト、ドメインサービスの構成と責務
 - 各集約が保証する不変条件と、それを検証するテストの観点
 - 正本（Canonical Store）の形式、暗号と鍵、端末間の同期、トランザクション境界、履歴と過去状態の再現方式
-- Haskell（owl）と Rust（owl-network-engine）の責務の分担と IPC
+- Haskell（owl）と Rust（hushway）の責務の分担と IPC
 - CLI のコマンド体系、出力、エラー表示、終了コード
 - 要件定義書 第29章の採用仕様（DEC-001〜032）と制約の具体化
 

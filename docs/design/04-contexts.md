@@ -32,7 +32,7 @@
 | Sync（Infrastructure） | Quarantine、昇格、統合の実行、同期の状態 | （ドメインの集約を持たない。統合の判断は `mergeBranches`） | FR-SYN-*, FR-DST-* | P0 |
 | Crypto（Infrastructure） | 暗号化・署名・鍵の保管と配布 | （ドメインの集約を持たない。鍵の版は Membership のイベント） | DR-050〜053, NFR-SEC-* | P0 |
 
-Domain のコンテキストは、すべて owl（Haskell）の単一プロセス内のモジュール名前空間として実装する（27.4：論理分離と物理分離の区別）。owl-network-engine（Rust）はコンテキストを持たない（3.1）。Storage（保存先）と Network（通信）は混同しない：Storage は Domain のコンテキスト、Network は Infrastructure と Rust のプロセスの責務である。
+Domain のコンテキストは、すべて owl（Haskell）の単一プロセス内のモジュール名前空間として実装する（27.4：論理分離と物理分離の区別）。hushway（Rust）はコンテキストを持たない（3.1）。Storage（保存先）と Network（通信）は混同しない：Storage は Domain のコンテキスト、Network は Infrastructure と Rust のプロセスの責務である。
 
 ## 4.2. コンテキストマップ
 

@@ -5,13 +5,11 @@ module Owl.Interface.Presenter.Journal.ReverseJournal
 where
 
 import Owl.Application.Port.Journal.ReverseJournal (ReverseJournalResponse (..))
+import Owl.Interface.Catalog.Journal.ReverseJournal (cancelledClearingText, reversedText)
+import Owl.Interface.Catalog.Language (Language)
 import Owl.Interface.Presenter.Notice (Notice (..), Tone (..))
 
 
-presentReversed :: ReverseJournalResponse -> Notice
-presentReversed (ReverseJournalResponse reversal cancelled) =
-    Notice
-        Succeeded
-        ( ("Reversed by journal entry " <> reversal <> ".")
-            : ["Also cancelled clearing " <> c <> "." | c <- cancelled]
-        )
+presentReversed :: Language -> ReverseJournalResponse -> Notice
+presentReversed lang (ReverseJournalResponse reversal cancelled) =
+    Notice Succeeded (reversedText lang reversal : map (cancelledClearingText lang) cancelled)

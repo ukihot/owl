@@ -1,10 +1,14 @@
--- | View の共通部分：表示の属性（色）。
+{- | View の共通部分：表示の属性（色）。カラーテーマごとに組を決める（設計書 11.7.2）。
+
+属性の名前は構成子から作り、文字列を書かない。
+-}
 module Owl.Interface.View.Theme
     ( attributes
     , selectedAttr
     , succeededAttr
     , failedAttr
     , helpAttr
+    , pulseAttr
     )
 where
 
@@ -14,22 +18,83 @@ import Brick.Widgets.Edit (editAttr, editFocusedAttr)
 
 import Graphics.Vty qualified as Vty
 
+import Owl.Interface.Preferences (Theme (..))
+import Owl.Interface.Presenter.Network.Pulse (Fade (..), Mood (..))
+
+
+data Style = SelectedStyle | SucceededStyle | FailedStyle | HelpStyle | PulseStyle
+    deriving stock Show
+
+
+styleAttr :: Style -> AttrName
+styleAttr = attrName . show
+
 
 selectedAttr, succeededAttr, failedAttr, helpAttr :: AttrName
-selectedAttr = attrName "selected"
-succeededAttr = attrName "succeeded"
-failedAttr = attrName "failed"
-helpAttr = attrName "help"
+selectedAttr = styleAttr SelectedStyle
+succeededAttr = styleAttr SucceededStyle
+failedAttr = styleAttr FailedStyle
+helpAttr = styleAttr HelpStyle
 
 
-attributes :: AttrMap
-attributes =
-    attrMap
-        Vty.defAttr
-        [ (selectedAttr, Vty.black `on` Vty.cyan)
-        , (succeededAttr, fg Vty.green)
-        , (failedAttr, fg Vty.red)
+-- | 通信の表示の行：調子ごとの色を、時間とともに暗い灰色へ落とす。
+pulseAttr :: Mood -> Fade -> AttrName
+pulseAttr m f = styleAttr PulseStyle <> attrName (show m) <> attrName (show f)
+
+
+attributes :: Theme -> AttrMap
+attributes theme =
+    attrMap Vty.defAttr $
+        [ (pulseAttr m f, pulse theme m f)
+        | m <- [minBound .. maxBound]
+        , f <- [minBound .. maxBound]
+        ]
+            <> base theme
+
+
+base :: Theme -> [(AttrName, Vty.Attr)]
+base = \case
+    Monochrome ->
+        [ (selectedAttr, Vty.defAttr `Vty.withStyle` Vty.reverseVideo)
+        , (succeededAttr, Vty.defAttr `Vty.withStyle` Vty.bold)
+        , (failedAttr, Vty.defAttr `Vty.withStyle` Vty.bold `Vty.withStyle` Vty.underline)
+        , (helpAttr, Vty.defAttr `Vty.withStyle` Vty.dim)
+        , (editAttr, Vty.defAttr `Vty.withStyle` Vty.underline)
+        , (editFocusedAttr, Vty.defAttr `Vty.withStyle` Vty.reverseVideo)
+        ]
+    theme ->
+        [ (selectedAttr, Vty.black `on` accent)
+        , (succeededAttr, fg (bright theme Good))
+        , (failedAttr, fg (bright theme Bad))
         , (helpAttr, fg Vty.brightBlack)
         , (editAttr, Vty.white `on` Vty.brightBlack)
-        , (editFocusedAttr, Vty.black `on` Vty.yellow)
+        , (editFocusedAttr, Vty.black `on` accent)
         ]
+        where
+            accent = bright theme Calm
+
+
+pulse :: Theme -> Mood -> Fade -> Vty.Attr
+pulse = \case
+    Monochrome -> \_ -> \case
+        Fresh -> Vty.defAttr `Vty.withStyle` Vty.bold
+        Settled -> Vty.defAttr
+        Fading -> Vty.defAttr `Vty.withStyle` Vty.dim
+        Faint -> Vty.defAttr `Vty.withStyle` Vty.dim
+    theme -> \m -> \case
+        Fresh -> fg (bright theme m) `Vty.withStyle` Vty.bold
+        Settled -> fg (normal theme m)
+        Fading -> fg Vty.brightBlack
+        Faint -> fg Vty.brightBlack `Vty.withStyle` Vty.dim
+
+
+-- | 調子ごとの明るい色と、落ち着いた色。
+bright, normal :: Theme -> Mood -> Vty.Color
+bright theme = \case
+    Good -> if theme == Amber then Vty.brightYellow else Vty.brightGreen
+    Bad -> Vty.brightRed
+    Calm -> if theme == Amber then Vty.yellow else Vty.brightCyan
+normal theme = \case
+    Good -> if theme == Amber then Vty.yellow else Vty.green
+    Bad -> Vty.red
+    Calm -> if theme == Amber then Vty.brightBlack else Vty.cyan

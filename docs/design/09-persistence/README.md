@@ -12,7 +12,7 @@
 | [9.6. 読込・検証・再生](06-read.md) | 復号、署名の検証、目録の照合、線形化と再生 | FR-VER-006, DR-043 |
 | [9.7. 形式の版](07-format-version.md) | 帳簿・オブジェクト・Tx・イベントの版、アップキャスタ | DR-041〜043 |
 | [9.8. 暗号と鍵](08-crypto.md) | 方式、鍵の階層と保管、鍵の配布、鍵の更新、復旧 | DEC-028, NFR-SEC-008, NFR-SEC-010 |
-| [9.9. プロセス構成と IPC](09-process-ipc.md) | owl と owl-network-engine の分担、IPC の形式と保護 | DEC-025, NFR-SEC-011, NFR-SEC-012 |
+| [9.9. プロセス構成と IPC](09-process-ipc.md) | owl と hushway の分担、IPC の形式と保護 | DEC-025, NFR-SEC-011, NFR-SEC-012 |
 | [9.10. P2P 通信](10-p2p.md) | Raw QUIC、mDNS、Peer の認証（チャネルバインディング）、ペアリング | DEC-026, FR-SYN-003 |
 | [9.11. 同期](11-sync.md) | Gossip、Anti-Entropy、Quarantine、自動統合、分岐、原本の取得 | FR-SYN-*, FR-DST-* |
 | [9.12. Storage Provider](12-storage-provider.md) | 保存先のアダプタ、原本の取込と検証 | FR-STG-*, DEC-005 |
@@ -31,10 +31,10 @@
   → Tx の作成（親 = 自端末の系列の末端）→ 署名 → 暗号化
   → 保存オブジェクトの原子的な追加 → Manifest の更新（署名）   ＝ 確定
   → 派生データの更新（失敗しても確定は取り消さない）
-  → owl-network-engine への通知（停止していても確定は取り消さない）
+  → hushway への通知（停止していても確定は取り消さない）
 
 受信
-  owl-network-engine → Quarantine（暗号化されたまま）
+  hushway → Quarantine（暗号化されたまま）
   → owl が検証（形式・組織・帳簿・署名・復号・スキーマ・Membership・Tx DAG・ドメイン）
   → 合格したものだけを正本へ昇格 → 分岐があれば統合を判断
 ```

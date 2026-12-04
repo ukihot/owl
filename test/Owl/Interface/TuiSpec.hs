@@ -7,8 +7,9 @@ import Test.Hspec
 import Owl.Domain.Book (bookLedger)
 import Owl.Domain.Shared.Actor (Actor (..))
 import Owl.Infrastructure.TxStore (txFiles)
-import Owl.Interface.Controller.Book.CreateBook (bookFields)
-import Owl.Interface.Controller.Journal.ReverseJournal (reversalFields)
+import Owl.Interface.Catalog.Language (Language (..))
+import Owl.Interface.Controller.Book.CreateBook (BookField (..), bookFields)
+import Owl.Interface.Controller.Journal.ReverseJournal (ReversalField (..), reversalFields)
 import Owl.Interface.Controller.Transaction.RecordTransaction (transactionFields)
 import Owl.Interface.Presenter.Notice (Notice (..), Tone (..))
 import Owl.Interface.Session
@@ -39,15 +40,20 @@ spec = describe "submit" $ do
         s0 <- opened root
         s1 <-
             saved
-                =<< submit s0 BookForm (filled (bookFields today) [("Book name", "shop"), ("Entity name", "x")])
-        (next, shown) <- submit s1 TransactionForm (filled (transactionFields today) purchaseTyped)
+                =<< submit
+                    English
+                    s0
+                    BookForm
+                    (filled (bookFields today) [(BookNameField, "shop"), (EntityNameField, "x")])
+        (next, shown) <- submit English s1 TransactionForm (filled (transactionFields today) purchaseTyped)
         s2 <- saved (next, shown)
         shown `shouldSatisfy` mentions "posted"
         length (Journal.findPostedEntries (bookLedger (sessionState s2))) `shouldBe` 1
         length <$> txFiles root `shouldReturn` 2
     it "keeps the book unchanged and names the field when a field cannot be read" $ withTempDir \root -> do
         s0 <- opened root
-        (next, shown) <- submit s0 BookForm (filled (bookFields today) [("Year start", "someday")])
+        (next, shown) <-
+            submit English s0 BookForm (filled (bookFields today) [(YearStartField, "someday")])
         (fmap sessionTips next, noticeTone shown) `shouldBe` (Nothing, Failed)
         shown `shouldSatisfy` mentions "Year start"
         txFiles root `shouldReturn` []
@@ -55,8 +61,16 @@ spec = describe "submit" $ do
         s0 <- opened root
         s1 <-
             saved
-                =<< submit s0 BookForm (filled (bookFields today) [("Book name", "shop"), ("Entity name", "x")])
+                =<< submit
+                    English
+                    s0
+                    BookForm
+                    (filled (bookFields today) [(BookNameField, "shop"), (EntityNameField, "x")])
         (next, shown) <-
-            submit s1 ReversalForm (filled (reversalFields "JE-00000000" today) [("Reason", "誤り")])
+            submit
+                English
+                s1
+                ReversalForm
+                (filled (reversalFields "JE-00000000" today) [(ReversalReasonField, "誤り")])
         (fmap sessionTips next, noticeTone shown) `shouldBe` (Nothing, Failed)
         length <$> txFiles root `shouldReturn` 1

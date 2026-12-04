@@ -23,32 +23,32 @@ today = fromGregorian 2027 3 1
 spec :: Spec
 spec = describe "bookRequest" $ do
     it "UC-001 fills the request from the form, defaulting to the calendar year of today" $
-        bookRequest (filled (bookFields today) [("Book name", "my-business"), ("Entity name", "山田商店")])
+        bookRequest (filled (bookFields today) [(BookNameField, "my-business"), (EntityNameField, "山田商店")])
             `shouldBe` Right createRequest
     it "UC-001 hands the request to the use case, which creates the book" $ do
         useCase <-
             either
                 (fail . show)
                 pure
-                (bookUseCase (filled (bookFields today) [("Book name", "shop"), ("Entity name", "x")]))
+                (bookUseCase (filled (bookFields today) [(BookNameField, "shop"), (EntityNameField, "x")]))
         c <- expectCommitted (useCase (envOn 1) emptyBookState)
         bookIdentity (committedState c) `shouldSatisfy` isJust
     it "collects every unreadable field instead of stopping at the first" $
         bookRequest
             ( filled
                 (bookFields today)
-                [("Entity kind", "company"), ("Year start", "2027/01/01"), ("Year end", " ")]
+                [(EntityKindField, "company"), (YearStartField, "2027/01/01"), (YearEndField, " ")]
             )
             `shouldBe` Left
-                [ FieldError "Entity kind" (NotOneOf ["sole-proprietor", "corporation", "individual"])
-                , FieldError "Year start" NotADate
-                , FieldError "Year end" Missing
+                [ FieldError EntityKindField (NotOneOf ["sole-proprietor", "corporation", "individual"])
+                , FieldError YearStartField NotADate
+                , FieldError YearEndField Missing
                 ]
     it "reports a field that is not on the form as missing" $
-        bookRequest (Map.delete "Year end" (filled (bookFields today) []))
-            `shouldBe` Left [FieldError "Year end" Missing]
+        bookRequest (Map.delete YearEndField (filled (bookFields today) []))
+            `shouldBe` Left [FieldError YearEndField Missing]
     it "accepts every entity kind" $
         map
-            (\name -> cbEntityKind <$> bookRequest (filled (bookFields today) [("Entity kind", name)]))
+            (\name -> cbEntityKind <$> bookRequest (filled (bookFields today) [(EntityKindField, name)]))
             ["sole-proprietor", "corporation", "individual"]
             `shouldBe` map Right [SoleProprietor, Corporation, Individual]

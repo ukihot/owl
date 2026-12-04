@@ -17,12 +17,12 @@ today = fromGregorian 2027 3 1
 spec :: Spec
 spec = describe "reversalRequest" $ do
     it "FR-COR-001 reverses the chosen entry without cancelling clearings unless asked" $ do
-        reversalRequest (filled (reversalFields "JE-1234" today) [("Reason", "金額の誤り")])
+        reversalRequest (filled (reversalFields "JE-1234" today) [(ReversalReasonField, "金額の誤り")])
             `shouldBe` Right (ReverseJournalRequest "JE-1234" today "金額の誤り" False)
         rvCancelClearings
             <$> reversalRequest
-                (filled (reversalFields "JE-1234" today) [("Reason", "x"), ("Cancel clearings", "yes")])
+                (filled (reversalFields "JE-1234" today) [(ReversalReasonField, "x"), (CancelClearingsField, "yes")])
             `shouldBe` Right True
     it "J10 does not treat an unreadable answer as consent to cancel clearings" $
-        reversalRequest (filled (reversalFields "JE-1234" today) [("Cancel clearings", "y")])
-            `shouldBe` Left [FieldError "Cancel clearings" (NotOneOf ["yes", "no"])]
+        reversalRequest (filled (reversalFields "JE-1234" today) [(CancelClearingsField, "y")])
+            `shouldBe` Left [FieldError CancelClearingsField (NotOneOf ["yes", "no"])]

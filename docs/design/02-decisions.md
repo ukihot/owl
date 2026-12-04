@@ -32,7 +32,7 @@
 | DEC-022 | 確定記録は原則不変。例外的な削除。保存義務の評価 | 例外的な削除は `owl redact` だけで行い、保存義務の評価（`canRelease`）を通った場合に限る。 | 9.15, 6.20.6 |
 | DEC-023 | 期間の再開は明示的な操作、理由の記録、旧確定状態の保持 | 理由を必須とし、締めの記録を保持する。再開は最後に締めた期間から逆順に行う。 | 6.11.3 |
 | DEC-024 | Git は任意のアダプタ | Git に渡すのは暗号化済みのオブジェクトだけ。Git がない環境でも、Git のアダプタ以外の全機能とテストが動く。 | 9.16 |
-| DEC-025 | Haskell と Rust の別プロセス、Protocol Buffers の IPC | `owl`（CLI）・`owl serve`（常駐）・`owl-network-engine`（子プロセス）。IPC は接続元のプロセスとセッショントークンで保護する。 | 3.1, 9.9 |
+| DEC-025 | Haskell と Rust の別プロセス、Protocol Buffers の IPC | `owl`（CLI）・`owl serve`（常駐）・`hushway`（子プロセス）。IPC は接続元のプロセスとセッショントークンで保護する。 | 3.1, 9.9 |
 | DEC-026 | quiche（0.29.3 以上）の Raw QUIC、ALPN `owl/1`、mDNS、Gossip、Anti-Entropy、接続の移行の無効化 | 認証・Gossip・オブジェクト・原本のストリームを分けて優先度を付ける。Anti-Entropy は暗号化済みのオブジェクトの ID の集合で照合する。 | 9.10, 9.11 |
 | DEC-027 | 対等な Peer、Membership の署名付きイベント | Membership 集約、Epoch、ペアリング、失効の判定。 | 6.22, 9.10.3 |
 | DEC-028 | AEAD、Ed25519、鍵の分離、OS の資格情報ストア、チャネルバインディング | XChaCha20-Poly1305、Ed25519、X25519 による鍵の包装、Argon2id による復旧鍵。TLS Exporter の値への署名で Peer を認証する。 | 9.8, 9.10.2 |

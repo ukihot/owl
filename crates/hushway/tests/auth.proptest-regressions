@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 2024746799e4f7f2c4e15a38002aba8c2d20008c714e962302ea256c64801a34 # shrinks to choices = [0]
+cc 6c2c39128972fa064624130887356b921744b90d8868c7afe41fc3fb7dba7e27 # shrinks to frame = Hello(PeerId([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))
+cc efaa35ee95eedb2e5826c07bc772fe39c468c4700f41906382d0ddb4fda506b4 # shrinks to choices = [0], client_accepts = false

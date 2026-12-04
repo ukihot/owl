@@ -63,7 +63,7 @@ Envelope
 | `RedactionHash` | `sha256/redaction/1` | ソルト‖値 | 抹消できる値の照合（9.15） |
 
 - 因果関係の参照（親・末端）は平文の `body` の `TxDigest` で行い、Envelope のハッシュでは行わない。同じ Tx を別の端末が別の鍵の版や nonce で暗号化しても、参照は変わらない（統合 Tx の重複の除去、鍵の更新、データ移行で必要）。
-- 保存データの破損は AEAD の認証で検出する。`ObjectHash` は鍵を持たない処理（owl-network-engine の転送、バックアップの照合）のためのものである。
+- 保存データの破損は AEAD の認証で検出する。`ObjectHash` は鍵を持たない処理（hushway の転送、バックアップの照合）のためのものである。
 
 ```haskell
 data Digest (p :: HashPurpose) = Digest { algorithm :: AlgorithmId, value :: ByteString }

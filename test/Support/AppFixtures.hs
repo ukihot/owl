@@ -86,6 +86,7 @@ import Owl.Domain.Policy (StandardRef (IAS8), Treatment (..))
 import Owl.Domain.Shared.Actor (Actor (..))
 import Owl.Domain.Shared.Check (checkId)
 import Owl.Interface.Controller.Form (Form)
+import Owl.Interface.Controller.Transaction.RecordTransaction (TransactionField (..))
 import Owl.Interface.Presenter.Notice (Notice (..))
 
 
@@ -601,22 +602,22 @@ requestErrors _ = []
 
 
 -- | 初期値の入力欄に、利用者の入力を重ねる（プレゼンテーション層のテスト用）。
-filled :: [(Text, Text)] -> [(Text, Text)] -> Form
+filled :: Ord f => [(f, Text)] -> [(f, Text)] -> Form f
 filled fields typed = Map.fromList typed `Map.union` Map.fromList fields
 
 
 -- | 'purchase' と同じ取引を入力欄に打ち込んだもの。
-purchaseTyped :: [(Text, Text)]
+purchaseTyped :: [(TransactionField, Text)]
 purchaseTyped =
-    [ ("Date", "2027-02-10")
-    , ("Description", "機材の購入")
-    , ("Counterparty", "機材商事")
-    , ("Amount", "100,000")
-    , ("Debit account", "1111")
-    , ("Credit account", "2012")
-    , ("Treatment", "capitalize-ppe")
-    , ("Reason", "事業用の機材として資産計上")
-    , ("Why entered by hand", "請求書に基づき手入力")
+    [ (DateField, "2027-02-10")
+    , (DescriptionField, "機材の購入")
+    , (CounterpartyField, "機材商事")
+    , (AmountField, "100,000")
+    , (DebitField, "1111")
+    , (CreditField, "2012")
+    , (TreatmentField, "capitalize-ppe")
+    , (ReasonField, "事業用の機材として資産計上")
+    , (ManualReasonField, "請求書に基づき手入力")
     ]
 
 
