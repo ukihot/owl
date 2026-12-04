@@ -1,4 +1,4 @@
--- | Git との統合（設計書 accounting-change-design §6.4）。一時リポジトリで分岐・統合を確かめる。git がなければ保留。
+-- | Git との統合（設計書 9.16）。一時リポジトリで分岐・統合を確かめる。git がなければ保留。
 module Owl.Infrastructure.GitSpec (spec) where
 
 import Control.Monad (void)

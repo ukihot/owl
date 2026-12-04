@@ -1,0 +1,91 @@
+# 10. アプリケーション層
+
+## 10.1. ユースケース
+
+| ユースケース | CLI | 処理 | 要件 |
+| --- | --- | --- | --- |
+| 帳簿の作成 | `owl init` | `CreateBook` ＋ `CreateOrganization`（最初の端末を Owner）＋鍵の生成・復旧コードの表示（9.8.5）＋既定の保存先の登録 | UC-001, FR-BOOK-001, UX-003 |
+| 納税者の登録 | `owl taxpayer register / profile / method` | `RegisterTaxpayer`・`RecordPeriodProfile`・`SelectConsumptionTaxMethod` | FR-TXP-* |
+| 期首残高 | `owl opening` | 期首残高仕訳の作成・転記、証憑関連付け | FR-BOOK-004 |
+| 証憑の取得 | `owl evidence add` | 原本の保存（9.12.2）→ `AcquireEvidence`・`LocationRegistered`・`EvidenceVerified`・保存区分の判定（一つの Tx） | FR-EVD-*, FR-STG-* |
+| 銀行明細の取込 | `owl import` | 証憑の取得 ＋ `ImportStatement`（一つの Tx） | UC-002, FR-IMP-* |
+| 同一性の確認 | `owl match` | 候補照会、`IdentifyObservation` 等 | FR-MAT-* |
+| 事実の記録 | `owl add` | `RecordFact` | FR-EVT-* |
+| 会計判断 | `owl decide` / `owl review` | `RecordDecision` / `ConfirmDecision` | FR-DEC-* |
+| 転記 | `owl post` | `Post` | FR-JNL-* |
+| 単純な取引の一括操作 | `owl add … --entry … --post` | `RecordFact` ＋ `RecordDecision` ＋ `Post` を一つの Tx で。3 つの記録は別々に残る | 7.1, UX-018 |
+| 機材の購入と未払金 | 証憑登録 → `owl add purchase` → `owl decide` → `owl post` | 上記の組合せ | UC-003 |
+| 部分決済・全額決済 | 取込 → `owl match` → `owl decide`（Settlement）→ `owl post` → `owl clear` | | UC-004, UC-005 |
+| 一括決済 | `owl clear <支払明細> --to A=… --to B=… --to C=…` | `Clear` | UC-006 |
+| 消込の訂正 | `owl amend CLR-…` | `CorrectClearing` | UC-007 |
+| 会計判断の訂正 | `owl amend DEC-…` | `SupersedeDecision`（変更区分・評価判断を添える）＋ `Correct` または `Adjust`（同一 Tx、影響確認必須） | UC-008, FR-CHG-* |
+| 仕訳の訂正 | `owl reverse` / `owl amend JE-… --method correct|adjust` | 6.17.6 の取消・訂正・差額修正 | FR-COR-001〜013 |
+| 誤謬・重要性の評価 | `owl assess` | `RecordAssessment`（6.17.4） | FR-CHG-002〜004 |
+| 報告版の承認・交付・修正 | `owl report approve / issue / restate / retro / reclassify` | 6.17.7〜6.17.8 | FR-RPT-019〜027 |
+| 財務諸表から証憑まで | `owl report bs` → `owl explain`/`owl trace`/`owl graph` | 照会 | UC-009 |
+| 銀行残高照合 | `owl reconcile` | Reconciliation 一式 | UC-010 |
+| 月次締め | `owl status` → `owl close 2027-01 --dry-run` → `owl close 2027-01 --ack …` | `ClosePeriod` | UC-011 |
+| 過去の財務情報の比較 | `owl diff close/2027-01 --period 2027-01` | 照会 | UC-012 |
+| 過去時点の帳簿 | `owl report bs --as-of … --at close/…` | 照会 | UC-013 |
+| 固定資産 | `owl asset register / establish / depreciate / revise / dispose` | 6.15.4 | DEC-013, FR-AST-* |
+| 履歴の目印 | `owl label` | `AttachLabel`（6.14.1） | FR-VER-001 |
+| 電子取引データの保存と検索 | `owl evidence add --electronic` → `owl compliance status` → `owl evidence search` | 保存区分・保存措置・評価（6.20） | UC-016, FR-ETX-* |
+| 税務調査向けの出力 | `owl compliance export --from --to --out` | 6.20.8 | UC-016, FR-INS-* |
+| 保存期間の確認 | `owl compliance retention` | 6.20.5 | FR-RET-* |
+| 規則の確認・再評価 | `owl compliance rules` / `owl compliance reassess` | 6.19 | FR-RUL-* |
+| 保存先と所在 | `owl storage add / list / verify / locate` | 6.21, 9.12 | FR-STG-* |
+| 端末の登録・失効 | `owl peer invite / join / list / revoke / rotate-keys / recover` | 6.22, 9.10.3, 9.8 | UC-017, FR-MEM-* |
+| 同期 | `owl sync start / stop / status / conflicts / resolve / quarantine` | 9.11 | UC-015, FR-SYN-*, FR-DST-* |
+| 原本の取得 | `owl evidence fetch` | 9.11.8 | FR-EVD-011 |
+| バックアップ・復元 | `owl backup` / `owl backup verify` / `owl restore` | 9.14 | UC-014, AC-091 |
+| データ移行 | `owl migrate --to 2` | 9.17 | DR-042 |
+| 例外的な削除 | `owl redact` | 9.15 | DEC-022, DEC-031 |
+
+## 10.2. 影響確認（プレビュー）
+
+重要な変更（訂正・取消・改訂・消込の取消・締め・期間再開・関連付けの訂正・報告版の修正・端末の失効・例外的な削除）は、実行前に影響を表示する（UX-010）。
+
+```haskell
+impact :: Context -> Command -> BookState -> Either DomainError Impact
+impact ctx cmd s = do
+  accepted <- decide ctx cmd s
+  let s' = foldl' (applyEvent provisionalHeader) s (events accepted)
+  pure Impact { diff = semanticDiff WholeBook (s, current) (s', provisional)
+              , affected = affectedEntities s s'      -- 債権債務・消込・照合・資産・判断・報告・締め済み期間
+              , notices = notices accepted }
+```
+
+影響確認は意味的差分（6.14.4）の再利用であり、専用の影響計算ロジックを持たない。表示項目は FR-COR-007, FR-COR-008, FR-EVT-008, FR-DEC-010, FR-MAT-005 の列挙に対応する：残高の増減、財務要素の増減、影響を受ける未消込明細・消込・照合（陳腐化）・資源・判断（要再判断）・確定報告・締め済み期間。
+
+- 端末が対話可能で `--yes` がない場合：影響を表示して確認を求める。
+- 端末が対話不能で `--yes` がない場合：影響を表示して `E-CLI-002 ConfirmationRequired` で終了する（UX-011）。
+- `--dry-run`：影響を表示して何も書かずに終了する。
+
+## 10.3. 実行文脈の生成
+
+| 項目 | 取得元 |
+| --- | --- |
+| `ctxNow` | システム時計（UTC） |
+| `ctxActor` | `OWL_USER` → `.owl/config.toml` の `user.name` → OS のユーザー名 |
+| `ctxPeer` | `.owl/peer.toml` の Peer ID |
+| `ctxEpoch` | 正本の Membership の現在の Epoch |
+| `ctxIds` | UUIDv7 の無限列（時計＋`entropy`） |
+| `ctxRules` | 正本に採用済みの法令の規則（`RuleSetAdopted`、6.19.1） |
+
+テストでは固定時刻・固定主体・固定識別子列を与え、結果を完全に再現可能にする。
+
+## 10.4. エクスポート
+
+| 出力 | 形式 | 内容 | 要件 |
+| --- | --- | --- | --- |
+| `owl export journal` | CSV, JSON | 仕訳 ID、明細番号、会計日、科目コード・名、借方/貸方、金額、通貨、摘要、取引先、由来の識別子（判断・事実・証憑） | FR-EXP-002 |
+| `owl export report` | CSV, JSON, テキスト | 確定報告または指定の報告。ヘッダ（範囲・状態・方針・制約）を含む | FR-EXP-003 |
+| `owl export trace` | JSON | ノード（識別子・種別・要約）と関係（6.13.1 の Edge）の一覧 | FR-EXP-004 |
+| `owl export all` | JSON | 帳簿全体の現在状態 ＋ 関係 | FR-EXP-001 |
+
+- 範囲は `--period` / `--from` / `--to` / `--at` で指定する（FR-EXP-005）。
+- CSV 等で出力できない情報（判断の根拠、関係）がある場合、出力の先頭コメントと標準エラーにその旨を示す（FR-EXP-006）。
+- 出力物には「OWL 帳簿の写しであり正本ではない」ことを記載する（FR-INT-003）。
+- 出力物に証憑の内容や履歴が含まれる場合は、実行時に明示する（NFR-SEC-006）。エクスポートは平文の出力であり、暗号化されないことを表示する。
+- 税務調査向けの出力（`owl compliance export`）は 6.20.8 で定める。
+- hledger 形式（FR-INT-001）は P1 の優先対象、Beancount はその後とする（DEC-018）。外部形式からの再取込（FR-INT-004）は P2 とし、その際は失われた由来情報を「不明」として扱い、推測で補わない。

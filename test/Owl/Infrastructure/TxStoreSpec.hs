@@ -1,4 +1,4 @@
--- | Tx の保存と読込（設計書 accounting-change-design §6.2・§6.3・§6.6）。
+-- | Tx の保存と読込（設計書 9.5・9.6）。
 module Owl.Infrastructure.TxStoreSpec (spec) where
 
 import Data.Foldable (for_, toList)

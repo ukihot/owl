@@ -1,4 +1,4 @@
--- | Tx の JSON 符号化（設計書 accounting-change-design §6.1・§6.7）。
+-- | Tx の JSON 符号化（設計書 9.2.3・9.7）。
 module Owl.Infrastructure.CodecSpec (spec) where
 
 import Data.Aeson (Value (..), decode, encode, toJSON)

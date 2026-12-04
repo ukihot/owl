@@ -1,0 +1,26 @@
+# 6. ドメインモデル
+
+各節は「集約と状態」「不変条件」「コマンドとイベント」「照会」「テスト観点」の順に記す。不変条件の ID はテスト名に含める（13.9）。
+
+- [6.1. Book（帳簿・勘定科目）](01-book.md)
+- [6.2. Period（会計年度・会計期間）](02-period.md)
+- [6.3. Evidence（証憑）](03-evidence.md)
+- [6.4. Ingestion & Matching（取込・同一性判定）](04-ingestion.md)
+- [6.5. Fact（経済的事実）](05-fact.md)
+- [6.6. Policy（会計方針）](06-policy.md)
+- [6.7. Decision（会計判断）](07-decision.md)
+- [6.8. Ledger（仕訳・元帳）](08-ledger.md)
+- [6.9. Clearing（債権債務・消込）](09-clearing.md)
+- [6.10. Reconciliation（照合）](10-reconciliation.md)
+- [6.11. Closing（締め）](11-closing.md)
+- [6.12. Reporting（財務報告）](12-reporting.md)
+- [6.13. Traceability（会計グラフ・由来・説明）](13-traceability.md)
+- [6.14. History（履歴・参照・差分）](14-history.md)
+- [6.15. Asset Subledger（経済的資源・固定資産）](15-asset.md)
+- [6.16. Tax（税務）](16-tax.md)
+- [6.17. Accounting Change（会計上の変更・評価判断・報告版）](17-accounting-change.md)
+- [6.18. Taxpayer（納税者）](18-taxpayer.md)
+- [6.19. LegalRule（法令の規則）](19-legal-rule.md)
+- [6.20. Preservation（法定保存）](20-preservation.md)
+- [6.21. Storage（証憑の保存先と所在）](21-storage.md)
+- [6.22. Membership（組織と端末）](22-membership.md)

@@ -1,6 +1,6 @@
 {-# LANGUAGE DefaultSignatures #-}
 
-{- | Tx の JSON 形式（設計書 accounting-change-design §6.1・§6.7）。
+{- | Tx の JSON 形式（設計書 9.2.3・9.7）。
 
 ドメインの型は Generic だけを導出し、JSON の形はこのモジュールだけが決める（ドメインは aeson に依存しない）。
 すべてのインスタンスをクラスと同じモジュールに置くので、orphan instance は生じない。

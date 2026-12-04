@@ -1,4 +1,4 @@
--- | ユースケースの失敗（設計書 3.5）。どの段階で止まったかを区別する。
+-- | ユースケースの失敗（設計書 3.6）。どの段階で止まったかを区別する。
 module Owl.Application.Command.Error
     ( AppError (..)
     , requested

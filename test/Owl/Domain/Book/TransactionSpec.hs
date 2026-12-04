@@ -1,4 +1,4 @@
--- | Tx の親子関係・線形化・再生（設計書 accounting-change-design §6.1・§6.3・§6.4）。
+-- | Tx の親子関係・線形化・再生（設計書 9.3・9.6・9.11.7）。
 module Owl.Domain.Book.TransactionSpec (spec) where
 
 import Data.Foldable (toList)

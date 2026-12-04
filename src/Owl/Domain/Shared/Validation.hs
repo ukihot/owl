@@ -1,4 +1,4 @@
--- | 失敗をすべて集める Applicative（設計書 3.5 規則2）。
+-- | 失敗をすべて集める Applicative（設計書 3.6 規則2）。
 module Owl.Domain.Shared.Validation
     ( Validation
     , ok

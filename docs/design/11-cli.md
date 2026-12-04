@@ -1,0 +1,142 @@
+# 11. CLI
+
+## 11.1. 原則
+
+- 形式：`owl <名詞|動詞> [下位コマンド] [引数] [オプション]`。オプション名は全コマンドで同じ意味に統一する（`--date`, `--reason`, `--as-of`, `--at`, `--period`, `--json`, `--yes`, `--dry-run`）（UX-001）。
+- すべてのコマンドに `--help` と使用例を付ける。`owl help <topic>` で概念（観測情報・事実・判断・仕訳の違い等）を説明する（UX-002）。
+- 出力は「概要 → 詳細」の段階表示とし、詳細は `--verbose` または識別子を指定した `owl show` で得る（UX-006）。
+- 状態は必ず語で示し、色は補助とする（`PASSED`/`INFO`/`WARNING`/`ERROR`/`NOT CHECKED`/`N/A`）。`NO_COLOR` 環境変数、`--no-color`、非端末出力では色を使わない（UX-009）。
+- `--json` は機械可読な安定した出力を返す（UX-011）。
+- 対話と非対話（DEC-003）：必須項目が不足し、端末が対話可能で `--no-input` がない場合は質問で補う（`owl add` 等）。非対話時は不足項目を列挙して `E-CLI-001` とする。確認（10.2）も同じ規則に従う。
+- 表示言語は英語と日本語（DEC-020）。`--lang`、`OWL_LANG`、`.owl/config.toml` の `ui.language` の順で決め、既定は英語とする。文言は `Owl.Interface.Messages` の言語別の表にだけ置き、`--json` の出力とエラーコードは言語によらず同一とする。
+- 標準出力・標準エラーは UTF-8 に固定する（Windows コンソールを含む）。
+
+## 11.2. コマンド体系
+
+| コマンド | 下位コマンド・主な引数 | 主な要件 | 優先 |
+| --- | --- | --- | --- |
+| `owl init <dir>` | `--name --entity --fy-start --chart jp-sole-proprietor --policy owl-jp-ifrs-oriented`。組織・最初の端末・鍵を作り、復旧コードを表示する | FR-BOOK-001, UC-001 | P0 |
+| `owl taxpayer` | `register / show / profile add|correct <課税期間> / method select <課税期間> <方式> / history` | FR-TXP-* | P0 |
+| `owl status` | `[--period]` | UX-004, UX-005, 17.3, FR-BOOK-005 | P0 |
+| `owl account` | `add / list / show / tree / rename / move / deactivate / reactivate` | FR-ACC-* | P0 |
+| `owl period` | `list / add-year / reopen <period> --reason` | FR-PRD-*, FR-CLS-017 | P0 |
+| `owl policy` | `show / list / adopt --effective-from --reason` | FR-POL-* | P0 |
+| `owl opening` | `--line <科目>:<dr|cr>:<金額>[:取引先[:期日]] … --evidence / --waive-evidence` | FR-BOOK-004 | P0 |
+| `owl evidence` | `add <file> [--kind --electronic --link <ID>] / list / show / search --date --amount --counterparty / confirm-fields / link / unlink / supersede / withdraw / waive <ID> --not-required|--unobtainable|--not-yet|--lost|--legal-exception --reason / fetch <EVD> [--from <peer>]` | FR-EVD-*, FR-ETX-003 | P0 |
+| `owl import` | `<csv> --profile <name> [--account --from --to] / profile add|list|show / list / show <IMP>` | FR-IMP-* | P0 |
+| `owl match` | `[OBS]`（未解決一覧・候補）`/ confirm OBS EVT / reject / duplicate / ignore / unresolve` | FR-MAT-* | P0 |
+| `owl add <kind>` | `--date --amount --counterparty --desc [--from OBS] [--evidence EVD] [--draft] [--entry … --post]` | FR-EVT-*, 7.1 | P0 |
+| `owl event` | `show / edit / confirm / revise / retract / link` | FR-EVT-* | P0 |
+| `owl decide <EVT…>` | `--entry <借方科目>=<貸方科目>[:金額] | --line … | --no-entry` `--treatment --reason --estimate --manual --propose --post` | FR-DEC-* | P0 |
+| `owl review` | 未確定事項（下書き事実・提案判断・要再判断・不正な下書き仕訳）の一覧と確定 | FR-DEC-007, FR-DEC-008, 7.2 | P0 |
+| `owl journal` | `new / edit / discard / show / list` | FR-JNL-007, FR-JNL-009 | P0 |
+| `owl post` | `<JE…> | --all-valid [--period]` | FR-JNL-* | P0 |
+| `owl reverse <JE>` | `--date --reason [--cascade]` | FR-COR-001, FR-COR-006 | P0 |
+| `owl amend <ID>` | 種別で振り分け：JE→訂正・差額修正（`--method correct|adjust`）、EVT→改訂（`--corrects|--adds`、`--known-on`）、DEC→判断の改訂（`--change <変更区分>`、＋仕訳の訂正）、CLR→消込の訂正、OBS→関連付けの訂正 | FR-COR-*, FR-CHG-001, FR-EVT-007, FR-DEC-009, FR-CLR-010 | P0 |
+| `owl assess` | `error <ID…> / materiality <ASM…> / confirm / supersede / withdraw / show` | FR-CHG-002〜004 | P0 |
+| `owl items` | `[--account --counterparty --overdue --as-of --at --all]` | FR-OPN-* | P0 |
+| `owl asset` | `register / establish / list / show / schedule / depreciate --period / revise / dispose` | FR-AST-*, DEC-013 | P0 |
+| `owl clear` | `<解消明細> --to <発生明細>=<金額> … [--date] / cancel <CLR> --reason / candidates <明細>`（候補は P1） | FR-CLR-* | P0 |
+| `owl reconcile` | `start <科目> --until <日> [--balance] / pair / unpair / justify / confirm / show` | FR-REC-* | P0 |
+| `owl show <ID>` | 任意の識別子の詳細 | UX-014 | P0 |
+| `owl find` | `--date --amount --account --counterparty --text --kind` | UX-013 | P0 |
+| `owl log [ID]` | Tx の履歴（統合 Tx・解決 Tx・除外した Tx・端末を含む） | FR-HIS-001, FR-HIS-002, FR-DST-006 | P0 |
+| `owl label` | `<name> [TX] / list` | FR-VER-001 | P0 |
+| `owl trace <ID>` | `[--up|--down]` 由来と訂正の連鎖を直線的に表示 | FR-TRC-011, 17.7 | P0 |
+| `owl graph <ID>` | `--depth --relations --kinds --period --as-of --at --limit` | FR-GRP-* | P0 |
+| `owl explain` | `<ID> | balance <科目> [--as-of] | figure <報告> <行>` | FR-TRC-013, FR-TRC-014, 17.5 | P0 |
+| `owl diff <A> [<B>]` | `[--period]`（B の既定は現在の状態） | FR-DIF-*, 17.6 | P0 |
+| `owl check` | `[--fast]`（原本のハッシュの照合を省略し、その項目を NOT CHECKED と表示）`[--adopt]`（9.4.2） | 21.3 | P0 |
+| `owl close` | `<period> | --year <FY>` `[--dry-run] [--ack <CHK>=<理由> …]` | FR-CLS-* | P0 |
+| `owl report` | `tb | bs | pl | journal | ledger <科目>` `[--period --as-of --at --known-at --include-drafts --compare --finalize]` `/ show <RPT> [--verify] / approve <RPT> / issue <RPT> --channel --to / restate|retro|reclassify <RPT> …` | FR-RPT-*, FR-HIS-014 | P0（restate・retro・reclassify は P1） |
+| `owl export` | `journal | report | trace | all` `--format csv|json --out` | FR-EXP-* | P0 |
+| `owl compliance` | `status [--evidence EVD | --period] / retention [EVD] / rules [--show <rule>] / reassess [--scope] / export --from --to --out [--format csv|text]` | FR-PRS-*, FR-ETX-*, FR-RET-*, FR-RUL-*, FR-INS-* | P0（完全な出力は P1） |
+| `owl storage` | `add <種類> <場所> [--encrypt] / list / show / verify [--evidence --storage] / locate <EVD> / retire` | FR-STG-* | P0（ローカル）、P1（NAS・S3） |
+| `owl peer` | `invite / join <コード> / list / show / role <peer> <役割> / revoke <peer> --reason / rotate-keys / recover` | FR-MEM-* | P0 |
+| `owl sync` | `start / stop / status / conflicts / resolve --keep <系列> --reason / quarantine [--discard <id>]` | FR-SYN-*, FR-DST-* | P0 |
+| `owl backup` | `<dest> [--with-originals] [--git <repo>] / verify <path>` | NFR-BKP-*, 9.16 | P0 |
+| `owl restore` | `<backup> <dir>` | NFR-BKP-003〜005 | P0 |
+| `owl migrate` | `--to 2 [--dry-run]` | DR-042 | P0 |
+| `owl cache` | `rebuild` | DR-054 | P0 |
+| `owl redact <ID>` | `--field <名前> | --original` `--reason` | DEC-022, DEC-031 | P0 |
+| `owl unlock --force` | 残留ロックの解除 | 9.5 | P0 |
+
+要件定義書 17.2 の候補はすべて同名で採用した。`review` は判断と未確定事項の確認、`sync` は同期の開始・停止・状態・競合の解決、`peer` は端末の登録と失効である。Git を操作するコマンド（commit・tag・merge）は持たない（Git は `owl backup --git` の任意のアダプタ、9.16）。
+
+## 11.3. 識別子の入力
+
+- 識別子は完全な UUID、表示形式（`JE-3f9a2c71`）、または末尾 6 桁以上の一意な省略形で指定できる（5.2）。
+- 勘定科目は科目コード、科目名、`AC-…` のいずれでも指定できる。曖昧な場合は候補を列挙してエラー。
+- 仕訳明細は `JE-…/<n>` で指定する。
+- 出力に表示した識別子は、そのまま他のコマンドの引数に使える（UX-014, UX-015）。
+
+## 11.4. 出力
+
+要件定義書 17.3〜17.7 の表示例を標準形とする。識別子の形式のみ本書 5.2 に従う。以下は会計グラフの例（17.4 に対応）。
+
+```
+$ owl graph JE-219e2d23/2
+
+● EVD-f26e86ff  Invoice                       JPY 1,000,000
+│
+● EVT-94eaaa2a  Purchase: equipment            2027-01-10
+│
+● DEC-114e25e8  Recognized as PPE (CapitalizePPE)
+│                 Policy: owl-jp-ifrs-oriented@1
+│
+● JE-219e2d23/2 Payable recognized  [未払金 Cr] JPY 1,000,000
+│
+├──● CLR-5978f719  Clearing 2027-02-28          JPY   600,000
+│  ├── JE-114e25e8/1  Payment [未払金 Dr]
+│  └── OBS-85762cb6   Bank 2027-02-28  -600,000
+│
+├──● CLR-2f668de9  Clearing 2027-03-31          JPY   400,000
+│  ├── JE-0e9cc954/1  Payment [未払金 Dr]
+│  └── OBS-6745a960   Bank 2027-03-31  -400,000
+│
+◆ FULLY CLEARED
+  Original     JPY 1,000,000
+  Cleared      JPY 1,000,000
+  Outstanding  JPY         0
+```
+
+由来に欠落がある場合は、該当ノードに `? MISSING EVIDENCE` のように語で示す（FR-TRC-025）。
+
+## 11.5. エラー表示
+
+UX-012 の 4 項目（何が・どの情報が・なぜ・何をすべきか）を固定の構成で表示する。
+
+```
+error[E-JNL-001]: journal entry JE-219e2d23 is not balanced
+  what : debit 1,000,000 JPY / credit 900,000 JPY (difference 100,000 JPY)
+  why  : a posted journal entry must have equal debit and credit totals
+  fix  : owl journal edit JE-219e2d23   (add or correct a line)
+```
+
+エラー出力には識別子と、原因の理解に必要な数値のみを含め、摘要・取引先・証憑の内容等は `--verbose` 指定時のみ表示する（NFR-SEC-007）。秘密鍵・招待コード・Exporter の値は `--verbose` でも表示しない。
+
+法令に基づく判定の出力（`owl compliance`・`owl taxpayer`・`owl status` の Preservation 欄）には、規則の版と確認状態を必ず表示する（6.19.3）。
+
+```
+$ owl compliance status EVD-5b7c20d9
+EVD-5b7c20d9  Invoice (electronic transaction)            NEEDS REVIEW
+  obligation   OBL-81d2e6b4  electronic transaction data (retention: owl compliance retention)
+  satisfied    original stored (LOC-93b0c5e2, verified 2027-03-01 09:00)
+               search: date / amount / counterparty
+  unsatisfied  tamper prevention: no measure recorded
+  rules        retention.individual.etx@1  PrimarySourceChecked
+               (一次資料の確認済み・専門家のレビュー前)
+  note         this assessment is not a determination by the tax authority
+```
+
+## 11.6. 終了コード
+
+| コード | 意味 |
+| --- | --- |
+| 0 | 成功（`check` / `status`：Error・Warning・Not Checked なし） |
+| 1 | `DomainError`（不変条件違反等）、`check`：Error あり |
+| 2 | 引数の誤り |
+| 3 | `check`：Warning または Not Checked のみ（Error なし） |
+| 4 | `InfrastructureError`（ロック、読込不能、形式未対応、書込失敗、復号・署名・鍵、保存先、IPC、ネットワーク） |
+| 5 | 確認が必要（`--yes` なしの非対話実行） |
+| 70 | 実行時例外（内部エラー。3.6） |

@@ -1,4 +1,4 @@
--- | 分岐した系列の統合（設計書 accounting-change-design §6.4・§6.5、MG1〜MG3）。
+-- | 分岐した系列の統合（設計書 9.3.3・9.11.7、MG1〜MG3）。
 module Owl.Application.Command.MergeSpec (spec) where
 
 import Data.Foldable (toList)
