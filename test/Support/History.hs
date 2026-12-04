@@ -30,6 +30,10 @@ import Data.Word (Word64)
 import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
 
+import Owl.Application.Command.Assessment.ConfirmAssessment (confirmAssessment)
+import Owl.Application.Command.Assessment.ProposeAssessment (proposeAssessment)
+import Owl.Application.Command.Assessment.SupersedeAssessment (supersedeAssessment)
+import Owl.Application.Command.Assessment.WithdrawAssessment (withdrawAssessment)
 import Owl.Application.Command.Asset.DisposeAsset (disposeAsset)
 import Owl.Application.Command.Asset.EstablishValuation (establishValuation)
 import Owl.Application.Command.Asset.MarkAvailable (markAvailable)
@@ -54,10 +58,6 @@ import Owl.Application.Command.Decision.ProposeDecision (proposeDecision)
 import Owl.Application.Command.Decision.RecordDecision (recordDecision)
 import Owl.Application.Command.Decision.SupersedeDecision (supersedeDecision)
 import Owl.Application.Command.Decision.WithdrawProposal (withdrawProposal)
-import Owl.Application.Command.Assessment.ConfirmAssessment (confirmAssessment)
-import Owl.Application.Command.Assessment.ProposeAssessment (proposeAssessment)
-import Owl.Application.Command.Assessment.SupersedeAssessment (supersedeAssessment)
-import Owl.Application.Command.Assessment.WithdrawAssessment (withdrawAssessment)
 import Owl.Application.Command.Env
 import Owl.Application.Command.Error (AppError (..))
 import Owl.Application.Command.Evidence.LinkEvidence (linkEvidence)
@@ -102,6 +102,10 @@ import Owl.Application.Command.Reporting.ApproveReport (approveReport)
 import Owl.Application.Command.Reporting.FinalizeReport (finalizeReport)
 import Owl.Application.Command.Reporting.IssueReport (issueReport)
 import Owl.Application.Command.Transaction.RecordTransaction (recordTransaction)
+import Owl.Application.Port.Assessment.ConfirmAssessment
+import Owl.Application.Port.Assessment.ProposeAssessment
+import Owl.Application.Port.Assessment.SupersedeAssessment
+import Owl.Application.Port.Assessment.WithdrawAssessment
 import Owl.Application.Port.Asset.DisposeAsset
 import Owl.Application.Port.Asset.MarkAvailable
 import Owl.Application.Port.Asset.RegisterResource
@@ -119,10 +123,6 @@ import Owl.Application.Port.Clearing.RecordClearing (RecordClearingResponse (..)
 import Owl.Application.Port.Closing.ClosePeriod
 import Owl.Application.Port.Closing.CloseYear
 import Owl.Application.Port.Closing.ReopenClose
-import Owl.Application.Port.Assessment.ConfirmAssessment
-import Owl.Application.Port.Assessment.ProposeAssessment
-import Owl.Application.Port.Assessment.SupersedeAssessment
-import Owl.Application.Port.Assessment.WithdrawAssessment
 import Owl.Application.Port.Decision.ConfirmDecision
 import Owl.Application.Port.Decision.ProposeDecision
 import Owl.Application.Port.Decision.RecordDecision
@@ -169,20 +169,32 @@ import Owl.Application.Port.Reconciliation.UnpairItems
 import Owl.Application.Port.Reporting.ApproveReport (ApproveReportRequest (..))
 import Owl.Application.Port.Reporting.FinalizeReport
 import Owl.Application.Port.Reporting.IssueReport (IssueReportRequest (..))
-import Owl.Application.Port.Resolve.Input
-import Owl.Application.Port.Transaction.RecordTransaction
 import Owl.Application.Port.Resolve.Error (RequestError)
-import Owl.Application.Port.Resolve.Reference (displayAssessmentIn, displayEntryIn, resolveAssessment, resolveEntry)
+import Owl.Application.Port.Resolve.Input
+import Owl.Application.Port.Resolve.Reference
+    ( displayAssessmentIn
+    , displayEntryIn
+    , resolveAssessment
+    , resolveEntry
+    )
+import Owl.Application.Port.Transaction.RecordTransaction
 import Owl.Domain.Assessment (FactorKind (..), Materiality (..), QualitativeFactor (..))
-import Owl.Domain.Book (BookError (..), BookState, TxHeader, bookAssessments, bookLedger, emptyBookState, emptyCheckInputs)
-import Owl.Domain.Policy (StandardRef (IAS1))
+import Owl.Domain.Book
+    ( BookError (..)
+    , BookState
+    , TxHeader
+    , bookAssessments
+    , bookLedger
+    , emptyBookState
+    , emptyCheckInputs
+    )
 import Owl.Domain.Book.Account (Side (..))
 import Owl.Domain.Closing (ClosingError (..))
 import Owl.Domain.Event (DomainEvent)
 import Owl.Domain.Evidence (EvidenceKind (BankStatement), WaiverKind (..))
 import Owl.Domain.Fact (FactKind (..), FactRelationKind (..), InitialFactStatus (..))
 import Owl.Domain.Ingestion (RawRow (..))
-import Owl.Domain.Policy (Treatment (..))
+import Owl.Domain.Policy (StandardRef (IAS1), Treatment (..))
 import Owl.Domain.Reconciliation (DifferenceKind (..))
 import Owl.Domain.Reporting (Issuance (..), IssueChannel (..), ReportBasis (..), ReportKind (..))
 import Owl.Domain.Shared.Actor (Actor (..))
@@ -350,12 +362,19 @@ richHistory = recording \r -> do
             supersedeAssessment
                 e
                 s
-                (SupersedeAssessmentRequest (displayAssessmentIn (bookAssessments s) original) (errorAssessment equipment) "回答の見直し")
+                ( SupersedeAssessmentRequest
+                    (displayAssessmentIn (bookAssessments s) original)
+                    (errorAssessment equipment)
+                    "回答の見直し"
+                )
     withdrawnAssessment <- commit r "propose another assessment" \e s ->
         keepId (resolveAssessment . bookAssessments) responseProposedAssessment $
             proposeAssessment e s (ProposeAssessmentRequest (errorAssessment equipment))
     _ <- commit r "withdraw assessment" \e s ->
-        withdrawAssessment e s (WithdrawAssessmentRequest (displayAssessmentIn (bookAssessments s) withdrawnAssessment) "取下げ")
+        withdrawAssessment
+            e
+            s
+            (WithdrawAssessmentRequest (displayAssessmentIn (bookAssessments s) withdrawnAssessment) "取下げ")
     materiality <- commit r "propose materiality" \e s ->
         keepId (resolveAssessment . bookAssessments) responseProposedAssessment $
             proposeAssessment
@@ -375,7 +394,10 @@ richHistory = recording \r -> do
                     )
                 )
     _ <- commit r "confirm materiality" \e s ->
-        confirmAssessment e s (ConfirmAssessmentRequest (displayAssessmentIn (bookAssessments s) materiality))
+        confirmAssessment
+            e
+            s
+            (ConfirmAssessmentRequest (displayAssessmentIn (bookAssessments s) materiality))
 
     -- 会計判断
     withdrawn <-

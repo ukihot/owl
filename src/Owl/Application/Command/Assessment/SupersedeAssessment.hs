@@ -39,6 +39,10 @@ supersedeAssessment env state request = do
             )
     committed <-
         commitCommands env state (WriteAssessment (SupersedeAssessment old assessment input reason) :| [])
-    pure (respond committed (SupersedeAssessmentResponse . flip displayAssessmentIn assessment . bookAssessments))
+    pure
+        ( respond
+            committed
+            (SupersedeAssessmentResponse . flip displayAssessmentIn assessment . bookAssessments)
+        )
     where
         assessment = freshId 1 env

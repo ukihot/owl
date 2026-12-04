@@ -61,5 +61,26 @@ spec = do
             ids <- mapM (const (generateId :: IO (Id 'KJournal))) [1 .. 1000 :: Int]
             length ids `shouldBe` 1000
             Set.size (Set.fromList ids) `shouldBe` 1000
+
+    describe "newIdSupply（IO）" $ do
+        it "gives distinct v7 UUIDs with the current time for each number of one transaction" $ do
+            t0 <- nowMs
+            supply <- newIdSupply
+            after' <- nowMs
+            let
+                ids = map supply [0 .. 1000]
+            Set.size (Set.fromList ids) `shouldBe` 1001
+            all (\u -> version u == 7 && variant u == 2) ids `shouldBe` True
+            all (\u -> t0 <= millis u && millis u <= after') ids `shouldBe` True
+        it "gives the same UUID for the same number" $ do
+            supply <- newIdSupply
+            supply 3 `shouldBe` supply 3
+        it "differs in the short display form between numbers" $ do
+            supply <- newIdSupply
+            Set.size (Set.fromList [displayId (Id (supply n) :: Id 'KJournal) | n <- [0 .. 100]]) `shouldBe` 101
+        it "gives different UUIDs on separate supplies" $ do
+            a <- newIdSupply
+            b <- newIdSupply
+            a 1 `shouldNotBe` b 1
     where
         nowMs = (\t -> floor (t * 1000)) <$> getPOSIXTime

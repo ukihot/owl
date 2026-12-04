@@ -28,7 +28,13 @@ confirmDecision env state request = do
         commitCommands
             env
             state
-            (WriteDecision (ConfirmDecision decision (toJournalTarget (bookLedger state) (outcomeOf decision) entry spare <$> cdJournal request)) :| [])
+            ( WriteDecision
+                ( ConfirmDecision
+                    decision
+                    (toJournalTarget (bookLedger state) (outcomeOf decision) entry spare <$> cdJournal request)
+                )
+                :| []
+            )
     pure $
         respond committed $ \after ->
             ConfirmDecisionResponse

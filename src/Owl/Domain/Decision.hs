@@ -246,14 +246,14 @@ staleDecisions facts isConfirmedError (DecisionState decisions) =
            , decisionStatus decision == Confirmed
            , (fact, version) <- Map.toList (decisionBasedOn decision)
            , reason <- case Fact.findFact fact facts of
-               Nothing -> [DecisionFactMissing fact]
-               Just found -> case Fact.factStatus found of
-                   Fact.Retracted _ _ -> [DecisionFactRetracted fact]
-                   _ ->
-                       let
-                           current = Fact.revisionNumber (Fact.currentRevision found)
-                       in
-                           [FactRevisionChanged fact version current | version /= current]
+                Nothing -> [DecisionFactMissing fact]
+                Just found -> case Fact.factStatus found of
+                    Fact.Retracted _ _ -> [DecisionFactRetracted fact]
+                    _ ->
+                        let
+                            current = Fact.revisionNumber (Fact.currentRevision found)
+                        in
+                            [FactRevisionChanged fact version current | version /= current]
            ]
 
 
@@ -354,7 +354,8 @@ validateRevision previous = \case
 {- | 変更区分と記録の内容の矛盾（C2〜C4）。訂正・差額修正には区分が要る。
 誤謬の訂正は確定した誤謬の評価を参照し、方針の変更は判断に適用される版を指す。
 -}
-validateChange :: DecisionContext -> DecisionInput -> Maybe PolicyRef -> Validation [DecisionError] ()
+validateChange
+    :: DecisionContext -> DecisionInput -> Maybe PolicyRef -> Validation [DecisionError] ()
 validateChange context input applied = case inputChange input of
     Nothing -> check (not amending) ChangeCategoryRequired
     Just (ErrorCorrection assessments) ->
@@ -458,7 +459,10 @@ planJournal
 planJournal context decision target lines' (Just amends) =
     first (map DecisionPostingError) $ case amends of
         AmendsByAdjustment root ->
-            Journal.decide posting (Journal.Adjust i (draftFrom decision target lines' (Journal.AdjustmentOf root sources))) ledger
+            Journal.decide
+                posting
+                (Journal.Adjust i (draftFrom decision target lines' (Journal.AdjustmentOf root sources)))
+                ledger
         AmendsByCorrection root ->
             Journal.decide
                 posting

@@ -33,6 +33,10 @@ proposeAssessment env state request = do
                 (paAssessment request)
             )
     committed <- commitCommands env state (WriteAssessment (ProposeAssessment assessment input) :| [])
-    pure (respond committed (ProposeAssessmentResponse . flip displayAssessmentIn assessment . bookAssessments))
+    pure
+        ( respond
+            committed
+            (ProposeAssessmentResponse . flip displayAssessmentIn assessment . bookAssessments)
+        )
     where
         assessment = freshId 1 env

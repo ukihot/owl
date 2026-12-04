@@ -378,8 +378,7 @@ hasSameEffect a b = signature a == signature b
         signature x = (accountingDate x, sort [(lineAccount l, lineSide l, lineAmount l) | l <- journalLines x])
 
 
-{- | 訂正・差額修正の対象にできるか（K1, K3, K6）。対象は確定済みで取り消されていないグループの根。
--}
+-- | 訂正・差額修正の対象にできるか（K1, K3, K6）。対象は確定済みで取り消されていないグループの根。
 validateAmendable :: JournalEntry -> Either [JournalError] JournalEntry
 validateAmendable e
     | entryStatus e /= Posted = Left [NotPosted (entryId e)]
@@ -518,6 +517,11 @@ correctionGroup root ledger = root : activeAdjustments root ledger
 -- | 根を訂正した仕訳 N（導出。K3）。
 correctedBy :: EntryId -> LedgerState -> Maybe EntryId
 correctedBy root (LedgerState m) =
-    case [entryId e | e <- Map.elems m, entryStatus e == Posted, CorrectionOf target _ _ <- [origin e], target == root] of
+    case [ entryId e
+         | e <- Map.elems m
+         , entryStatus e == Posted
+         , CorrectionOf target _ _ <- [origin e]
+         , target == root
+         ] of
         i : _ -> Just i
         [] -> Nothing

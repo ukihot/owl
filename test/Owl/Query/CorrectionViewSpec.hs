@@ -11,8 +11,16 @@ import Owl.Application.Command.Env
 import Owl.Application.Command.Journal.ReverseJournal (reverseJournal)
 import Owl.Application.Port.Closing.ClosePeriod (ClosePeriodRequest (..), ClosePeriodResponse (..))
 import Owl.Application.Port.Closing.ReopenClose (ReopenCloseRequest (..))
-import Owl.Application.Port.Journal.ReverseJournal (ReverseJournalRequest (..), ReverseJournalResponse (..))
-import Owl.Application.Port.Resolve.Reference (displayCloseIn, displayEntryIn, resolveClose, resolveEntry)
+import Owl.Application.Port.Journal.ReverseJournal
+    ( ReverseJournalRequest (..)
+    , ReverseJournalResponse (..)
+    )
+import Owl.Application.Port.Resolve.Reference
+    ( displayCloseIn
+    , displayEntryIn
+    , resolveClose
+    , resolveEntry
+    )
 import Owl.Domain.Book (BookState, bookClosings, bookLedger, emptyCheckInputs)
 import Owl.Domain.Ledger.Journal (EntryId)
 import Owl.Domain.Period.FiscalYear (PeriodId (..))
@@ -29,9 +37,16 @@ reversed seed s target d = do
             ( reverseJournal
                 (envOn seed)
                 s
-                (ReverseJournalRequest (displayEntryIn (bookLedger s) target) (fromGregorian 2027 (fromInteger (d `div` 100)) (fromInteger (d `mod` 100))) "誤り" False)
+                ( ReverseJournalRequest
+                    (displayEntryIn (bookLedger s) target)
+                    (fromGregorian 2027 (fromInteger (d `div` 100)) (fromInteger (d `mod` 100)))
+                    "誤り"
+                    False
+                )
             )
-    i <- expectResolved (resolveEntry (bookLedger (committedState c)) (responseReversal (committedResponse c)))
+    i <-
+        expectResolved
+            (resolveEntry (bookLedger (committedState c)) (responseReversal (committedResponse c)))
     pure (committedState c, i)
 
 
@@ -47,15 +62,26 @@ spec = describe "correctionTiming" $ do
         sc <- scenario
         purchaseEntry <- expectResolved (resolveEntry (bookLedger (scState sc)) (scPurchase sc))
         paymentEntry <- expectResolved (resolveEntry (bookLedger (scState sc)) (scPayment sc))
-        january <- closedWithAcks (\acks -> closePeriod (envOn 11) (scState sc) (ClosePeriodRequest "2027-01" acks emptyCheckInputs))
-        february <- closedWithAcks (\acks -> closePeriod (envOn 12) (committedState january) (ClosePeriodRequest "2027-02" acks emptyCheckInputs))
+        january <-
+            closedWithAcks
+                (\acks -> closePeriod (envOn 11) (scState sc) (ClosePeriodRequest "2027-01" acks emptyCheckInputs))
+        february <-
+            closedWithAcks
+                ( \acks ->
+                    closePeriod (envOn 12) (committedState january) (ClosePeriodRequest "2027-02" acks emptyCheckInputs)
+                )
         let
             closed = committedState february
-        close <- expectResolved (resolveClose (bookClosings closed) (responseClose (committedResponse february)))
+        close <-
+            expectResolved (resolveClose (bookClosings closed) (responseClose (committedResponse february)))
         (later, inMarch) <- reversed 20 closed purchaseEntry 305
         correctionTiming later inMarch `shouldBe` Just (PriorPeriodCorrection (PeriodId "2027-02"))
         reopened <-
             expectCommitted
-                (reopenClose (envOn 13) later (ReopenCloseRequest (displayCloseIn (bookClosings later) close) "支払の誤り"))
+                ( reopenClose
+                    (envOn 13)
+                    later
+                    (ReopenCloseRequest (displayCloseIn (bookClosings later) close) "支払の誤り")
+                )
         (afterReopen, inFebruary) <- reversed 21 (committedState reopened) paymentEntry 228
         correctionTiming afterReopen inFebruary `shouldBe` Just (ReopenedCorrection close (reason "支払の誤り"))

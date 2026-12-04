@@ -71,7 +71,14 @@ withContext verify =
             let
                 policies = foldl' P.applyEvent P.emptyPolicyState events
             let
-                context = D.DecisionContext F.emptyFactState policies (== RefResource resource) ctxOpen J.emptyLedger (const False)
+                context =
+                    D.DecisionContext
+                        F.emptyFactState
+                        policies
+                        (== RefResource resource)
+                        ctxOpen
+                        J.emptyLedger
+                        (const False)
             case D.decide
                 context
                 ( D.RecordDecision

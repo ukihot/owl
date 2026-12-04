@@ -232,7 +232,13 @@ spec = do
                     withEffects
                         ( decide
                             context
-                            (SupersedeDecision (decisionId 1) (decisionId 2) noPosting {inputChange = Just NotAnAccountingChange} (reason "再判断") Nothing)
+                            ( SupersedeDecision
+                                (decisionId 1)
+                                (decisionId 2)
+                                noPosting {inputChange = Just NotAnAccountingChange}
+                                (reason "再判断")
+                                Nothing
+                            )
                             old
                         )
                         $ \effects -> do
@@ -288,7 +294,8 @@ spec = do
                 let
                     context = context0 {isConfirmedErrorAssessment = (== mkId 31)}
                     correcting ids = noPosting {inputChange = Just (ErrorCorrection ids)}
-                record context 1 (correcting (mkId 32 :| [mkId 31])) `shouldRejectWith` ErrorAssessmentUnavailable (mkId 32)
+                record context 1 (correcting (mkId 32 :| [mkId 31]))
+                    `shouldRejectWith` ErrorAssessmentUnavailable (mkId 32)
                 record context 1 (correcting (mkId 31 :| [])) `shouldSatisfy` either (const False) (const True)
         it "C4 requires the policy change to name the version applied to the decision" $
             withContext $ \context -> do
@@ -315,26 +322,54 @@ spec = do
             ledger = given (posted original purchase)
             onLedger context = context {decisionLedger = ledger}
             lines900k = line equipment Debit 900000 :| [line payable Credit 900000]
-            amend how = input {inputEffectiveOn = day 2027 2 20, inputOutcome = Postings lines900k (Just (how original)), inputChange = Just NotAnAccountingChange, inputReason = Just why}
+            amend how =
+                input
+                    { inputEffectiveOn = day 2027 2 20
+                    , inputOutcome = Postings lines900k (Just (how original))
+                    , inputChange = Just NotAnAccountingChange
+                    , inputReason = Just why
+                    }
             posting = JournalTarget (eid 1) J.Regular "訂正" True Nothing []
         it "C2 requires a change category for an amending decision" $
             withContext $ \context ->
-                decide (onLedger context) (RecordDecision (decisionId 1) (amend AmendsByAdjustment) {inputChange = Nothing} (Just posting)) emptyDecisionState
+                decide
+                    (onLedger context)
+                    (RecordDecision (decisionId 1) (amend AmendsByAdjustment) {inputChange = Nothing} (Just posting))
+                    emptyDecisionState
                     `shouldRejectWith` ChangeCategoryRequired
         it "creates and posts an adjustment from the decision" $
             withContext $ \context ->
-                withEffects (decide (onLedger context) (RecordDecision (decisionId 1) (amend AmendsByAdjustment) (Just posting)) emptyDecisionState) $ \effects ->
-                    [J.origin e | DecisionJournal (J.JournalDrafted e) <- effects] `shouldBe` [J.AdjustmentOf original (decisionId 1 :| [])]
+                withEffects
+                    ( decide
+                        (onLedger context)
+                        (RecordDecision (decisionId 1) (amend AmendsByAdjustment) (Just posting))
+                        emptyDecisionState
+                    )
+                    $ \effects ->
+                        [J.origin e | DecisionJournal (J.JournalDrafted e) <- effects]
+                            `shouldBe` [J.AdjustmentOf original (decisionId 1 :| [])]
         it "corrects the whole group from the decision with the reversal ids it was given" $
             withContext $ \context -> do
-                decide (onLedger context) (RecordDecision (decisionId 1) (amend AmendsByCorrection) (Just posting)) emptyDecisionState
+                decide
+                    (onLedger context)
+                    (RecordDecision (decisionId 1) (amend AmendsByCorrection) (Just posting))
+                    emptyDecisionState
                     `shouldRejectWith` DecisionPostingError (J.CorrectionGroupMismatch [original])
-                withEffects (decide (onLedger context) (RecordDecision (decisionId 1) (amend AmendsByCorrection) (Just posting {targetReversals = [eid 2]})) emptyDecisionState) $ \effects ->
-                    [J.origin e | DecisionJournal (J.JournalDrafted e) <- effects]
-                        `shouldBe` [J.ReversalOf original why, J.CorrectionOf original why (decisionId 1 :| [])]
+                withEffects
+                    ( decide
+                        (onLedger context)
+                        (RecordDecision (decisionId 1) (amend AmendsByCorrection) (Just posting {targetReversals = [eid 2]}))
+                        emptyDecisionState
+                    )
+                    $ \effects ->
+                        [J.origin e | DecisionJournal (J.JournalDrafted e) <- effects]
+                            `shouldBe` [J.ReversalOf original why, J.CorrectionOf original why (decisionId 1 :| [])]
         it "requires an amending decision to post immediately" $
             withContext $ \context ->
-                decide (onLedger context) (RecordDecision (decisionId 1) (amend AmendsByAdjustment) (Just posting {targetPost = False})) emptyDecisionState
+                decide
+                    (onLedger context)
+                    (RecordDecision (decisionId 1) (amend AmendsByAdjustment) (Just posting {targetPost = False}))
+                    emptyDecisionState
                     `shouldRejectWith` AmendmentRequiresPosting
     describe "6.17.4 CHK-DEC-02 誤謬の評価の改訂" $
         it "derives staleness when an error assessment it corrects is no longer a confirmed error" $

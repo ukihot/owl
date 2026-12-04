@@ -21,7 +21,11 @@ spec = describe "withdrawAssessment" $ do
         (s, i) <- proposedAssessment
         c <-
             expectCommitted
-                (withdrawAssessment (envOn 5) s (WithdrawAssessmentRequest (displayAssessmentIn (bookAssessments s) i) "評価のやり直し"))
+                ( withdrawAssessment
+                    (envOn 5)
+                    s
+                    (WithdrawAssessmentRequest (displayAssessmentIn (bookAssessments s) i) "評価のやり直し")
+                )
         (assessmentStatus <$> findAssessment i (bookAssessments (committedState c)))
             `shouldBe` Just (Withdrawn (reason "評価のやり直し"))
     it "rejects withdrawing a confirmed assessment and an empty reason" $ do

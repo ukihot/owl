@@ -30,7 +30,14 @@ recordDecision env state request = do
         commitCommands
             env
             state
-            (WriteDecision (RecordDecision decision input (toJournalTarget (bookLedger state) (inputOutcome input) entry spare <$> rdJournal request)) :| [])
+            ( WriteDecision
+                ( RecordDecision
+                    decision
+                    input
+                    (toJournalTarget (bookLedger state) (inputOutcome input) entry spare <$> rdJournal request)
+                )
+                :| []
+            )
     pure $
         respond committed $ \after ->
             RecordDecisionResponse

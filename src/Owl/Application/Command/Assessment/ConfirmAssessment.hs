@@ -22,6 +22,11 @@ confirmAssessment
     -> ConfirmAssessmentRequest
     -> Either AppError (Committed ConfirmAssessmentResponse)
 confirmAssessment env state request = do
-    assessment <- requested (resolved (resolveAssessment (bookAssessments state) (caAssessment request)))
+    assessment <-
+        requested (resolved (resolveAssessment (bookAssessments state) (caAssessment request)))
     committed <- commitCommands env state (WriteAssessment (ConfirmAssessment assessment) :| [])
-    pure (respond committed (ConfirmAssessmentResponse . flip displayAssessmentIn assessment . bookAssessments))
+    pure
+        ( respond
+            committed
+            (ConfirmAssessmentResponse . flip displayAssessmentIn assessment . bookAssessments)
+        )

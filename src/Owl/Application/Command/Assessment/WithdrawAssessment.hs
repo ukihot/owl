@@ -30,4 +30,8 @@ withdrawAssessment env state request = do
                 <*> resolved (resolveReason "reason" (waReason request))
             )
     committed <- commitCommands env state (WriteAssessment (WithdrawAssessment assessment reason) :| [])
-    pure (respond committed (WithdrawAssessmentResponse . flip displayAssessmentIn assessment . bookAssessments))
+    pure
+        ( respond
+            committed
+            (WithdrawAssessmentResponse . flip displayAssessmentIn assessment . bookAssessments)
+        )

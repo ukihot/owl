@@ -20,29 +20,33 @@ import Support.AppFixtures
 
 spec :: Spec
 spec = describe "proposeAssessment" $ do
-    it "AC-069 FR-CHG-002 records the answers, the omitted known date and the frozen periods with the reason" $ do
-        (s, i) <- proposedAssessment
-        case findAssessment i (bookAssessments s) of
-            Just a -> do
-                assessmentStatus a `shouldBe` Proposed
-                assessmentStandards a `shouldBe` [IAS8]
-                case assessmentContent a of
-                    ErrorContent _ known existed _ reasonable conclusion periods -> do
-                        known `shouldBe` DefaultedToRecordedDay (fromGregorian 2027 3 1)
-                        existed `shouldSatisfy` \case Yes _ -> True; _ -> False
-                        reasonable `shouldSatisfy` \case No _ -> True; _ -> False
-                        conclusion `shouldBe` CurrentPeriodError
-                        map closedBy periods `shouldBe` [Nothing]
-                        map reportedIn periods `shouldBe` [[]]
-                    other -> expectationFailure (show other)
-            Nothing -> expectationFailure "assessment not recorded"
+    it
+        "AC-069 FR-CHG-002 records the answers, the omitted known date and the frozen periods with the reason"
+        $ do
+            (s, i) <- proposedAssessment
+            case findAssessment i (bookAssessments s) of
+                Just a -> do
+                    assessmentStatus a `shouldBe` Proposed
+                    assessmentStandards a `shouldBe` [IAS8]
+                    case assessmentContent a of
+                        ErrorContent _ known existed _ reasonable conclusion periods -> do
+                            known `shouldBe` DefaultedToRecordedDay (fromGregorian 2027 3 1)
+                            existed `shouldSatisfy` \case Yes _ -> True; _ -> False
+                            reasonable `shouldSatisfy` \case No _ -> True; _ -> False
+                            conclusion `shouldBe` CurrentPeriodError
+                            map closedBy periods `shouldBe` [Nothing]
+                            map reportedIn periods `shouldBe` [[]]
+                        other -> expectationFailure (show other)
+                Nothing -> expectationFailure "assessment not recorded"
     it "E1 rejects an error conclusion when the information did not exist" $ do
         sc <- scenario
         let
             request = errorAssessment (scPurchase sc)
             contradicting = case asContent request of
                 ErrorRequest subjects known _ obtainable reasonable conclusion ->
-                    request {asContent = ErrorRequest subjects known (NoBecause "後から判明") obtainable reasonable conclusion}
+                    request
+                        { asContent = ErrorRequest subjects known (NoBecause "後から判明") obtainable reasonable conclusion
+                        }
                 other -> request {asContent = other}
         proposeAssessment (envOn 4) (scState sc) (ProposeAssessmentRequest contradicting)
             `shouldBe` Left (Rejected [BookAssessmentError InformationDidNotExist])

@@ -5,15 +5,6 @@
 -}
 module Support.AppFixtures where
 
-import Owl.Application.Command.Assessment.ConfirmAssessment (confirmAssessment)
-import Owl.Application.Command.Assessment.ProposeAssessment (proposeAssessment)
-import Owl.Application.Port.Assessment.ConfirmAssessment (ConfirmAssessmentRequest (..))
-import Owl.Application.Port.Assessment.ProposeAssessment
-    ( ProposeAssessmentRequest (..)
-    , ProposeAssessmentResponse (..)
-    )
-import Owl.Domain.Assessment (AssessmentId, ErrorConclusion (..))
-
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import Data.Time.Calendar (Day, fromGregorian)
@@ -21,9 +12,12 @@ import Data.Time.Clock (UTCTime (..))
 import Data.Time.LocalTime (minutesToTimeZone)
 import Data.Word (Word64)
 
+import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
 
+import Owl.Application.Command.Assessment.ConfirmAssessment (confirmAssessment)
+import Owl.Application.Command.Assessment.ProposeAssessment (proposeAssessment)
 import Owl.Application.Command.Asset.EstablishValuation (establishValuation)
 import Owl.Application.Command.Asset.RegisterResource (registerResource)
 import Owl.Application.Command.Book.CreateBook (createBook)
@@ -37,6 +31,11 @@ import Owl.Application.Command.Ingestion.DefineImportProfile (defineImportProfil
 import Owl.Application.Command.Ingestion.ImportStatement (importStatement)
 import Owl.Application.Command.Journal.CreateDraftJournal (createDraftJournal)
 import Owl.Application.Command.Transaction.RecordTransaction (recordTransaction)
+import Owl.Application.Port.Assessment.ConfirmAssessment (ConfirmAssessmentRequest (..))
+import Owl.Application.Port.Assessment.ProposeAssessment
+    ( ProposeAssessmentRequest (..)
+    , ProposeAssessmentResponse (..)
+    )
 import Owl.Application.Port.Asset.EstablishValuation
 import Owl.Application.Port.Asset.RegisterResource
 import Owl.Application.Port.Book.CreateBook
@@ -52,6 +51,7 @@ import Owl.Application.Port.Resolve.Error (RequestError)
 import Owl.Application.Port.Resolve.Input
 import Owl.Application.Port.Resolve.Reference
 import Owl.Application.Port.Transaction.RecordTransaction
+import Owl.Domain.Assessment (AssessmentId, ErrorConclusion (..))
 import Owl.Domain.Asset (ResourceId)
 import Owl.Domain.Book
     ( BookError (..)
@@ -85,6 +85,8 @@ import Owl.Domain.Ledger.Journal (EntryId, EntryKind (..))
 import Owl.Domain.Policy (StandardRef (IAS8), Treatment (..))
 import Owl.Domain.Shared.Actor (Actor (..))
 import Owl.Domain.Shared.Check (checkId)
+import Owl.Interface.Controller.Form (Form)
+import Owl.Interface.Presenter.Notice (Notice (..))
 
 
 -- | 区別できる UUID を返す識別子の供給。@seed@ ごとに上位だけが異なる。
@@ -309,10 +311,17 @@ proposedAssessment = do
     sc <- scenario
     c <-
         expectCommitted
-            (proposeAssessment (envOn 4) (scState sc) (ProposeAssessmentRequest (errorAssessment (scPurchase sc))))
+            ( proposeAssessment
+                (envOn 4)
+                (scState sc)
+                (ProposeAssessmentRequest (errorAssessment (scPurchase sc)))
+            )
     i <-
         expectResolved
-            (resolveAssessment (bookAssessments (committedState c)) (responseProposedAssessment (committedResponse c)))
+            ( resolveAssessment
+                (bookAssessments (committedState c))
+                (responseProposedAssessment (committedResponse c))
+            )
     pure (committedState c, i)
 
 
@@ -589,3 +598,28 @@ isRejected _ = False
 requestErrors :: Either AppError a -> [RequestError]
 requestErrors (Left (InvalidRequest es)) = es
 requestErrors _ = []
+
+
+-- | 初期値の入力欄に、利用者の入力を重ねる（プレゼンテーション層のテスト用）。
+filled :: [(Text, Text)] -> [(Text, Text)] -> Form
+filled fields typed = Map.fromList typed `Map.union` Map.fromList fields
+
+
+-- | 'purchase' と同じ取引を入力欄に打ち込んだもの。
+purchaseTyped :: [(Text, Text)]
+purchaseTyped =
+    [ ("Date", "2027-02-10")
+    , ("Description", "機材の購入")
+    , ("Counterparty", "機材商事")
+    , ("Amount", "100,000")
+    , ("Debit account", "1111")
+    , ("Credit account", "2012")
+    , ("Treatment", "capitalize-ppe")
+    , ("Reason", "事業用の機材として資産計上")
+    , ("Why entered by hand", "請求書に基づき手入力")
+    ]
+
+
+-- | 知らせのどこかの行が語を含む。
+mentions :: Text -> Notice -> Bool
+mentions word = any (word `T.isInfixOf`) . noticeLines

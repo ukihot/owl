@@ -18,10 +18,10 @@ import Owl.Application.Port.Resolve.Input (resolveFactContent)
 import Owl.Application.Port.Resolve.Reference (displayDecisionIn, displayFactIn, resolveFact)
 import Owl.Application.Port.Resolve.Value (resolveReason)
 import Owl.Domain.Book (BookCommand (..), BookState, bookAssessments, bookDecisions, bookFacts)
-
-import Owl.Domain.Assessment qualified as A
 import Owl.Domain.Decision (StaleReason (..), staleDecisions)
 import Owl.Domain.Fact (FactCommand (..), FactId, currentRevision, findFact, revisionNumber)
+
+import Owl.Domain.Assessment qualified as A
 
 
 reviseFact
@@ -55,7 +55,8 @@ reviseFact env state request = do
 staleDecisionsOf :: FactId -> BookState -> [Text]
 staleDecisionsOf fact after =
     [ displayDecisionIn (bookDecisions after) decision
-    | (decision, reason) <- staleDecisions (bookFacts after) (A.isConfirmedError (bookAssessments after)) (bookDecisions after)
+    | (decision, reason) <-
+        staleDecisions (bookFacts after) (A.isConfirmedError (bookAssessments after)) (bookDecisions after)
     , staleFact reason == Just fact
     ]
     where

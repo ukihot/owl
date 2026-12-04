@@ -41,7 +41,10 @@
 
   ```
   src/Owl/
-    Interface/          プレゼンテーション（CLI）
+    Interface/          プレゼンテーション（CLI・Brick の TUI）
+      Controller/       入力欄 → リクエスト DTO → ユースケース（業務規則を持たない）
+      Presenter/        レスポンス DTO・読み取りモデル → 表示用の値
+      View/             表示用の値 → Brick の部品
     Application/        Command の入口
       Command/          ハンドラ：必要な状態の読込 → ドメインの判断 → 一連のイベントの原子的な保存
       Port/             リクエスト DTO（プレゼンテーションから）とレスポンス DTO（ドメインの結果から）への詰め替え
@@ -52,6 +55,7 @@
   ```
 
 - アプリケーション層は**ユースケースごとに 1 モジュール**とし、まとめファイル（`Handlers.hs`・`Request.hs` など）を作らない。ユースケースを足すときは `Port/<コンテキスト>/<ユースケース>.hs`（リクエスト・レスポンス DTO）と `Command/<コンテキスト>/<ユースケース>.hs`（ハンドラ）を 1 つずつ足し、テストも同じ単位で `test/Owl/Application/Command/<コンテキスト>/<ユースケース>Spec.hs` に置く。共通部分だけを `Command/{Env,Error,Run}`・`Port/Resolve/{Error,Value,Reference,Input}` に置く（`Input` は複数のユースケースが共有する入力：事実の内容・仕訳明細・会計判断）。
+- プレゼンテーション層も**機能ごとに 1 モジュール**とし、1 ファイルにまとめない：`Controller/<コンテキスト>/<ユースケース>.hs`・`Presenter/<コンテキスト>/<ユースケース>.hs`・`View/<コンテキスト>/<画面>.hs`。共通部分だけを `Controller/Form`・`Presenter/{Notice,Failure}`・`View/{Name,Theme,Notice,Form}` に置き、テストも同じ単位で `test/Owl/Interface/...Spec.hs` に置く。
 - 応答に含める短縮 ID は、確定後の帳簿内で一意になる表示形式（`display*In`）で返す。
 - Command も Query も入口（ハンドラ）は Domain の外にある。ただし **Command 側の業務判断はドメイン層だけが担う**。ハンドラは状態の読込・調整・原子的な保存だけを行い、業務規則を持たない。
 - Domain は IO・例外・ファイル・ネットワーク・プロセス・時計・乱数・SQLite・Git を持たない。必要な値は引数で受け取る。Domain は Application・Query・Interface・Infrastructure を import しない。

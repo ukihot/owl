@@ -53,8 +53,14 @@ import Data.Text qualified as T
 
 import Owl.Application.Port.Resolve.Error
 import Owl.Domain.Asset (AssetState, ResourceId, allResources, resourceId)
-import Owl.Domain.Assessment qualified as A
-import Owl.Domain.Book (BookState, bookAssessments, bookDecisions, bookFacts, bookIngestion, bookLedger)
+import Owl.Domain.Book
+    ( BookState
+    , bookAssessments
+    , bookDecisions
+    , bookFacts
+    , bookIngestion
+    , bookLedger
+    )
 import Owl.Domain.Clearing (ClearingId, ClearingState, clearingId, findAllClearings)
 import Owl.Domain.Closing (CloseId, ClosingState, allCloses, closeId)
 import Owl.Domain.Decision (DecisionId, DecisionState, allDecisions, decisionId)
@@ -98,6 +104,8 @@ import Owl.Domain.Reporting (ReportId, ReportState, allReports, finalizedId)
 import Owl.Domain.Shared.Id (HasPrefix, Id, Kind (..), LineId (..))
 import Owl.Domain.Shared.IdResolution (ResolutionResult (..), displayIdAmong, resolveId)
 import Owl.Domain.Shared.Ref (EntityRef (..))
+
+import Owl.Domain.Assessment qualified as A
 
 
 resolveEntry :: LedgerState -> Text -> Either [RequestError] EntryId

@@ -37,7 +37,13 @@ supersedeDecision env state request = do
     committed <-
         commitCommands env state $
             WriteDecision
-                (SupersedeDecision old decision input reason (toJournalTarget (bookLedger state) (inputOutcome input) entry spare <$> sdJournal request))
+                ( SupersedeDecision
+                    old
+                    decision
+                    input
+                    reason
+                    (toJournalTarget (bookLedger state) (inputOutcome input) entry spare <$> sdJournal request)
+                )
                 :| []
     pure $
         respond committed $ \after ->

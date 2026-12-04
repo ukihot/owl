@@ -64,10 +64,22 @@ import Owl.Domain.Book (BookState, bookAssessments, bookAssets, bookChart, bookL
 import Owl.Domain.Book.Account (Side)
 import Owl.Domain.Clearing (AllocationInput (..), ClearingInput (..))
 import Owl.Domain.Closing (Ack (..))
-import Owl.Domain.Decision (Amends (..), DecisionInput (..), DecisionKind, JournalTarget (..), Outcome (..))
+import Owl.Domain.Decision
+    ( Amends (..)
+    , DecisionInput (..)
+    , DecisionKind
+    , JournalTarget (..)
+    , Outcome (..)
+    )
 import Owl.Domain.Evidence (EvidenceInput (..), EvidenceKind)
 import Owl.Domain.Fact (FactContent (..), FactDates, FactKind, KnowledgeInput)
-import Owl.Domain.Ledger.Journal (EntryId, EntryKind (..), LedgerState, LineInput (..), correctionGroup)
+import Owl.Domain.Ledger.Journal
+    ( EntryId
+    , EntryKind (..)
+    , LedgerState
+    , LineInput (..)
+    , correctionGroup
+    )
 import Owl.Domain.Policy (StandardRef, Treatment)
 import Owl.Domain.Shared.Actor (Actor)
 import Owl.Domain.Shared.Change (ChangeCategory (..))
@@ -210,7 +222,12 @@ resolveDecisionInput state actor decidedOn request =
             AdjustEntry ref -> AmendsByAdjustment <$> resolved (resolveEntry (bookLedger state) ref)
         changeOf = \case
             ChangePolicy slug version ->
-                resolved (maybe (Left [MalformedReference slug]) (Right . PolicyChange . (`PolicyRef` version)) (mkPolicyId slug))
+                resolved
+                    ( maybe
+                        (Left [MalformedReference slug])
+                        (Right . PolicyChange . (`PolicyRef` version))
+                        (mkPolicyId slug)
+                    )
             ChangeEstimate -> pure EstimateChange
             ChangePresentation -> pure PresentationChange
             ChangeErrorCorrection refs ->
@@ -252,7 +269,12 @@ data AssessmentRequest = AssessmentRequest
 
 -- | 判断者・判断日と、知った日の既定値は、リクエストではなく実行の文脈から与える。
 resolveAssessmentInput
-    :: BookState -> Actor -> Day -> (Maybe Day -> KnowledgeInput) -> AssessmentRequest -> Resolving AssessmentInput
+    :: BookState
+    -> Actor
+    -> Day
+    -> (Maybe Day -> KnowledgeInput)
+    -> AssessmentRequest
+    -> Resolving AssessmentInput
 resolveAssessmentInput state actor decidedOn knowledge request =
     (\content reason -> AssessmentInput content reason (asStandards request) actor decidedOn)
         <$> contentOf (asContent request)

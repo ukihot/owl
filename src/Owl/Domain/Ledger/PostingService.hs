@@ -43,8 +43,7 @@ validateNoActiveClearings ctx e = case findActiveClearingsOnEntry ctx e of
     cs -> [HasActiveClearings e cs]
 
 
-{- | 有効な差額修正を持つ仕訳は単独で取り消せない（K4, FR-COR-012）。グループごと取り消すのは訂正（'Correct'）だけ。
--}
+-- | 有効な差額修正を持つ仕訳は単独で取り消せない（K4, FR-COR-012）。グループごと取り消すのは訂正（'Correct'）だけ。
 validateNoActiveAdjustments :: LedgerState -> EntryId -> [JournalError]
 validateNoActiveAdjustments ledger e = case activeAdjustments e ledger of
     [] -> []

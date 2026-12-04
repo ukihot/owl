@@ -120,6 +120,11 @@ spec = describe "supersedeDecision" $ do
         supersede (Just ChangeEstimate)
             `shouldBe` Left (Rejected [BookDecisionError (Decision.EstimateChangeOnKind Decision.Recognition)])
         c' <- expectCommitted (supersede (Just ChangePresentation))
-        new <- expectResolved (resolveDecision (bookDecisions (committedState c')) (responseSupersedingDecision (committedResponse c')))
+        new <-
+            expectResolved
+                ( resolveDecision
+                    (bookDecisions (committedState c'))
+                    (responseSupersedingDecision (committedResponse c'))
+                )
         (Decision.decisionChange <$> Decision.findDecision new (bookDecisions (committedState c')))
             `shouldBe` Just (Just PresentationChange)

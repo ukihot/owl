@@ -53,10 +53,10 @@ import Data.UUID.Types qualified as UUID
 
 import Owl.Domain.Book (TxHeader (..), TxLink (..))
 import Owl.Domain.Event (DomainEvent)
+import Owl.Domain.Shared.Change (ChangeCategory)
 import Owl.Domain.Shared.ContentHash (ContentHash, parseContentHash)
 import Owl.Domain.Shared.DateRange (DateRange, mkDateRange, rangeEnd, rangeStart)
 import Owl.Domain.Shared.Id (Id (..), PolicyId, mkPolicyId)
-import Owl.Domain.Shared.Change (ChangeCategory)
 import Owl.Domain.Shared.Money (Money, Positive, mkPositive, toMoney)
 import Owl.Domain.Shared.Reason (Reason, mkReason, reasonToText)
 

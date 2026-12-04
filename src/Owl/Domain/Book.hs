@@ -374,7 +374,11 @@ decideInBook book command state = case command of
     AdoptPolicy policy ->
         events BookPolicyError PolicyEvent $
             Policy.decide (Closing.closedThrough (bookClosings state)) policy (bookPolicies state)
-    WriteAssessment assessment -> events BookAssessmentError AssessmentEvent (A.decide (assessmentContext state) assessment (bookAssessments state))
+    WriteAssessment assessment ->
+        events
+            BookAssessmentError
+            AssessmentEvent
+            (A.decide (assessmentContext state) assessment (bookAssessments state))
     WriteDecision decision ->
         events BookDecisionError decisionEvent $
             Decision.decide decisionContext decision (bookDecisions state)
@@ -439,7 +443,14 @@ decideInBook book command state = case command of
                 (findBookPeriod state)
                 (Period.findFirstDay (bookYears state))
         posting = Correction.postingContextFor context ledger (bookClearing state)
-        decisionContext = Decision.DecisionContext (bookFacts state) (bookPolicies state) exists posting ledger (A.isConfirmedError (bookAssessments state))
+        decisionContext =
+            Decision.DecisionContext
+                (bookFacts state)
+                (bookPolicies state)
+                exists
+                posting
+                ledger
+                (A.isConfirmedError (bookAssessments state))
         ingestionContext = Ingestion.IngestionContext (bookEvidence state) (exists . RefAccount) availableFact
         availableFact i = (Fact.factStatus <$> Fact.findFact i (bookFacts state)) == Just Fact.Confirmed
 
@@ -470,28 +481,45 @@ closingEvent = \case
 
 
 assessmentContext :: BookState -> A.AssessmentContext
-assessmentContext state = A.AssessmentContext periodFor (fmap Policy.versionRef . flip Policy.applicablePolicy (bookPolicies state))
+assessmentContext state =
+    A.AssessmentContext
+        periodFor
+        (fmap Policy.versionRef . flip Policy.applicablePolicy (bookPolicies state))
     where
         periodFor ref = do
             date <- case ref of
-                RefFact i -> Fact.occurredOn . Fact.dates . Fact.revisionContent . Fact.currentRevision <$> Fact.findFact i (bookFacts state)
-                RefDecision i -> Decision.inputEffectiveOn . Decision.decisionInput <$> Decision.findDecision i (bookDecisions state)
+                RefFact i ->
+                    Fact.occurredOn . Fact.dates . Fact.revisionContent . Fact.currentRevision
+                        <$> Fact.findFact i (bookFacts state)
+                RefDecision i ->
+                    Decision.inputEffectiveOn . Decision.decisionInput <$> Decision.findDecision i (bookDecisions state)
                 RefJournal i -> Journal.accountingDate <$> Journal.findEntry i (bookLedger state)
                 _ -> Nothing
             Period.InPeriod period _ <- pure (findBookPeriod state date)
-            let closures = filter (containsDayAt date . Closing.closeCoverage) (Closing.allCloses (bookClosings state))
-                current = find (\c -> Closing.closeStatus c == Closing.Active && Closing.closeTarget c == Closing.MonthlyPeriod period) closures
+            let
+                closures = filter (containsDayAt date . Closing.closeCoverage) (Closing.allCloses (bookClosings state))
+                current =
+                    find
+                        ( \c -> Closing.closeStatus c == Closing.Active && Closing.closeTarget c == Closing.MonthlyPeriod period
+                        )
+                        closures
                 covers report = case Report.reportRange (Report.finalizedSpec report) of
                     Report.During range -> containsDay range date
                     Report.AsOfDay end -> samePeriod period end || any (elem (Report.finalizedId report) . Closing.closeReports) closures
-            pure (A.AffectedPeriod period (Closing.closeId <$> current) [(Report.finalizedId r, stage r) | r <- Report.allReports (bookReports state), covers r])
+            pure
+                ( A.AffectedPeriod
+                    period
+                    (Closing.closeId <$> current)
+                    [(Report.finalizedId r, stage r) | r <- Report.allReports (bookReports state), covers r]
+                )
         containsDayAt = flip containsDay
         samePeriod period date = case findBookPeriod state date of
             Period.InPeriod p _ -> p == period
             Period.NoFiscalYear -> False
-        stage r | not (null (Report.issuances r)) = A.Issued
-                | isJust (Report.approvedOn r) = A.Approved
-                | otherwise = A.Finalized
+        stage r
+            | not (null (Report.issuances r)) = A.Issued
+            | isJust (Report.approvedOn r) = A.Approved
+            | otherwise = A.Finalized
 
 
 findBookPeriod :: BookState -> Day -> Period.PeriodLookupResult

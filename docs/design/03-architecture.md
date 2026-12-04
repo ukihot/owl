@@ -18,7 +18,7 @@ owl-network-engine（Rust）     QUIC（quiche・ALPN owl/1）・mDNS・Gossip�
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ Interface (CLI)          引数解析・表示・終了コード                 │
+│ Interface (CLI・TUI)     引数解析・入力欄・表示・終了コード         │
 │   Owl.Interface.*                                              │
 └──────────┬──────────────────────────────────┬────────────────┘
            │                                  │
@@ -87,6 +87,13 @@ rules/jp/*.toml                   -- 法令の規則のデータ（6.19）
 app/Main.hs
 src/Owl/
   Interface/                      -- CLI：引数解析・表示・文言（en, ja）・終了コード・実行時例外の最上位捕捉
+    Controller/<コンテキスト>/<ユースケース>.hs  -- TUI の入力欄 → リクエスト DTO → ユースケース（11.7）
+    Controller/Form.hs                          -- 入力欄の読み取りの共通部分
+    Presenter/<コンテキスト>/<ユースケース>.hs   -- レスポンス DTO・読み取りモデル → 表示用の値
+    Presenter/{Notice,Failure}.hs               -- 知らせと失敗の表示の共通部分
+    View/<コンテキスト>/<画面>.hs                -- 表示用の値 → Brick の部品
+    View/{Name,Theme,Notice,Form}.hs            -- 部品の共通部分
+    Session.hs  Tui.hs                          -- 時計・識別子・保存の配線と、画面の状態・キー操作
   Application/
     Command/<コンテキスト>/<ユースケース>.hs   -- ユースケースごとに 1 モジュール
     Command/{Env,Error,Run}.hs                 -- 共通部分

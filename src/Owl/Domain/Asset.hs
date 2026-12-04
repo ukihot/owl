@@ -62,8 +62,8 @@ import Data.UUID.Types qualified as UUID
 import Owl.Domain.Book.Account (AccountId, Side (..))
 import Owl.Domain.Fact (FactId)
 import Owl.Domain.Period.FiscalYear (PeriodId (..), PeriodLookupResult (..), PeriodStatus (..))
-import Owl.Domain.Shared.Change (ChangeCategory (EstimateChange))
 import Owl.Domain.Shared.Actor (Actor (System))
+import Owl.Domain.Shared.Change (ChangeCategory (EstimateChange))
 import Owl.Domain.Shared.DateRange (DateRange, rangeEnd, rangeStart)
 import Owl.Domain.Shared.Id
 import Owl.Domain.Shared.Money

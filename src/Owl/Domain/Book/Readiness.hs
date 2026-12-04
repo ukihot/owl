@@ -250,7 +250,12 @@ workflowChecks range state =
         Warning
         (not (null allDecisions))
         ( nubOrd
-            ( [ RefDecision i | (i, _) <- Decision.staleDecisions (readinessFacts state) (Assessment.isConfirmedError (readinessAssessments state)) (readinessDecisions state)
+            ( [ RefDecision i
+              | (i, _) <-
+                    Decision.staleDecisions
+                        (readinessFacts state)
+                        (Assessment.isConfirmedError (readinessAssessments state))
+                        (readinessDecisions state)
               ]
                 <> superseded
             )
@@ -367,7 +372,11 @@ reconciliationChecks range state =
 -}
 changeChecks :: ReadinessState -> [CheckResult]
 changeChecks state =
-    [ checkRefs "CHK-CHG-01" Warning applicable (map RefAssessment (Assessment.materialPriorPeriodErrors assessments))
+    [ checkRefs
+        "CHK-CHG-01"
+        Warning
+        applicable
+        (map RefAssessment (Assessment.materialPriorPeriodErrors assessments))
     , checkRefs
         "CHK-CHG-02"
         Warning
