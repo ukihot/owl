@@ -20,14 +20,17 @@ module Owl.Infrastructure.TxStore
     , loadTxs
     , loadBook
     , leftovers
+    , storeDigest
     )
 where
 
 import Control.Exception (IOException, finally, try, tryJust)
 import Control.Monad (filterM, foldM, guard)
 import Data.Bifunctor (first)
+import Data.ByteString (ByteString)
 import Data.List (sort)
 import Data.Time.Format (defaultTimeLocale, formatTime)
+import Data.Word (Word64)
 import System.Directory
     ( createDirectory
     , createDirectoryIfMissing
@@ -35,25 +38,28 @@ import System.Directory
     , doesFileExist
     , listDirectory
     , removeDirectory
-    , renameFile
     )
-import System.FilePath (takeDirectory, takeExtension, (</>))
+import System.FilePath (takeDirectory, takeExtension, takeFileName, (</>))
 import System.IO.Error (isAlreadyExistsError)
 
+import Crypto.Hash.SHA256 qualified as SHA256
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as LBS
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Data.UUID.Types qualified as UUID
 
 
 #if defined(mingw32_HOST_OS)
 import System.IO (IOMode (ReadWriteMode), withBinaryFile)
-import System.Win32.File (flushFileBuffers)
+import System.Win32.File (MoveFileFlag, flushFileBuffers, moveFileEx)
 import System.Win32.Types (withHandleToHANDLE)
 #else
 import Control.Exception (bracket)
-import System.Posix.IO (OpenMode (WriteOnly), closeFd, defaultFileFlags, openFd)
+import System.Directory (renameFile)
+import System.Posix.IO (OpenMode (ReadOnly, WriteOnly), closeFd, defaultFileFlags, openFd)
 import System.Posix.Unistd (fileSynchronise)
 #endif
 
@@ -106,6 +112,16 @@ txFiles root = sort <$> below (root </> "tx") (2 :: Int)
                         else concat <$> traverse (`below` (depth - 1)) entries
 
 
+{- | 他の端末に告知する帳簿の要約（9.9.1）：Tx の数と、Tx の ID（ファイル名）の集合の SHA-256。
+Tx は追記だけなので数は増える一方で、要約は置き場所や保存の順によらない。
+ponytail: Manifest（9.4）ができたら、その番号と ObjectHash に置き換える。
+-}
+storeDigest :: FilePath -> IO (Word64, ByteString)
+storeDigest root = do
+    names <- sort . map takeFileName <$> txFiles root
+    pure (fromIntegral (length names), SHA256.hash (TE.encodeUtf8 (T.pack (unlines names))))
+
+
 -- | Tx を一つ保存する。@expected@ は判断に使った状態の末端（帳簿の最初の Tx なら空、統合 Tx なら各系列の末端）。
 saveTx :: FilePath -> [Id 'KTx] -> TxHeader -> [DomainEvent] -> IO (Either StoreError FilePath)
 saveTx root expected header events = guarded $ withLock root do
@@ -122,8 +138,11 @@ saveTx root expected header events = guarded $ withLock root do
                         createDirectoryIfMissing True (takeDirectory temporary)
                         LBS.writeFile temporary (encodeTx header events)
                         syncFile temporary
+                        created <- missingDirectories (takeDirectory final)
                         createDirectoryIfMissing True (takeDirectory final)
-                        renameFile temporary final
+                        renameDurably temporary final
+                        -- 作ったフォルダの名前も、親のフォルダに永続化する
+                        mapM_ (syncDirectory . takeDirectory) created
                         pure (Right final)
             where
                 tips = tipsOf (map fst txs)
@@ -191,12 +210,46 @@ guarded :: IO (Either StoreError a) -> IO (Either StoreError a)
 guarded action = either (Left . StoreFailed . show) id <$> try @IOException action
 
 
-{- | 書き込んだファイルをディスクへ同期する。
-ponytail: ディレクトリ自体の同期（POSIX で名前の変更を永続化する fsync）は省略。電源断への耐性が必要になったら足す。
--}
+-- | 書き込んだファイルをディスクへ同期する。
 syncFile :: FilePath -> IO ()
 #if defined(mingw32_HOST_OS)
 syncFile path = withBinaryFile path ReadWriteMode \h -> withHandleToHANDLE h flushFileBuffers
 #else
 syncFile path = bracket (openFd path WriteOnly defaultFileFlags) closeFd fileSynchronise
 #endif
+
+
+{- | 名前を変え、その変更を電源断の後にも残るようにする。
+POSIX では名前の変更は親のフォルダの項目なので、変更の後に親のフォルダを同期する。
+Windows では書き込みを待つ指定（@MOVEFILE_WRITE_THROUGH@）で移す。
+-}
+renameDurably :: FilePath -> FilePath -> IO ()
+#if defined(mingw32_HOST_OS)
+renameDurably from to = moveFileEx from (Just to) moveFileWriteThrough
+#else
+renameDurably from to = renameFile from to >> syncDirectory (takeDirectory to)
+#endif
+
+
+-- | フォルダの項目（名前の作成・変更）をディスクへ同期する。Windows では 'renameDurably' が担うので何もしない。
+syncDirectory :: FilePath -> IO ()
+#if defined(mingw32_HOST_OS)
+syncDirectory _ = pure ()
+#else
+syncDirectory dir = bracket (openFd dir ReadOnly defaultFileFlags) closeFd fileSynchronise
+#endif
+
+#if defined(mingw32_HOST_OS)
+-- | @MOVEFILE_WRITE_THROUGH@（Win32 の MoveFileExW。Win32 パッケージは公開していない）。
+moveFileWriteThrough :: MoveFileFlag
+moveFileWriteThrough = 0x8
+#endif
+
+
+-- | まだないフォルダ（浅い順）。作った後に、それぞれの親を同期するために使う。
+missingDirectories :: FilePath -> IO [FilePath]
+missingDirectories dir = do
+    exists <- doesDirectoryExist dir
+    if exists || takeDirectory dir == dir
+        then pure []
+        else (<> [dir]) <$> missingDirectories (takeDirectory dir)

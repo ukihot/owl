@@ -102,6 +102,8 @@ pub enum RejectReason {
     LocalRefused,
     /// 相手が自分の証明を拒否した
     PeerRefused,
+    /// owl がこの端末を証明できないので断った（この端末が組織に登録されていない等）
+    LocalDeclined,
 }
 
 /// 認証の状態。
@@ -234,6 +236,17 @@ impl AuthHandshake {
         }
         self.sent_proof = true;
         vec![Action::Send(AuthFrame::Proof(proof))]
+    }
+
+    /// owl が証明を作れないので認証を断る。接続を切る。
+    pub fn on_local_decline(&mut self) -> Vec<Action> {
+        if !self.is_pending() {
+            return Vec::new();
+        }
+        if self.peer.is_none() || self.sent_proof {
+            return self.reject(RejectReason::LocalOutOfOrder);
+        }
+        self.reject(RejectReason::LocalDeclined)
     }
 
     /// owl の判定を相手に伝える。拒否なら接続を切る。

@@ -12,6 +12,7 @@
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
+use std::ops::RangeInclusive;
 use std::time::Duration;
 
 use hushway::auth::{PeerId, RejectReason, Role};
@@ -39,6 +40,8 @@ enum Policy {
     RefuseAll,
     /// 最初の接続で作った証明を、他の接続でも使い回す
     Replay,
+    /// 証明を作れないので断る（この端末が登録されていない）
+    Decline,
 }
 
 /// 偽の owl が見たもの。
@@ -76,12 +79,12 @@ async fn serve(node: Node, me: PeerId, policy: Policy, settle: usize) -> Log {
 }
 
 /// `until` が成り立つか `stop` が知らされるまで、owl の役を務める。
-/// `announce` があれば、最初に認証が済んだときにその seq の Manifest を告知する。
+/// `announce` があれば、最初に認証が済んだときにその範囲の seq の Manifest を順に告知する。
 async fn serve_until(
     mut node: Node,
     me: PeerId,
     policy: Policy,
-    mut announce: Option<u64>,
+    mut announce: Option<RangeInclusive<u64>>,
     mut stop: watch::Receiver<bool>,
     until: impl Fn(&Log) -> bool,
 ) -> Log {
@@ -97,13 +100,16 @@ async fn serve_until(
             break;
         };
         let reply = match event {
+            Event::AuthChallenge { conn, .. } if matches!(policy, Policy::Decline) => {
+                Some(Command::Decline { conn })
+            },
             Event::AuthChallenge { conn, exporter, role: _, claimed: peer } => {
                 let bytes = exporter.as_bytes().to_vec();
                 let signed_with = match policy {
                     Policy::Replay => first_exporter
                         .get_or_insert_with(|| bytes.clone())
                         .clone(),
-                    Policy::Honest | Policy::RefuseAll => bytes.clone(),
+                    Policy::Honest | Policy::RefuseAll | Policy::Decline => bytes.clone(),
                 };
                 let _known = log.exporters.insert(conn, bytes);
                 let _named = claimed.insert(conn, peer);
@@ -124,9 +130,18 @@ async fn serve_until(
             },
             Event::Authenticated { conn: _, peer } => {
                 log.authenticated.push(peer);
-                announce
-                    .take()
-                    .map(|seq| Command::Announce { seq, hash: manifest(seq) })
+                if let Some(seqs) = announce.take() {
+                    // 知らせを読み続けられるよう、告知は別のタスクで送る
+                    let commands = node.commands.clone();
+                    drop(tokio::spawn(async move {
+                        for seq in seqs {
+                            let _sent = commands
+                                .send(Command::Announce { seq, hash: manifest(seq) })
+                                .await;
+                        }
+                    }));
+                }
+                None
             },
             Event::ManifestAnnounced { conn: _, origin, seq, hash } => {
                 assert_eq!(hash, manifest(seq), "the hash travels unchanged");
@@ -342,8 +357,8 @@ async fn telemetry_for(node: &mut Node, wait: Duration) -> Vec<Telemetry> {
     seen
 }
 
-/// quiche のクライアントが最初に送る Initial パケット（1200 バイトまで埋められている）。
-async fn first_initial(server: SocketAddr) -> TestResult<(UdpSocket, Vec<u8>)> {
+/// quiche のクライアントと、それが最初に送る Initial パケット（1200 バイトまで埋められている）。
+async fn first_initial(server: SocketAddr) -> TestResult<(UdpSocket, quiche::Connection, Vec<u8>)> {
     let socket = UdpSocket::bind("127.0.0.1:0").await?;
     let local = socket.local_addr()?;
     let mut scid = [0_u8; quiche::MAX_CONN_ID_LEN];
@@ -354,7 +369,20 @@ async fn first_initial(server: SocketAddr) -> TestResult<(UdpSocket, Vec<u8>)> {
     let (len, _info) = conn.send(&mut buf)?;
     buf.truncate(len);
     assert!(len >= 1200, "a client Initial is padded");
-    Ok((socket, buf))
+    Ok((socket, conn, buf))
+}
+
+/// `wait` の間に届いたデータグラム。
+async fn answer(socket: &UdpSocket, wait: Duration) -> TestResult<Option<Vec<u8>>> {
+    let mut buf = vec![0_u8; 65535];
+    match timeout(wait, socket.recv_from(&mut buf)).await {
+        Ok(received) => {
+            let (len, _from) = received?;
+            buf.truncate(len);
+            Ok(Some(buf))
+        },
+        Err(_elapsed) => Ok(None),
+    }
 }
 
 fn incoming(seen: &[Telemetry]) -> usize {
@@ -364,33 +392,75 @@ fn incoming(seen: &[Telemetry]) -> usize {
 }
 
 #[tokio::test]
-async fn rfc9000_a_short_initial_opens_no_connection() -> TestResult {
+async fn rfc9000_a_short_initial_gets_no_answer_and_opens_no_connection() -> TestResult {
     let mut bob = spawn_node(BOB).await?;
-    let (socket, initial) = first_initial(bob.addr).await?;
+    let (socket, _conn, initial) = first_initial(bob.addr).await?;
     let _sent = socket.send_to(&initial[..1199], bob.addr).await?;
-    assert_eq!(incoming(&telemetry_for(&mut bob, Duration::from_millis(300)).await), 0);
-    let _sent = socket.send_to(&initial, bob.addr).await?;
-    assert_eq!(
-        incoming(&telemetry_for(&mut bob, Duration::from_millis(300)).await),
-        1,
-        "the full Initial does open one"
-    );
+    assert_eq!(answer(&socket, Duration::from_millis(300)).await?, None, "nothing to amplify");
+    assert_eq!(incoming(&telemetry_for(&mut bob, Duration::from_millis(100)).await), 0);
     Ok(())
 }
 
 #[tokio::test]
-async fn a_retransmitted_initial_reaches_the_same_connection() -> TestResult {
+async fn nfr_sec_014_an_initial_without_a_token_gets_a_retry_and_no_connection_state() -> TestResult
+{
     let mut bob = spawn_node(BOB).await?;
-    let (socket, initial) = first_initial(bob.addr).await?;
+    let (socket, _conn, initial) = first_initial(bob.addr).await?;
+    for _ in 0..3 {
+        let _sent = socket.send_to(&initial, bob.addr).await?;
+        let mut reply = answer(&socket, Duration::from_secs(2))
+            .await?
+            .expect("an answer");
+        let header = quiche::Header::from_slice(&mut reply, quiche::MAX_CONN_ID_LEN)?;
+        assert_eq!(header.ty, quiche::Type::Retry);
+        assert!(reply.len() < initial.len(), "a Retry is smaller than what provoked it");
+    }
+    assert_eq!(incoming(&telemetry_for(&mut bob, Duration::from_millis(300)).await), 0);
+    Ok(())
+}
+
+/// Retry に答えたクライアントが送る、トークン付きの Initial。
+async fn initial_with_token(server: SocketAddr) -> TestResult<(UdpSocket, Vec<u8>)> {
+    let (socket, mut conn, initial) = first_initial(server).await?;
+    let local = socket.local_addr()?;
+    let _sent = socket.send_to(&initial, server).await?;
+    let mut retry = answer(&socket, Duration::from_secs(2))
+        .await?
+        .expect("a Retry");
+    let _read = conn.recv(&mut retry, quiche::RecvInfo { from: server, to: local })?;
+    let mut buf = vec![0_u8; 1500];
+    let (len, _info) = conn.send(&mut buf)?;
+    buf.truncate(len);
+    let header = quiche::Header::from_slice(&mut buf.clone(), quiche::MAX_CONN_ID_LEN)?;
+    assert!(header.token.is_some_and(|t| !t.is_empty()), "the Initial carries the token");
+    Ok((socket, buf))
+}
+
+#[tokio::test]
+async fn nfr_sec_014_a_retry_token_opens_a_connection_only_from_the_address_it_was_sent_to()
+-> TestResult {
+    let mut bob = spawn_node(BOB).await?;
+    let (socket, initial) = initial_with_token(bob.addr).await?;
+    let elsewhere = UdpSocket::bind("127.0.0.1:0").await?;
+    let _sent = elsewhere.send_to(&initial, bob.addr).await?;
+    assert_eq!(
+        incoming(&telemetry_for(&mut bob, Duration::from_millis(300)).await),
+        0,
+        "a token replayed from another address opens nothing"
+    );
     let _sent = socket.send_to(&initial, bob.addr).await?;
     let _sent = socket.send_to(&initial, bob.addr).await?;
-    assert_eq!(incoming(&telemetry_for(&mut bob, Duration::from_millis(300)).await), 1);
+    assert_eq!(
+        incoming(&telemetry_for(&mut bob, Duration::from_millis(300)).await),
+        1,
+        "the validated Initial opens one connection, and its retransmission reaches it"
+    );
     Ok(())
 }
 
 /// 3 つの端末を走らせ、`done` が成り立つまで待つ。成り立ったら全員を止める。
 async fn trio(
-    nodes: [(Node, PeerId, Option<u64>); 3],
+    nodes: [(Node, PeerId, Option<RangeInclusive<u64>>); 3],
     done: impl Fn(usize, &Log) -> bool + Send + Sync + Copy + 'static,
 ) -> Vec<Log> {
     let (stop, stopped) = watch::channel(false);
@@ -435,9 +505,10 @@ async fn fr_syn_004_an_announcement_reaches_a_peer_that_is_not_directly_connecte
     bob.commands
         .send(Command::Connect(carol.addr))
         .await?;
-    let logs = trio([(alice, ALICE, Some(7)), (bob, BOB, None), (carol, CAROL, None)], |i, log| {
-        i == 2 && log.announced.contains(&(ALICE, 7))
-    })
+    let logs = trio(
+        [(alice, ALICE, Some(7..=7)), (bob, BOB, None), (carol, CAROL, None)],
+        |i, log| i == 2 && log.announced.contains(&(ALICE, 7)),
+    )
     .await;
     assert_eq!(logs[2].authenticated, [BOB], "carol only knows bob");
     assert!(logs[1].announced.contains(&(ALICE, 7)), "bob heard it first");
@@ -485,5 +556,70 @@ async fn fr_mem_001_gossip_from_an_unauthenticated_peer_never_reaches_owl() -> T
     assert_eq!(bob.announced, []);
     assert!(!bob.saw(|t| matches!(t, Telemetry::GossipHeard { .. })));
     assert_eq!(bob.exporters.len(), 1, "bob was asked to prove itself to the claimed peer");
+    Ok(())
+}
+
+#[tokio::test]
+async fn fr_syn_004_announcements_beyond_the_stream_window_wait_instead_of_closing_the_connection()
+-> TestResult {
+    // 1 件は 60 バイトほど。相手の窓（64 KiB）を超える量を一度に告知する
+    const LAST: u64 = 1800;
+    let alice = spawn_node(ALICE).await?;
+    let bob = spawn_node(BOB).await?;
+    alice
+        .commands
+        .send(Command::Connect(bob.addr))
+        .await?;
+    let (stop, stopped) = watch::channel(false);
+    let alice = tokio::spawn(serve_until(
+        alice,
+        ALICE,
+        Policy::Honest,
+        Some(1..=LAST),
+        stopped.clone(),
+        |_| false,
+    ));
+    let bob = timeout(
+        LIMIT,
+        serve_until(bob, BOB, Policy::Honest, None, stopped, |log| {
+            log.announced.contains(&(ALICE, LAST)) || log.closed > 0
+        }),
+    )
+    .await?;
+    let _stopped = stop.send(true);
+    let alice = timeout(LIMIT, alice).await??;
+    assert!(
+        !alice.saw(|t| matches!(t, Telemetry::StreamBlocked { .. })),
+        "a full window is not a reason to close"
+    );
+    assert_eq!(bob.closed, 0);
+    assert_eq!(bob.announced.last(), Some(&(ALICE, LAST)), "the last one arrives");
+    let seqs: Vec<u64> = bob
+        .announced
+        .iter()
+        .map(|&(_, seq)| seq)
+        .collect();
+    assert!(seqs.is_sorted(), "in order");
+    Ok(())
+}
+
+#[tokio::test]
+async fn fr_syn_003_an_unregistered_device_declines_and_nobody_is_authenticated() -> TestResult {
+    let alice = spawn_node(ALICE).await?;
+    let bob = spawn_node(BOB).await?;
+    alice
+        .commands
+        .send(Command::Connect(bob.addr))
+        .await?;
+    let (alice, bob) =
+        both((alice, ALICE, Policy::Decline, 1), (bob, BOB, Policy::Honest, 1)).await;
+    assert!(
+        alice.saw(|t| matches!(
+            t,
+            Telemetry::AuthRejected { reason: RejectReason::LocalDeclined, .. }
+        ))
+    );
+    assert_eq!(alice.authenticated.len() + bob.authenticated.len(), 0);
+    assert_eq!(bob.closed, 1, "the peer sees the connection closed");
     Ok(())
 }

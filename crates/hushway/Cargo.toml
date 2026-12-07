@@ -12,6 +12,7 @@ quiche.workspace = true
 boring.workspace = true
 zeroize.workspace = true
 tokio.workspace = true
+prost.workspace = true
 
 [lints]
 workspace = true

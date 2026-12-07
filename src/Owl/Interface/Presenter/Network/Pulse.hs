@@ -10,6 +10,7 @@ module Owl.Interface.Presenter.Network.Pulse
     , PulseRow (..)
     , PulsePanel (..)
     , presentPulse
+    , spinner
     )
 where
 
@@ -87,11 +88,12 @@ status lang source frame v = case pulseLink v of
         PulseRow (spinner frame) (say (ListeningWith (pulseAddress v) (Map.size (pulsePeers v)))) Good Fresh
     Unreachable failure -> PulseRow unreachableGlyph (say (UnreachableWith failure)) Bad Fresh
     EngineAbsent -> PulseRow absentGlyph (say NotRunning) Calm Fresh
-    EngineLost -> PulseRow lostGlyph (say Stopped) Bad Fresh
+    EngineLost stop -> PulseRow lostGlyph (say (Stopped stop)) Bad Fresh
     where
         say = statusText lang (source == Demo)
 
 
+-- | コマ @frame@ のスピナーの記号。
 spinner :: Int -> Text
 spinner frame = case drop (frame `mod` length spinnerFrames) spinnerFrames of
     glyph : _ -> glyph

@@ -93,11 +93,16 @@ spec = describe "NetworkPulse" $ do
                 `shouldBe` Unreachable NetworkUnreachable
         it "NFR-REL-005 shows a lost engine as stopped and forgets its peers" $ do
             let
-                v = loseEngine (observeAll [listening, Authenticated (ConnNo 0) peerA])
-            pulseLink v `shouldBe` EngineLost
+                v = loseEngine EngineCrashed (observeAll [listening, Authenticated (ConnNo 0) peerA])
+            pulseLink v `shouldBe` EngineLost EngineCrashed
             pulsePeers v `shouldBe` Map.empty
-            pulseLink (observe (at 9) (Established (ConnNo 0) Dialer) v) `shouldBe` EngineLost
+            pulseLink (observe (at 9) (Established (ConnNo 0) Dialer) v) `shouldBe` EngineLost EngineCrashed
             pulseLink (observe (at 9) listening v) `shouldBe` Online
+        it "NFR-REL-005 keeps why the engine stopped, even before it ever listened" $
+            map
+                (\stop -> pulseLink (loseEngine stop emptyPulse))
+                [EngineMissing, ListenFailed AddressInUse, EngineCrashed, EngineUntrusted]
+                `shouldBe` map EngineLost [EngineMissing, ListenFailed AddressInUse, EngineCrashed, EngineUntrusted]
         it "a restarted engine starts without peers" $
             pulsePeers (observeAll [listening, Authenticated (ConnNo 0) peerA, listening]) `shouldBe` Map.empty
     describe "the peers" $ do

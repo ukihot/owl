@@ -1,0 +1,24 @@
+# ipc.proto の符号化の例。Rust（crates/hushway/tests/ipc_vectors.rs）と Haskell（test/Owl/Infrastructure/Ipc/MessageSpec.hs）が
+# 同じ例で、互いの実装が定義どおりに符号化・読み取りすることを確かめる。
+# 書式：<向き> <名前> <ToEngine または FromEngine の 16 進>（長さの前置は含まない）
+# 値：Peer ID 01..10、Exporter ee×32、Peer a1×16 / b0×16、トークン 00..1f
+owl-to-engine start 0a1d0a100102030405060708090a0b0c0d0e0f1012090a040000000010d122
+owl-to-engine connect 12170a150a10fe80000000000000000000000000000110d122
+owl-to-engine auth-proof 1a0708071203010203
+owl-to-engine auth-decline 22020807
+owl-to-engine peer-verdict-accepted 2a0408071001
+owl-to-engine peer-verdict-refused 2a020807
+owl-to-engine announce 320908ac021204abababab
+engine-to-owl hello 0a2408011220000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+engine-to-owl start-failed 12020801
+engine-to-owl auth-challenge 1a3808071220eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee18022210a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
+engine-to-owl peer-proof 2206080712020405
+engine-to-owl authenticated 2a1408031210b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0
+engine-to-owl closed 32020803
+engine-to-owl manifest-announced 3a1c08031210a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a11804220407070707
+engine-to-owl telemetry-listening 420d08011a090a04c0a8010c10d122
+engine-to-owl telemetry-established 4206080610012002
+engine-to-owl telemetry-auth-rejected 4206080810033005
+engine-to-owl telemetry-gossip-heard 4218080c10022a10a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a14005
+engine-to-owl telemetry-send-failed 4204080f5002
+engine-to-owl telemetry-announced 4206080b40044802

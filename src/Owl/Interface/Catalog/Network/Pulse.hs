@@ -27,7 +27,7 @@ data StatusText
     = ListeningWith (Maybe Text) Int
     | UnreachableWith IoFailure
     | NotRunning
-    | Stopped
+    | Stopped EngineStop
     deriving stock (Eq, Show)
 
 
@@ -41,15 +41,39 @@ statusText = \case
                     n -> number n <> " peers"
             UnreachableWith failure -> failureEn failure <> offlineEn
             NotRunning -> "not running" <> offlineEn
-            Stopped -> "stopped" <> offlineEn
+            Stopped stop -> stopEn stop <> offlineEn
     Japanese -> \demo status ->
         (if demo then "[デモ] " else mempty) <> "hushway · " <> case status of
             ListeningWith addr peers ->
                 maybe "待受中" (<> " で待受中") addr <> " · 端末 " <> number peers <> " 台"
             UnreachableWith failure -> failureJa failure <> offlineJa
             NotRunning -> "起動していません" <> offlineJa
-            Stopped -> "停止しました" <> offlineJa
+            Stopped stop -> stopJa stop <> offlineJa
     where
+        stopEn = \case
+            EngineMissing -> "not available"
+            ListenFailed failure ->
+                "cannot listen: " <> case failure of
+                    AddressInUse -> "address in use"
+                    AddressNotAvailable -> "address not available"
+                    PermissionDenied -> "permission denied"
+                    TlsFailure -> "tls setup failed"
+                    OtherListenFailure -> "unknown failure"
+            EngineCrashed -> "stopped"
+            EngineUntrusted -> "refused: the handshake failed"
+            PeerIdUnreadable -> "device id unreadable"
+        stopJa = \case
+            EngineMissing -> "使えません"
+            ListenFailed failure ->
+                "待受できません：" <> case failure of
+                    AddressInUse -> "アドレスが使用中"
+                    AddressNotAvailable -> "使えないアドレス"
+                    PermissionDenied -> "権限がありません"
+                    TlsFailure -> "TLS の準備に失敗"
+                    OtherListenFailure -> "不明な失敗"
+            EngineCrashed -> "停止しました"
+            EngineUntrusted -> "拒否：IPC の確認に失敗"
+            PeerIdUnreadable -> "端末 ID を読めません"
         offlineEn = " — bookkeeping continues offline"
         offlineJa = " — オフラインで記帳を続けられます"
 
@@ -71,6 +95,7 @@ telemetryText = \case
                 LocalOutOfOrder -> "owl answered out of order"
                 LocalRefused -> "we refused the peer's proof"
                 PeerRefused -> "the peer refused our proof"
+                LocalDeclined -> "owl declined to authenticate"
         StreamRefused c stream -> conn c <> " closed: stream " <> number stream <> " before auth"
         Closed c -> conn c <> " closed"
         SendFailed failure -> "send failed: " <> failureEn failure
@@ -95,6 +120,7 @@ telemetryText = \case
                 LocalOutOfOrder -> "owl の応答の順序が不正"
                 LocalRefused -> "相手の証明を拒否"
                 PeerRefused -> "相手がこちらの証明を拒否"
+                LocalDeclined -> "owl が認証を辞退"
         StreamRefused c stream -> conn c <> " 切断：認証前のストリーム " <> number stream
         Closed c -> conn c <> " 切断"
         SendFailed failure -> "送信の失敗：" <> failureJa failure

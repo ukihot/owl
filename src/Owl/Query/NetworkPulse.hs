@@ -10,6 +10,8 @@ module Owl.Query.NetworkPulse
     , RejectKind (..)
     , IoFailure (..)
     , LinkStatus (..)
+    , EngineStop (..)
+    , ListenFailure (..)
     , PulseLine (..)
     , NetworkPulseView (..)
     , emptyPulse
@@ -37,7 +39,8 @@ data ConnRole = Dialer | Listener
     deriving stock (Eq, Show)
 
 
-data RejectKind = ProtocolViolation | LocalOutOfOrder | LocalRefused | PeerRefused
+-- | 認証の拒否の理由。@LocalDeclined@ は owl が証明を出さなかった（未登録の端末など、設計書 9.9.4）。
+data RejectKind = ProtocolViolation | LocalOutOfOrder | LocalRefused | PeerRefused | LocalDeclined
     deriving stock (Eq, Show)
 
 
@@ -67,7 +70,31 @@ data Telemetry
     deriving stock (Eq, Show)
 
 
-data LinkStatus = EngineAbsent | Online | Unreachable IoFailure | EngineLost
+data LinkStatus = EngineAbsent | Online | Unreachable IoFailure | EngineLost EngineStop
+    deriving stock (Eq, Show)
+
+
+-- | hushway が動いていない理由。hushway 自身は知らせられないので owl が判断する。
+data EngineStop
+    = -- | 実行ファイルがない、またはこの OS で IPC の口がない
+      EngineMissing
+    | -- | 待受を始められない（hushway が知らせた）
+      ListenFailed ListenFailure
+    | -- | プロセスの停止・IPC の断絶
+      EngineCrashed
+    | -- | IPC の確認（クライアントの PID・版・トークン）に失敗した
+      EngineUntrusted
+    | -- | 端末の Peer ID を読めない（作り直すと他の端末から別の端末に見えるので、起動しない）
+      PeerIdUnreadable
+    deriving stock (Eq, Show)
+
+
+data ListenFailure
+    = AddressInUse
+    | AddressNotAvailable
+    | PermissionDenied
+    | TlsFailure
+    | OtherListenFailure
     deriving stock (Eq, Show)
 
 
@@ -129,9 +156,9 @@ observe now tel v = withLine (linked v)
         lastN n xs = drop (length xs - n) xs
 
 
--- | owl が hushway との IPC を失った（プロセスの停止など）。hushway 自身は知らせられないので owl が判断する。
-loseEngine :: NetworkPulseView -> NetworkPulseView
-loseEngine v = v {pulseLink = EngineLost, pulsePeers = Map.empty}
+-- | owl が hushway を失った（起動できない・停止した）。
+loseEngine :: EngineStop -> NetworkPulseView -> NetworkPulseView
+loseEngine stop v = v {pulseLink = EngineLost stop, pulsePeers = Map.empty}
 
 
 -- | ネットワークそのものに届かない失敗か（一つの相手からの拒否は含めない）。

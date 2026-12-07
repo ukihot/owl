@@ -77,6 +77,7 @@ spec = describe "presentPulse" $ do
                     , (AuthRejected (ConnNo 2) LocalOutOfOrder, Bad, "#2 owl answered out of order")
                     , (AuthRejected (ConnNo 2) LocalRefused, Bad, "#2 we refused the peer's proof")
                     , (AuthRejected (ConnNo 2) PeerRefused, Bad, "#2 the peer refused our proof")
+                    , (AuthRejected (ConnNo 2) LocalDeclined, Bad, "#2 owl declined to authenticate")
                     , (StreamRefused (ConnNo 2) 4, Bad, "#2 closed: stream 4 before auth")
                     , (Closed (ConnNo 2), Calm, "#2 closed")
                     , (SendFailed NetworkUnreachable, Bad, "send failed: network unreachable")
@@ -123,9 +124,24 @@ spec = describe "presentPulse" $ do
             (pulseMood down, pulseText down)
                 `shouldBe` (Bad, "hushway · network unreachable — bookkeeping continues offline")
             let
-                lost = statusOf (loseEngine (heard [listening]))
+                lost = statusOf (loseEngine EngineCrashed (heard [listening]))
             (pulseMood lost, pulseText lost)
                 `shouldBe` (Bad, "hushway · stopped — bookkeeping continues offline")
+        it "NFR-REL-005 says why hushway is not running" $
+            map
+                (\stop -> pulseText (statusOf (loseEngine stop emptyPulse)))
+                [ EngineMissing
+                , ListenFailed AddressInUse
+                , ListenFailed PermissionDenied
+                , EngineUntrusted
+                , PeerIdUnreadable
+                ]
+                `shouldBe` [ "hushway · not available — bookkeeping continues offline"
+                           , "hushway · cannot listen: address in use — bookkeeping continues offline"
+                           , "hushway · cannot listen: permission denied — bookkeeping continues offline"
+                           , "hushway · refused: the handshake failed — bookkeeping continues offline"
+                           , "hushway · device id unreadable — bookkeeping continues offline"
+                           ]
         it "spins only while online" $ do
             let
                 glyphs v = [pulseGlyph (panelStatus (presentPulse English Live 6 t0 f v)) | f <- [0 .. 9]]
@@ -133,7 +149,7 @@ spec = describe "presentPulse" $ do
                 `shouldBe` 9
             all (== "○") (glyphs emptyPulse) `shouldBe` True
             all (== "↯") (glyphs (heard [listening, SendFailed NetworkDown])) `shouldBe` True
-            all (== "✗") (glyphs (loseEngine (heard [listening]))) `shouldBe` True
+            all (== "✗") (glyphs (loseEngine EngineCrashed (heard [listening]))) `shouldBe` True
         it "the status line never fades" $
             pulseFade (panelStatus (presentPulse English Live 6 (later 3600) 0 (heard [listening])))
                 `shouldBe` Fresh
@@ -142,6 +158,9 @@ spec = describe "presentPulse" $ do
                 `shouldSatisfy` T.isInfixOf "待受中"
             map pulseText (panelRows (presentPulse Japanese Live 6 t0 0 (heard [Closed (ConnNo 4)])))
                 `shouldBe` ["#4 切断"]
+            pulseText
+                (panelStatus (presentPulse Japanese Live 6 t0 0 (loseEngine (ListenFailed AddressInUse) emptyPulse)))
+                `shouldBe` "hushway · 待受できません：アドレスが使用中 — オフラインで記帳を続けられます"
         it "marks a demonstration feed so it is not taken for real traffic" $ do
             pulseText (panelStatus (presentPulse English Demo 6 t0 0 (heard [listening])))
                 `shouldBe` "[demo] hushway · listening on 0.0.0.0:4433 · 0 peers"

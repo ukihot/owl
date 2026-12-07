@@ -452,7 +452,13 @@ validateSubject ctx subject
     | otherwise = failure [InvalidSubject subject]
     where
         allowed = case subject of
-            (RefAssessment _; RefFact _; RefDecision _; RefJournal _; RefLine _; RefReconciliation _; RefResource _) -> True
+            RefAssessment _ -> True
+            RefFact _ -> True
+            RefDecision _ -> True
+            RefJournal _ -> True
+            RefLine _ -> True
+            RefReconciliation _ -> True
+            RefResource _ -> True
             _ -> False
 
 

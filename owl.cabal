@@ -214,9 +214,17 @@ library
         Owl.Infrastructure.Git
         Owl.Infrastructure.IdGen
         Owl.Infrastructure.TxStore
+        Owl.Infrastructure.Ipc.Wire
+        Owl.Infrastructure.Ipc.Message
+        Owl.Infrastructure.Ipc.Pipe
+        Owl.Infrastructure.Engine
+        Owl.Infrastructure.Device
+        Owl.Infrastructure.NetworkDemo
         Owl.Interface.Session
         Owl.Interface.Preferences
+        Owl.Interface.Catalog.Activity
         Owl.Interface.Catalog.Language
+        Owl.Interface.Catalog.Launch
         Owl.Interface.Catalog.Book.CreateBook
         Owl.Interface.Catalog.Failure
         Owl.Interface.Catalog.Form
@@ -229,7 +237,6 @@ library
         Owl.Interface.Presenter.Preferences.Settings
         Owl.Interface.View.Preferences.Settings
         Owl.Interface.Catalog.Token
-        Owl.Interface.NetworkDemo
         Owl.Interface.Controller.Form
         Owl.Interface.Controller.Book.CreateBook
         Owl.Interface.Controller.Transaction.RecordTransaction
@@ -240,6 +247,7 @@ library
         Owl.Interface.Presenter.Transaction.RecordTransaction
         Owl.Interface.Presenter.Journal.ReverseJournal
         Owl.Interface.Presenter.Journal.JournalList
+        Owl.Interface.Presenter.Activity
         Owl.Interface.Presenter.Network.Pulse
         Owl.Interface.View.Name
         Owl.Interface.View.Theme
@@ -247,6 +255,7 @@ library
         Owl.Interface.View.Form
         Owl.Interface.View.Journal.JournalList
         Owl.Interface.View.Network.Pulse
+        Owl.Interface.Cli
         Owl.Interface.Tui
     other-modules:
         Owl.Domain.Book.StandardChart
@@ -268,6 +277,7 @@ library
         vty
     if os(windows)
         build-depends: Win32
+        extra-libraries: advapi32
     else
         build-depends: unix
 
@@ -276,16 +286,18 @@ executable owl
     main-is:          Main.hs
     hs-source-dirs:   app
     ghc-options:      -threaded
-    build-depends: owl
+    build-depends: owl, directory, filepath, text
 
 test-suite owl-test
     import:             shared
     type:               exitcode-stdio-1.0
     hs-source-dirs:     test
     main-is:            Main.hs
+    ghc-options:        -threaded
     other-modules:
         Support.AppFixtures
         Support.History
+        Support.SourceFiles
         Support.TempDir
         Owl.Application.Command.MergeSpec
         Owl.Application.Command.RunSpec
@@ -402,6 +414,11 @@ test-suite owl-test
         Owl.Query.OpenItemViewSpec
         Owl.Query.JournalViewSpec
         Owl.Query.NetworkPulseSpec
+        Owl.Infrastructure.Ipc.WireSpec
+        Owl.Infrastructure.Ipc.MessageSpec
+        Owl.Infrastructure.Ipc.PipeSpec
+        Owl.Infrastructure.EngineSpec
+        Owl.Infrastructure.DeviceSpec
         Owl.Interface.Controller.Book.CreateBookSpec
         Owl.Interface.Controller.Transaction.RecordTransactionSpec
         Owl.Interface.Controller.Journal.ReverseJournalSpec
@@ -410,12 +427,15 @@ test-suite owl-test
         Owl.Interface.Presenter.Transaction.RecordTransactionSpec
         Owl.Interface.Presenter.Journal.ReverseJournalSpec
         Owl.Interface.Presenter.Journal.JournalListSpec
+        Owl.Interface.Presenter.ActivitySpec
         Owl.Interface.Presenter.Network.PulseSpec
         Owl.Interface.SessionSpec
         Owl.Interface.PreferencesSpec
         Owl.Interface.Controller.Preferences.SettingsSpec
         Owl.Interface.Presenter.Preferences.SettingsSpec
         Owl.Interface.LiteralSpec
+        Owl.Interface.LayerSpec
+        Owl.Interface.CliSpec
         Owl.Interface.TuiSpec
     build-depends:
         owl,
@@ -430,4 +450,6 @@ test-suite owl-test
         uuid-types,
         hspec,
         QuickCheck
+    if os(windows)
+        build-depends: Win32
     build-tool-depends: hspec-discover:hspec-discover

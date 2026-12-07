@@ -226,5 +226,32 @@ spec = around withTempDir do
             (lineage, state) <- loaded root
             isDiverged lineage `shouldBe` False
             bookHead state `shouldBe` Just mergeId
+    describe "TS5 9.9.1 告知に使う帳簿の要約" $ do
+        let
+            put root dir name = do
+                createDirectoryIfMissing True (root </> "tx" </> dir)
+                LBS.writeFile (root </> "tx" </> dir </> name) "{}"
+        it "空の帳簿は 0 件" \root ->
+            fst <$> storeDigest root `shouldReturn` 0
+        it "Tx が増えれば数も要約も変わる" \root -> do
+            put root ("2027" </> "01") "a.json"
+            one <- storeDigest root
+            put root ("2027" </> "02") "b.json"
+            two <- storeDigest root
+            (fst one, fst two) `shouldBe` (1, 2)
+            snd one `shouldNotBe` snd two
+        it "要約は Tx の ID の集合で決まり、置き場所（年月）や保存の順によらない" \root -> do
+            put root ("2027" </> "01") "a.json"
+            put root ("2027" </> "02") "b.json"
+            first' <- storeDigest root
+            withTempDir \other -> do
+                -- 置き場所の順（b が先）と ID の順（a が先）が逆になるように置く
+                put other ("2026" </> "03") "b.json"
+                put other ("2028" </> "12") "a.json"
+                storeDigest other `shouldReturn` first'
+        it "Tx でないファイルは数えない" \root -> do
+            put root ("2027" </> "01") "a.json"
+            put root ("2027" </> "01") "a.json.tmp"
+            fst <$> storeDigest root `shouldReturn` 1
     where
         mergeId = mkId 9100

@@ -4,15 +4,16 @@
 -}
 module Owl.Interface.LiteralSpec (spec) where
 
-import Control.Monad (filterM, forM)
+import Control.Monad (forM)
 import Data.Char (isAlphaNum)
-import System.Directory (doesDirectoryExist, listDirectory)
-import System.FilePath (takeExtension, (</>))
+import System.FilePath ((</>))
 import Test.Hspec
 
 import Data.ByteString qualified as BS
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+
+import Support.SourceFiles (haskellFiles)
 
 
 -- | 文字列・文字のリテラルがある行の番号（コメントの中は除く）。
@@ -29,8 +30,8 @@ literalLines = go 1 ' '
             '"' : rest -> n : string n rest
             '\'' : rest
                 | not (isIdent prev)
-                , Just after <- charLiteral rest ->
-                    n : go n '\'' after
+                , Just remaining <- charLiteral rest ->
+                    n : go n '\'' remaining
             c : rest -> go n c rest
         -- 「--」の後に記号が続けば演算子
         isComment rest = case dropWhile (== '-') rest of
@@ -54,18 +55,10 @@ literalLines = go 1 ' '
             _ : rest -> string n rest
         charLiteral = \case
             '\\' : rest -> case break (== '\'') rest of
-                (escape, _ : after) | length escape <= 4 -> Just after
+                (escape, _ : remaining) | length escape <= 4 -> Just remaining
                 _ -> Nothing
-            c : '\'' : after | c /= '\n' -> Just after
+            c : '\'' : remaining | c /= '\n' -> Just remaining
             _ -> Nothing
-
-
-haskellFiles :: FilePath -> IO [FilePath]
-haskellFiles dir = do
-    entries <- map (dir </>) <$> listDirectory dir
-    dirs <- filterM doesDirectoryExist entries
-    nested <- concat <$> mapM haskellFiles dirs
-    pure (filter ((== ".hs") . takeExtension) entries <> nested)
 
 
 spec :: Spec

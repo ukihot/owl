@@ -1,0 +1,187 @@
+// owl（Haskell）と hushway（Rust）の IPC（設計書 9.9.3・9.9.4）。
+//
+// メッセージは 4 バイト（ビッグエンディアン）の長さを前置して送る。最大長は 16 MiB。
+// 両方の実装（Rust：crates/hushway/src/ipc.rs、Haskell：src/Owl/Infrastructure/Ipc/Message.hs）は
+// この定義に従い、vectors.txt の符号化の例で互いの一致を確かめる。
+// 秘密鍵・包装を解いた鍵・平文の会計データは流さない。Exporter の値は認証の署名のためだけに渡し、
+// どちらのプロセスもログに出さず保存しない。
+syntax = "proto3";
+
+package owl.ipc.v1;
+
+// プロトコルの版。Hello で確かめ、違えば接続を切る。
+// 1：この定義
+
+// ---- 共通 ----
+
+// IPv4 は 4 バイト、IPv6 は 16 バイト。
+message SocketAddress {
+  bytes ip = 1;
+  uint32 port = 2;
+}
+
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_CLIENT = 1;  // 接続した側
+  ROLE_SERVER = 2;  // 待ち受けた側
+}
+
+// ---- owl → engine ----
+
+message ToEngine {
+  oneof body {
+    Start start = 1;
+    Connect connect = 2;
+    AuthProof auth_proof = 3;
+    AuthDecline auth_decline = 4;
+    PeerVerdict peer_verdict = 5;
+    Announce announce = 6;
+  }
+}
+
+// Hello を確かめた後に一度だけ送る。
+message Start {
+  bytes peer_id = 1;          // 自端末の Peer ID（16 バイト）
+  SocketAddress listen = 2;   // 待ち受けるアドレス
+}
+
+message Connect {
+  SocketAddress to = 1;
+}
+
+message AuthProof {
+  uint64 conn = 1;
+  bytes proof = 2;            // 1024 バイト以下
+}
+
+// owl がこの端末を証明できない（組織に登録されていない等）。接続を切る。
+message AuthDecline {
+  uint64 conn = 1;
+}
+
+message PeerVerdict {
+  uint64 conn = 1;
+  bool accepted = 2;
+}
+
+// 自端末の Manifest の更新の告知（9.11.2）。
+message Announce {
+  uint64 seq = 1;
+  bytes hash = 2;             // Manifest の ObjectHash（1〜64 バイト）
+}
+
+// ---- engine → owl ----
+
+message FromEngine {
+  oneof body {
+    Hello hello = 1;
+    StartFailed start_failed = 2;
+    AuthChallenge auth_challenge = 3;
+    PeerProof peer_proof = 4;
+    Authenticated authenticated = 5;
+    Closed closed = 6;
+    ManifestAnnounced manifest_announced = 7;
+    Telemetry telemetry = 8;
+  }
+}
+
+// 接続して最初に送る。token は owl が標準入力で渡したセッショントークン（32 バイト）。
+message Hello {
+  uint32 version = 1;
+  bytes token = 2;
+}
+
+// 待ち受けを始められなかった。
+message StartFailed {
+  Failure failure = 1;
+}
+
+enum Failure {
+  FAILURE_UNSPECIFIED = 0;
+  FAILURE_ADDRESS_IN_USE = 1;
+  FAILURE_ADDRESS_NOT_AVAILABLE = 2;
+  FAILURE_PERMISSION_DENIED = 3;
+  FAILURE_TLS = 4;
+  FAILURE_OTHER = 5;
+}
+
+message AuthChallenge {
+  uint64 conn = 1;
+  bytes exporter = 2;         // TLS Exporter の値（32 バイト）
+  Role role = 3;
+  bytes claimed = 4;          // 相手が名乗る Peer ID（16 バイト）
+}
+
+message PeerProof {
+  uint64 conn = 1;
+  bytes proof = 2;            // 1024 バイト以下
+}
+
+message Authenticated {
+  uint64 conn = 1;
+  bytes peer = 2;             // 16 バイト
+}
+
+message Closed {
+  uint64 conn = 1;
+}
+
+message ManifestAnnounced {
+  uint64 conn = 1;
+  bytes origin = 2;           // 16 バイト
+  uint64 seq = 3;
+  bytes hash = 4;             // 1〜64 バイト
+}
+
+// 通信の様子。kind ごとに使う欄が決まっている（使わない欄は送らない）。
+// 型の決まった値だけで、自由な文字列・Exporter の値・証明は含まない。
+message Telemetry {
+  TelemetryKind kind = 1;
+  uint64 conn = 2;
+  SocketAddress address = 3;
+  Role role = 4;
+  bytes peer = 5;
+  RejectReason reason = 6;
+  uint64 stream = 7;
+  uint64 seq = 8;
+  uint64 peers = 9;
+  IoFailure failure = 10;
+}
+
+enum TelemetryKind {
+  TELEMETRY_KIND_UNSPECIFIED = 0;
+  TELEMETRY_KIND_LISTENING = 1;             // address
+  TELEMETRY_KIND_DIALING = 2;               // conn, address
+  TELEMETRY_KIND_INCOMING = 3;              // conn, address
+  TELEMETRY_KIND_DIAL_FAILED = 4;           // address
+  TELEMETRY_KIND_TOO_MANY_CONNECTIONS = 5;  // address
+  TELEMETRY_KIND_ESTABLISHED = 6;           // conn, role
+  TELEMETRY_KIND_AUTHENTICATED = 7;         // conn, peer
+  TELEMETRY_KIND_AUTH_REJECTED = 8;         // conn, reason
+  TELEMETRY_KIND_STREAM_REFUSED = 9;        // conn, stream
+  TELEMETRY_KIND_CLOSED = 10;               // conn
+  TELEMETRY_KIND_ANNOUNCED = 11;            // seq, peers
+  TELEMETRY_KIND_GOSSIP_HEARD = 12;         // conn, peer（告知した端末）, seq
+  TELEMETRY_KIND_GOSSIP_REFUSED = 13;       // conn
+  TELEMETRY_KIND_STREAM_BLOCKED = 14;       // conn, stream
+  TELEMETRY_KIND_SEND_FAILED = 15;          // failure
+  TELEMETRY_KIND_RECEIVE_FAILED = 16;       // failure
+}
+
+enum RejectReason {
+  REJECT_REASON_UNSPECIFIED = 0;
+  REJECT_REASON_PROTOCOL_VIOLATION = 1;
+  REJECT_REASON_LOCAL_OUT_OF_ORDER = 2;
+  REJECT_REASON_LOCAL_REFUSED = 3;
+  REJECT_REASON_PEER_REFUSED = 4;
+  REJECT_REASON_LOCAL_DECLINED = 5;
+}
+
+enum IoFailure {
+  IO_FAILURE_UNSPECIFIED = 0;
+  IO_FAILURE_NETWORK_DOWN = 1;
+  IO_FAILURE_NETWORK_UNREACHABLE = 2;
+  IO_FAILURE_HOST_UNREACHABLE = 3;
+  IO_FAILURE_CONNECTION_RESET = 4;
+  IO_FAILURE_OTHER = 5;
+}

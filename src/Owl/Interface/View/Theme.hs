@@ -9,6 +9,7 @@ module Owl.Interface.View.Theme
     , failedAttr
     , helpAttr
     , pulseAttr
+    , activityAttr
     )
 where
 
@@ -22,7 +23,7 @@ import Owl.Interface.Preferences (Theme (..))
 import Owl.Interface.Presenter.Network.Pulse (Fade (..), Mood (..))
 
 
-data Style = SelectedStyle | SucceededStyle | FailedStyle | HelpStyle | PulseStyle
+data Style = SelectedStyle | SucceededStyle | FailedStyle | HelpStyle | PulseStyle | ActivityStyle
     deriving stock Show
 
 
@@ -30,11 +31,15 @@ styleAttr :: Style -> AttrName
 styleAttr = attrName . show
 
 
-selectedAttr, succeededAttr, failedAttr, helpAttr :: AttrName
+selectedAttr, succeededAttr, failedAttr, helpAttr, activityAttr :: AttrName
 selectedAttr = styleAttr SelectedStyle
 succeededAttr = styleAttr SucceededStyle
 failedAttr = styleAttr FailedStyle
 helpAttr = styleAttr HelpStyle
+
+
+-- | 処理中の行：通信の行と見分けられるよう、地の色を付ける。
+activityAttr = styleAttr ActivityStyle
 
 
 -- | 通信の表示の行：調子ごとの色を、時間とともに暗い灰色へ落とす。
@@ -61,6 +66,7 @@ base = \case
         , (helpAttr, Vty.defAttr `Vty.withStyle` Vty.dim)
         , (editAttr, Vty.defAttr `Vty.withStyle` Vty.underline)
         , (editFocusedAttr, Vty.defAttr `Vty.withStyle` Vty.reverseVideo)
+        , (activityAttr, Vty.defAttr `Vty.withStyle` Vty.reverseVideo `Vty.withStyle` Vty.bold)
         ]
     theme ->
         [ (selectedAttr, Vty.black `on` accent)
@@ -69,6 +75,7 @@ base = \case
         , (helpAttr, fg Vty.brightBlack)
         , (editAttr, Vty.white `on` Vty.brightBlack)
         , (editFocusedAttr, Vty.black `on` accent)
+        , (activityAttr, (Vty.black `on` accent) `Vty.withStyle` Vty.bold)
         ]
         where
             accent = bright theme Calm

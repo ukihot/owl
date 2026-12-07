@@ -56,6 +56,9 @@
 
 - アプリケーション層は**ユースケースごとに 1 モジュール**とし、まとめファイル（`Handlers.hs`・`Request.hs` など）を作らない。ユースケースを足すときは `Port/<コンテキスト>/<ユースケース>.hs`（リクエスト・レスポンス DTO）と `Command/<コンテキスト>/<ユースケース>.hs`（ハンドラ）を 1 つずつ足し、テストも同じ単位で `test/Owl/Application/Command/<コンテキスト>/<ユースケース>Spec.hs` に置く。共通部分だけを `Command/{Env,Error,Run}`・`Port/Resolve/{Error,Value,Reference,Input}` に置く（`Input` は複数のユースケースが共有する入力：事実の内容・仕訳明細・会計判断）。
 - プレゼンテーション層も**機能ごとに 1 モジュール**とし、1 ファイルにまとめない：`Controller/<コンテキスト>/<ユースケース>.hs`・`Presenter/<コンテキスト>/<ユースケース>.hs`・`View/<コンテキスト>/<画面>.hs`。共通部分だけを `Controller/Form`・`Presenter/{Notice,Failure}`・`View/{Name,Theme,Notice,Form}` に置き、テストも同じ単位で `test/Owl/Interface/...Spec.hs` に置く。
+- **プレゼンテーション層（Controller・Presenter・View）に文字列・文字のリテラルを書かない**（`Owl.Interface.LiteralSpec` で検査）。画面の文言は `Owl.Interface.Catalog.<コンテキスト>.<機能>` に言語ごとの全域関数で置き、訳し漏れを `-Wall` の網羅性の検査で防ぐ（i18n の外部ライブラリは使わない。設計書 11.7.2）。入力する語と入力欄は言語に依存させない（`Catalog.Token`・機能ごとの入力欄の型）。
+- 利用者設定（言語・カラーテーマ・通信の表示の秒数）は端末ごとの値で、帳簿に記録せず同期もしない（`Owl.Interface.Preferences`）。読めなければ知らせてから既定値を使う。
+- **hushway との連携は基盤層の責務**：起動・監督・IPC は `Owl.Infrastructure.Engine`・`Owl.Infrastructure.Ipc.*` が担い、起動の組み立て（`app/Main.hs`）が画面に `NetworkFeed`（通信の出来事と停止の理由）として渡す。プレゼンテーション層は hushway・IPC を import しない。IPC の符号化は `.proto` からコードを生成せず、Rust（prost の derive）と Haskell（手書き）の両方を `proto/owl/ipc/v1/vectors.txt` の例で検証する。
 - 応答に含める短縮 ID は、確定後の帳簿内で一意になる表示形式（`display*In`）で返す。
 - Command も Query も入口（ハンドラ）は Domain の外にある。ただし **Command 側の業務判断はドメイン層だけが担う**。ハンドラは状態の読込・調整・原子的な保存だけを行い、業務規則を持たない。
 - Domain は IO・例外・ファイル・ネットワーク・プロセス・時計・乱数・SQLite・Git を持たない。必要な値は引数で受け取る。Domain は Application・Query・Interface・Infrastructure を import しない。

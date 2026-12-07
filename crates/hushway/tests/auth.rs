@@ -306,3 +306,24 @@ fn nfr_sec_014_malformed_frames_are_refused() {
         assert_eq!(AuthFrame::decode(bytes), Err(expected), "{bytes:?}");
     }
 }
+
+#[test]
+fn fr_syn_003_owl_may_decline_a_challenge_it_cannot_prove() {
+    let mut server = AuthHandshake::new(Role::Server, SERVER);
+    let actions = server.on_frame(AuthFrame::Hello(CLIENT));
+    assert!(actions.contains(&Action::Challenge { claimed: CLIENT }));
+    let declined = server.on_local_decline();
+    assert_eq!(declined, vec![Action::Reject(RejectReason::LocalDeclined)]);
+    assert_eq!(server.status(), AuthStatus::Rejected(RejectReason::LocalDeclined));
+    assert_eq!(server.on_local_proof(vec![1]), Vec::new(), "nothing after declining");
+}
+
+#[test]
+fn a_decline_before_the_challenge_or_after_proving_is_out_of_order() {
+    let mut early = AuthHandshake::new(Role::Server, SERVER);
+    assert_eq!(early.on_local_decline(), vec![Action::Reject(RejectReason::LocalOutOfOrder)]);
+    let mut late = AuthHandshake::new(Role::Server, SERVER);
+    let _challenged = late.on_frame(AuthFrame::Hello(CLIENT));
+    let _proved = late.on_local_proof(vec![1]);
+    assert_eq!(late.on_local_decline(), vec![Action::Reject(RejectReason::LocalOutOfOrder)]);
+}

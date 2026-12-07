@@ -2,7 +2,7 @@
 
 @owl --network-demo@ のときだけ流し、状態の行に @[demo]@ と示して本物の通信と区別する。
 -}
-module Owl.Interface.NetworkDemo
+module Owl.Infrastructure.NetworkDemo
     ( runNetworkDemo
     )
 where

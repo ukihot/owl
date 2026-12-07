@@ -2,7 +2,9 @@
 module Owl.Interface.Tui
     ( FormKind (..)
     , submit
+    , NetworkFeed (..)
     , runTui
+    , failLaunch
     )
 where
 
@@ -11,17 +13,25 @@ import Brick.Focus (FocusRing, focusGetCurrent, focusNext, focusPrev, focusRing,
 import Brick.Main (App (..), customMainWithDefaultVty, halt)
 import Brick.Types (BrickEvent (..), EventM, Widget, nestEventM')
 import Brick.Widgets.Edit (Editor, editorText, getEditContents, handleEditorEvent)
-import Control.Concurrent (forkIO, threadDelay)
-import Control.Monad (forever, void, when)
+import Control.Concurrent (forkIO, killThread, threadDelay)
+import Control.Exception
+    ( SomeAsyncException
+    , SomeException
+    , bracket
+    , fromException
+    , throwIO
+    , tryJust
+    )
+import Control.Monad (forever, void)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.State.Strict (get, put)
-import Data.Maybe (isNothing)
+import Data.Maybe (isJust, isNothing)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
 import Data.Time.Clock (UTCTime, getCurrentTime)
 import Data.Time.LocalTime (getZonedTime, localDay, zonedTimeToLocalTime)
 import System.Environment (lookupEnv)
-import System.Exit (exitFailure)
+import System.Exit (ExitCode (..), exitFailure, exitWith)
 import System.IO (hPutStrLn, stderr)
 
 import Data.Map.Strict qualified as Map
@@ -31,14 +41,17 @@ import Graphics.Vty qualified as Vty
 import Owl.Domain.Book (bookIdentity, bookLedger)
 import Owl.Domain.Book.Settings (BookInput (..), bookContents)
 import Owl.Domain.Shared.Actor (mkUser)
+import Owl.Interface.Catalog.Activity (Activity (..))
 import Owl.Interface.Catalog.Book.CreateBook (bookFieldLabel, createBookTitle)
 import Owl.Interface.Catalog.Form (formHelpText)
 import Owl.Interface.Catalog.Journal.ReverseJournal (reversalFieldLabel, reverseJournalTitle)
 import Owl.Interface.Catalog.Language (Language)
+import Owl.Interface.Catalog.Launch (launchErrorText, usageText)
 import Owl.Interface.Catalog.Transaction.RecordTransaction
     ( recordTransactionTitle
     , transactionFieldLabel
     )
+import Owl.Interface.Cli (LaunchError)
 import Owl.Interface.Controller.Book.CreateBook (BookField, bookFields, bookUseCase)
 import Owl.Interface.Controller.Form (FieldError, Form, UseCase)
 import Owl.Interface.Controller.Journal.ReverseJournal
@@ -52,7 +65,6 @@ import Owl.Interface.Controller.Transaction.RecordTransaction
     , transactionFields
     , transactionUseCase
     )
-import Owl.Interface.NetworkDemo (runNetworkDemo)
 import Owl.Interface.Preferences
     ( Preferences (..)
     , defaultPreferences
@@ -60,6 +72,7 @@ import Owl.Interface.Preferences
     , preferencesFile
     , savePreferences
     )
+import Owl.Interface.Presenter.Activity (presentActivity)
 import Owl.Interface.Presenter.Book.CreateBook (presentCreatedBook)
 import Owl.Interface.Presenter.Failure (presentFailure, presentFieldErrors)
 import Owl.Interface.Presenter.Journal.JournalList
@@ -83,7 +96,14 @@ import Owl.Interface.View.Name (Name (..))
 import Owl.Interface.View.Network.Pulse (drawPulse)
 import Owl.Interface.View.Preferences.Settings (drawSettings)
 import Owl.Interface.View.Theme (attributes)
-import Owl.Query.NetworkPulse (NetworkPulseView, Telemetry, emptyPulse, observe)
+import Owl.Query.NetworkPulse
+    ( EngineStop
+    , NetworkPulseView
+    , Telemetry
+    , emptyPulse
+    , loseEngine
+    , observe
+    )
 
 
 -- | 入力の画面の種類。入力欄の型 @f@ を画面ごとに決める。
@@ -104,6 +124,14 @@ formTitle lang = \case
     BookForm -> createBookTitle lang
     TransactionForm -> recordTransactionTitle lang
     ReversalForm -> reverseJournalTitle lang
+
+
+-- | 送ってから結果が出るまでの処理。
+formActivity :: FormKind f -> Activity
+formActivity = \case
+    BookForm -> CreatingBook
+    TransactionForm -> RecordingTransaction
+    ReversalForm -> ReversingJournal
 
 
 fieldLabel :: Language -> FormKind f -> f -> Text
@@ -149,13 +177,21 @@ data Tui = Tui
     , frame :: Int
     , prefs :: Preferences
     , prefsFile :: FilePath
+    , pending :: Maybe (Activity, UTCTime)
+    -- ^ 待っている遷移と、待ち始めた時刻
+    , events :: BChan TuiEvent
     }
 
 
--- | 画面の外から届く出来事：時間の経過と、hushway の通信の様子。
+{- | 画面の外から届く出来事：時間の経過、hushway の通信の様子・停止、待っていた遷移の結果と、
+遷移の処理の不具合（画面のスレッドで投げ直す）。
+-}
 data TuiEvent
     = Tick
     | Heard Telemetry
+    | Lost EngineStop
+    | Finished (Tui -> Tui)
+    | Crashed SomeException
 
 
 fillOut :: Ord f => FormKind f -> [(f, Text)] -> Mode
@@ -208,7 +244,10 @@ app =
 
 draw :: Tui -> [Widget Name]
 draw t =
-    [ drawPulse 1 (presentPulse lang (source t) lifetime (clock t) (frame t) (pulse t))
+    [ drawPulse
+        1
+        (presentActivity lang (clock t) (frame t) <$> pending t)
+        (presentPulse lang (source t) lifetime (clock t) (frame t) (pulse t))
     , case mode t of
         Browsing -> drawJournal (journal t) (selected t) (notice t)
         Filling kind ring fields ->
@@ -235,6 +274,11 @@ handle event = do
         (_, AppEvent (Heard tel)) -> do
             now <- liftIO getCurrentTime
             put t {clock = now, pulse = observe now tel (pulse t)}
+        (_, AppEvent (Lost stop)) -> put t {pulse = loseEngine stop (pulse t)}
+        (_, AppEvent (Finished done)) -> put (done t) {pending = Nothing}
+        (_, AppEvent (Crashed e)) -> liftIO (throwIO e)
+        -- 遷移を待つ間はキーを受け付けない（同じ操作を二重に送らない）
+        (_, VtyEvent _) | isJust (pending t) -> pure ()
         (Browsing, VtyEvent (Vty.EvKey key [])) -> browse t key
         (Filling kind ring fields, VtyEvent (Vty.EvKey key [])) -> fill t kind ring fields key
         (Setting row draft, VtyEvent (Vty.EvKey key [])) -> setting t row draft key
@@ -260,13 +304,13 @@ handle event = do
                 | otherwise -> halt
             Vty.KChar '\t' -> put t {mode = Filling kind (focusNext ring) fields}
             Vty.KBackTab -> put t {mode = Filling kind (focusPrev ring) fields}
-            Vty.KEnter -> do
+            Vty.KEnter -> transit t (formActivity kind) do
                 let
                     form = Map.fromList [(f, T.concat (getEditContents e)) | (f, e) <- fields]
-                (next, said) <- liftIO (submit (language t) (session t) kind form)
-                put case next of
-                    Just s -> t {session = s, mode = Browsing, notice = Just said}
-                    Nothing -> t {notice = Just said}
+                (next, said) <- submit (language t) (session t) kind form
+                pure \current -> case next of
+                    Just s -> current {session = s, mode = Browsing, notice = Just said}
+                    Nothing -> current {notice = Just said}
             _ -> do
                 edited <- traverse (editFocused (focusGetCurrent ring)) (zip [0 ..] fields)
                 put t {mode = Filling kind ring edited}
@@ -276,11 +320,11 @@ handle event = do
             Vty.KDown -> put t {mode = Setting (moveRow Next row) draft}
             Vty.KLeft -> put t {mode = Setting row (adjust row Previous draft)}
             Vty.KRight -> put t {mode = Setting row (adjust row Next draft)}
-            Vty.KEnter -> do
-                saved <- liftIO (savePreferences (prefsFile t) draft)
+            Vty.KEnter -> transit t SavingSettings do
+                saved <- savePreferences (prefsFile t) draft
                 -- 保存できなくても、終了するまでは選んだ設定を使う（そのことを知らせる）
-                put
-                    t
+                pure \current ->
+                    current
                         { prefs = draft
                         , mode = Browsing
                         , notice = Just (either (presentPreferencesError lang) (const (presentSaved lang)) saved)
@@ -294,11 +338,40 @@ handle event = do
             | otherwise = pure (field, editor)
 
 
-{- | @owl [--network-demo] [帳簿のフォルダ]@。フォルダを省略したら作業中のフォルダを帳簿として開く。
-@--network-demo@ は右下の通信の表示に偽の通信を流す（設計書 11.7.1）。
+{- | IO の要る画面の遷移：@work@ を別のスレッドで実行し、終わるまで右下に処理中の行を出す（設計書 11.7.1）。
+@work@ は遷移を、終わった時点の画面の状態に当てる関数で返す。待つ間に届いた通信の表示を失わないため。
+IO の要らない遷移はその場で行う。
 -}
-runTui :: [String] -> IO ()
-runTui args = do
+transit :: Tui -> Activity -> IO (Tui -> Tui) -> EventM Name Tui ()
+transit t activity work = do
+    started <- liftIO getCurrentTime
+    _ <- liftIO (forkIO (tryJust synchronous work >>= writeBChan (events t) . either Crashed Finished))
+    put t {pending = Just (activity, started)}
+    where
+        synchronous e = maybe (Just e) (const Nothing) (fromException @SomeAsyncException e)
+
+
+{- | 右下の通信の表示に流すもの（設計書 11.7.1）。何を流すか（hushway・偽の通信・なし）は起動する側が決め、
+画面は hushway を知らない。@feedRun@ は届いた出来事と停止の理由を渡し続け、画面を閉じると止められる。
+-}
+data NetworkFeed = NetworkFeed
+    { feedSource :: Source
+    , feedRun :: (Telemetry -> IO ()) -> (EngineStop -> IO ()) -> IO ()
+    }
+
+
+-- | 起動の引数の誤りを、利用者が選んだ言語で示して終わる。
+failLaunch :: LaunchError -> IO a
+failLaunch e = do
+    lang <-
+        prefLanguage . either (const defaultPreferences) id <$> (preferencesFile >>= loadPreferences)
+    mapM_ (hPutStrLn stderr . T.unpack) [launchErrorText lang e, usageText lang]
+    exitWith (ExitFailure 2)
+
+
+-- | 帳簿のフォルダ @root@ を開く。
+runTui :: NetworkFeed -> FilePath -> IO ()
+runTui feed root = do
     name <- maybe "owner" T.pack <$> firstJust [lookupEnv "USERNAME", lookupEnv "USER"]
     actor <- either (\e -> failWith [T.pack (show e)]) pure (mkUser name)
     day <- localDay . zonedTimeToLocalTime <$> getZonedTime
@@ -314,8 +387,10 @@ runTui args = do
         Right s -> do
             events <- newBChan 64
             void (forkIO (ticking events))
-            when demo (void (forkIO (runNetworkDemo (void . writeBChanNonBlocking events . Heard))))
-            (_, vty) <-
+            -- 出来事は詰まれば捨てる（表示だけ）。停止の理由は捨てない
+            let
+                network = feedRun feed (void . writeBChanNonBlocking events . Heard) (writeBChan events . Lost)
+            (_, vty) <- bracket (forkIO network) killThread \_ ->
                 customMainWithDefaultVty
                     (Just events)
                     app
@@ -326,18 +401,16 @@ runTui args = do
                         warning
                         day
                         emptyPulse
-                        (if demo then Demo else Live)
+                        (feedSource feed)
                         now
                         0
                         chosen
                         file
+                        Nothing
+                        events
                     )
             Vty.shutdown vty
     where
-        demo = "--network-demo" `elem` args
-        root = case filter (/= "--network-demo") args of
-            [dir] -> dir
-            _ -> "."
         -- ponytail: 表示の有無にかかわらず一定間隔で描き直す。負荷が問題になれば行があるときだけにする
         ticking :: BChan TuiEvent -> IO ()
         ticking events = forever (writeBChan events Tick >> threadDelay 120000)

@@ -22,6 +22,8 @@ use crate::auth::{
 use crate::exporter::{self, Exporter};
 use crate::frame::{self, FrameReader};
 use crate::gossip::{GOSSIP_FRAME_MAX, GossipEntry, Heard, ManifestHash, Rumors};
+use crate::outbox::Outbox;
+use crate::retry::{self, RetryKey};
 use crate::tls::{self, EphemeralIdentity, TlsError};
 
 /// 認証に使うストリーム（クライアントが開く最初の双方向ストリーム）。
@@ -41,6 +43,9 @@ const MAX_CONNECTIONS: usize = 64;
 const MAX_DATAGRAM: usize = 1350;
 /// 新しい接続を受け付ける Initial パケットの最小の大きさ（RFC 9000 14.1。増幅攻撃を防ぐ）。
 const MIN_INITIAL: usize = 1200;
+/// 送信待ちの上限：認証は数フレーム分、Gossip は相手が読まずに溜まる量の上限。
+const AUTH_OUTBOX: usize = 4 * (AUTH_FRAME_MAX + 4);
+const GOSSIP_OUTBOX: usize = 64 * 1024;
 /// owl との通り道の容量。
 const CHANNEL: usize = 256;
 /// 認証の失敗で接続を閉じるときのアプリケーションのエラーコード。
@@ -61,6 +66,11 @@ pub enum Command {
         conn: ConnId,
         /// 証明
         proof: Vec<u8>,
+    },
+    /// owl がこの端末を証明できないので認証を断る（接続を切る）
+    Decline {
+        /// 接続
+        conn: ConnId,
     },
     /// 相手の証明に対する owl の判定
     PeerVerdict {
@@ -283,6 +293,7 @@ pub async fn start(local: PeerId, bind: SocketAddr) -> Result<Node, NodeError> {
     let socket = UdpSocket::bind(bind).await?;
     let addr = socket.local_addr()?;
     let identity = EphemeralIdentity::generate()?;
+    let retry_key = RetryKey::generate().map_err(TlsError::from)?;
     let (commands, inbox) = mpsc::channel(CHANNEL);
     let (outbox, events) = mpsc::channel(CHANNEL);
     let driver = Driver {
@@ -294,6 +305,9 @@ pub async fn start(local: PeerId, bind: SocketAddr) -> Result<Node, NodeError> {
         conns: Vec::new(),
         next: 0,
         rumors: Rumors::new(local),
+        retry_key,
+        epoch: Instant::now(),
+        retries: Vec::new(),
         pending: vec![Event::Telemetry(Telemetry::Listening { addr })],
         outbox,
     };
@@ -304,10 +318,8 @@ pub async fn start(local: PeerId, bind: SocketAddr) -> Result<Node, NodeError> {
 /// 一つの接続。
 struct Conn {
     id: ConnId,
-    /// 自分が選んだ接続 ID（相手から届くパケットの宛先）
+    /// 自分が選んだ接続 ID（相手から届くパケットの宛先。待ち受けた側では Retry で渡した値）
     scid: Vec<u8>,
-    /// 相手が最初に選んだ接続 ID（待ち受けた側だけ。再送された Initial の宛先）
-    odcid: Option<Vec<u8>>,
     quic: quiche::Connection,
     role: Role,
     auth: AuthHandshake,
@@ -317,11 +329,14 @@ struct Conn {
     gossip_reader: FrameReader,
     /// 自分の告知のストリームを開いたか（認証の後に一度だけ）
     gossip_open: bool,
+    /// 流量制御で書けなかった残り
+    auth_out: Outbox,
+    gossip_out: Outbox,
 }
 
 impl Conn {
     fn routes(&self, dcid: &[u8]) -> bool {
-        self.scid == dcid || self.odcid.as_deref() == Some(dcid)
+        self.scid == dcid
     }
 
     /// 自分の告知を送るストリームと、相手の告知が届くストリーム。
@@ -349,6 +364,9 @@ impl Conn {
                 .stream_priority(AUTH_STREAM, AUTH_URGENCY, false);
             let actions = self.auth.start();
             self.apply(actions, out);
+        }
+        if !self.pump(AUTH_STREAM, out) || !self.pump(self.gossip_streams().0, out) {
+            return;
         }
         let readable: Vec<u64> = self.quic.readable().collect();
         for stream in readable {
@@ -430,20 +448,40 @@ impl Conn {
         let _sent = self.send_framed(stream, &entry.encode(), GOSSIP_FRAME_MAX, out);
     }
 
-    /// フレームにして一度に送る。ストリームの窓に収まらなければ接続を切って `false`。
+    /// フレームにして送信待ちに足し、書けるだけ書く。残りは書けるようになってから送る。
+    /// 相手が読まずに上限まで溜まったら接続を切って `false`。
     fn send_framed(&mut self, stream: u64, bytes: &[u8], max: usize, out: &mut Vec<Event>) -> bool {
-        let sent = frame::encode(bytes, max)
-            .ok()
-            .and_then(|framed| {
-                let written = self.quic.stream_send(stream, &framed, false);
-                written.ok().filter(|&n| n == framed.len())
-            })
-            .is_some();
-        if !sent {
+        let queued =
+            frame::encode(bytes, max).is_ok_and(|framed| self.outbox(stream).push(&framed).is_ok());
+        if !queued {
             out.push(Event::Telemetry(Telemetry::StreamBlocked { conn: self.id, stream }));
             self.abort();
+            return false;
         }
-        sent
+        self.pump(stream, out)
+    }
+
+    /// 送信待ちを書けるだけ書く。ストリームが使えなくなっていたら接続を切って `false`。
+    fn pump(&mut self, stream: u64, out: &mut Vec<Event>) -> bool {
+        let Self { quic, auth_out, gossip_out, .. } = self;
+        let outbox = if stream == AUTH_STREAM { auth_out } else { gossip_out };
+        if outbox
+            .pump(|bytes| quic.stream_send(stream, bytes, false))
+            .is_ok()
+        {
+            return true;
+        }
+        out.push(Event::Telemetry(Telemetry::StreamBlocked { conn: self.id, stream }));
+        self.abort();
+        false
+    }
+
+    const fn outbox(&mut self, stream: u64) -> &mut Outbox {
+        if stream == AUTH_STREAM {
+            &mut self.auth_out
+        } else {
+            &mut self.gossip_out
+        }
     }
 
     /// 状態機械の求める動作を行う。
@@ -505,6 +543,11 @@ struct Driver {
     conns: Vec<Conn>,
     next: u64,
     rumors: Rumors,
+    /// Retry のトークンの鍵（起動ごとの使い捨て）と、トークンの時刻の起点
+    retry_key: RetryKey,
+    epoch: Instant,
+    /// 送る Retry（状態を持たずに答える）
+    retries: Vec<(Vec<u8>, SocketAddr)>,
     pending: Vec<Event>,
     outbox: mpsc::Sender<Event>,
 }
@@ -635,14 +678,17 @@ impl Driver {
         let Ok(header) = quiche::Header::from_slice(datagram, quiche::MAX_CONN_ID_LEN) else {
             return;
         };
-        let dcid = header.dcid.to_vec();
         let opens = header.ty == quiche::Type::Initial
             && datagram.len() >= MIN_INITIAL
             && quiche::version_is_supported(header.version);
-        let index = match self.conns.iter().position(|c| c.routes(&dcid)) {
+        let index = match self
+            .conns
+            .iter()
+            .position(|c| c.routes(&header.dcid))
+        {
             Some(index) => index,
-            // ponytail: 版の交渉（Version Negotiation）と Retry による送信元の確認は省く。LAN の hushway 同士だけが相手
-            None if opens => match self.accept(dcid, from) {
+            // ponytail: 版の交渉（Version Negotiation）は省く。LAN の hushway 同士だけが相手
+            None if opens => match self.admit(&header, from) {
                 Some(index) => index,
                 None => return,
             },
@@ -657,21 +703,58 @@ impl Driver {
         }
     }
 
-    fn accept(&mut self, odcid: Vec<u8>, from: SocketAddr) -> Option<usize> {
+    /// トークンのない Initial には Retry で答え、接続の状態を持たない。送信元を確かめられた Initial だけ受け付ける
+    /// （RFC 9000 8.1.2。送信元を偽った Initial で接続の枠を使い切らせない）。
+    fn admit(&mut self, header: &quiche::Header<'_>, from: SocketAddr) -> Option<usize> {
+        let now = self.epoch.elapsed();
+        match header.token.as_deref() {
+            None | Some([]) => {
+                self.retry(header, from, now);
+                None
+            },
+            Some(token) => {
+                // 偽造・別のアドレス・期限切れのトークンには答えない
+                let odcid = retry::validate(&self.retry_key, now, from, token, &header.dcid)?;
+                self.accept(header.dcid.to_vec(), &odcid, from)
+            },
+        }
+    }
+
+    fn retry(&mut self, header: &quiche::Header<'_>, from: SocketAddr, now: Duration) {
+        let Some(scid) = fresh_scid() else {
+            return;
+        };
+        let Some(token) = retry::mint(&self.retry_key, now, from, &header.dcid, &scid) else {
+            return;
+        };
+        let mut packet = vec![0_u8; MAX_DATAGRAM];
+        if let Ok(len) = quiche::retry(
+            &header.scid,
+            &header.dcid,
+            &quiche::ConnectionId::from_ref(&scid),
+            &token,
+            header.version,
+            &mut packet,
+        ) {
+            packet.truncate(len);
+            self.retries.push((packet, from));
+        }
+    }
+
+    fn accept(&mut self, scid: Vec<u8>, odcid: &[u8], from: SocketAddr) -> Option<usize> {
         if self.conns.len() >= MAX_CONNECTIONS {
             self.telemetry(Telemetry::TooManyConnections { from });
             return None;
         }
-        let scid = fresh_scid()?;
         let quic = quiche::accept(
             &quiche::ConnectionId::from_ref(&scid),
-            None,
+            Some(&quiche::ConnectionId::from_ref(odcid)),
             self.addr,
             from,
             &mut self.server,
         )
         .ok()?;
-        let id = self.add(scid, Some(odcid), quic, Role::Server);
+        let id = self.add(scid, quic, Role::Server);
         self.telemetry(Telemetry::Incoming { conn: id, from });
         Some(self.conns.len().saturating_sub(1))
     }
@@ -690,7 +773,7 @@ impl Driver {
                     });
                 match quic {
                     Some((scid, quic)) => {
-                        let id = self.add(scid, None, quic, Role::Client);
+                        let id = self.add(scid, quic, Role::Client);
                         self.telemetry(Telemetry::Dialing { conn: id, to });
                     },
                     None => self.telemetry(Telemetry::DialFailed { to }),
@@ -699,6 +782,12 @@ impl Driver {
             Command::AuthProof { conn, proof } => {
                 if let Some(c) = self.conns.iter_mut().find(|c| c.id == conn) {
                     let actions = c.auth.on_local_proof(proof);
+                    c.apply(actions, &mut self.pending);
+                }
+            },
+            Command::Decline { conn } => {
+                if let Some(c) = self.conns.iter_mut().find(|c| c.id == conn) {
+                    let actions = c.auth.on_local_decline();
                     c.apply(actions, &mut self.pending);
                 }
             },
@@ -720,19 +809,12 @@ impl Driver {
         }
     }
 
-    fn add(
-        &mut self,
-        scid: Vec<u8>,
-        odcid: Option<Vec<u8>>,
-        quic: quiche::Connection,
-        role: Role,
-    ) -> ConnId {
+    fn add(&mut self, scid: Vec<u8>, quic: quiche::Connection, role: Role) -> ConnId {
         let id = ConnId(self.next);
         self.next += 1;
         self.conns.push(Conn {
             id,
             scid,
-            odcid,
             quic,
             role,
             auth: AuthHandshake::new(role, self.local),
@@ -741,12 +823,20 @@ impl Driver {
             peer: None,
             gossip_reader: FrameReader::new(GOSSIP_FRAME_MAX),
             gossip_open: false,
+            auth_out: Outbox::new(AUTH_OUTBOX),
+            gossip_out: Outbox::new(GOSSIP_OUTBOX),
         });
         id
     }
 
     /// 各接続の送れるだけのデータグラムを送る。
     async fn flush(&mut self) {
+        for (packet, to) in self.retries.drain(..) {
+            if let Err(e) = self.socket.send_to(&packet, to).await {
+                self.pending
+                    .push(Event::Telemetry(Telemetry::SendFailed { kind: e.kind() }));
+            }
+        }
         let mut packet = [0_u8; MAX_DATAGRAM];
         for conn in &mut self.conns {
             // ponytail: ペーシング（SendInfo::at）は使わず即座に送る。転送の帯域制御で入れる
