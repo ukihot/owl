@@ -1,6 +1,7 @@
 module Owl.Domain.IngestionSpec (spec) where
 
 import Data.Text (Text)
+import Data.Time.Clock (UTCTime (..))
 import Test.Hspec hiding (context)
 import Test.QuickCheck (checkCoverage, cover, elements, forAll)
 
@@ -55,14 +56,15 @@ recordedFact = mkId 740
 file :: Char -> E.ContentHash -> E.EvidenceInput
 file name hash =
     E.EvidenceInput
-        hash
-        30
-        "text/csv"
-        (T.singleton name <> ".csv")
-        E.BankStatement
-        Nothing
-        Nothing
-        Nothing
+        { E.eiArtifact = mkId (750 + fromEnum name)
+        , E.eiHash = hash
+        , E.eiSize = 30
+        , E.eiMediaType = "text/csv"
+        , E.eiOriginalName = T.singleton name <> ".csv"
+        , E.eiAcquisition = E.Acquisition E.WebDownload (UTCTime (day 2027 2 1) 0) (User "owner") Nothing
+        , E.eiKind = E.BankStatement
+        , E.eiNote = Nothing
+        }
 
 
 withImport
@@ -129,7 +131,7 @@ spec = do
                         batchProfile <$> findImport (batchId 1) imported `shouldBe` Just (ProfileRef "bank" 1)
                         effects
                             `shouldSatisfy` ( \case
-                                                [IngestionEvidence (E.EvidenceRegistered _), IngestionChanged (StatementImported _ _)] -> True
+                                                [IngestionEvidence (E.EvidenceAcquired _), IngestionChanged (StatementImported _ _)] -> True
                                                 _ -> False
                                             )
         it "rejects or accepts amount cells in both generated classes" $

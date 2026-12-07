@@ -44,13 +44,13 @@ importStatement env state request = do
     (input, profile, account, coverage) <-
         requested
             ( (,,,)
-                <$> resolveEvidenceInput (isFile request)
+                <$> resolveEvidenceInput artifact (envActor env) (envRecordedAt env) (isFile request)
                 <*> resolved (resolveProfile (bookIngestion state) (isProfile request))
                 <*> resolved (resolveAccount (bookChart state) (isAccount request))
                 <*> traverse (resolved . uncurry resolveDateRange) (isCoverage request)
             )
     let
-        rows = zip [freshId (2 + n) env | n <- [1 ..]] (isRows request)
+        rows = zip [freshId (3 + n) env | n <- [1 ..]] (isRows request)
     committed <-
         commitCommands env state $
             WriteIngestion
@@ -74,3 +74,4 @@ importStatement env state request = do
     where
         batch = freshId 1 env
         evidence = freshId 2 env
+        artifact = freshId 3 env

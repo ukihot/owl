@@ -68,7 +68,7 @@ import Owl.Domain.Book.Account (Side (..))
 import Owl.Domain.Book.Settings (EntityKind (..))
 import Owl.Domain.Closing (ClosingError (..))
 import Owl.Domain.Decision (DecisionId, DecisionKind (..))
-import Owl.Domain.Evidence (EvidenceKind (..))
+import Owl.Domain.Evidence (AcquisitionMethod (..), DocumentKind (..))
 import Owl.Domain.Fact (FactDates (..), FactId, FactKind (..), InitialFactStatus (..))
 import Owl.Domain.Ingestion
     ( AmountColumns (..)
@@ -225,8 +225,8 @@ evidenceRequest c =
         , efMediaType = "application/pdf"
         , efOriginalName = "invoice.pdf"
         , efKind = Invoice
-        , efIssuedOn = Just (fromGregorian 2027 2 10)
-        , efIssuer = Just "機材商事"
+        , efMethod = EmailAttachment
+        , efSource = Just "billing@kizai.example"
         , efNote = Nothing
         }
 

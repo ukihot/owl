@@ -600,7 +600,7 @@ importStatement context state@(IngestionState _ batches observations) i proposed
                 first (map ImportEvidenceError) $
                     Evidence.decide
                         (Evidence.EvidenceContext (const False))
-                        (Evidence.RegisterEvidence proposedEvidence input)
+                        (Evidence.AcquireEvidence proposedEvidence input)
                         (importEvidence context)
             pure (proposedEvidence, map IngestionEvidence registered)
     let

@@ -2,8 +2,12 @@
 
 {- | 証憑（設計書 6.3, FR-EVD-*）。
 
-集約は 3 つ：証憑そのもの（'Evidence'）、記録との関連付け（'EvidenceLink'）、証憑不要・取得不能の宣言（'EvidenceWaiver'）。
+集約は 3 つ：証憑そのもの（'Evidence'）、記録との関連付け（'EvidenceLink'）、証憑が存在しない理由の宣言（'EvidenceWaiver'）。
 どれも消さず、状態の変化（置換・取下げ・関連付けの解除・宣言の取消）を理由とともに残す。
+
+証憑は業務上の書類（種類と記載事項）と、取得したままの原本（'OriginalArtifact'、子エンティティ）を持つ。
+原本は取得のときに一度だけ作り、置き換えない（訂正版は新しい証憑にする）。記載事項は、自動で抽出した値と
+利用者が確認した値を分けて持ち、確認の訂正は新しい確認として前の確認を残す。
 関連付けの対象が存在するかは他の集約を読む必要があるため、文脈から受け取る関数で判断する。
 -}
 module Owl.Domain.Evidence
@@ -12,20 +16,32 @@ module Owl.Domain.Evidence
     , ContentHash
     , mkContentHash
     , hashContent
-    , EvidenceKind (..)
+    , ArtifactId
+    , DocumentKind (..)
+    , AcquisitionMethod (..)
+    , Acquisition (..)
     , EvidenceInput (..)
     , EvidenceStatus (..)
+    , OriginalArtifact
+    , artifactId
+    , artifactHash
+    , artifactSize
+    , artifactMediaType
+    , artifactOriginalName
+    , artifactAcquisition
+    , DocumentFields (..)
+    , noDocumentFields
+    , FieldReading (..)
     , Evidence
     , evidenceId
+    , originalArtifact
     , contentHash
-    , size
-    , mediaType
-    , originalName
     , evidenceKind
-    , issuedOn
-    , issuer
     , evidenceNote
     , evidenceStatus
+    , extractedFields
+    , fieldConfirmations
+    , readField
     , LinkStatus (..)
     , EvidenceLink
     , linkId
@@ -73,14 +89,17 @@ import Data.Map.Strict (Map)
 import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
+import Data.Time.Clock (UTCTime)
 import GHC.Generics (Generic)
 
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 
+import Owl.Domain.Shared.Actor (Actor)
 import Owl.Domain.Shared.Check (CheckResult)
 import Owl.Domain.Shared.ContentHash (ContentHash, hashContent, parseContentHash)
 import Owl.Domain.Shared.Id
+import Owl.Domain.Shared.Money (Money)
 import Owl.Domain.Shared.Reason
 import Owl.Domain.Shared.Ref
 import Owl.Domain.Shared.Validation
@@ -94,21 +113,100 @@ type EvidenceId = Id 'KEvidence
 type LinkId = Id 'KLink
 
 
-data EvidenceKind = Invoice | Receipt | Contract | BankStatement | CardStatement | OtherEvidence
+type ArtifactId = Id 'KArtifact
+
+
+-- | 書類の業務上の種類（FR-EVD-001）。法令上の保存区分（6.20）とは別に持つ。
+data DocumentKind
+    = Invoice
+    | Receipt
+    | -- | 返品・値引き等の通知書（貸方）
+      CreditNote
+    | -- | 返品・値引き等の通知書（借方）
+      DebitNote
+    | DeliveryNote
+    | Contract
+    | PurchaseOrder
+    | BankStatement
+    | CardStatement
+    | PaymentNotice
+    | OtherBusinessDocument Text
     deriving stock (Data, Eq, Generic, Show)
 
 
+-- | 原本の取得経路（FR-EVD-001）。保存区分の判定の入力になる。拡張子やメディアタイプからは決めない。
+data AcquisitionMethod
+    = ElectronicTransaction
+    | EmailAttachment
+    | EmailBody
+    | WebDownload
+    | EInvoice
+    | PaperOriginal
+    | ScannedPaper
+    | ManualImport
+    | ExternalSystemImport
+    | OtherAcquisition Text
+    deriving stock (Data, Eq, Generic, Show)
+
+
+data Acquisition = Acquisition
+    { acquisitionMethod :: AcquisitionMethod
+    , acquiredAt :: UTCTime
+    , acquiredBy :: Actor
+    , acquisitionSource :: Maybe Text
+    -- ^ 取得元（送信者・URL など）
+    }
+    deriving stock (Data, Eq, Generic, Show)
+
+
+-- | 取得した原本。ハッシュ・大きさ・種類は Infrastructure がファイルから求めて渡す。
 data EvidenceInput = EvidenceInput
-    { eiHash :: ContentHash
+    { eiArtifact :: ArtifactId
+    , eiHash :: ContentHash
     , eiSize :: Integer
     , eiMediaType :: Text
     , eiOriginalName :: Text
-    , eiKind :: EvidenceKind
-    , eiIssuedOn :: Maybe Day
-    , eiIssuer :: Maybe Text
+    , eiAcquisition :: Acquisition
+    , eiKind :: DocumentKind
     , eiNote :: Maybe Text
     }
     deriving stock (Data, Eq, Generic, Show)
+
+
+-- | 取得したままの原本（子エンティティ）。構成子は公開せず、証憑の取得でだけ作る。
+data OriginalArtifact = OriginalArtifact
+    { storedArtifactId :: ArtifactId
+    , storedArtifactHash :: ContentHash
+    , storedArtifactSize :: Integer
+    , storedArtifactMediaType :: Text
+    , storedArtifactOriginalName :: Text
+    -- ^ 取得時のファイル名。識別子にしない
+    , storedArtifactAcquisition :: Acquisition
+    }
+    deriving stock (Data, Eq, Generic, Show)
+
+
+-- | 書類の記載事項（FR-EVD-010）。記載のないものは 'Nothing'。
+data DocumentFields = DocumentFields
+    { dfTransactionDate :: Maybe Day
+    , dfIssueDate :: Maybe Day
+    , dfAmount :: Maybe Money
+    , dfCounterparty :: Maybe Text
+    , dfIssuer :: Maybe Text
+    , dfRecipient :: Maybe Text
+    , dfRegistrationNumber :: Maybe Text
+    -- ^ 適格請求書発行事業者の登録番号（記載のまま）
+    }
+    deriving stock (Data, Eq, Generic, Show)
+
+
+noDocumentFields :: DocumentFields
+noDocumentFields = DocumentFields Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+
+
+-- | 記載事項の一項目の読み。利用者が確認していない抽出値を、確認済みとして扱わない。
+data FieldReading a = ConfirmedValue a | UnconfirmedValue a | NotRecorded
+    deriving stock (Eq, Show)
 
 
 data EvidenceStatus = Current | Superseded EvidenceId Reason | Withdrawn Reason
@@ -117,7 +215,12 @@ data EvidenceStatus = Current | Superseded EvidenceId Reason | Withdrawn Reason
 
 data Evidence = Evidence
     { storedEvidenceId :: EvidenceId
-    , registeredInput :: EvidenceInput
+    , storedKind :: DocumentKind
+    , storedNote :: Maybe Text
+    , storedArtifact :: OriginalArtifact
+    , storedExtracted :: Maybe DocumentFields
+    , storedConfirmations :: [DocumentFields]
+    -- ^ 新しい確認が先頭
     , storedEvidenceStatus :: EvidenceStatus
     }
     deriving stock (Data, Eq, Generic, Show)
@@ -137,7 +240,8 @@ data EvidenceLink = EvidenceLink
     deriving stock (Data, Eq, Generic, Show)
 
 
-data WaiverKind = NotRequired | Unobtainable
+-- | 証憑が存在しない理由（FR-EVD-007）。どれも保存義務を終わらせない（E7）。
+data WaiverKind = NotRequired | Unobtainable | NotYetObtained | Lost
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -159,36 +263,60 @@ evidenceId :: Evidence -> EvidenceId
 evidenceId = storedEvidenceId
 
 
+originalArtifact :: Evidence -> OriginalArtifact
+originalArtifact = storedArtifact
+
+
 contentHash :: Evidence -> ContentHash
-contentHash = eiHash . registeredInput
+contentHash = artifactHash . storedArtifact
 
 
-size :: Evidence -> Integer
-size = eiSize . registeredInput
-
-
-mediaType :: Evidence -> Text
-mediaType = eiMediaType . registeredInput
-
-
-originalName :: Evidence -> Text
-originalName = eiOriginalName . registeredInput
-
-
-evidenceKind :: Evidence -> EvidenceKind
-evidenceKind = eiKind . registeredInput
-
-
-issuedOn :: Evidence -> Maybe Day
-issuedOn = eiIssuedOn . registeredInput
-
-
-issuer :: Evidence -> Maybe Text
-issuer = eiIssuer . registeredInput
+evidenceKind :: Evidence -> DocumentKind
+evidenceKind = storedKind
 
 
 evidenceNote :: Evidence -> Maybe Text
-evidenceNote = eiNote . registeredInput
+evidenceNote = storedNote
+
+
+extractedFields :: Evidence -> Maybe DocumentFields
+extractedFields = storedExtracted
+
+
+-- | 利用者の確認の履歴（新しいものが先頭）。訂正しても前の確認は残る（E6）。
+fieldConfirmations :: Evidence -> [DocumentFields]
+fieldConfirmations = storedConfirmations
+
+
+-- | 一項目の読み。確認があれば最新の確認だけを見る（確認で空にした項目に抽出値を持ち出さない）。
+readField :: (DocumentFields -> Maybe a) -> Evidence -> FieldReading a
+readField field e = case storedConfirmations e of
+    latest : _ -> maybe NotRecorded ConfirmedValue (field latest)
+    [] -> maybe NotRecorded UnconfirmedValue (storedExtracted e >>= field)
+
+
+artifactId :: OriginalArtifact -> ArtifactId
+artifactId = storedArtifactId
+
+
+artifactHash :: OriginalArtifact -> ContentHash
+artifactHash = storedArtifactHash
+
+
+artifactSize :: OriginalArtifact -> Integer
+artifactSize = storedArtifactSize
+
+
+artifactMediaType :: OriginalArtifact -> Text
+artifactMediaType = storedArtifactMediaType
+
+
+artifactOriginalName :: OriginalArtifact -> Text
+artifactOriginalName = storedArtifactOriginalName
+
+
+artifactAcquisition :: OriginalArtifact -> Acquisition
+artifactAcquisition = storedArtifactAcquisition
 
 
 evidenceStatus :: Evidence -> EvidenceStatus
@@ -256,7 +384,11 @@ newtype EvidenceContext = EvidenceContext {subjectExists :: EntityRef -> Bool}
 
 
 data EvidenceCommand
-    = RegisterEvidence EvidenceId EvidenceInput
+    = AcquireEvidence EvidenceId EvidenceInput
+    | -- | 自動で抽出した記載事項
+      RecordDocumentFields EvidenceId DocumentFields
+    | -- | 利用者が確認した記載事項
+      ConfirmDocumentFields EvidenceId DocumentFields
     | -- | 旧証憑、新証憑、理由
       SupersedeEvidence EvidenceId EvidenceId Reason
     | WithdrawEvidence EvidenceId Reason
@@ -269,7 +401,9 @@ data EvidenceCommand
 
 
 data EvidenceEvent
-    = EvidenceRegistered Evidence
+    = EvidenceAcquired Evidence
+    | DocumentFieldsExtracted EvidenceId DocumentFields
+    | DocumentFieldsConfirmed EvidenceId DocumentFields
     | EvidenceSuperseded EvidenceId EvidenceId Reason
     | EvidenceWithdrawn EvidenceId Reason
     | EvidenceLinked EvidenceLink
@@ -283,8 +417,12 @@ data EvidenceError
     = InvalidContentHash Text
     | DuplicateEvidenceId EvidenceId
     | DuplicateEvidence EvidenceId
+    | DuplicateArtifactId ArtifactId
     | EmptyOriginalName
     | NegativeSize
+    | EmptyDocumentKind
+    | EmptyAcquisitionMethod
+    | EmptyDocumentFields
     | EvidenceNotFound EvidenceId
     | NotCurrent EvidenceId
     | SameEvidence EvidenceId
@@ -415,7 +553,9 @@ checkEvidence files required state =
 decide
     :: EvidenceContext -> EvidenceCommand -> EvidenceState -> Either [EvidenceError] [EvidenceEvent]
 decide ctx command state = fmap (: []) . toEither $ case command of
-    RegisterEvidence i input -> registerEvidence state i input
+    AcquireEvidence i input -> acquireEvidence state i input
+    RecordDocumentFields i fields -> DocumentFieldsExtracted i fields <$ validateFields state i fields
+    ConfirmDocumentFields i fields -> DocumentFieldsConfirmed i fields <$ validateFields state i fields
     SupersedeEvidence old new reason ->
         EvidenceSuperseded old new reason
             <$ (check (old /= new) (SameEvidence old) *> validateCurrent state old *> validateCurrent state new)
@@ -427,17 +567,51 @@ decide ctx command state = fmap (: []) . toEither $ case command of
     RevokeWaiver i reason -> revokeWaiver state i reason
 
 
-registerEvidence
+acquireEvidence
     :: EvidenceState -> EvidenceId -> EvidenceInput -> Validation [EvidenceError] EvidenceEvent
-registerEvidence state i input =
-    EvidenceRegistered (Evidence i input Current)
+acquireEvidence state i input =
+    EvidenceAcquired
+        ( Evidence
+            { storedEvidenceId = i
+            , storedKind = eiKind input
+            , storedNote = eiNote input
+            , storedArtifact =
+                OriginalArtifact
+                    { storedArtifactId = eiArtifact input
+                    , storedArtifactHash = eiHash input
+                    , storedArtifactSize = eiSize input
+                    , storedArtifactMediaType = eiMediaType input
+                    , storedArtifactOriginalName = eiOriginalName input
+                    , storedArtifactAcquisition = eiAcquisition input
+                    }
+            , storedExtracted = Nothing
+            , storedConfirmations = []
+            , storedEvidenceStatus = Current
+            }
+        )
         <$ ( check (isNothing (findEvidence i state)) (DuplicateEvidenceId i)
                 *> traverse_
                     (failure . pure . DuplicateEvidence . evidenceId)
                     (findEvidenceByHash (eiHash input) state)
-                *> check (not (T.null (T.strip (eiOriginalName input)))) EmptyOriginalName
+                *> check
+                    (eiArtifact input `notElem` map (artifactId . storedArtifact) (Map.elems (evidences state)))
+                    (DuplicateArtifactId (eiArtifact input))
+                *> check (named (eiOriginalName input)) EmptyOriginalName
                 *> check (eiSize input >= 0) NegativeSize
+                *> check (case eiKind input of OtherBusinessDocument k -> named k; _ -> True) EmptyDocumentKind
+                *> check
+                    (case acquisitionMethod (eiAcquisition input) of OtherAcquisition m -> named m; _ -> True)
+                    EmptyAcquisitionMethod
            )
+    where
+        named = not . T.null . T.strip
+
+
+-- | 記載事項は、存在する証憑について、何か一つは書いてあるときだけ記録する（取下げ・置換の後も記録できる）。
+validateFields :: EvidenceState -> EvidenceId -> DocumentFields -> Validation [EvidenceError] ()
+validateFields state i fields =
+    check (Map.member i (evidences state)) (EvidenceNotFound i)
+        *> check (fields /= noDocumentFields) EmptyDocumentFields
 
 
 validateCurrent :: EvidenceState -> EvidenceId -> Validation [EvidenceError] ()
@@ -521,7 +695,9 @@ revokeWaiver state i reason = case findWaiver i state of
 
 applyEvent :: EvidenceState -> EvidenceEvent -> EvidenceState
 applyEvent state = \case
-    EvidenceRegistered e -> state {evidences = Map.insert (evidenceId e) e (evidences state)}
+    EvidenceAcquired e -> state {evidences = Map.insert (evidenceId e) e (evidences state)}
+    DocumentFieldsExtracted i fields -> onEvidence i \e -> e {storedExtracted = Just fields}
+    DocumentFieldsConfirmed i fields -> onEvidence i \e -> e {storedConfirmations = fields : storedConfirmations e}
     EvidenceSuperseded old new reason -> setEvidenceStatus old (Superseded new reason)
     EvidenceWithdrawn i reason -> setEvidenceStatus i (Withdrawn reason)
     EvidenceLinked link -> state {links = Map.insert (linkId link) link (links state)}
@@ -532,4 +708,5 @@ applyEvent state = \case
             { waivers = Map.adjust (\waiver -> waiver {storedWaiverStatus = Revoked reason}) i (waivers state)
             }
     where
-        setEvidenceStatus i status = state {evidences = Map.adjust (\e -> e {storedEvidenceStatus = status}) i (evidences state)}
+        setEvidenceStatus i status = onEvidence i \e -> e {storedEvidenceStatus = status}
+        onEvidence i f = state {evidences = Map.adjust f i (evidences state)}

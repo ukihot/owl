@@ -1,0 +1,177 @@
+# OWL 課題管理表
+
+基本設計書（[第 14 章 実装順序](../design/14-implementation-order.md)）の Phase ごとに、何が終わり何が残っているかをまとめる。設計書の各章と実装（`src/`・`crates/`・`test/`）を照らし合わせて判定する。
+
+- 状態：**完了**（設計どおりに実装し、テストがある）・**一部**（一部だけ実装、または設計と違う形で仮に実装）・**未着手**
+- 優先度は要件定義書の P0〜P3。Phase の番号と優先度は別物で、P0 はすべて Phase 2〜10 で完成させる。
+- 確かめた時点：`cabal test` 1012 件・`cargo nextest` 96 件がすべて通り、`just lint`（fmt・clippy・cargo audit・fourmolu）が通る。
+
+## 全体の状況
+
+| Phase | 優先度 | 内容 | 状態 |
+| --- | --- | --- | --- |
+| 0 | — | 会計の中核 | 完了 |
+| 1 | — | 文書の整備 | 完了（実装に合わせて更新を続ける） |
+| 2 | P0 | 会計上の変更の管理 | ほぼ完了 |
+| 3 | P0 | 証憑と法定保存のドメイン | 一部（ほぼ未着手） |
+| 4 | P0 | Storage Provider・検索・税務調査向けの出力 | 未着手 |
+| 5 | P0 | Canonical Store・バックアップと復元 | 一部（平文の Tx の保存のみ） |
+| 6 | P0 | 暗号・鍵・データ移行 | 未着手 |
+| 7 | P0 | Rust の workspace・IPC・プロセスの監督・justfile・CI | 一部 |
+| 8 | P0 | Exporter の確認・2 台の接続・Peer の認証・ペアリング・Membership | 一部 |
+| 9 | P0 | 2 台の同期 | 一部（Gossip のみ） |
+| 10 | P0 | CLI の全コマンド・受入・性能・公開ドキュメント | 一部（TUI の一部のみ） |
+| 11〜14 | P1 | Full Mesh・探索エンジン・NAS/S3・スキャナ保存・インボイス・完全な税務調査向けの出力 | 未着手 |
+
+## Phase 0：会計の中核（完了）
+
+| ID | 項目 | 状態 | 実装 | 残り |
+| --- | --- | --- | --- | --- |
+| T0-01 | 共有カーネル（Money・Positive・Id・Reason・Validation・ContentHash・短縮 ID の解決） | 完了 | `Domain/Shared/*` | — |
+| T0-02 | Book・Account・標準勘定科目・帳簿の準備状況 | 完了 | `Domain/Book*` | — |
+| T0-03 | Period（会計年度・会計期間） | 完了 | `Domain/Period/FiscalYear` | — |
+| T0-04 | Evidence（登録・紐付け・差替・取下げ・Waiver） | 完了 | `Domain/Evidence` | — |
+| T0-05 | Ingestion & Matching | 完了 | `Domain/Ingestion` | — |
+| T0-06 | Fact・Policy・Decision | 完了 | `Domain/{Fact,Policy,Decision}` | 利用者定義の判断規則・自動提案は P1（T13-04） |
+| T0-07 | Ledger（下書き・転記・取消・PostingService） | 完了 | `Domain/Ledger/*` | — |
+| T0-08 | Clearing・Reconciliation・Closing・Reporting | 完了 | `Domain/{Clearing,Reconciliation,Closing,Reporting}` | — |
+| T0-09 | Asset（登録・評価・定額法の償却額の計算と償却仕訳の生成・見積りの改訂・売却と除却） | 完了 | `Domain/Asset` | — |
+| T0-10 | 読み取りモデル `OpenItemView`・`JournalView` | 完了 | `Query/*` | 説明系は T10-04 |
+| T0-11 | 平文の JSON Tx の保存・`linearize`・`mergeBranches` | 完了 | `Infrastructure/TxStore`・`Application/Command/Merge` | Canonical Store への置換は T5-01 |
+| T0-12 | アプリケーション層のユースケース（約 70） | 完了 | `Application/Command/*`・`Port/*` | — |
+
+## Phase 2：会計上の変更の管理（ほぼ完了）
+
+| ID | 項目 | 状態 | 実装 | 残り |
+| --- | --- | --- | --- | --- |
+| T2-01 | 仕訳の訂正方式（取消・訂正・差額修正）と消込を含む取消（J10） | 完了 | `Domain/Correction`・`Decision` | — |
+| T2-02 | 変更区分（C1〜C6） | 完了 | `Domain/Shared/Change`・`Decision` | — |
+| T2-03 | 評価判断（誤謬・重要性） | 完了 | `Domain/Assessment` | — |
+| T2-04 | 報告版の確定・承認・交付 | 完了 | `Domain/Reporting` | AC-070 の ID を付けたテストがない。付け足す |
+| T2-05 | `KnownOn` と記録時点・認識時点の区別 | 完了 | `Query/History`・`CorrectionView`・`SubsequentEventView` | — |
+| T2-06 | 修正した報告版（restate・retro・reclassify） | 未着手 | — | P1（T13-05） |
+
+## Phase 3：証憑と法定保存のドメイン（一部）
+
+| ID | 項目 | 状態 | 実装 | 残り |
+| --- | --- | --- | --- | --- |
+| T3-01 | Evidence の拡張（6.3）：原本（子エンティティ・Artifact ID・取得経路・取得日時・取得者・取得元）、書類の種類（FR-EVD-001 の全種）、記載事項の抽出値と確認値（確認の履歴）、Waiver の理由（未入手・紛失） | 完了 | `Domain/Evidence`・`Application/Command/Evidence/ConfirmDocumentFields` | 法令上の例外の Waiver は T3-03、異なるアルゴリズムのハッシュの比較の禁止（E8）は T5-01、複数の所在（AC-074）は T3-05 |
+| T3-02 | Taxpayer：課税期間ごとの属性（申告の種類・青色申告・課税状態・インボイスの登録・会計期間・課税期間・規則の版）と `ConsumptionTaxMethod` の履歴（6.18） | 未着手 | — | AC-075 |
+| T3-03 | LegalRule：版・出典・公表日・確認状態（`Draft`・`PrimarySourceChecked`・`ProfessionalReviewed`）・規則のデータ（6.19） | 未着手 | — | AC-080・AC-082。一次資料で値を確かめて登録する |
+| T3-04 | Preservation：保存義務・措置・評価（`NeedsReview`）・保存期間の計算・電子取引データの検索要件と免除の評価（6.20） | 未着手 | — | AC-076〜AC-078・AC-081。法令の境界値のテスト |
+| T3-05 | Storage：所在と検証の記録（6.21） | 未着手 | — | AC-074 |
+| T3-06 | Tax の P0 部分：TaxAssessment 集約（6.16.1・6.16.4） | 未着手 | — | 登録状況・仕入税額控除は P1（T13-02・T13-03） |
+| T3-07 | 例外的な削除（redaction、9.15・DEC-022・DEC-031） | 一部 | `Evidence` の `Redacted` の状態のみ | 削除の操作と記録 |
+
+## Phase 4：Storage Provider・検索・税務調査向けの出力（未着手）
+
+| ID | 項目 | 状態 | 実装 | 残り |
+| --- | --- | --- | --- | --- |
+| T4-01 | ローカルの Storage Provider（9.12） | 未着手 | — | 未対応の操作を成功として扱わない |
+| T4-02 | 原本の取込と検証（ハッシュの照合・所在の確認日時） | 未着手 | — | 原本が取れないときに欠落を隠さない |
+| T4-03 | 暗号化した検索用の索引（9.13） | 未着手 | — | Canonical Store から再構築できること |
+| T4-04 | 電子取引データの検索（取引年月日・金額・取引先） | 未着手 | — | AC-078 |
+| T4-05 | 最小限の税務調査向けの出力（原本と一覧・一致の確認） | 未着手 | — | AC-079 |
+
+## Phase 5：Canonical Store・バックアップと復元（一部）
+
+| ID | 項目 | 状態 | 実装 | 残り |
+| --- | --- | --- | --- | --- |
+| T5-01 | Envelope と保存オブジェクト・用途とアルゴリズム ID を持つハッシュの型（9.2） | 未着手 | — | 今の `ContentHash` は証憑・取込の行・報告版の要約で同じ型を使っている。用途ごとの型に分け、E8 を検証する |
+| T5-02 | Tx DAG（親 Tx の集合、9.3） | 一部 | `Domain/Book/Transaction`（Tx の保存） | 親の集合による因果、統合 Tx の決定論的な ID |
+| T5-03 | Manifest（9.4） | 未着手 | — | 帳簿の更新の告知は、Manifest ができるまで Tx の数と Tx の ID の集合の SHA-256 で代用している（`TxStore.storeDigest`） |
+| T5-04 | 原子的な書込（ロック・fsync・rename、9.5） | 一部 | `TxStore` | Canonical Store の手順への移行、9.5.3 の障害の注入、`owl unlock --force` |
+| T5-05 | 読込・検証・再生・状態キャッシュ（9.6・9.13） | 一部 | `TxStore`・`linearize` | 署名と暗号の検証、`owl cache rebuild` |
+| T5-06 | 形式の版（9.7） | 未着手 | — | — |
+| T5-07 | バックアップと復元（9.14） | 未着手 | — | AC-091 |
+| T5-08 | Git をアダプタに格下げ（9.16） | 一部 | `Infrastructure/Git`（アプリは Git に依存しない） | 暗号化済みのオブジェクトだけを扱う形にする、`owl backup --git` |
+
+## Phase 6：暗号・鍵・データ移行（未着手）
+
+| ID | 項目 | 状態 | 実装 | 残り |
+| --- | --- | --- | --- | --- |
+| T6-01 | 正規化 JSON・Ed25519 の署名・XChaCha20-Poly1305 の暗号化（9.8） | 未着手 | — | 改ざん・鍵違い・差替えの異常系（P-20） |
+| T6-02 | 鍵の保管・包装・更新・復旧コード | 未着手 | — | `owl init` で復旧コードを表示する |
+| T6-03 | データ移行（9.17、`owl migrate`） | 未着手 | — | 移行の照合がすべて一致する |
+
+## Phase 7：Rust の workspace・IPC・プロセスの監督（一部）
+
+| ID | 項目 | 状態 | 実装 | 残り |
+| --- | --- | --- | --- | --- |
+| T7-01 | Cargo workspace・`rust-toolchain.toml`・`Cargo.lock`・lint の設定 | 完了 | `crates/` | — |
+| T7-02 | quiche の下限（0.29.3 以上）の検査 | 完了 | `crates/hushway/tests/supply_chain.rs` | CI で実行する（T7-07） |
+| T7-03 | IPC（Protocol Buffers・版付き・16 MiB の上限・共通の検証例） | 完了 | `Ipc/{Wire,Message}`・`hushway::ipc`・`proto/owl/ipc/v1` | — |
+| T7-04 | IPC の口：Windows の名前付きパイプ（所有者だけの ACL・最初のインスタンス・リモートの拒否・PID・トークンの定数時間の比較・1 接続） | 完了 | `Ipc/Pipe` | — |
+| T7-05 | IPC の口：Unix Domain Socket | 未着手 | `PipeUnsupported` を返す | Linux・macOS で動かす |
+| T7-06 | hushway の起動・監督・再起動の方針・停止の理由の表示（hushway が止まっても記帳が続く） | 完了 | `Infrastructure/Engine`・`app/Main.hs` | — |
+| T7-07 | CI（quiche の下限・`cargo audit`・テスト） | 未着手 | — | 手元では `just lint`・`just test` で同じ検査をしている |
+| T7-08 | `owl serve`（同期の間だけ常駐） | 未着手 | — | 今は TUI を開いている間だけ hushway を監督する |
+| T7-09 | justfile（`build`・`test`・`lint`・`run`） | 完了 | `justfile` | — |
+
+## Phase 8：Peer の認証・ペアリング・Membership（一部）
+
+| ID | 項目 | 状態 | 実装 | 残り |
+| --- | --- | --- | --- | --- |
+| T8-01 | 阻止条件：quiche の公開 API で TLS Exporter の値を取り出せることの確認 | 完了 | `hushway::exporter`・`tests/exporter.rs`（quiche 0.30.1） | — |
+| T8-02 | 2 台の QUIC 接続（Raw QUIC・ALPN `owl/1`・connection migration の無効化・使い捨ての TLS 鍵） | 完了 | `hushway::{node,tls}`、`EngineSpec` の 2 台の結合テスト | — |
+| T8-03 | Peer の認証の手順（ストリーム 0 での証明の交換と判定の中継） | 一部 | `hushway::auth`・`Engine` の `Authenticator` | owl 側の署名と検証がまだなく、`unregistered` がすべて拒否する（鍵は T6-02 に依存） |
+| T8-04 | ペアリング（9.10.3、`owl peer invite/join`） | 未着手 | — | — |
+| T8-05 | Membership と失効・Membership Epoch（6.22） | 未着手 | — | AC-084 |
+
+## Phase 9：2 台の同期（一部）
+
+| ID | 項目 | 状態 | 実装 | 残り |
+| --- | --- | --- | --- | --- |
+| T9-01 | Gossip（告知・中継・本人の告知の優先・新しく認証された端末への送信） | 完了 | `hushway::gossip`・`Engine.watchBook` | — |
+| T9-02 | 再送と送信の待ち行列 | 完了 | `hushway::{retry,outbox}` | — |
+| T9-03 | Anti-Entropy（Manifest の照合と欠落の補完） | 未着手 | — | AC-088。Manifest（T5-03）に依存 |
+| T9-04 | 転送・帯域制御 | 未着手 | — | — |
+| T9-05 | Quarantine と検証・正本への昇格 | 未着手 | — | AC-087。失効後に作られた Tx の拒否 |
+| T9-06 | 決定論的な統合 Tx・Attestation・Equivocation の拒否 | 一部 | `mergeBranches`（MG1〜MG3） | 9.3.3 の規則による ID、Attestation、Equivocation。AC-085 |
+| T9-07 | 競合と解決 Tx（`owl sync conflicts/resolve`） | 未着手 | — | AC-086 |
+| T9-08 | 原本の明示的な取得（`owl evidence fetch`） | 未着手 | — | AC-089 |
+| T9-09 | mDNS による発見 | 未着手 | — | 今は `--dial` で相手を指定する |
+
+## Phase 10：CLI・受入・性能・公開ドキュメント（一部）
+
+| ID | 項目 | 状態 | 実装 | 残り |
+| --- | --- | --- | --- | --- |
+| T10-01 | TUI：帳簿の作成・取引の記録・仕訳の取消・仕訳の一覧 | 完了 | `Interface/*` | — |
+| T10-02 | TUI：設定（言語・カラーテーマ・通信の表示の秒数）と日英の表示 | 完了 | `Interface/Preferences`・`Catalog/*` | — |
+| T10-03 | TUI：右下の通信の表示と、画面の遷移を待つ間の処理中の表示 | 一部 | `Presenter/{Network/Pulse,Activity}`・`Tui.transit` | 処理中の表示の View と `transit` には自動テストがない |
+| T10-04 | 説明系の読み取りモデル：trace・graph・explain（`*Explanation`）（6.13） | 未着手 | — | FR-TRC-*・FR-GRP-* |
+| T10-05 | 参照・ラベル・log・意味的差分（6.14） | 一部 | `Query/History`（記録時点・認識時点） | `owl log`・`label`・`diff` |
+| T10-06 | 11.2 のコマンド（`owl init`・`taxpayer`・`status`・`account`・`period`・`policy`・`opening`・`evidence`・`import`・`match`・`add`・`event`・`decide`・`review`・`journal`・`post`・`reverse`・`amend`・`assess`・`items`・`asset`・`clear`・`reconcile`・`show`・`find`・`log`・`label`・`trace`・`graph`・`explain`・`diff`・`check`・`close`・`report`・`export`・`compliance`・`storage`・`peer`・`sync`・`backup`・`restore`・`migrate`・`cache`・`redact`・`unlock`） | 未着手 | 起動の引数（`--offline`・`--network-demo`・`--listen`・`--dial`）だけ | ユースケースは揃っているので、入口と表示を足す |
+| T10-07 | 出力の形式・エラー表示・終了コード（11.4〜11.6） | 一部 | 起動の引数の誤りだけ（終了コード 2） | — |
+| T10-08 | 出力（`owl export`、CSV・JSON） | 未着手 | — | FR-EXP-* |
+| T10-09 | 受入の筋書き（25.7）と AC-001〜AC-091 | 一部 | AC-003〜AC-071 の一部にテストがある | AC-070・AC-072〜AC-091 ほか |
+| T10-10 | 13.14 の 13 項目（25.12） | 未着手 | — | 初回リリースの判定 |
+| T10-11 | 性質テスト P-01〜P-21（13 章） | 一部 | P-01・P-02・P-03・P-09 | P-17〜P-21（同期・暗号）ほか |
+| T10-12 | 性能の測定（12.4） | 未着手 | — | — |
+| T10-13 | 公開ドキュメント（12.7） | 未着手 | `CHANGELOG.md` は雛形のまま | — |
+
+## Phase 11〜14：P1（未着手）
+
+| ID | Phase | 項目 | 状態 |
+| --- | --- | --- | --- |
+| T11-01 | 11 | 10 台規模の Full Mesh | 未着手 |
+| T11-02 | 11 | 所在の共有と Discovery Lease（6.21.5） | 未着手 |
+| T12-01 | 12 | Rust の探索エンジン | 未着手 |
+| T12-02 | 12 | NAS（SMB・NFS）・S3 互換の Storage Provider | 未着手 |
+| T13-01 | 13 | スキャナ保存の評価 | 未着手 |
+| T13-02 | 13 | インボイス制度の登録状況 | 未着手 |
+| T13-03 | 13 | 仕入税額控除と経過措置 | 未着手 |
+| T13-04 | 13 | 判断規則と自動提案（6.7.5） | 未着手 |
+| T13-05 | 13 | 修正再表示・遡及適用・組替え | 未着手 |
+| T14-01 | 14 | 完全な税務調査向けの出力（会計記録・判定・訂正の履歴・監査の証跡） | 未着手 |
+| T14-02 | 14 | hledger 形式の出力 | 未着手 |
+
+## 次に取り組む順
+
+依存の順に並べる。P0 を P1 より先に終える。
+
+1. **Phase 3**（T3-01〜T3-06）：純粋なドメインで、他に依存しない。
+2. **Phase 5・6**（T5-01〜T5-08・T6-01〜T6-03）：Canonical Store と暗号。Manifest（T5-03）と鍵（T6-02）が、Phase 8・9 の残りの前提になる。
+3. **Phase 4**（T4-01〜T4-05）：Storage Provider と検索。Phase 3 と Canonical Store に依存する。
+4. **Phase 8・9 の残り**（T8-03〜T8-05・T9-03〜T9-09）、`owl serve`（T7-08）、Unix Domain Socket（T7-05）、CI（T7-07）。
+5. **Phase 10**（T10-04〜T10-13）：コマンドの入口・説明系・受入・性能・公開ドキュメント。ここで初回リリースを判定する。

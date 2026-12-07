@@ -46,6 +46,8 @@ library
         Owl.Domain.Clearing
         Owl.Domain.Correction
         Owl.Domain.Evidence
+        Owl.Domain.LegalRule
+        Owl.Domain.LegalRule.Ref
         Owl.Domain.Fact
         Owl.Domain.Policy
         Owl.Domain.Decision
@@ -140,7 +142,9 @@ library
         Owl.Application.Port.Journal.DiscardDraftJournal
         Owl.Application.Command.Evidence.SupersedeEvidence
         Owl.Application.Port.Evidence.SupersedeEvidence
+        Owl.Application.Command.Evidence.ConfirmDocumentFields
         Owl.Application.Command.Evidence.WithdrawEvidence
+        Owl.Application.Port.Evidence.ConfirmDocumentFields
         Owl.Application.Port.Evidence.WithdrawEvidence
         Owl.Application.Command.Evidence.UnlinkEvidence
         Owl.Application.Port.Evidence.UnlinkEvidence
@@ -333,6 +337,7 @@ test-suite owl-test
         Owl.Application.Command.Journal.EditJournalHeaderSpec
         Owl.Application.Command.Journal.DiscardDraftJournalSpec
         Owl.Application.Command.Evidence.SupersedeEvidenceSpec
+        Owl.Application.Command.Evidence.ConfirmDocumentFieldsSpec
         Owl.Application.Command.Evidence.WithdrawEvidenceSpec
         Owl.Application.Command.Evidence.UnlinkEvidenceSpec
         Owl.Application.Command.Evidence.RevokeWaiverSpec
@@ -397,6 +402,7 @@ test-suite owl-test
         Owl.Domain.CorrectionSpec
         Owl.Domain.CorrectionPropertySpec
         Owl.Domain.EvidenceSpec
+        Owl.Domain.LegalRuleSpec
         Owl.Domain.FactSpec
         Owl.Domain.PolicySpec
         Owl.Domain.DecisionSpec

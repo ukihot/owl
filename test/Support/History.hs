@@ -59,7 +59,8 @@ import Owl.Application.Command.Decision.RecordDecision (recordDecision)
 import Owl.Application.Command.Decision.SupersedeDecision (supersedeDecision)
 import Owl.Application.Command.Decision.WithdrawProposal (withdrawProposal)
 import Owl.Application.Command.Env
-import Owl.Application.Command.Error (AppError (..))
+import Owl.Application.Command.Error (AppError (..), requested)
+import Owl.Application.Command.Evidence.ConfirmDocumentFields (confirmDocumentFields)
 import Owl.Application.Command.Evidence.LinkEvidence (linkEvidence)
 import Owl.Application.Command.Evidence.RegisterEvidence (registerEvidence)
 import Owl.Application.Command.Evidence.RevokeWaiver (revokeWaiver)
@@ -101,6 +102,7 @@ import Owl.Application.Command.Reconciliation.UnpairItems (unpairItems)
 import Owl.Application.Command.Reporting.ApproveReport (approveReport)
 import Owl.Application.Command.Reporting.FinalizeReport (finalizeReport)
 import Owl.Application.Command.Reporting.IssueReport (issueReport)
+import Owl.Application.Command.Run (commitCommands)
 import Owl.Application.Command.Transaction.RecordTransaction (recordTransaction)
 import Owl.Application.Port.Assessment.ConfirmAssessment
 import Owl.Application.Port.Assessment.ProposeAssessment
@@ -128,6 +130,7 @@ import Owl.Application.Port.Decision.ProposeDecision
 import Owl.Application.Port.Decision.RecordDecision
 import Owl.Application.Port.Decision.SupersedeDecision
 import Owl.Application.Port.Decision.WithdrawProposal
+import Owl.Application.Port.Evidence.ConfirmDocumentFields
 import Owl.Application.Port.Evidence.LinkEvidence
 import Owl.Application.Port.Evidence.RegisterEvidence
 import Owl.Application.Port.Evidence.RevokeWaiver
@@ -169,21 +172,24 @@ import Owl.Application.Port.Reconciliation.UnpairItems
 import Owl.Application.Port.Reporting.ApproveReport (ApproveReportRequest (..))
 import Owl.Application.Port.Reporting.FinalizeReport
 import Owl.Application.Port.Reporting.IssueReport (IssueReportRequest (..))
-import Owl.Application.Port.Resolve.Error (RequestError)
+import Owl.Application.Port.Resolve.Error (RequestError, resolved)
 import Owl.Application.Port.Resolve.Input
 import Owl.Application.Port.Resolve.Reference
     ( displayAssessmentIn
     , displayEntryIn
     , resolveAssessment
     , resolveEntry
+    , resolveEvidence
     )
 import Owl.Application.Port.Transaction.RecordTransaction
 import Owl.Domain.Assessment (FactorKind (..), Materiality (..), QualitativeFactor (..))
 import Owl.Domain.Book
-    ( BookError (..)
+    ( BookCommand (WriteEvidence)
+    , BookError (..)
     , BookState
     , TxHeader
     , bookAssessments
+    , bookEvidence
     , bookLedger
     , emptyBookState
     , emptyCheckInputs
@@ -191,7 +197,13 @@ import Owl.Domain.Book
 import Owl.Domain.Book.Account (Side (..))
 import Owl.Domain.Closing (ClosingError (..))
 import Owl.Domain.Event (DomainEvent)
-import Owl.Domain.Evidence (EvidenceKind (BankStatement), WaiverKind (..))
+import Owl.Domain.Evidence
+    ( DocumentFields (..)
+    , DocumentKind (BankStatement)
+    , EvidenceCommand (RecordDocumentFields)
+    , WaiverKind (..)
+    , noDocumentFields
+    )
 import Owl.Domain.Fact (FactKind (..), FactRelationKind (..), InitialFactStatus (..))
 import Owl.Domain.Ingestion (RawRow (..))
 import Owl.Domain.Policy (StandardRef (IAS1), Treatment (..))
@@ -199,6 +211,7 @@ import Owl.Domain.Reconciliation (DifferenceKind (..))
 import Owl.Domain.Reporting (Issuance (..), IssueChannel (..), ReportBasis (..), ReportKind (..))
 import Owl.Domain.Shared.Actor (Actor (..))
 import Owl.Domain.Shared.Check (checkId)
+import Owl.Domain.Shared.Money (Currency (JPY), Money (..))
 import Support.AppFixtures
     ( bankProfile
     , capitalize
@@ -500,6 +513,27 @@ richHistory = recording \r -> do
         responseEvidence <$> commit r "register reissue" \e s -> registerEvidence e s (evidenceRequest 'b')
     _ <- commit r "supersede evidence" \e s ->
         supersedeEvidence e s (SupersedeEvidenceRequest invoice reissued "再発行")
+    -- 記載事項の抽出にはまだユースケースがない（抽出する仕組みができたら置き換える）
+    _ <- commit r "extract document fields" \e s -> do
+        i <- requested (resolved (resolveEvidence (bookEvidence s) reissued))
+        commitCommands
+            e
+            s
+            (WriteEvidence (RecordDocumentFields i noDocumentFields {dfAmount = Just (Money JPY 110000)}) :| [])
+    _ <- commit r "confirm document fields" \e s ->
+        confirmDocumentFields
+            e
+            s
+            ( ConfirmDocumentFieldsRequest
+                reissued
+                (Just (fromGregorian 2027 2 10))
+                Nothing
+                (Just 110000)
+                (Just "機材商事")
+                Nothing
+                Nothing
+                Nothing
+            )
     mistaken <-
         responseEvidence <$> commit r "register mistaken" \e s -> registerEvidence e s (evidenceRequest 'd')
     _ <- commit r "withdraw evidence" \e s -> withdrawEvidence e s (WithdrawEvidenceRequest mistaken "誤登録")

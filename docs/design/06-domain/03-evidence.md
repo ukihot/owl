@@ -17,20 +17,18 @@ Acquire（取得）→ Identify（記載事項）→ Classify（保存区分。6
 ```haskell
 data Evidence = Evidence                       -- 集約ルート。構成子は非公開
   { evidenceId :: Id 'KEvidence
-  , document :: BusinessDocument
-  , artifacts :: NonEmpty OriginalArtifact     -- 子エンティティ。先頭が最初に取得した原本
-  , status :: Active | Superseded (Id 'KEvidence) Reason | Withdrawn Reason }
-
-data BusinessDocument = BusinessDocument
-  { kind :: DocumentKind
-  , fields :: DocumentFields Extracted          -- 自動で抽出した値
-  , confirmed :: Maybe (DocumentFields Confirmed) }   -- 利用者が確認した値（FR-EVD-010）
+  , kind :: DocumentKind                       -- 業務上の書類の種類
+  , note :: Maybe Text
+  , artifact :: OriginalArtifact               -- 子エンティティ。取得のときに一度だけ作る
+  , extracted :: Maybe DocumentFields          -- 自動で抽出した値
+  , confirmations :: [DocumentFields]          -- 利用者が確認した値の履歴（新しいものが先頭。FR-EVD-010）
+  , status :: Current | Superseded (Id 'KEvidence) Reason | Withdrawn Reason }
 
 data DocumentKind
   = Invoice | Receipt | CreditNote | DebitNote | DeliveryNote | Contract | PurchaseOrder
   | BankStatement | CardStatement | PaymentNotice | OtherBusinessDocument Text
 
-data DocumentFields s = DocumentFields
+data DocumentFields = DocumentFields
   { transactionDate :: Maybe Day, issueDate :: Maybe Day
   , amount :: Maybe Money, counterparty :: Maybe Text
   , issuer :: Maybe Text, recipient :: Maybe Text
@@ -54,7 +52,8 @@ data AcquisitionMethod
 
 - **識別**：証憑は Evidence ID だけで識別する。ファイル名・保存先のパスを識別子にしない。所在が変わっても ID は変わらない（FR-EVD-002）。
 - **原本と派生データ**：`OriginalArtifact` は取得したままのバイト列を指す。OCR の結果・サムネイル・プレビュー・抽出テキスト・形式を変換したデータは派生データとして Evidence の外（読み取り側の索引、9.13）に置き、原本と置き換えない（FR-EVD-009）。
-- **抽出値と確認値**：`fields` は抽出した値、`confirmed` は利用者が確認した値で、型の段階（`Extracted` / `Confirmed`）で区別する。検索・税務調査向けの出力・法定保存の評価は確認値を優先し、抽出値しかない項目は「未確認」と表示する。
+- **原本は一つ**：証憑は取得した原本を一つだけ持つ。原本は置き換えず、訂正版は新しい証憑として登録する（E2）。原本は Artifact ID で識別し、所在（6.21）はこの ID を参照する。
+- **抽出値と確認値**：`extracted` は抽出した値、`confirmations` は利用者が確認した値の履歴である。一項目の読みは `readField :: (DocumentFields -> Maybe a) -> Evidence -> FieldReading a`（`ConfirmedValue`・`UnconfirmedValue`・`NotRecorded`）で取り出す。確認があれば最新の確認だけを見て、確認で空にした項目に抽出値を持ち出さない。確認がなければ抽出値を `UnconfirmedValue` とする。検索・税務調査向けの出力・法定保存の評価は確認値を優先し、抽出値しかない項目は「未確認」と表示する。
 - **取得経路**：保存区分の判定（6.20.2）の入力になる。拡張子やメディアタイプだけで保存区分を決めない。
 
 ## 6.3.3. 不変条件
@@ -68,7 +67,7 @@ data AcquisitionMethod
 | E5 | `Superseded`・`Withdrawn` の証憑には新たに関連付けできない | FR-EVD-006 |
 | E6 | 確認値の訂正は新しい確認として記録し、以前の確認値を残す | FR-EVD-010 |
 | E7 | 訂正・取下げ・関連付けの解除・Waiver の宣言は、保存義務（6.20）を終了させない | FR-PRS-007 |
-| E8 | 異なるアルゴリズムのハッシュどうしで E1 を判定しない | DR-052 |
+| E8 | 異なるアルゴリズムのハッシュどうしで E1 を判定しない（`ContentHash` を用途とアルゴリズム ID を持つ型（9.2.4）に置き換えるときに検証する） | DR-052 |
 
 ## 6.3.4. 関連付け（EvidenceLink）
 
@@ -88,11 +87,11 @@ data EvidenceLink = EvidenceLink
 data EvidenceWaiver = EvidenceWaiver
   { subject :: EntityRef
   , kind :: NotRequired           -- 証憑が不要と判断した
-          | Unavailable           -- 調査の結果、入手できない・存在しない
+          | Unobtainable          -- 調査の結果、入手できない・存在しない
           | NotYetObtained        -- まだ入手していない
           | Lost                  -- 紛失した
           | LegalExceptionApplied LegalRuleRef   -- 法令上の例外を適用した（規則と版を参照）
-  , reason :: Reason, basis :: Maybe Text
+  , reason :: Reason              -- 理由と根拠
   , status :: Active | Revoked Reason }
 
 evidenceStatus :: EntityRef -> BookState -> EvidenceStatus
@@ -109,10 +108,9 @@ data EvidenceStatus = Evidenced [Id 'KEvidence] | Waived EvidenceWaiver
 
 | コマンド | イベント | 内容 |
 | --- | --- | --- |
-| `AcquireEvidence` | `EvidenceAcquired` | 証憑と最初の原本を作る。ハッシュ・サイズ等は Infrastructure が計算して渡す。原本の保存（6.21）と同じ Tx |
-| `RegisterEvidence` | `EvidenceAcquired` | `AcquireEvidence` の簡易な入口（取得経路 `ManualImport`、保存区分は未分類） |
-| `RecordDocumentFields` | `DocumentFieldsExtracted` | 抽出した記載事項 |
-| `ConfirmDocumentFields` | `DocumentFieldsConfirmed` | 利用者が確認した記載事項 |
+| `AcquireEvidence` | `EvidenceAcquired` | 証憑と原本を作る。ハッシュ・サイズ等は Infrastructure が計算して渡し、取得日時・取得者は記録の日時・主体を使う。原本の保存（6.21）と同じ Tx。ユースケースは `RegisterEvidence`（`owl evidence add`）と明細の取込（`ImportStatement`） |
+| `RecordDocumentFields` | `DocumentFieldsExtracted` | 抽出した記載事項（存在する証憑に、何か一つは書いてあるとき。取下げ・置換の後も記録できる） |
+| `ConfirmDocumentFields` | `DocumentFieldsConfirmed` | 利用者が確認した記載事項（同上。ユースケース `ConfirmDocumentFields`、`owl evidence confirm-fields`） |
 | `SupersedeEvidence` | `EvidenceSuperseded` | 訂正版との関係 |
 | `WithdrawEvidence` | `EvidenceWithdrawn` | 取下げ（理由必須） |
 | `LinkEvidence` / `UnlinkEvidence` | `EvidenceLinked` / `EvidenceUnlinked` | 関連付けとその取消 |

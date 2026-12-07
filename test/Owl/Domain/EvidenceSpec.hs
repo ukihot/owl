@@ -1,6 +1,8 @@
 -- | 証憑（設計書 6.3, FR-EVD-*）。
 module Owl.Domain.EvidenceSpec (spec) where
 
+import Data.Data (dataTypeConstrs, dataTypeOf, showConstr)
+import Data.Time.Clock (UTCTime (..))
 import Test.Hspec
 import Test.QuickCheck (checkCoverage, cover, elements, forAll, frequency, vectorOf)
 
@@ -8,6 +10,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 
 import Owl.Domain.Evidence
+import Owl.Domain.Shared.Actor (Actor (..))
 import Owl.Domain.Shared.Id (LineId (..))
 import Owl.Domain.Shared.Ref
 import Support.Fixtures
@@ -31,17 +34,41 @@ hashOf :: Char -> ContentHash
 hashOf c = either (error . show) id (mkContentHash (T.replicate 64 (T.singleton c)))
 
 
+art :: Char -> ArtifactId
+art c = mkId (430000 + fromEnum c)
+
+
+acquired :: Acquisition
+acquired =
+    Acquisition
+        { acquisitionMethod = WebDownload
+        , acquiredAt = UTCTime (day 2027 1 10) 3600
+        , acquiredBy = User "owner"
+        , acquisitionSource = Just "https://vendor.example/invoices"
+        }
+
+
 input :: Char -> EvidenceInput
 input c =
     EvidenceInput
-        { eiHash = hashOf c
+        { eiArtifact = art c
+        , eiHash = hashOf c
         , eiSize = 1024
         , eiMediaType = "application/pdf"
         , eiOriginalName = "invoice.pdf"
+        , eiAcquisition = acquired
         , eiKind = Invoice
-        , eiIssuedOn = Just (day 2027 1 10)
-        , eiIssuer = Just "機材商事"
         , eiNote = Nothing
+        }
+
+
+-- | 取引年月日・金額・取引先だけを書いた記載事項。
+fields :: Integer -> DocumentFields
+fields amount =
+    noDocumentFields
+        { dfTransactionDate = Just (day 2027 1 10)
+        , dfAmount = Just (yen amount)
+        , dfCounterparty = Just "機材商事"
         }
 
 
@@ -61,7 +88,7 @@ run given c = decide ctx c (stateFrom given)
 
 
 registered :: [EvidenceCommand]
-registered = [RegisterEvidence (evd 1) (input 'a'), RegisterEvidence (evd 2) (input 'b')]
+registered = [AcquireEvidence (evd 1) (input 'a'), AcquireEvidence (evd 2) (input 'b')]
 
 
 expectEvidence :: EvidenceId -> EvidenceState -> IO Evidence
@@ -81,30 +108,92 @@ spec = do
             mkContentHash ("../" <> T.replicate 61 "a")
                 `shouldBe` Left (InvalidContentHash ("../" <> T.replicate 61 "a"))
 
-    describe "RegisterEvidence（FR-EVD-001, FR-EVD-002, E1）" $ do
+    describe "AcquireEvidence（FR-EVD-001, FR-EVD-002, E1）" $ do
         it "registers evidence as current" $ do
             e <- expectEvidence (evd 1) (stateFrom registered)
             (evidenceStatus e, contentHash e, evidenceKind e) `shouldBe` (Current, hashOf 'a', Invoice)
+        it "FR-EVD-009 AC-073 keeps the original with its hash, size, type, name and acquisition" $ do
+            a <- originalArtifact <$> expectEvidence (evd 1) (stateFrom registered)
+            ( artifactId a
+                , artifactHash a
+                , artifactSize a
+                , artifactMediaType a
+                , artifactOriginalName a
+                , artifactAcquisition a
+                )
+                `shouldBe` (art 'a', hashOf 'a', 1024, "application/pdf", "invoice.pdf", acquired)
+        it "FR-EVD-001 records how the original was obtained, separately from the document kind" $ do
+            e <-
+                expectEvidence
+                    (evd 1)
+                    ( stateFrom
+                        [ AcquireEvidence
+                            (evd 1)
+                            (input 'a')
+                                { eiKind = CreditNote
+                                , eiAcquisition = acquired {acquisitionMethod = ScannedPaper, acquisitionSource = Nothing}
+                                }
+                        ]
+                    )
+            (evidenceKind e, acquisitionMethod (artifactAcquisition (originalArtifact e)))
+                `shouldBe` (CreditNote, ScannedPaper)
+        it "FR-EVD-001 accepts every document kind the requirements list" $
+            mapM_
+                (\k -> shouldAccept (run [] (AcquireEvidence (evd 1) (input 'a') {eiKind = k})))
+                [ Invoice
+                , Receipt
+                , CreditNote
+                , DebitNote
+                , DeliveryNote
+                , Contract
+                , PurchaseOrder
+                , BankStatement
+                , CardStatement
+                , PaymentNotice
+                , OtherBusinessDocument "見積書"
+                ]
+        it "rejects an unnamed other document kind" $
+            run [] (AcquireEvidence (evd 1) (input 'a') {eiKind = OtherBusinessDocument " "})
+                `shouldRejectWith` EmptyDocumentKind
+        it "rejects an unnamed other acquisition method" $
+            run
+                []
+                ( AcquireEvidence
+                    (evd 1)
+                    (input 'a') {eiAcquisition = acquired {acquisitionMethod = OtherAcquisition ""}}
+                )
+                `shouldRejectWith` EmptyAcquisitionMethod
+        it "rejects an artifact id already used by another original" $
+            run registered (AcquireEvidence (evd 3) (input 'c') {eiArtifact = art 'a'})
+                `shouldRejectWith` DuplicateArtifactId (art 'a')
+        it "E2 offers no command that replaces the original's bytes" $
+            [ name
+            | c <- dataTypeConstrs (dataTypeOf (WithdrawEvidence (evd 1) why))
+            , let
+                name = showConstr c
+            , any (`T.isInfixOf` T.pack name) ["Replace", "Overwrite", "Edit"]
+            ]
+                `shouldBe` []
         it "FR-EVD-001 retains the optional note through withdrawal" $ do
             e <-
                 expectEvidence
                     (evd 1)
-                    (stateFrom [RegisterEvidence (evd 1) (input 'a') {eiNote = Just "原本"}, WithdrawEvidence (evd 1) why])
+                    (stateFrom [AcquireEvidence (evd 1) (input 'a') {eiNote = Just "原本"}, WithdrawEvidence (evd 1) why])
             evidenceNote e `shouldBe` Just "原本"
         it "E1 rejects the same content registered twice and names the existing evidence" $
-            run registered (RegisterEvidence (evd 3) (input 'a')) `shouldRejectWith` DuplicateEvidence (evd 1)
+            run registered (AcquireEvidence (evd 3) (input 'a')) `shouldRejectWith` DuplicateEvidence (evd 1)
         it "E1 rejects the same content even after the original was withdrawn" $
-            run (registered <> [WithdrawEvidence (evd 1) why]) (RegisterEvidence (evd 3) (input 'a'))
+            run (registered <> [WithdrawEvidence (evd 1) why]) (AcquireEvidence (evd 3) (input 'a'))
                 `shouldRejectWith` DuplicateEvidence (evd 1)
         it "rejects a duplicate evidence id" $
-            run registered (RegisterEvidence (evd 1) (input 'c')) `shouldRejectWith` DuplicateEvidenceId (evd 1)
+            run registered (AcquireEvidence (evd 1) (input 'c')) `shouldRejectWith` DuplicateEvidenceId (evd 1)
         it "rejects an empty original name" $
-            run [] (RegisterEvidence (evd 1) (input 'a') {eiOriginalName = " "})
+            run [] (AcquireEvidence (evd 1) (input 'a') {eiOriginalName = " "})
                 `shouldRejectWith` EmptyOriginalName
         it "rejects a negative size" $
-            run [] (RegisterEvidence (evd 1) (input 'a') {eiSize = -1}) `shouldRejectWith` NegativeSize
+            run [] (AcquireEvidence (evd 1) (input 'a') {eiSize = -1}) `shouldRejectWith` NegativeSize
         it "accepts an empty file (size 0)" $
-            shouldAccept (run [] (RegisterEvidence (evd 1) (input 'a') {eiSize = 0}))
+            shouldAccept (run [] (AcquireEvidence (evd 1) (input 'a') {eiSize = 0}))
         it "finds evidence by content hash" $
             evidenceId <$> findEvidenceByHash (hashOf 'b') (stateFrom registered) `shouldBe` Just (evd 2)
 
@@ -125,7 +214,7 @@ spec = do
         it "rejects an unknown new evidence" $
             run registered (SupersedeEvidence (evd 1) (evd 9) why) `shouldRejectWith` EvidenceNotFound (evd 9)
         it "rejects superseding an already superseded evidence" $
-            run (s <> [RegisterEvidence (evd 3) (input 'c')]) (SupersedeEvidence (evd 1) (evd 3) why)
+            run (s <> [AcquireEvidence (evd 3) (input 'c')]) (SupersedeEvidence (evd 1) (evd 3) why)
                 `shouldRejectWith` NotCurrent (evd 1)
         it "rejects a non-current replacement" $
             run (registered <> [WithdrawEvidence (evd 2) why]) (SupersedeEvidence (evd 1) (evd 2) why)
@@ -257,6 +346,72 @@ spec = do
             run registered (LinkEvidence (lnk 1) (fact 99) (evd 9))
                 `shouldBe` Left [SubjectNotFound (fact 99), EvidenceNotFound (evd 9)]
 
+    describe "記載事項（FR-EVD-010, E6）：抽出値と確認値を区別する" $ do
+        it "a field nobody recorded is NotRecorded" $ do
+            e <- expectEvidence (evd 1) (stateFrom registered)
+            readField dfAmount e `shouldBe` NotRecorded
+        it "an extracted value is shown as unconfirmed, not as confirmed" $ do
+            e <-
+                expectEvidence (evd 1) (stateFrom (registered <> [RecordDocumentFields (evd 1) (fields 11000)]))
+            (readField dfAmount e, readField dfCounterparty e)
+                `shouldBe` (UnconfirmedValue (yen 11000), UnconfirmedValue "機材商事")
+        it "a confirmed value takes precedence over the extracted one" $ do
+            e <-
+                expectEvidence
+                    (evd 1)
+                    ( stateFrom
+                        ( registered
+                            <> [RecordDocumentFields (evd 1) (fields 11000), ConfirmDocumentFields (evd 1) (fields 12100)]
+                        )
+                    )
+            (readField dfAmount e, extractedFields e)
+                `shouldBe` (ConfirmedValue (yen 12100), Just (fields 11000))
+        it "a confirmation that leaves a field empty does not fall back to the extracted value" $ do
+            e <-
+                expectEvidence
+                    (evd 1)
+                    ( stateFrom
+                        ( registered
+                            <> [ RecordDocumentFields (evd 1) (fields 11000) {dfIssuer = Just "誤読"}
+                               , ConfirmDocumentFields (evd 1) (fields 11000)
+                               ]
+                        )
+                    )
+            readField dfIssuer e `shouldBe` NotRecorded
+        it "E6 a correction is a new confirmation and keeps the earlier one" $ do
+            e <-
+                expectEvidence
+                    (evd 1)
+                    ( stateFrom
+                        ( registered
+                            <> [ConfirmDocumentFields (evd 1) (fields 11000), ConfirmDocumentFields (evd 1) (fields 12100)]
+                        )
+                    )
+            (readField dfAmount e, fieldConfirmations e)
+                `shouldBe` (ConfirmedValue (yen 12100), [fields 12100, fields 11000])
+        it "records the registration number as written" $ do
+            e <-
+                expectEvidence
+                    (evd 1)
+                    ( stateFrom
+                        ( registered
+                            <> [ConfirmDocumentFields (evd 1) noDocumentFields {dfRegistrationNumber = Just "T1234567890123"}]
+                        )
+                    )
+            readField dfRegistrationNumber e `shouldBe` ConfirmedValue "T1234567890123"
+        it "keeps the fields of a withdrawn evidence readable, and still accepts them" $
+            shouldAccept
+                (run (registered <> [WithdrawEvidence (evd 1) why]) (ConfirmDocumentFields (evd 1) (fields 1)))
+        it "rejects fields with nothing written" $ do
+            run registered (RecordDocumentFields (evd 1) noDocumentFields)
+                `shouldRejectWith` EmptyDocumentFields
+            run registered (ConfirmDocumentFields (evd 1) noDocumentFields)
+                `shouldRejectWith` EmptyDocumentFields
+        it "rejects fields of an unknown evidence" $ do
+            run registered (RecordDocumentFields (evd 9) (fields 1)) `shouldRejectWith` EvidenceNotFound (evd 9)
+            run registered (ConfirmDocumentFields (evd 9) (fields 1))
+                `shouldRejectWith` EvidenceNotFound (evd 9)
+
     describe "UnlinkEvidence（FR-TRC-005：取消も履歴に残す）" $ do
         let
             s = registered <> [LinkEvidence (lnk 1) (fact 1) (evd 1), UnlinkEvidence (lnk 1) (reason "誤った関連付け")]
@@ -328,6 +483,12 @@ spec = do
                 [WaiveEvidence (lnk 1) (fact 1) NotRequired why, RevokeWaiver (lnk 1) why]
                 (RevokeWaiver (lnk 1) why)
                 `shouldRejectWith` AlreadyRevoked (lnk 1)
+        it "FR-EVD-007 distinguishes not required, unobtainable, not yet obtained, lost and missing" $ do
+            let
+                kinds = [NotRequired, Unobtainable, NotYetObtained, Lost]
+                st = stateFrom [WaiveEvidence (lnk n) (fact n) k why | (n, k) <- zip [1 ..] kinds]
+            map (\n -> deriveSubjectEvidenceStatus (fact n) st) [1 .. 5]
+                `shouldBe` map (`Waived` why) kinds <> [NoEvidence]
         it "waiver ids and link ids share one id space" $
             run
                 (registered <> [LinkEvidence (lnk 1) (fact 1) (evd 1)])

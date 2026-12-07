@@ -26,6 +26,7 @@ import Data.UUID.Types qualified as UUID
 
 data Kind
     = KEvidence
+    | KArtifact
     | KImport
     | KObservation
     | KFact
@@ -126,6 +127,9 @@ instance HasPrefix 'KBook where prefix _ = "BOOK"
 
 
 instance HasPrefix 'KLink where prefix _ = "LNK"
+
+
+instance HasPrefix 'KArtifact where prefix _ = "ART"
 
 
 -- | 表示形式：接頭辞と UUID 末尾 8 桁（乱数部）。

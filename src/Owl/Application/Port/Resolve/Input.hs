@@ -35,6 +35,7 @@ where
 import Data.List.NonEmpty (NonEmpty)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
+import Data.Time.Clock (UTCTime)
 
 import Owl.Application.Port.Resolve.Error
 import Owl.Application.Port.Resolve.Reference
@@ -71,7 +72,13 @@ import Owl.Domain.Decision
     , JournalTarget (..)
     , Outcome (..)
     )
-import Owl.Domain.Evidence (EvidenceInput (..), EvidenceKind)
+import Owl.Domain.Evidence
+    ( Acquisition (..)
+    , AcquisitionMethod
+    , ArtifactId
+    , DocumentKind
+    , EvidenceInput (..)
+    )
 import Owl.Domain.Fact (FactContent (..), FactDates, FactKind, KnowledgeInput)
 import Owl.Domain.Ledger.Journal
     ( EntryId
@@ -372,25 +379,28 @@ data EvidenceFileRequest = EvidenceFileRequest
     , efSize :: Integer
     , efMediaType :: Text
     , efOriginalName :: Text
-    , efKind :: EvidenceKind
-    , efIssuedOn :: Maybe Day
-    , efIssuer :: Maybe Text
+    , efKind :: DocumentKind
+    , efMethod :: AcquisitionMethod
+    , efSource :: Maybe Text
+    -- ^ 取得元（送信者・URL など）
     , efNote :: Maybe Text
     }
     deriving stock (Eq, Show)
 
 
-resolveEvidenceInput :: EvidenceFileRequest -> Resolving EvidenceInput
-resolveEvidenceInput request =
+-- | 原本の識別子と、取得した主体・日時（記録する主体と日時）を添えて、取得した原本にする。
+resolveEvidenceInput
+    :: ArtifactId -> Actor -> UTCTime -> EvidenceFileRequest -> Resolving EvidenceInput
+resolveEvidenceInput artifact actor at request =
     ( \hash ->
         EvidenceInput
-            { eiHash = hash
+            { eiArtifact = artifact
+            , eiHash = hash
             , eiSize = efSize request
             , eiMediaType = efMediaType request
             , eiOriginalName = efOriginalName request
+            , eiAcquisition = Acquisition (efMethod request) at actor (efSource request)
             , eiKind = efKind request
-            , eiIssuedOn = efIssuedOn request
-            , eiIssuer = efIssuer request
             , eiNote = efNote request
             }
     )

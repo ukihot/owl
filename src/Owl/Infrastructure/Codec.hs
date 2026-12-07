@@ -603,7 +603,19 @@ instance Stored Evidence.EvidenceEvent
 instance Stored Evidence.EvidenceInput
 
 
-instance Stored Evidence.EvidenceKind
+instance Stored Evidence.DocumentKind
+
+
+instance Stored Evidence.AcquisitionMethod
+
+
+instance Stored Evidence.Acquisition
+
+
+instance Stored Evidence.OriginalArtifact
+
+
+instance Stored Evidence.DocumentFields
 
 
 instance Stored Evidence.EvidenceLink
