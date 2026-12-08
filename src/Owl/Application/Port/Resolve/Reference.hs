@@ -19,6 +19,8 @@ module Owl.Application.Port.Resolve.Reference
     , resolveReconciliation
     , resolveResource
     , resolveOffice
+    , resolveCounterparty
+    , findCounterpartyByName
     , resolveStatementItem
     , resolveReport
     , resolveAssessment
@@ -40,6 +42,7 @@ module Owl.Application.Port.Resolve.Reference
     , displayReconciliationIn
     , displayResourceIn
     , displayOfficeIn
+    , displayCounterpartyIn
     , displayObservationIn
     , displayImportIn
     , displayProfile
@@ -65,6 +68,15 @@ import Owl.Domain.Book
     )
 import Owl.Domain.Clearing (ClearingId, ClearingState, clearingId, findAllClearings)
 import Owl.Domain.Closing (CloseId, ClosingState, allCloses, closeId)
+import Owl.Domain.Counterparty
+    ( CounterpartyId
+    , CounterpartyInput (..)
+    , CounterpartyState
+    , counterpartyContent
+    , counterpartyId
+    , findAllCounterparties
+    , isActive
+    )
 import Owl.Domain.Decision (DecisionId, DecisionState, allDecisions, decisionId)
 import Owl.Domain.Evidence
     ( EvidenceId
@@ -166,6 +178,28 @@ resolveOffice :: OfficeState -> Text -> Either [RequestError] OfficeId
 resolveOffice = resolveAmong . officeIds
 
 
+resolveCounterparty :: CounterpartyState -> Text -> Either [RequestError] CounterpartyId
+resolveCounterparty = resolveAmong . counterpartyIds
+
+
+{- | 名称（前後の空白を除いて完全一致）が同じ有効な取引先。なければ 'Nothing'、複数あれば曖昧として拒否する。
+無効化した取引先は新しい記録に使えないので候補にしない（MS4）。
+-}
+findCounterpartyByName :: CounterpartyState -> Text -> Either [RequestError] (Maybe CounterpartyId)
+findCounterpartyByName state raw = case matches of
+    [] -> Right Nothing
+    [one] -> Right (Just one)
+    many -> Left [AmbiguousCounterpartyName name (map (displayCounterpartyIn state) many)]
+    where
+        name = T.strip raw
+        matches =
+            [ counterpartyId c
+            | c <- findAllCounterparties state
+            , isActive c
+            , T.strip (counterpartyName (counterpartyContent c)) == name
+            ]
+
+
 -- | 照合の対象：明細の観測情報（@OBS-@）または帳簿の仕訳明細（@JE-xxxxxxxx/n@）。
 resolveStatementItem :: BookState -> Text -> Either [RequestError] (Either ObservationId LineId)
 resolveStatementItem state text = case T.takeWhile (/= '-') text of
@@ -259,6 +293,10 @@ displayOfficeIn :: OfficeState -> OfficeId -> Text
 displayOfficeIn = displayIdAmong . officeIds
 
 
+displayCounterpartyIn :: CounterpartyState -> CounterpartyId -> Text
+displayCounterpartyIn = displayIdAmong . counterpartyIds
+
+
 displayCloseIn :: ClosingState -> CloseId -> Text
 displayCloseIn = displayIdAmong . closeIds
 
@@ -326,6 +364,10 @@ resourceIds = map resourceId . allResources
 
 officeIds :: OfficeState -> [OfficeId]
 officeIds = map officeId . findAllOffices
+
+
+counterpartyIds :: CounterpartyState -> [CounterpartyId]
+counterpartyIds = map counterpartyId . findAllCounterparties
 
 
 closeIds :: ClosingState -> [CloseId]

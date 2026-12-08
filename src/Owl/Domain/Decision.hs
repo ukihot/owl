@@ -567,7 +567,7 @@ planJournal context decision target lines' Nothing = first (map DecisionPostingE
         drafted = foldl' Journal.applyEvent ledger drafts
     case Journal.findEntry i drafted of
         Nothing -> Left [Journal.EntryNotFound i]
-        Just entry -> case Journal.validatePostingLines (Journal.chart posting) entry of
+        Just entry -> case Journal.validatePostingLines posting entry of
             [] ->
                 if targetPost target
                     then (drafts <>) <$> Journal.decide posting (Journal.Post i []) drafted

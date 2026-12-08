@@ -12,14 +12,13 @@ import Owl.Application.Port.Resolve.Error (RequestError (..))
 import Owl.Application.Port.Transaction.RecordTransaction
 import Owl.Domain.Book (BookError (..))
 import Owl.Domain.Shared.Id (Id (..))
-import Owl.Infrastructure.TxStore (StoreError (..))
+import Owl.Infrastructure.OpenBook (Failure (..), StoreError (..))
 import Owl.Interface.Catalog.Language (Language (..))
 import Owl.Interface.Catalog.Transaction.RecordTransaction (transactionFieldLabel)
 import Owl.Interface.Controller.Form (FieldError (..), FieldProblem (..))
 import Owl.Interface.Controller.Transaction.RecordTransaction (TransactionField (..))
 import Owl.Interface.Presenter.Failure
 import Owl.Interface.Presenter.Notice (Notice (..), Tone (..))
-import Owl.Interface.Session (Failure (..))
 import Support.AppFixtures
 
 import Owl.Domain.Ledger.Journal qualified as Journal

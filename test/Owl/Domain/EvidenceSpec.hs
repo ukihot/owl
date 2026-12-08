@@ -10,6 +10,7 @@ import Test.QuickCheck (checkCoverage, cover, elements, forAll, frequency, vecto
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 
+import Owl.Domain.Counterparty (CounterpartyCommand (..), CounterpartyId, CounterpartyProblem (..))
 import Owl.Domain.Evidence
 import Owl.Domain.LegalRule.Ref
     ( LegalRuleRef (..)
@@ -77,17 +78,32 @@ fields amount =
     noDocumentFields
         { dfTransactionDate = Just (day 2027 1 10)
         , dfAmount = Just (yen amount)
-        , dfCounterparty = Just "機材商事"
+        , dfCounterpartyName = Just "機材商事"
         }
 
 
 -- | 存在する対象は fact 1〜9 のみ。帳簿は規則 test.exception の第 1 版（確認済み）と第 2 版（下書き）を採用している。
 ctx :: EvidenceContext
-ctx = EvidenceContext {subjectExists = (`elem` map fact [1 .. 9]), adoptedRuleRef = adopted}
+ctx =
+    EvidenceContext
+        { subjectExists = (`elem` map fact [1 .. 9])
+        , adoptedRuleRef = adopted
+        , evidenceCounterparties =
+            counterpartiesFrom
+                [ RegisterCounterparty supplier supplierInput
+                , RegisterCounterparty retired supplierInput
+                , DeactivateCounterparty retired why
+                ]
+        }
     where
         adopted i v = lookup (i, v) [((ruleIdOf r, versionOf r), r) | r <- [exceptionRule, draftExceptionRule]]
         ruleIdOf (LegalRuleRef i _ _) = i
         versionOf (LegalRuleRef _ v _) = v
+
+
+supplier, retired :: CounterpartyId
+supplier = mkId 41
+retired = mkId 42
 
 
 exceptionRule, draftExceptionRule :: LegalRuleRef
@@ -382,7 +398,7 @@ spec = do
         it "an extracted value is shown as unconfirmed, not as confirmed" $ do
             e <-
                 expectEvidence (evd 1) (stateFrom (registered <> [RecordDocumentFields (evd 1) (fields 11000)]))
-            (readField dfAmount e, readField dfCounterparty e)
+            (readField dfAmount e, readField dfCounterpartyName e)
                 `shouldBe` (UnconfirmedValue (yen 11000), UnconfirmedValue "機材商事")
         it "a confirmed value takes precedence over the extracted one" $ do
             e <-
@@ -439,6 +455,46 @@ spec = do
         it "rejects fields of an unknown evidence" $ do
             run registered (RecordDocumentFields (evd 9) (fields 1)) `shouldRejectWith` EvidenceNotFound (evd 9)
             run registered (ConfirmDocumentFields (evd 9) (fields 1))
+                `shouldRejectWith` EvidenceNotFound (evd 9)
+
+    describe "ChangeEvidenceCounterparty（FR-MST-004 MS4）：取引先マスタへの関連付け" $ do
+        it "有効な取引先を関連付ける" $ do
+            e <-
+                expectEvidence
+                    (evd 1)
+                    (stateFrom (registered <> [ChangeEvidenceCounterparty (evd 1) (Just supplier) why]))
+            evidenceCounterparty e `shouldBe` Just supplier
+        it "取得したばかりの証憑には取引先がない" $ do
+            e <- expectEvidence (evd 1) (stateFrom registered)
+            evidenceCounterparty e `shouldBe` Nothing
+        it "関連付けは書類の記載事項（原文）を変えない" $ do
+            e <-
+                expectEvidence
+                    (evd 1)
+                    ( stateFrom
+                        ( registered
+                            <> [ConfirmDocumentFields (evd 1) (fields 100), ChangeEvidenceCounterparty (evd 1) (Just supplier) why]
+                        )
+                    )
+            readField dfCounterpartyName e `shouldBe` ConfirmedValue "機材商事"
+        it "未登録の取引先を拒否する" $
+            run registered (ChangeEvidenceCounterparty (evd 1) (Just (mkId 9)) why)
+                `shouldRejectWith` EvidenceCounterpartyUnavailable (mkId 9) UnknownCounterparty
+        it "無効化した取引先の新しい関連付けを拒否する" $
+            run registered (ChangeEvidenceCounterparty (evd 1) (Just retired) why)
+                `shouldRejectWith` EvidenceCounterpartyUnavailable retired InactiveCounterparty
+        it "関連付けを外せる" $
+            run
+                [AcquireEvidence (evd 1) (input 'a'), ChangeEvidenceCounterparty (evd 1) (Just supplier) why]
+                (ChangeEvidenceCounterparty (evd 1) Nothing why)
+                `shouldBe` Right [EvidenceCounterpartyChanged (evd 1) Nothing why]
+        it "同じ取引先への変更を拒否する" $
+            run
+                [AcquireEvidence (evd 1) (input 'a'), ChangeEvidenceCounterparty (evd 1) (Just supplier) why]
+                (ChangeEvidenceCounterparty (evd 1) (Just supplier) why)
+                `shouldRejectWith` EvidenceCounterpartyUnchanged (evd 1)
+        it "存在しない証憑を拒否する" $
+            run registered (ChangeEvidenceCounterparty (evd 9) (Just supplier) why)
                 `shouldRejectWith` EvidenceNotFound (evd 9)
 
     describe "UnlinkEvidence（FR-TRC-005：取消も履歴に残す）" $ do

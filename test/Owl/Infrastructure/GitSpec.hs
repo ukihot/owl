@@ -20,7 +20,7 @@ import Owl.Application.Port.Resolve.Input (FactContentRequest (..))
 import Owl.Domain.Book hiding (createBook)
 import Owl.Domain.Fact (InitialFactStatus (..))
 import Owl.Infrastructure.Git
-import Owl.Infrastructure.TxStore
+import Owl.Infrastructure.Store.Tx
 import Support.AppFixtures (createRequest, purchaseContent)
 import Support.History
 import Support.TempDir (withTempDir)
@@ -43,7 +43,7 @@ gitIn root args = readProcess "git" ("-C" : root : args) ""
 
 saved :: FilePath -> [TxHeader] -> Committed r -> IO FilePath
 saved root expected c =
-    saveTx root (map txId expected) (committedTx c) (toList (committedEvents c))
+    appendTx root (map txId expected) (committedTx c) (toList (committedEvents c))
         >>= either (fail . show) pure
 
 
@@ -76,7 +76,7 @@ spec = do
                 -- 帳簿の作成
                 h <- recording \r -> void (commit r "create book" \e s -> createBook e s createRequest)
                 genesis <- case historyTxs h of
-                    [(g, es)] -> saveTx root [] g (toList es) >>= either (fail . show) (\p -> pure (g, p))
+                    [(g, es)] -> appendTx root [] g (toList es) >>= either (fail . show) (\p -> pure (g, p))
                     other -> fail ("unexpected history: " <> show (length other))
                 committed root [snd genesis] "帳簿の作成"
                 trackedTxFiles root `shouldReturn` Right [txPath (fst genesis)]
@@ -101,7 +101,7 @@ spec = do
                 txs <- loadTxs root >>= either (fail . show) pure
                 merged <- either (fail . show) pure (mergeBranches (historyEnv 402) (txId (committedTx local)) txs)
                 mergePath <-
-                    saveTx root [txId (committedTx local), txId (committedTx incoming)] (mergedTx merged) []
+                    appendTx root [txId (committedTx local), txId (committedTx incoming)] (mergedTx merged) []
                         >>= either (fail . show) pure
                 committed root [mergePath] "統合"
                 (linear, state) <- loadBook root >>= either (fail . show) pure

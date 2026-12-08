@@ -2,6 +2,7 @@
 module Support.Fixtures where
 
 import Data.Either (fromRight)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import Data.Time.Calendar (Day, fromGregorian)
 import Test.Hspec
@@ -12,6 +13,8 @@ import Owl.Domain.Book.Account
 import Owl.Domain.Shared.Id
 import Owl.Domain.Shared.Money
 import Owl.Domain.Shared.Reason
+
+import Owl.Domain.Counterparty qualified as Counterparty
 
 
 mkId :: Int -> Id k
@@ -133,3 +136,14 @@ stdChart = chartFrom standardChart
 
 unused :: AccountUsage
 unused = AccountUsage {balanceIsZero = True, hasOpenItems = False}
+
+
+supplierInput :: Counterparty.CounterpartyInput
+supplierInput = Counterparty.CounterpartyInput "機材商事" Nothing Nothing (Counterparty.Supplier :| [])
+
+
+-- | コマンドを順に適用した取引先の状態。拒否されたコマンドは反映しない（拒否は各 Spec で検証する）。
+counterpartiesFrom :: [Counterparty.CounterpartyCommand] -> Counterparty.CounterpartyState
+counterpartiesFrom = foldl' step Counterparty.emptyCounterparties
+    where
+        step s c = foldl' Counterparty.applyEvent s (fromRight [] (Counterparty.decide c s))

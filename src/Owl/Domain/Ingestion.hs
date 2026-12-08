@@ -82,6 +82,7 @@ import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
 
 import Owl.Domain.Book.Account (AccountId)
+import Owl.Domain.Counterparty (CounterpartyId, emptyCounterparties)
 import Owl.Domain.Fact (FactId)
 import Owl.Domain.Shared.Actor (Actor)
 import Owl.Domain.Shared.ContentHash (ContentHash, frameFields, hashText)
@@ -395,9 +396,14 @@ data MatchCandidate = MatchCandidate EntityRef [MatchReason]
     deriving stock (Data, Eq, Generic, Show)
 
 
+-- | 観測の照合候補。事実の取引先は、引数で渡す名称（取引先マスタの現在の名称）で明細の取引先と比べる。
 matchCandidates
-    :: ObservationId -> [(FactId, Fact.FactContent)] -> IngestionState -> [MatchCandidate]
-matchCandidates i facts state@(IngestionState _ batches observations)
+    :: (CounterpartyId -> Maybe Text)
+    -> ObservationId
+    -> [(FactId, Fact.FactContent)]
+    -> IngestionState
+    -> [MatchCandidate]
+matchCandidates counterpartyName i facts state@(IngestionState _ batches observations)
     | Just observation <- findObservation i state
     , observation.resolution == Unresolved =
         sortOn rank $
@@ -437,7 +443,7 @@ matchCandidates i facts state@(IngestionState _ batches observations)
             ]
                 <> dateReason (rowDate row) (Fact.occurredOn (Fact.dates fact))
                 <> [ReferenceEqual ref | Just ref <- [rowReference row], Fact.contract fact == Just ref]
-                <> commonText CounterpartySimilar (rowCounterparty row) (Fact.counterparty fact)
+                <> commonText CounterpartySimilar (rowCounterparty row) (Fact.counterparty fact >>= counterpartyName)
                 <> commonText DescriptionSimilar (Just (rowDescription row)) (Just (Fact.description fact))
         matchRows a b =
             [AmountEqual | rowAmount a == rowAmount b]
@@ -599,7 +605,7 @@ importStatement context state@(IngestionState _ batches observations) i proposed
             registered <-
                 first (map ImportEvidenceError) $
                     Evidence.decide
-                        (Evidence.EvidenceContext (const False) (\_ _ -> Nothing))
+                        (Evidence.EvidenceContext (const False) (\_ _ -> Nothing) emptyCounterparties)
                         (Evidence.AcquireEvidence proposedEvidence input)
                         (importEvidence context)
             pure (proposedEvidence, map IngestionEvidence registered)

@@ -66,6 +66,7 @@ import Owl.Domain.Book.Account qualified as Account
 import Owl.Domain.Book.Settings qualified as Settings
 import Owl.Domain.Clearing.Clearing qualified as Clearing
 import Owl.Domain.Closing qualified as Closing
+import Owl.Domain.Counterparty qualified as Counterparty
 import Owl.Domain.Decision qualified as Decision
 import Owl.Domain.Evidence qualified as Evidence
 import Owl.Domain.Fact qualified as Fact
@@ -982,3 +983,19 @@ instance Stored Office.OfficeInput
 
 
 instance Stored Office.OfficeEvent
+
+
+instance Stored Counterparty.InvoiceRegistrationNumber where
+    toStored = toStored . Counterparty.registrationNumberText
+    fromStored v =
+        fromStored v
+            >>= maybe (fail "適格請求書発行事業者の登録番号の形式でない") pure . Counterparty.mkInvoiceRegistrationNumber
+
+
+instance Stored Counterparty.CounterpartyRole
+
+
+instance Stored Counterparty.CounterpartyInput
+
+
+instance Stored Counterparty.CounterpartyEvent

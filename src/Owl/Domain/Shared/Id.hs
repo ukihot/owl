@@ -44,6 +44,7 @@ data Kind
     | KLink
     | KOffice
     | KSubaccount
+    | KCounterparty
 
 
 newtype Id (k :: Kind) = Id UUID
@@ -138,6 +139,9 @@ instance HasPrefix 'KOffice where prefix _ = "OFF"
 
 
 instance HasPrefix 'KSubaccount where prefix _ = "SUB"
+
+
+instance HasPrefix 'KCounterparty where prefix _ = "CP"
 
 
 -- | 表示形式：接頭辞と UUID 末尾 8 桁（乱数部）。

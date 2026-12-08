@@ -32,6 +32,10 @@ data RequestError
     | InvalidContentHash Text
     | -- | 開始日が終了日より後
       InvalidDateRange Day Day
+    | -- | 適格請求書発行事業者の登録番号の形式（T と 13 桁の数字）でない
+      InvalidRegistrationNumber Text
+    | -- | 同じ名称の有効な取引先が複数ある。短縮 ID の候補を示す
+      AmbiguousCounterpartyName Text [Text]
     deriving stock (Eq, Show)
 
 

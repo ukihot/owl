@@ -154,7 +154,7 @@ EVD-5b7c20d9  Invoice (electronic transaction)            NEEDS REVIEW
 | Controller | 入力欄の文字列を読み取り、リクエスト DTO にしてユースケースに渡す。止めるのは日付・金額・選択肢として読めない入力だけで、値の妥当性はドメインが判断する | `Owl.Interface.Controller.<コンテキスト>.<ユースケース>` |
 | Presenter | レスポンス DTO・失敗・読み取りモデルを表示用の値にする。失敗には識別子と規則の名前だけを出す（11.5, NFR-SEC-007） | `Owl.Interface.Presenter.<コンテキスト>.<ユースケース>` |
 | View | 表示用の値を Brick の部品にする。判断も変換も持たない | `Owl.Interface.View.<コンテキスト>.<画面>` |
-| Session | 時計・時間帯・UUIDv7・主体をユースケースに渡し、確定した Tx を Canonical Store に保存する。読み込んだ時点の末端と違えば保存しない（E-STO-002）。分岐した帳簿には書き込まない（E-STO-004） | `Owl.Interface.Session` |
+| OpenBook | IO の外殻。帳簿を読み込み、時計・時間帯・UUIDv7・主体をユースケースに渡し、確定した Tx を Canonical Store に追記する。読み込んだ時点の末端と違えば追記しない（E-STO-002）。分岐した帳簿には書き込まない（E-STO-004） | `Owl.Infrastructure.OpenBook` |
 
 - 機能ごとに 1 モジュールとし、まとめファイルを作らない。テストも同じ単位で `test/Owl/Interface/...Spec.hs` に置く。
 - 帳簿がまだなければ帳簿作成画面で初回事業所（名称・所在地・開設日を含む）も入力する。仕訳の一覧（`Owl.Query.JournalView`）から、取引の記録（`n`）・選んだ仕訳の取消（`r`）・設定（`s`、11.7.2）を行う。

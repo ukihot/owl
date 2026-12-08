@@ -32,6 +32,7 @@ import Owl.Application.Command.Fact.RecordFact (recordFact)
 import Owl.Application.Command.Ingestion.DefineImportProfile (defineImportProfile)
 import Owl.Application.Command.Ingestion.ImportStatement (importStatement)
 import Owl.Application.Command.Journal.CreateDraftJournal (createDraftJournal)
+import Owl.Application.Command.Master.RegisterCounterparty (registerCounterparty)
 import Owl.Application.Command.Master.RegisterOffice (registerOffice)
 import Owl.Application.Command.Transaction.RecordTransaction (recordTransaction)
 import Owl.Application.Port.Assessment.ConfirmAssessment (ConfirmAssessmentRequest (..))
@@ -51,6 +52,7 @@ import Owl.Application.Port.Fact.RecordFact
 import Owl.Application.Port.Ingestion.DefineImportProfile
 import Owl.Application.Port.Ingestion.ImportStatement
 import Owl.Application.Port.Journal.CreateDraftJournal
+import Owl.Application.Port.Master.RegisterCounterparty
 import Owl.Application.Port.Master.RegisterOffice
     ( RegisterOfficeRequest (..)
     , RegisterOfficeResponse (..)
@@ -112,6 +114,8 @@ import Owl.Domain.Shared.Check (checkId)
 import Owl.Interface.Controller.Form (Form)
 import Owl.Interface.Controller.Transaction.RecordTransaction (TransactionField (..))
 import Owl.Interface.Presenter.Notice (Notice (..))
+
+import Owl.Domain.Counterparty qualified as Counterparty
 
 
 -- | 区別できる UUID を返す識別子の供給。@seed@ ごとに上位だけが異なる。
@@ -290,7 +294,7 @@ purchaseContent =
         { fcKind = Purchase
         , fcDates = FactDates (fromGregorian 2027 2 10) Nothing Nothing Nothing Nothing
         , fcDescription = "機材の購入"
-        , fcCounterparty = Just "機材商事"
+        , fcCounterparty = Nothing
         , fcAmount = 100000
         , fcItems = []
         , fcContract = Nothing
@@ -319,7 +323,7 @@ capitalize fact =
         , drOutcome =
             PostLines
                 ( LineRequest "1111" Debit 100000 Nothing Nothing Nothing Nothing Nothing
-                    :| [LineRequest "2012" Credit 100000 (Just "機材商事") Nothing Nothing Nothing Nothing]
+                    :| [LineRequest "2012" Credit 100000 Nothing Nothing Nothing Nothing Nothing]
                 )
         , drReason = Just "事業用の機材として資産計上"
         , drBasisFacts = []
@@ -594,7 +598,7 @@ registered = do
                 { drOutcome =
                     PostLines
                         ( LineRequest "1111" Debit 100000 Nothing Nothing Nothing (Just resourceRef) Nothing
-                            :| [LineRequest "2012" Credit 100000 (Just "機材商事") Nothing Nothing Nothing Nothing]
+                            :| [LineRequest "2012" Credit 100000 Nothing Nothing Nothing Nothing Nothing]
                         )
                 }
     d <-
@@ -708,3 +712,17 @@ ruleSet v n rate =
                 , review = PrimarySourceChecked
                 }
             ]
+
+
+-- | 取引先の入力（仕入先、登録番号あり）。
+supplierRequest :: CounterpartyRequest
+supplierRequest = CounterpartyRequest "機材商事" (Just "キザイショウジ") (Just "T1234567890123") (Counterparty.Supplier :| [])
+
+
+-- | 取引先を 1 つ登録した帳簿と、その表示用の ID。
+withSupplier :: IO (BookState, Text)
+withSupplier = do
+    s <- bookCreated
+    c <-
+        expectCommitted (registerCounterparty (envOn 2) s (RegisterCounterpartyRequest supplierRequest))
+    pure (committedState c, responseCounterparty (committedResponse c))

@@ -26,7 +26,7 @@ hushway（Rust）     QUIC（quiche・ALPN owl/1）・mDNS・Gossip・Anti-Entro
 │ Application（書き込み側の入口） │ │ Query（読み取り側の入口と      │
 │   Owl.Application.Command.*   │ │ 読み取りモデル）               │
 │   Owl.Application.Port.*      │ │   Owl.Query.*               │
-│ 読込 → decide → 原子的な保存   │ │ 射影・検索・集計・説明          │
+│ 状態 → 解決 → decide → Tx    │ │ 射影・検索・集計・説明          │
 └──────┬───────────────┬───────┘ └──────┬──────────────────────┘
        │               │                │
 ┌──────▼───────────────┴────┐  ┌────────▼─────────────────────────┐
@@ -40,13 +40,25 @@ hushway（Rust）     QUIC（quiche・ALPN owl/1）・mDNS・Gossip・Anti-Entro
 
 依存規則：
 
-- Command と Query の入口（ハンドラ）はどちらも Domain の外にある。Command 側の業務判断はドメイン層だけが担う。ハンドラは状態の読込・調整・原子的な保存だけを行い、業務規則を持たない。
+- Command と Query の入口（ハンドラ）はどちらも Domain の外にある。Command 側の業務判断はドメイン層だけが担う。ハンドラは受け取った状態でリクエストを解決し、ドメインの判断を一つの Tx（イベント列と新しい状態）にまとめて返すだけで、業務規則も IO も持たない。
 - Domain は他のどの層も import しない。IO・例外・ファイル・ネットワーク・プロセス・時計・乱数・SQLite・Git を持たない。必要な値（現在時刻、生成した ID、法令の規則、保存先の確認結果）は引数で受け取る。
 - 書き込み側は読み取りモデルに依存しない。読み取りモデルは書き込み側のイベントにだけ依存する。
 - Infrastructure は Domain の型（イベント・識別子）を符号化・復号するために Domain を参照する。
-- Interface は Application と Query を呼び、結果を表示に変換する。
+- Interface は Application と Query を呼び、結果を表示に変換する。Infrastructure のうち Interface が使うのは IO の外殻 `Owl.Infrastructure.OpenBook` だけで、保存データへのアクセス（`Store.*`）を直接使わない。
 
-ポートについて：Canonical Store の実装は一つなので、Application と Infrastructure の間に抽象ポートを置かない（D6）。複数の実装を持つものだけを関数のレコードにする（Storage Provider のアダプタ、9.12.1）。
+永続化について（Functional Core, Imperative Shell）：Domain・Application・Query は永続化を知らない。状態を引数で受け取り、結果（イベント列と新しい状態、読み取りモデル）を値で返す。読込と追記は外殻 `Owl.Infrastructure.OpenBook` が一度ずつ行い、保存データへのアクセスは `Owl.Infrastructure.Store.*`（DAO に相当）だけが行う。
+
+```
+Interface ──▶ OpenBook（IO の外殻）
+                ├─ Store.Tx.loadBook        読込・復号・検証・再生（IO）
+                ├─ Application のユースケース  状態 → Either AppError (Committed r)（純粋）
+                └─ Store.Tx.appendTx        確定した Tx の原子的な追記（IO。末端の不一致なら拒否）
+```
+
+- Canonical Store の実装は一つなので、Application と Infrastructure の間にリポジトリのような抽象ポート（型クラス・関数のレコード）を置かない（D6）。内側の層に永続化の能力を持たせないことで、依存関係を逆転させる以前に、依存関係そのものを作らない。
+- 複数の実装を持つものだけを関数のレコードにする（Storage Provider のアダプタ、9.12.1）。
+- 純粋にしただけでは、読込から追記までの排他・原子性・同時更新は解決しない。これは外殻と `Store.*` の責務で、ロック・判断に使った末端の照合（E-STO-002）・一時ファイルからの名前の変更で守る（9.5）。
+- 命名：`Store.*` の IO の関数は `load*`（読込）・`append*`（正本への追記）・`save*`（端末ごとのファイルの上書き）とし、内側の層の `find*`（受け取った状態の中の検索）と区別する。`*Repository` は同期の単位（帳簿）を指す語なので、永続化の名前に使わない。
 
 ## 3.3. 処理の流れ
 
@@ -93,7 +105,7 @@ src/Owl/
     Presenter/{Notice,Failure}.hs               -- 知らせと失敗の表示の共通部分
     View/<コンテキスト>/<画面>.hs                -- 表示用の値 → Brick の部品
     View/{Name,Theme,Notice,Form}.hs            -- 部品の共通部分
-    Session.hs  Tui.hs                          -- 時計・識別子・保存の配線と、画面の状態・キー操作
+    Tui.hs  Preferences.hs                      -- 画面の状態・キー操作、端末ごとの利用者設定
   Application/
     Command/<コンテキスト>/<ユースケース>.hs   -- ユースケースごとに 1 モジュール
     Command/{Env,Error,Run}.hs                 -- 共通部分
@@ -109,7 +121,9 @@ src/Owl/
     Taxpayer/ LegalRule/ Preservation/ Tax/ Storage/ Membership/   -- 6.18〜6.22
     Event.hs                      -- DomainEvent（各コンテキストのイベントの和）
   Infrastructure/
-    Store/                        -- Canonical Store：Envelope・Tx・Manifest・ロック・原子的な書込（9.2〜9.6）
+    OpenBook.hs                   -- IO の外殻：帳簿の読込・時計と識別子の供給・確定した Tx の追記（10.3）
+    Store/                        -- 保存データへのアクセス（DAO に相当）。Tx.hs（Tx ファイルの追記と読込・ロック・fsync・rename）、
+                                  --   Manifest.hs・Object.hs（Envelope・保存オブジェクト）（9.2〜9.6）
     Codec.hs                      -- 正規化 JSON の符号化・復号・アップキャスト（9.2.3, 9.7）
     Crypto/                       -- AEAD・署名・鍵の包装・KeyStore（OS の資格情報ストア）（9.8）
     Ipc/                          -- hushway との IPC（9.9）

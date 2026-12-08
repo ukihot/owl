@@ -113,7 +113,7 @@ spec = describe "recordDecision" $ do
                             AmendLines
                                 (how (displayEntryIn (bookLedger state) original))
                                 ( LineRequest debit Debit amount Nothing Nothing Nothing Nothing Nothing
-                                    :| [LineRequest credit Credit amount (Just "機材商事") Nothing Nothing Nothing Nothing]
+                                    :| [LineRequest credit Credit amount Nothing Nothing Nothing Nothing Nothing]
                                 )
                         , drEffectiveOn = fromGregorian 2027 2 20
                         , drChange = Just ChangeNone

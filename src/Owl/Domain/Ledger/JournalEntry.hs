@@ -93,6 +93,7 @@ import GHC.Generics (Generic)
 import Data.Map.Strict qualified as Map
 
 import Owl.Domain.Book.Account (AccountId, Side (..), SubaccountId, opposite)
+import Owl.Domain.Counterparty (CounterpartyId, CounterpartyProblem)
 import Owl.Domain.Period.FiscalYear (PeriodId)
 import Owl.Domain.Shared.Id
 import Owl.Domain.Shared.Money
@@ -131,7 +132,7 @@ data LineInput = LineInput
     , liSubaccount :: Maybe SubaccountId
     , liSide :: Side
     , liAmount :: Positive
-    , liCounterparty :: Maybe Text
+    , liCounterparty :: Maybe CounterpartyId
     , liDueDate :: Maybe Day
     , liMemo :: Maybe Text
     , liResource :: Maybe (Id 'KResource)
@@ -167,6 +168,8 @@ data JournalError
       SubaccountAccountMismatch Int SubaccountId AccountId
     | InactiveSubaccountOnLine Int SubaccountId
     | RequiredSubaccountMissing Int AccountId
+    | -- | 新しい転記の明細の取引先が使えない（MS4・J13）。
+      CounterpartyUnavailableOnLine Int CounterpartyId CounterpartyProblem
     | OutsideFiscalYears Day
     | PeriodClosed PeriodId
     | DuplicatePostingKey PostingKey EntryId
@@ -196,7 +199,7 @@ data JournalLine
         (Maybe SubaccountId)
         Side
         Positive
-        (Maybe Text)
+        (Maybe CounterpartyId)
         (Maybe Day)
         (Maybe Text)
         (Maybe (Id 'KResource))
@@ -210,7 +213,7 @@ pattern LineView
     -> Maybe SubaccountId
     -> Side
     -> Positive
-    -> Maybe Text
+    -> Maybe CounterpartyId
     -> Maybe Day
     -> Maybe Text
     -> Maybe (Id 'KResource)
@@ -392,13 +395,16 @@ isActive :: JournalEntry -> Bool
 isActive e = entryStatus e == Posted && reversedBy e == Nothing && entryKind e /= Reversal
 
 
--- | 会計日と明細（科目・補助科目・貸借・金額）の組が同じか。手動仕訳の重複検出に使う（FR-JNL-013）。
+-- | 会計日と明細（科目・補助科目・取引先・貸借・金額）の組が同じか。手動仕訳の重複検出に使う（FR-JNL-013）。
 hasSameEffect :: JournalEntry -> JournalEntry -> Bool
 hasSameEffect a b = signature a == signature b
     where
         signature x =
             ( accountingDate x
-            , sort [(lineAccount l, lineSubaccount l, lineSide l, lineAmount l) | l <- journalLines x]
+            , sort
+                [ (lineAccount l, lineSubaccount l, lineCounterparty l, lineSide l, lineAmount l)
+                | l <- journalLines x
+                ]
             )
 
 
@@ -417,7 +423,7 @@ validateAmendable e
 -}
 netEffect
     :: [JournalEntry]
-    -> Map (AccountId, Maybe SubaccountId, Maybe Text, Maybe Day, Maybe (Id 'KResource)) Integer
+    -> Map (AccountId, Maybe SubaccountId, Maybe CounterpartyId, Maybe Day, Maybe (Id 'KResource)) Integer
 netEffect entries =
     Map.filter (/= 0) $
         Map.fromListWith

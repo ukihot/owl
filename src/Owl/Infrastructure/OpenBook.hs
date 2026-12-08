@@ -1,12 +1,15 @@
-{- | 開いている帳簿（プレゼンテーション層の配線）。
+{- | 開いている帳簿：純粋なユースケースを包む IO の外殻（Functional Core, Imperative Shell。設計書 3.2）。
 
-ユースケースに時計・時間帯・新しい識別子・主体を渡し、確定した Tx を Canonical Store に保存する。
-ユースケースは純粋で、保存はここで一度だけ行う（設計書 10.3）。
+帳簿を読み込み（'openBook'）、ユースケースに時計・時間帯・新しい識別子・主体を渡し、確定した Tx を
+Canonical Store に追記する（'runUseCase'）。ドメインとユースケースは永続化を知らず、状態を引数で受け取って
+イベントと新しい状態を返すだけである。読込と追記はここで一度ずつ行う（設計書 10.3）。
+プレゼンテーション層が使ってよい Infrastructure はこのモジュールだけで、@Store.*@ を直接使わない。
 -}
-module Owl.Interface.Session
-    ( Session (..)
+module Owl.Infrastructure.OpenBook
+    ( OpenBook (..)
     , Failure (..)
-    , openSession
+    , StoreError (..)
+    , openBook
     , runUseCase
     )
 where
@@ -22,16 +25,16 @@ import Owl.Domain.Book.Transaction (Lineage (..), isDiverged)
 import Owl.Domain.Shared.Actor (Actor)
 import Owl.Domain.Shared.Id (Id, Kind (..))
 import Owl.Infrastructure.IdGen (newIdSupply)
-import Owl.Infrastructure.TxStore (StoreError (..), loadBook, saveTx, txFiles)
+import Owl.Infrastructure.Store.Tx (StoreError (..), appendTx, loadBook, txFiles)
 
 
-data Session = Session
-    { sessionRoot :: FilePath
-    , sessionActor :: Actor
-    , sessionTips :: [Id 'KTx]
+data OpenBook = OpenBook
+    { openedRoot :: FilePath
+    , openedActor :: Actor
+    , openedTips :: [Id 'KTx]
     -- ^ 読み込んだ時点の末端。保存のときに変わっていないことを確かめる（E-STO-002）
-    , sessionDiverged :: Bool
-    , sessionState :: BookState
+    , openedDiverged :: Bool
+    , openedState :: BookState
     }
 
 
@@ -46,14 +49,14 @@ data Failure
 
 
 -- | 帳簿のフォルダを開く。Tx が一つもなければ、まだ作られていない帳簿として開く。
-openSession :: Actor -> FilePath -> IO (Either StoreError Session)
-openSession actor root = do
+openBook :: Actor -> FilePath -> IO (Either StoreError OpenBook)
+openBook actor root = do
     files <- txFiles root
     if null files
-        then pure (Right (Session root actor [] False emptyBookState))
+        then pure (Right (OpenBook root actor [] False emptyBookState))
         else
             fmap
-                (\(lineage, state) -> Session root actor (toList (lineageTips lineage)) (isDiverged lineage) state)
+                (\(lineage, state) -> OpenBook root actor (toList (lineageTips lineage)) (isDiverged lineage) state)
                 <$> loadBook root
 
 
@@ -61,24 +64,24 @@ openSession actor root = do
 ponytail: 時間帯は端末のもの。帳簿の時間帯（IANA 名）への変換は時間帯データベースを入れるときに行う。
 -}
 runUseCase
-    :: Session
+    :: OpenBook
     -> (CommandEnv -> BookState -> Either AppError (Committed r))
-    -> IO (Either Failure (Session, r))
+    -> IO (Either Failure (OpenBook, r))
 runUseCase session useCase
-    | sessionDiverged session = pure (Left Diverged)
+    | openedDiverged session = pure (Left Diverged)
     | otherwise = do
         now <- getCurrentTime
         zone <- getTimeZone now
         ids <- newIdSupply
-        case useCase (CommandEnv (sessionActor session) now zone (mkIdSupply ids)) (sessionState session) of
+        case useCase (CommandEnv (openedActor session) now zone (mkIdSupply ids)) (openedState session) of
             Left e -> pure (Left (Refused e))
             Right c -> do
                 saved <-
-                    saveTx (sessionRoot session) (sessionTips session) (committedTx c) (toList (committedEvents c))
+                    appendTx (openedRoot session) (openedTips session) (committedTx c) (toList (committedEvents c))
                 pure case saved of
                     Left e -> Left (NotSaved e)
                     Right _ ->
                         Right
-                            ( session {sessionTips = [txId (committedTx c)], sessionState = committedState c}
+                            ( session {openedTips = [txId (committedTx c)], openedState = committedState c}
                             , committedResponse c
                             )

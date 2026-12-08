@@ -9,6 +9,7 @@ where
 
 import Data.Containers.ListUtils (nubOrd)
 import Data.Data (Data)
+import Data.Foldable (toList)
 import Data.Map.Strict (Map)
 import Data.Time.Calendar (Day)
 import GHC.Generics (Generic)
@@ -26,6 +27,7 @@ import Owl.Domain.Assessment qualified as Assessment
 import Owl.Domain.Asset qualified as Asset
 import Owl.Domain.Book.Account qualified as Account
 import Owl.Domain.Clearing qualified as Clearing
+import Owl.Domain.Counterparty qualified as Counterparty
 import Owl.Domain.Decision qualified as Decision
 import Owl.Domain.Evidence qualified as Evidence
 import Owl.Domain.Fact qualified as Fact
@@ -64,6 +66,7 @@ data ReadinessState = ReadinessState
     , readinessRestatedErrors :: [Assessment.AssessmentId]
     -- ^ 修正再表示の版がある過年度誤謬の評価。
     , readinessOffices :: Office.OfficeState
+    , readinessCounterparties :: Counterparty.CounterpartyState
     }
 
 
@@ -81,7 +84,7 @@ evaluate inputs range state =
         <> assetChecks range state
         <> changeChecks state
         <> openItemChecks range state
-        <> [officeCheck state]
+        <> [officeCheck state, masterReferenceCheck state, subaccountCodeCheck state]
 
 
 checkRefs :: CheckId -> CheckStatus -> Bool -> [EntityRef] -> CheckResult
@@ -455,3 +458,63 @@ officeCheck state =
             Office.ManyPrimaryOffices offices -> map RefOffice offices
             Office.ClosedPrimaryOffice office -> [RefOffice office]
             Office.OfficeDatesInverted office -> [RefOffice office]
+
+
+{- | 記録からマスタへの参照の整合（CHK-MST-02、MS4・MS5・J13）。確定仕訳の明細・事実・証憑が
+解決できない取引先を参照していないか、確定仕訳の明細の補助科目がその明細の勘定科目にあるかを見る。
+正しい 'decide' の結果だけからは生じないが、受信・復元したデータを検査する。下書きは記録ではないので対象にしない。
+-}
+masterReferenceCheck :: ReadinessState -> CheckResult
+masterReferenceCheck state =
+    mkCheckResult "CHK-MST-02" Error (map Finding (lineFindings <> factFindings <> evidenceFindings))
+    where
+        parties = readinessCounterparties state
+        chart = readinessChart state
+        unknown c = null (Counterparty.findCounterparty c parties)
+        lineFindings =
+            [ finding
+            | e <- Journal.findPostedEntries (readinessLedger state)
+            , l <- Journal.journalLines e
+            , let
+                at = RefLine (LineId (Journal.entryId e) (Journal.lineNo l))
+            , finding <-
+                [[at, RefCounterparty c] | Just c <- [Journal.lineCounterparty l], unknown c]
+                    <> [ [at, RefSubaccount s]
+                       | Just s <- [Journal.lineSubaccount l]
+                       , null (Account.findSubaccount (Journal.lineAccount l) s chart)
+                       ]
+            ]
+        factFindings =
+            [ [RefFact (Fact.factId f), RefCounterparty c]
+            | f <- Fact.allFacts (readinessFacts state)
+            , c <-
+                nubOrd
+                    [c | r <- toList (Fact.factRevisions f), Just c <- [Fact.counterparty (Fact.revisionContent r)]]
+            , unknown c
+            ]
+        evidenceFindings =
+            [ [RefEvidence (Evidence.evidenceId e), RefCounterparty c]
+            | e <- Evidence.findAllEvidence (readinessEvidence state)
+            , Just c <- [Evidence.evidenceCounterparty e]
+            , unknown c
+            ]
+
+
+-- | 同じ勘定科目の中の補助科目コードの重複（CHK-MST-03、A8）。無効化した補助科目も含める。
+subaccountCodeCheck :: ReadinessState -> CheckResult
+subaccountCodeCheck state =
+    mkCheckResult
+        "CHK-MST-03"
+        Error
+        [ Finding (map RefSubaccount ids)
+        | account <- Account.findAllAccounts (readinessChart state)
+        , ids <-
+            Map.elems
+                ( Map.fromListWith
+                    (flip (<>))
+                    [ (Account.subaccountCode s, [Account.subaccountId s])
+                    | s <- Map.elems (Account.subaccountsOf account)
+                    ]
+                )
+        , length ids > 1
+        ]

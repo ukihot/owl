@@ -24,9 +24,18 @@ import Data.Text qualified as T
 
 import Owl.Application.Command.Book.CreateBook (createBook)
 import Owl.Application.Command.Transaction.RecordTransaction (recordTransaction)
-import Owl.Domain.Book (TxHeader (..), bookChart, bookHead, bookLedger, bookYears)
+import Owl.Domain.Book
+    ( TxHeader (..)
+    , bookChart
+    , bookHead
+    , bookLedger
+    , bookYears
+    , checkBook
+    , emptyCheckInputs
+    )
 import Owl.Domain.Book.Account (AccountType (..))
 import Owl.Domain.Book.Transaction (linearize)
+import Owl.Domain.Counterparty (emptyCounterparties)
 import Owl.Domain.Decision (PeriodEffect (..))
 import Owl.Domain.Event (DomainEvent)
 import Owl.Domain.Ledger.JournalEntry (LedgerState, findPostedEntries, lineIds)
@@ -143,7 +152,7 @@ acquired :: Int -> Evidence.EvidenceState
 acquired n = foldl' step Evidence.emptyEvidenceState [1 .. n]
     where
         step s i = either (const s) (foldl' Evidence.applyEvent s) (Evidence.decide ctx (command i) s)
-        ctx = Evidence.EvidenceContext (const False) (\_ _ -> Nothing)
+        ctx = Evidence.EvidenceContext (const False) (\_ _ -> Nothing) emptyCounterparties
         command i =
             Evidence.AcquireEvidence
                 (Id (uuidOf i))
@@ -352,6 +361,9 @@ main = do
                     (offices 200)
                 )
             , bench "check 200 offices" (whnf (length . Office.validateOffices) (offices 200))
+            , bench
+                "check the book (300 transactions)"
+                (whnf (length . show . checkBook emptyCheckInputs) (historyState many))
             ]
         , bgroup
             "evidence"

@@ -65,6 +65,12 @@ import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 
+import Owl.Domain.Counterparty
+    ( CounterpartyId
+    , CounterpartyProblem
+    , CounterpartyState
+    , findCounterpartyProblem
+    )
 import Owl.Domain.Shared.Id
 import Owl.Domain.Shared.Money (Money)
 import Owl.Domain.Shared.Reason (Reason)
@@ -107,7 +113,7 @@ data FactContent = FactContent
     { kind :: FactKind
     , dates :: FactDates
     , description :: Text
-    , counterparty :: Maybe Text
+    , counterparty :: Maybe CounterpartyId
     , amount :: Money
     , items :: [Text]
     , contract :: Maybe Text
@@ -271,7 +277,11 @@ allFactLinks :: FactState -> [FactLink]
 allFactLinks = Map.elems . factLinks
 
 
-newtype FactContext = FactContext {observationExists :: Id 'KObservation -> Bool}
+data FactContext = FactContext
+    { observationExists :: Id 'KObservation -> Bool
+    , factCounterparties :: CounterpartyState
+    -- ^ 事実の取引先の参照先（MS4）
+    }
 
 
 data FactCommand
@@ -312,23 +322,47 @@ data FactError
     | DuplicateFactRelation (Id 'KLink)
     | CyclicModification FactId FactId
     | CyclicSettlement FactId FactId
+    | -- | 新しく参照する取引先が使えない（MS4・J13）。
+      FactCounterpartyUnavailable CounterpartyId CounterpartyProblem
     deriving stock (Data, Eq, Generic, Show)
 
 
 decide :: FactContext -> FactCommand -> FactState -> Either [FactError] [FactEvent]
 decide ctx command state = fmap (: []) . toEither $ case command of
-    RecordFact input i initial origin content -> recordFact ctx state i initial origin content <*> knownOn input
-    EditDraftFact i content -> DraftFactEdited i content <$ validateFactStatus state Draft FactNotDraft i
+    RecordFact input i initial origin content ->
+        recordFact ctx state i initial origin content <* newCounterparty i content <*> knownOn input
+    EditDraftFact i content ->
+        DraftFactEdited i content
+            <$ validateFactStatus state Draft FactNotDraft i
+            <* newCounterparty i content
     DiscardDraftFact i -> DraftFactDiscarded i <$ validateFactStatus state Draft FactNotDraft i
     ConfirmFact i -> FactConfirmed i <$ validateFactStatus state Draft FactNotDraft i
     ReviseFact input i change content reason ->
         reviseFact change content reason
             <$> validateFactStatus state Confirmed FactNotConfirmed i
+            <* newCounterparty i content
             <*> knownOn input
     RetractFact input i reason ->
         FactRetracted i reason <$ validateFactStatus state Confirmed FactNotConfirmed i <*> knownOn input
     LinkFacts i from to relation value -> linkFacts state i from to relation value
     RevokeFactLink i reason -> revokeFactLink state i reason
+    where
+        newCounterparty = validateNewCounterparty ctx state
+
+
+{- | 直前の内容と違う取引先だけを新しい参照として検証する（MS4・J13）。訂正・編集が元の参照を
+引き継ぐときは、その後に無効化された取引先でも受け入れる。
+-}
+validateNewCounterparty
+    :: FactContext -> FactState -> FactId -> FactContent -> Validation [FactError] ()
+validateNewCounterparty ctx state i content = case counterparty content of
+    Just c
+        | Just c /= previous
+        , Just problem <- findCounterpartyProblem c (factCounterparties ctx) ->
+            failure [FactCounterpartyUnavailable c problem]
+    _ -> ok ()
+    where
+        previous = counterparty . revisionContent . currentRevision =<< findFact i state
 
 
 recordFact

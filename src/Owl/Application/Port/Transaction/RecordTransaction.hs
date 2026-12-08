@@ -18,6 +18,7 @@ data RecordTransactionRequest = RecordTransactionRequest
     , rtDate :: Day
     , rtDescription :: Text
     , rtCounterparty :: Maybe Text
+    -- ^ 取引先の名称。同じ名称の有効な取引先があれば参照し、なければ同じ Tx で登録する
     , rtAmount :: Integer
     , rtDebit :: Text
     , rtCredit :: Text

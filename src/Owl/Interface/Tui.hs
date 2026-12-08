@@ -41,6 +41,7 @@ import Graphics.Vty qualified as Vty
 import Owl.Domain.Book (bookIdentity, bookLedger)
 import Owl.Domain.Book.Settings (BookInput (..), bookContents)
 import Owl.Domain.Shared.Actor (mkUser)
+import Owl.Infrastructure.OpenBook
 import Owl.Interface.Catalog.Activity (Activity (..))
 import Owl.Interface.Catalog.Book.CreateBook (bookFieldLabel, createBookTitle)
 import Owl.Interface.Catalog.Form (formHelpText)
@@ -89,7 +90,6 @@ import Owl.Interface.Presenter.Preferences.Settings
     , presentSettings
     )
 import Owl.Interface.Presenter.Transaction.RecordTransaction (presentRecorded)
-import Owl.Interface.Session
 import Owl.Interface.View.Form (drawForm)
 import Owl.Interface.View.Journal.JournalList (drawJournal)
 import Owl.Interface.View.Name (Name (..))
@@ -144,18 +144,18 @@ fieldLabel lang = \case
 {- | 入力欄を送る：コントローラーで詰め替え、ユースケースを実行して保存し、結果をプレゼンターで示す。
 失敗したら帳簿は変わらず、セッションも返さない。
 -}
-submit :: forall f. Language -> Session -> FormKind f -> Form f -> IO (Maybe Session, Notice)
-submit lang session kind form = case kind of
+submit :: forall f. Language -> OpenBook -> FormKind f -> Form f -> IO (Maybe OpenBook, Notice)
+submit lang openedBook kind form = case kind of
     BookForm -> run (presentCreatedBook lang) (bookUseCase form)
     TransactionForm -> run (presentRecorded lang) (transactionUseCase form)
     ReversalForm -> run (presentReversed lang) (reversalUseCase form)
     where
-        run :: (r -> Notice) -> Either [FieldError f] (UseCase r) -> IO (Maybe Session, Notice)
+        run :: (r -> Notice) -> Either [FieldError f] (UseCase r) -> IO (Maybe OpenBook, Notice)
         run present = \case
             Left errors -> pure (Nothing, presentFieldErrors lang (fieldLabel lang kind) errors)
             Right useCase ->
                 either (\e -> (Nothing, presentFailure lang e)) (\(next, r) -> (Just next, present r))
-                    <$> runUseCase session useCase
+                    <$> runUseCase openedBook useCase
 
 
 data Mode where
@@ -166,7 +166,7 @@ data Mode where
 
 
 data Tui = Tui
-    { session :: Session
+    { openedBook :: OpenBook
     , mode :: Mode
     , selected :: Int
     , notice :: Maybe Notice
@@ -218,7 +218,7 @@ language = prefLanguage . shown
 journal :: Tui -> JournalScreen
 journal t = presentJournal (language t) (bookName . bookContents <$> bookIdentity state) (bookLedger state)
     where
-        state = sessionState (session t)
+        state = openedState (openedBook t)
 
 
 rows :: Tui -> [RowView]
@@ -226,7 +226,7 @@ rows = screenRows . journal
 
 
 hasBook :: Tui -> Bool
-hasBook = not . isNothing . bookIdentity . sessionState . session
+hasBook = not . isNothing . bookIdentity . openedState . openedBook
 
 
 app :: App Tui TuiEvent Name
@@ -307,9 +307,9 @@ handle event = do
             Vty.KEnter -> transit t (formActivity kind) do
                 let
                     form = Map.fromList [(f, T.concat (getEditContents e)) | (f, e) <- fields]
-                (next, said) <- submit (language t) (session t) kind form
+                (next, said) <- submit (language t) (openedBook t) kind form
                 pure \current -> case next of
-                    Just s -> current {session = s, mode = Browsing, notice = Just said}
+                    Just s -> current {openedBook = s, mode = Browsing, notice = Just said}
                     Nothing -> current {notice = Just said}
             _ -> do
                 edited <- traverse (editFocused (focusGetCurrent ring)) (zip [0 ..] fields)
@@ -375,7 +375,7 @@ runTui feed root = do
     name <- maybe "owner" T.pack <$> firstJust [lookupEnv "USERNAME", lookupEnv "USER"]
     actor <- either (\e -> failWith [T.show e]) pure (mkUser name)
     day <- localDay . zonedTimeToLocalTime <$> getZonedTime
-    opened <- openSession actor root
+    opened <- openBook actor root
     now <- getCurrentTime
     file <- preferencesFile
     loaded <- loadPreferences file
@@ -396,7 +396,7 @@ runTui feed root = do
                     app
                     ( Tui
                         s
-                        (if isNothing (bookIdentity (sessionState s)) then fillOut BookForm (bookFields day) else Browsing)
+                        (if isNothing (bookIdentity (openedState s)) then fillOut BookForm (bookFields day) else Browsing)
                         0
                         warning
                         day

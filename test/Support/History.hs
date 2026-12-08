@@ -65,6 +65,7 @@ import Owl.Application.Command.Decision.SupersedeDecision (supersedeDecision)
 import Owl.Application.Command.Decision.WithdrawProposal (withdrawProposal)
 import Owl.Application.Command.Env
 import Owl.Application.Command.Error (AppError (..), requested)
+import Owl.Application.Command.Evidence.ChangeEvidenceCounterparty (changeEvidenceCounterparty)
 import Owl.Application.Command.Evidence.ConfirmDocumentFields (confirmDocumentFields)
 import Owl.Application.Command.Evidence.LinkEvidence (linkEvidence)
 import Owl.Application.Command.Evidence.RegisterEvidence (registerEvidence)
@@ -98,8 +99,12 @@ import Owl.Application.Command.Journal.PostJournal (postJournal)
 import Owl.Application.Command.Journal.RemoveJournalLine (removeJournalLine)
 import Owl.Application.Command.Journal.ReverseJournal (reverseJournal)
 import Owl.Application.Command.LegalRule.AdoptRuleSet (adoptRuleSet)
+import Owl.Application.Command.Master.ChangeCounterparty (changeCounterparty)
 import Owl.Application.Command.Master.ChangeOffice (changeOffice)
 import Owl.Application.Command.Master.CloseOffice (closeOffice)
+import Owl.Application.Command.Master.DeactivateCounterparty (deactivateCounterparty)
+import Owl.Application.Command.Master.ReactivateCounterparty (reactivateCounterparty)
+import Owl.Application.Command.Master.RegisterCounterparty (registerCounterparty)
 import Owl.Application.Command.Master.RegisterOffice (registerOffice)
 import Owl.Application.Command.Period.AddFiscalYear (addFiscalYear)
 import Owl.Application.Command.Policy.AdoptPolicyVersion (adoptPolicyVersion)
@@ -144,6 +149,7 @@ import Owl.Application.Port.Decision.ProposeDecision
 import Owl.Application.Port.Decision.RecordDecision
 import Owl.Application.Port.Decision.SupersedeDecision
 import Owl.Application.Port.Decision.WithdrawProposal
+import Owl.Application.Port.Evidence.ChangeEvidenceCounterparty
 import Owl.Application.Port.Evidence.ConfirmDocumentFields
 import Owl.Application.Port.Evidence.LinkEvidence
 import Owl.Application.Port.Evidence.RegisterEvidence
@@ -177,8 +183,12 @@ import Owl.Application.Port.Journal.PostJournal
 import Owl.Application.Port.Journal.RemoveJournalLine
 import Owl.Application.Port.Journal.ReverseJournal
 import Owl.Application.Port.LegalRule.AdoptRuleSet (AdoptRuleSetRequest (..))
+import Owl.Application.Port.Master.ChangeCounterparty
 import Owl.Application.Port.Master.ChangeOffice
 import Owl.Application.Port.Master.CloseOffice
+import Owl.Application.Port.Master.DeactivateCounterparty
+import Owl.Application.Port.Master.ReactivateCounterparty
+import Owl.Application.Port.Master.RegisterCounterparty
 import Owl.Application.Port.Master.RegisterOffice
 import Owl.Application.Port.Period.AddFiscalYear
 import Owl.Application.Port.Policy.AdoptPolicyVersion
@@ -245,6 +255,7 @@ import Support.AppFixtures
     , ruleSet
     , statementRequest
     , statementRows
+    , supplierRequest
     , valuationRequest
     )
 
@@ -381,6 +392,20 @@ richHistory = recording \r -> do
             e
             s
             (CloseOfficeRequest (primaryOffice s) (fromGregorian 2027 9 30) (Just branch) "本店の移転")
+
+    -- 取引先（無効化は削除ではない）
+    supplier <-
+        responseCounterparty <$> commit r "register counterparty" \e s ->
+            registerCounterparty e s (RegisterCounterpartyRequest supplierRequest)
+    _ <- commit r "change counterparty" \e s ->
+        changeCounterparty
+            e
+            s
+            (ChangeCounterpartyRequest supplier supplierRequest {cpKana = Nothing} "フリガナの誤り")
+    _ <- commit r "deactivate counterparty" \e s ->
+        deactivateCounterparty e s (DeactivateCounterpartyRequest supplier "取引停止")
+    _ <- commit r "reactivate counterparty" \e s ->
+        reactivateCounterparty e s (ReactivateCounterpartyRequest supplier "取引再開")
     _ <- commit r "add fiscal year" \e s ->
         addFiscalYear e s (AddFiscalYearRequest (fromGregorian 2028 1 1) (fromGregorian 2028 12 31))
     _ <- commit r "adopt policy" \e s ->
@@ -594,6 +619,8 @@ richHistory = recording \r -> do
                 Nothing
                 Nothing
             )
+    _ <- commit r "link evidence to counterparty" \e s ->
+        changeEvidenceCounterparty e s (ChangeEvidenceCounterpartyRequest reissued (Just supplier) "請求元")
     mistaken <-
         responseEvidence <$> commit r "register mistaken" \e s -> registerEvidence e s (evidenceRequest 'd')
     _ <- commit r "withdraw evidence" \e s -> withdrawEvidence e s (WithdrawEvidenceRequest mistaken "誤登録")
@@ -690,7 +717,7 @@ richHistory = recording \r -> do
                         { drOutcome =
                             PostLines
                                 ( LineRequest "1111" Debit 100000 Nothing Nothing Nothing (Just resource) Nothing
-                                    :| [LineRequest "2012" Credit 100000 (Just "機材商事") Nothing Nothing Nothing Nothing]
+                                    :| [LineRequest "2012" Credit 100000 Nothing Nothing Nothing Nothing Nothing]
                                 )
                         }
                     (Just (JournalRequest "機材の購入" True))

@@ -45,12 +45,14 @@
       Controller/       入力欄 → リクエスト DTO → ユースケース（業務規則を持たない）
       Presenter/        レスポンス DTO・読み取りモデル → 表示用の値
       View/             表示用の値 → Brick の部品
-    Application/        Command の入口
-      Command/          ハンドラ：必要な状態の読込 → ドメインの判断 → 一連のイベントの原子的な保存
+    Application/        Command の入口（純粋。IO を持たない）
+      Command/          ハンドラ：受け取った状態でリクエストを解決 → ドメインの判断 → 確定する一連のイベントと新しい状態を返す
       Port/             リクエスト DTO（プレゼンテーションから）とレスポンス DTO（ドメインの結果から）への詰め替え
     Query/              Query の入口と読み取りモデル（アプリケーション層と同じ高さ）。検索・集計・複雑なフィルタもここ
     Domain/             Command 側の業務判断（純粋）。集約・decide・ドメインサービス
     Infrastructure/     IO（Canonical Store・暗号と鍵・Storage Provider・IPC・乱数・時計。Git は任意のアダプタ）
+      Store/            保存データへのアクセス（DAO に相当）：Tx・Manifest・保存オブジェクトごとに 1 モジュール
+      OpenBook          IO の外殻：帳簿の読込 → 純粋なユースケース → 確定した Tx の追記
   crates/               Rust の Cargo workspace（hushway：QUIC の専用通信路）
   ```
 
@@ -60,7 +62,8 @@
 - 利用者設定（言語・カラーテーマ・通信の表示の秒数）は端末ごとの値で、帳簿に記録せず同期もしない（`Owl.Interface.Preferences`）。読めなければ知らせてから既定値を使う。
 - **hushway との連携は基盤層の責務**：起動・監督・IPC は `Owl.Infrastructure.Engine`・`Owl.Infrastructure.Ipc.*` が担い、起動の組み立て（`app/Main.hs`）が画面に `NetworkFeed`（通信の出来事と停止の理由）として渡す。プレゼンテーション層は hushway・IPC を import しない。IPC の符号化は `.proto` からコードを生成せず、Rust（prost の derive）と Haskell（手書き）の両方を `proto/owl/ipc/v1/vectors.txt` の例で検証する。
 - 応答に含める短縮 ID は、確定後の帳簿内で一意になる表示形式（`display*In`）で返す。
-- Command も Query も入口（ハンドラ）は Domain の外にある。ただし **Command 側の業務判断はドメイン層だけが担う**。ハンドラは状態の読込・調整・原子的な保存だけを行い、業務規則を持たない。
+- Command も Query も入口（ハンドラ）は Domain の外にある。ただし **Command 側の業務判断はドメイン層だけが担う**。ハンドラは受け取った状態でリクエストを解決し、ドメインの判断を一つの Tx にまとめて返すだけで、業務規則も IO も持たない。
+- **永続化は Functional Core, Imperative Shell で分ける。** Domain・Application・Query は永続化を知らず、状態を引数で受け取って結果を値で返す。リポジトリ・DAO にあたる型クラスや関数のレコードを内側の層に置かない（実装が一つのものに抽象を作らない。設計書 3.2）。読込と追記は外殻 `Owl.Infrastructure.OpenBook` が一度ずつ行い、保存データへのアクセスは `Owl.Infrastructure.Store.*` だけが行う。プレゼンテーション層が使ってよい Infrastructure は `OpenBook` だけで、`Store.*` を直接 import しない。実装が複数あるもの（Storage Provider のアダプタ）だけを関数のレコードにする。
 - Domain は IO・例外・ファイル・ネットワーク・プロセス・時計・乱数・SQLite・Git を持たない。必要な値は引数で受け取る。Domain は Application・Query・Interface・Infrastructure を import しない。
 - 正本は追記のみのドメインイベント列（Event Sourcing）。`decide :: … -> Command -> State -> Either [Error] [Event]` で検証し、`applyEvent` は検証せず状態に反映するだけ（全域関数）。
 - 残高・未消込残高・会計グラフは保存せず導出する。
@@ -132,7 +135,6 @@
 | Domain Event | 過去分詞 | EntryPosted, AssetAcquired |
 | Domain Error | `*Error` | EntryError, DepreciationError |
 | Domain Service | `*Service`（必要な場合のみ） | DepreciationService |
-| Repository | `*Repository` | AccountRepository |
 | Policy | `*Policy` | RecognitionPolicy |
 | Rule | `*Rule` | RecognitionRule |
 | Specification | `*Spec` | AccountSpec |
@@ -161,6 +163,22 @@
 | 規則の適用 | `apply*` | applyRecognitionRule |
 
 ドメイン層では `update`・`process`・`handle`・`execute` のような抽象的な動詞を避ける。
+
+### 永続化（Infrastructure だけ）
+
+| 役割 | 命名規則 | 例 |
+| --- | --- | --- |
+| 保存データへのアクセス（DAO に相当。IO） | `Owl.Infrastructure.Store.<保存するもの>` | `Store.Tx`（今後 `Store.Manifest`・`Store.Object`） |
+| その失敗 | `StoreError`（`InfrastructureError` の一種） | `Stale`・`Corrupt` |
+| 読込（復号・検証まで含む） | `load*` | `loadBook`, `loadPeerId` |
+| 正本への追記（上書き・削除しない） | `append*` | `appendTx` |
+| 端末ごとのファイルの書込（上書き） | `save*` | `savePreferences` |
+| 符号化・復号（純粋） | `encode*` / `decode*`（`Owl.Infrastructure.Codec`） | `encodeTx` |
+| IO の外殻 | `Owl.Infrastructure.OpenBook`（`openBook`・`runUseCase`） | |
+
+- `load*`・`append*`・`save*` は IO の関数だけに使う。Domain・Application・Query の `find*` は、受け取った状態の中の検索であり、永続化ではない。
+- **`*Repository` を型・モジュールの名前に使わない。** OWL で Repository は同期の単位（帳簿）を指す（下の用語の対応）。保存データへのアクセスは `Store`、証憑の原本の保存先は `Storage`（Storage Provider）と呼び分け、`*Store` を保存先の名前に使わない。
+- 端末ごとの利用者設定（`Owl.Interface.Preferences`）は帳簿の外のファイルで、プレゼンテーション層が `load*`・`save*` で直接読み書きする唯一の例外とする。
 
 ### 原則と補足
 

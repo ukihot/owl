@@ -210,9 +210,37 @@ spec = do
                     in
                         withEvents (decide context (RejectCandidate (obs 1) recordedFact why) imported) $ \rejected -> do
                             let
-                                candidates = matchCandidates (obs 1) facts (ingestionState imported rejected)
+                                candidates = matchCandidates (const Nothing) (obs 1) facts (ingestionState imported rejected)
                             candidates
                                 `shouldBe` [MatchCandidate (RefFact alternative) [AmountEqual, DateWithin 1, DescriptionSimilar ["機材の代金"]]]
+        it
+            "FR-MAT-002 FR-MST-004 compares the row's counterparty with the current name of the fact's counterparty" $
+            withImport profile {profileCounterparty = Just (Named "摘要")} $ \context state hash _ ->
+                withEvents (decide context (importFile 1 hash [(obs 1, RawRow cells)]) state) $ \effects -> do
+                    let
+                        imported = ingestionState state effects
+                        party = mkId 750
+                        content =
+                            F.FactContent
+                                F.Payment
+                                (F.FactDates (day 2027 2 11) Nothing Nothing Nothing Nothing)
+                                "代金"
+                                (Just party)
+                                (yen 2000)
+                                []
+                                Nothing
+                        reasonsWith name =
+                            concat
+                                [ rs
+                                | MatchCandidate _ rs <-
+                                    matchCandidates
+                                        (\i -> if i == party then Just name else Nothing)
+                                        (obs 1)
+                                        [(recordedFact, content)]
+                                        imported
+                                ]
+                    reasonsWith "機材の代金" `shouldContain` [CounterpartySimilar ["機材の代金"]]
+                    filter isCounterparty (reasonsWith "別の取引先") `shouldBe` []
         it "FR-IMP-005 records the stable SHA-256 of the normalized fingerprint input" $ do
             E.mkContentHash "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
                 `shouldBe` Right (E.hashContent "abc")
@@ -229,3 +257,9 @@ spec = do
                             [ "363849756a97b7cfe8857e2dbaa388464c63e8b461635367b32f50bf531bdec7"
                             , "bbced4742e633e2349eb287f6afe09926d6c9aad8ae25ccb3f72ba6a0fec5f01"
                             ]
+
+
+isCounterparty :: MatchReason -> Bool
+isCounterparty = \case
+    CounterpartySimilar _ -> True
+    _ -> False

@@ -5,6 +5,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Test.Hspec hiding (context)
 import Test.QuickCheck (checkCoverage, cover, elements, forAll)
 
+import Owl.Domain.Counterparty (CounterpartyCommand (..), CounterpartyId, CounterpartyProblem (..))
 import Owl.Domain.Fact
 import Owl.Domain.Shared.Id
 import Support.Fixtures
@@ -28,13 +29,31 @@ thirdLink = mkId 523
 
 content :: FactKind -> FactContent
 content kind =
-    FactContent kind dates "機材" (Just "仕入先") (yen 8000) ["部品"] (Just "契約-01")
+    FactContent kind dates "機材" (Just supplier) (yen 8000) ["部品"] (Just "契約-01")
     where
         dates = FactDates (day 2027 4 12) (Just (day 2027 4 10)) (Just (day 2027 4 13)) Nothing Nothing
 
 
+supplier, retired :: CounterpartyId
+supplier = mkId 531
+retired = mkId 532
+
+
 context :: FactContext
-context = FactContext (== observation)
+context =
+    FactContext
+        (== observation)
+        ( counterpartiesFrom
+            [ RegisterCounterparty supplier supplierInput
+            , RegisterCounterparty retired supplierInput
+            , DeactivateCounterparty retired why
+            ]
+        )
+
+
+-- | 取引先だけを変えた内容。
+withParty :: Maybe CounterpartyId -> FactContent -> FactContent
+withParty c x = x {counterparty = c}
 
 
 run :: [FactCommand] -> (FactState -> Expectation) -> Expectation
@@ -171,6 +190,75 @@ spec = do
                     `shouldRejectWith` FactNotConfirmed factA
                 decide context (RetractFact defaultKnowledge factA why) state
                     `shouldRejectWith` FactNotConfirmed factA
+
+    describe "MS4 J13 FR-MST-004 事実の取引先" $ do
+        it "有効な取引先を参照して記録できる" $
+            run [record factA Purchase] \state ->
+                fmap (counterparty . revisionContent . currentRevision) (findFact factA state)
+                    `shouldBe` Just (Just supplier)
+        it "未登録の取引先の参照を拒否する" $
+            decide
+                context
+                ( RecordFact
+                    defaultKnowledge
+                    factA
+                    AsConfirmed
+                    (Manual why)
+                    (withParty (Just (mkId 9)) (content Purchase))
+                )
+                emptyFactState
+                `shouldRejectWith` FactCounterpartyUnavailable (mkId 9) UnknownCounterparty
+        it "無効化した取引先の新しい参照を拒否する" $
+            decide
+                context
+                ( RecordFact
+                    defaultKnowledge
+                    factA
+                    AsConfirmed
+                    (Manual why)
+                    (withParty (Just retired) (content Purchase))
+                )
+                emptyFactState
+                `shouldRejectWith` FactCounterpartyUnavailable retired InactiveCounterparty
+        it "取引先のない事実は記録できる" $
+            shouldAccept
+                ( decide
+                    context
+                    (RecordFact defaultKnowledge factA AsConfirmed (Manual why) (withParty Nothing (content Purchase)))
+                    emptyFactState
+                )
+        it "下書きの編集で取引先を無効なものに変えることを拒否する" $
+            run [draft] \state ->
+                decide context (EditDraftFact factA (withParty (Just retired) (content Purchase))) state
+                    `shouldRejectWith` FactCounterpartyUnavailable retired InactiveCounterparty
+        it "訂正で取引先を未登録のものに変えることを拒否する" $
+            run [record factA Purchase] \state ->
+                decide
+                    context
+                    (ReviseFact defaultKnowledge factA CorrectsRecord (withParty (Just (mkId 9)) (content Sale)) why)
+                    state
+                    `shouldRejectWith` FactCounterpartyUnavailable (mkId 9) UnknownCounterparty
+        it "J13 訂正は、後で無効化した取引先の参照をそのまま引き継げる" $ do
+            let
+                earlier = FactContext (== observation) (counterpartiesFrom [RegisterCounterparty retired supplierInput])
+                recorded =
+                    foldl' applyEvent emptyFactState
+                        <$> decide
+                            earlier
+                            ( RecordFact
+                                defaultKnowledge
+                                factA
+                                AsConfirmed
+                                (Manual why)
+                                (withParty (Just retired) (content Purchase))
+                            )
+                            emptyFactState
+            ( recorded
+                    >>= decide
+                        context
+                        (ReviseFact defaultKnowledge factA CorrectsRecord (withParty (Just retired) (content Sale)) why)
+                )
+                `shouldSatisfy` either (const False) (not . null)
 
     describe "FR-EVT-005 FR-TRC-005 FR-TRC-006 FR-TRC-007" $ do
         let

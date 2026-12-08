@@ -1,6 +1,8 @@
 {-# LANGUAGE CPP #-}
 
-{- | Tx ファイルの保存と読込（設計書 9.5・9.6）。
+{- | Canonical Store の Tx ファイルへのアクセス（追記と読込。設計書 9.5・9.6）。
+
+Tx は追記だけで、既存のファイルを上書き・削除しない（'appendTx'）。
 
 書込の手順：
 
@@ -12,11 +14,11 @@
 
 名前の変更は原子的なので、不完全な Tx ファイルは生じない。中断で残った一時ファイルは 'leftovers' で報告し、自動では削除しない。
 -}
-module Owl.Infrastructure.TxStore
+module Owl.Infrastructure.Store.Tx
     ( StoreError (..)
     , txPath
     , txFiles
-    , saveTx
+    , appendTx
     , loadTxs
     , loadBook
     , leftovers
@@ -122,9 +124,9 @@ storeDigest root = do
     pure (fromIntegral (length names), SHA256.hash (TE.encodeUtf8 (T.pack (unlines names))))
 
 
--- | Tx を一つ保存する。@expected@ は判断に使った状態の末端（帳簿の最初の Tx なら空、統合 Tx なら各系列の末端）。
-saveTx :: FilePath -> [Id 'KTx] -> TxHeader -> [DomainEvent] -> IO (Either StoreError FilePath)
-saveTx root expected header events = guarded $ withLock root do
+-- | Tx を一つ追記する。@expected@ は判断に使った状態の末端（帳簿の最初の Tx なら空、統合 Tx なら各系列の末端）。
+appendTx :: FilePath -> [Id 'KTx] -> TxHeader -> [DomainEvent] -> IO (Either StoreError FilePath)
+appendTx root expected header events = guarded $ withLock root do
     stored <- loadTxs root
     case stored of
         Left e -> pure (Left e)

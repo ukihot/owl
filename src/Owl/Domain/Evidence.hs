@@ -38,6 +38,7 @@ module Owl.Domain.Evidence
     , contentHash
     , evidenceKind
     , evidenceNote
+    , evidenceCounterparty
     , evidenceStatus
     , extractedFields
     , fieldConfirmations
@@ -95,6 +96,12 @@ import GHC.Generics (Generic)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 
+import Owl.Domain.Counterparty
+    ( CounterpartyId
+    , CounterpartyProblem
+    , CounterpartyState
+    , findCounterpartyProblem
+    )
 import Owl.Domain.LegalRule.Ref (LegalRuleRef (..), ReviewStatus (..), RuleId, RuleVersion)
 import Owl.Domain.Shared.Actor (Actor)
 import Owl.Domain.Shared.Check (CheckResult)
@@ -192,7 +199,7 @@ data DocumentFields = DocumentFields
     { dfTransactionDate :: Maybe Day
     , dfIssueDate :: Maybe Day
     , dfAmount :: Maybe Money
-    , dfCounterparty :: Maybe Text
+    , dfCounterpartyName :: Maybe Text
     , dfIssuer :: Maybe Text
     , dfRecipient :: Maybe Text
     , dfRegistrationNumber :: Maybe Text
@@ -218,6 +225,8 @@ data Evidence = Evidence
     { storedEvidenceId :: EvidenceId
     , storedKind :: DocumentKind
     , storedNote :: Maybe Text
+    , storedCounterparty :: Maybe CounterpartyId
+    -- ^ 取引先マスタへの参照。書類の原文（'dfCounterpartyName'）とは別（FR-MST-004）
     , storedArtifact :: OriginalArtifact
     , storedExtracted :: Maybe DocumentFields
     , storedConfirmations :: [DocumentFields]
@@ -284,6 +293,10 @@ evidenceKind = storedKind
 
 evidenceNote :: Evidence -> Maybe Text
 evidenceNote = storedNote
+
+
+evidenceCounterparty :: Evidence -> Maybe CounterpartyId
+evidenceCounterparty = storedCounterparty
 
 
 extractedFields :: Evidence -> Maybe DocumentFields
@@ -391,6 +404,8 @@ data EvidenceContext = EvidenceContext
     { subjectExists :: EntityRef -> Bool
     , adoptedRuleRef :: RuleId -> RuleVersion -> Maybe LegalRuleRef
     -- ^ 帳簿が採用した規則の版（6.19.1）
+    , evidenceCounterparties :: CounterpartyState
+    -- ^ 証憑の取引先の参照先（MS4）
     }
 
 
@@ -408,6 +423,8 @@ data EvidenceCommand
     | UnlinkEvidence LinkId Reason
     | WaiveEvidence LinkId EntityRef WaiverKind Reason
     | RevokeWaiver LinkId Reason
+    | -- | 取引先マスタへの関連付けの変更（外すときは 'Nothing'）
+      ChangeEvidenceCounterparty EvidenceId (Maybe CounterpartyId) Reason
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -421,6 +438,7 @@ data EvidenceEvent
     | EvidenceUnlinked LinkId Reason
     | EvidenceWaived EvidenceWaiver
     | EvidenceWaiverRevoked LinkId Reason
+    | EvidenceCounterpartyChanged EvidenceId (Maybe CounterpartyId) Reason
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -450,6 +468,9 @@ data EvidenceError
     | -- | 帳簿が採用していない規則の版（確認状態が採用したものと違う場合も含む）
       UnadoptedLegalRule LegalRuleRef
     | DraftLegalRule LegalRuleRef
+    | -- | 新しく関連付ける取引先が使えない（MS4）
+      EvidenceCounterpartyUnavailable CounterpartyId CounterpartyProblem
+    | EvidenceCounterpartyUnchanged EvidenceId
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -579,6 +600,17 @@ decide ctx command state = fmap (: []) . toEither $ case command of
     UnlinkEvidence i reason -> unlinkEvidence state i reason
     WaiveEvidence i subject kind reason -> waiveEvidence ctx state i subject kind reason
     RevokeWaiver i reason -> revokeWaiver state i reason
+    ChangeEvidenceCounterparty i c r -> case findEvidence i state of
+        Nothing -> failure [EvidenceNotFound i]
+        Just e ->
+            EvidenceCounterpartyChanged i c r <$ (validateChanged *> validateCounterparty)
+            where
+                validateChanged = check (evidenceCounterparty e /= c) (EvidenceCounterpartyUnchanged i)
+                validateCounterparty = case c of
+                    Just x
+                        | Just p <- findCounterpartyProblem x (evidenceCounterparties ctx) ->
+                            failure [EvidenceCounterpartyUnavailable x p]
+                    _ -> ok ()
 
 
 acquireEvidence
@@ -589,6 +621,7 @@ acquireEvidence state i input =
             { storedEvidenceId = i
             , storedKind = eiKind input
             , storedNote = eiNote input
+            , storedCounterparty = Nothing
             , storedArtifact =
                 OriginalArtifact
                     { storedArtifactId = eiArtifact input
@@ -727,6 +760,7 @@ applyEvent state = \case
     EvidenceLinked link -> state {links = Map.insert (linkId link) link (links state)}
     EvidenceUnlinked i reason -> state {links = Map.adjust (\link -> link {storedLinkStatus = Unlinked reason}) i (links state)}
     EvidenceWaived waiver -> state {waivers = Map.insert (waiverId waiver) waiver (waivers state)}
+    EvidenceCounterpartyChanged i c _ -> onEvidence i \e -> e {storedCounterparty = c}
     EvidenceWaiverRevoked i reason ->
         state
             { waivers = Map.adjust (\waiver -> waiver {storedWaiverStatus = Revoked reason}) i (waivers state)

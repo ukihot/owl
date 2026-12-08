@@ -7,6 +7,7 @@ import Data.Time.Calendar (Day)
 import Data.Set qualified as Set
 
 import Owl.Domain.Book.Account hiding (applyEvent, decide)
+import Owl.Domain.Counterparty (emptyCounterparties)
 import Owl.Domain.Ledger.Journal
 import Owl.Domain.Shared.Id
 import Support.Fixtures
@@ -42,6 +43,7 @@ ctxClosing c closed =
         , findPeriodOf = \d -> P.findPeriod (Set.fromList closed) d fy2027
         , bookStart = P.findFirstDay fy2027
         , findActiveClearingsOnEntry = const []
+        , counterparties = emptyCounterparties
         }
 
 

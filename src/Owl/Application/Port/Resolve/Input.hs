@@ -32,6 +32,8 @@ module Owl.Application.Port.Resolve.Input
     , resolveAck
     , OfficeRequest (..)
     , toOfficeInput
+    , CounterpartyRequest (..)
+    , resolveCounterpartyInput
     )
 where
 
@@ -43,6 +45,7 @@ import Data.Time.Clock (UTCTime)
 import Owl.Application.Port.Resolve.Error
 import Owl.Application.Port.Resolve.Reference
     ( resolveAssessment
+    , resolveCounterparty
     , resolveEntry
     , resolveLine
     , resolveResource
@@ -65,10 +68,22 @@ import Owl.Domain.Assessment
     , QualitativeFactor
     )
 import Owl.Domain.Asset (EstimateInput (..))
-import Owl.Domain.Book (BookState, bookAssessments, bookAssets, bookChart, bookLedger)
+import Owl.Domain.Book
+    ( BookState
+    , bookAssessments
+    , bookAssets
+    , bookChart
+    , bookCounterparties
+    , bookLedger
+    )
 import Owl.Domain.Book.Account (Side)
 import Owl.Domain.Clearing (AllocationInput (..), ClearingInput (..))
 import Owl.Domain.Closing (Ack (..))
+import Owl.Domain.Counterparty
+    ( CounterpartyInput (..)
+    , CounterpartyRole
+    , mkInvoiceRegistrationNumber
+    )
 import Owl.Domain.Decision
     ( Amends (..)
     , DecisionInput (..)
@@ -107,6 +122,7 @@ data FactContentRequest = FactContentRequest
     , fcDates :: FactDates
     , fcDescription :: Text
     , fcCounterparty :: Maybe Text
+    -- ^ 取引先の短縮 ID（@CP-@）
     , fcAmount :: Integer
     , fcItems :: [Text]
     , fcContract :: Maybe Text
@@ -114,20 +130,21 @@ data FactContentRequest = FactContentRequest
     deriving stock (Eq, Show)
 
 
-resolveFactContent :: FactContentRequest -> Resolving FactContent
-resolveFactContent request =
-    ( \money ->
+resolveFactContent :: BookState -> FactContentRequest -> Resolving FactContent
+resolveFactContent state request =
+    ( \money party ->
         FactContent
             { kind = fcKind request
             , dates = fcDates request
             , description = fcDescription request
-            , counterparty = fcCounterparty request
+            , counterparty = party
             , amount = toMoney money
             , items = fcItems request
             , contract = fcContract request
             }
     )
         <$> resolved (resolveAmount (fcAmount request))
+        <*> traverse (resolved . resolveCounterparty (bookCounterparties state)) (fcCounterparty request)
 
 
 -- | 仕訳明細。科目はコードで、資源（固定資産）は短縮 ID（@AST-@）で指定する。
@@ -136,6 +153,7 @@ data LineRequest = LineRequest
     , lrSide :: Side
     , lrAmount :: Integer
     , lrCounterparty :: Maybe Text
+    -- ^ 取引先の短縮 ID（@CP-@）
     , lrDueDate :: Maybe Day
     , lrMemo :: Maybe Text
     , lrResource :: Maybe Text
@@ -148,13 +166,13 @@ data LineRequest = LineRequest
 
 resolveLineInput :: BookState -> LineRequest -> Resolving LineInput
 resolveLineInput state request =
-    ( \(account, subaccount) money resource ->
+    ( \(account, subaccount) money party resource ->
         LineInput
             { liAccount = account
             , liSubaccount = subaccount
             , liSide = lrSide request
             , liAmount = money
-            , liCounterparty = lrCounterparty request
+            , liCounterparty = party
             , liDueDate = lrDueDate request
             , liMemo = lrMemo request
             , liResource = resource
@@ -162,6 +180,7 @@ resolveLineInput state request =
     )
         <$> resolved accountOf
         <*> resolved (resolveAmount (lrAmount request))
+        <*> traverse (resolved . resolveCounterparty (bookCounterparties state)) (lrCounterparty request)
         <*> traverse (resolved . resolveResource (bookAssets state)) (lrResource request)
     where
         chart = bookChart state
@@ -480,3 +499,22 @@ data OfficeRequest = OfficeRequest
 
 toOfficeInput :: OfficeRequest -> OfficeInput
 toOfficeInput r = OfficeInput (orName r) (OfficeAddress (orPostalCode r) (orAddress r :| [])) (orOpenedOn r)
+
+
+-- | 取引先の内容（FR-MST-004）。登録番号は記載のまま受け取り、形式（MS7）をここで確かめる。
+data CounterpartyRequest = CounterpartyRequest
+    { cpName :: Text
+    , cpKana :: Maybe Text
+    , cpRegistrationNumber :: Maybe Text
+    , cpRoles :: NonEmpty CounterpartyRole
+    }
+    deriving stock (Eq, Show)
+
+
+resolveCounterpartyInput :: CounterpartyRequest -> Resolving CounterpartyInput
+resolveCounterpartyInput request =
+    (\number -> CounterpartyInput (cpName request) (cpKana request) number (cpRoles request))
+        <$> traverse registration (cpRegistrationNumber request)
+    where
+        registration raw =
+            resolved (maybe (Left [InvalidRegistrationNumber raw]) Right (mkInvoiceRegistrationNumber raw))

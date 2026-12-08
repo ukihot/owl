@@ -24,6 +24,7 @@ import Owl.Domain.Book.Account (AccountEvent)
 import Owl.Domain.Book.Settings (BookEvent)
 import Owl.Domain.Clearing.Clearing (ClearingEvent)
 import Owl.Domain.Closing (ClosingEvent)
+import Owl.Domain.Counterparty (CounterpartyEvent)
 import Owl.Domain.Decision (DecisionEvent)
 import Owl.Domain.Event (DomainEvent)
 import Owl.Domain.Evidence (EvidenceEvent)
@@ -89,6 +90,7 @@ allEventTags =
         , namesOf "ClosingEvent" (Proxy :: Proxy ClosingEvent)
         , namesOf "ReportEvent" (Proxy :: Proxy ReportEvent)
         , namesOf "OfficeEvent" (Proxy :: Proxy OfficeEvent)
+        , namesOf "CounterpartyEvent" (Proxy :: Proxy CounterpartyEvent)
         ]
 
 

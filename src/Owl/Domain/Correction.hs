@@ -40,6 +40,7 @@ import Owl.Domain.Clearing
     , origination
     , resolution
     )
+import Owl.Domain.Counterparty (CounterpartyState)
 import Owl.Domain.Ledger.Journal
     ( EntryId
     , JournalCommand (..)
@@ -64,6 +65,7 @@ data CorrectionContext = CorrectionContext
     { correctionChart :: ChartState
     , correctionPeriodOf :: Day -> PeriodLookupResult
     , correctionBookStart :: Maybe Day
+    , correctionCounterparties :: CounterpartyState
     }
 
 
@@ -150,6 +152,7 @@ postingContextFor ctx ledger clearings =
         , findPeriodOf = correctionPeriodOf ctx
         , bookStart = correctionBookStart ctx
         , findActiveClearingsOnEntry = map clearingId . findActiveClearingsForEntry ledger clearings
+        , counterparties = correctionCounterparties ctx
         }
 
 

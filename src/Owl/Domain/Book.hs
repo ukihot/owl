@@ -21,6 +21,7 @@ module Owl.Domain.Book
     , bookClosings
     , bookReports
     , bookOffices
+    , bookCounterparties
     , CheckInputs (..)
     , emptyCheckInputs
     , readiness
@@ -78,6 +79,7 @@ import Owl.Domain.Book.Settings qualified as Settings
 import Owl.Domain.Clearing qualified as Clearing
 import Owl.Domain.Closing qualified as Closing
 import Owl.Domain.Correction qualified as Correction
+import Owl.Domain.Counterparty qualified as Counterparty
 import Owl.Domain.Decision qualified as Decision
 import Owl.Domain.Evidence qualified as Evidence
 import Owl.Domain.Fact qualified as Fact
@@ -109,6 +111,7 @@ data BookState = BookState
     , closingState :: Closing.ClosingState
     , reportState :: Report.ReportState
     , officeState :: Office.OfficeState
+    , counterpartyState :: Counterparty.CounterpartyState
     , headState :: Maybe (Id 'KTx)
     , transactions :: Map (Id 'KTx) TxHeader
     }
@@ -135,6 +138,7 @@ emptyBookState =
         Closing.emptyClosings
         Report.emptyReports
         Office.emptyOffices
+        Counterparty.emptyCounterparties
         Nothing
         Map.empty
 
@@ -210,6 +214,10 @@ bookReports = reportState
 
 bookOffices :: BookState -> Office.OfficeState
 bookOffices = officeState
+
+
+bookCounterparties :: BookState -> Counterparty.CounterpartyState
+bookCounterparties = counterpartyState
 
 
 data TransactionError
@@ -295,6 +303,7 @@ data BookCommand
     | WriteAsset Asset.AssetCommand
     | WriteAccount Account.AccountCommand
     | WriteOffice Office.OfficeCommand
+    | WriteCounterparty Counterparty.CounterpartyCommand
     | WritePeriod Period.PeriodCommand
     | WriteClearing Clearing.ClearingCommand
     | CorrectJournal Correction.CorrectionCommand
@@ -327,6 +336,7 @@ data BookError
     | BookAssetError Asset.AssetError
     | BookAccountError Account.AccountError
     | BookOfficeError Office.OfficeError
+    | BookCounterpartyError Counterparty.CounterpartyError
     | BookClearingError Clearing.ClearingError
     | BookCorrectionError Correction.CorrectionError
     | MissingReportBase
@@ -400,13 +410,19 @@ decideInBook book command state = case command of
             Settings.changeSetting (not (null (Journal.findPostedEntries ledger))) setting reason book
     WriteFact fact ->
         events BookFactError FactEvent $
-            Fact.decide (Fact.FactContext (exists . RefObservation)) fact (bookFacts state)
+            Fact.decide
+                (Fact.FactContext (exists . RefObservation) (bookCounterparties state))
+                fact
+                (bookFacts state)
     WriteJournal journal -> do
         validateJournalReferences state journal
         events BookJournalError JournalEvent (Journal.decide posting journal ledger)
     WriteEvidence evidence ->
         events BookEvidenceError EvidenceEvent $
-            Evidence.decide (Evidence.EvidenceContext exists adoptedRuleRef) evidence (bookEvidence state)
+            Evidence.decide
+                (Evidence.EvidenceContext exists adoptedRuleRef (bookCounterparties state))
+                evidence
+                (bookEvidence state)
     AdoptPolicy policy ->
         events BookPolicyError PolicyEvent $
             Policy.decide (Closing.closedThrough (bookClosings state)) policy (bookPolicies state)
@@ -433,6 +449,11 @@ decideInBook book command state = case command of
         single BookAccountError AccountEvent (Account.decide (accountUsage state) account chart)
     WriteOffice office ->
         events BookOfficeError OfficeEvent (Office.decide office (bookOffices state))
+    WriteCounterparty counterparty ->
+        events
+            BookCounterpartyError
+            CounterpartyEvent
+            (Counterparty.decide counterparty (bookCounterparties state))
     WritePeriod period ->
         single BookPeriodError PeriodEvent (Period.decide period (bookYears state))
     WriteClearing clearing ->
@@ -486,6 +507,7 @@ decideInBook book command state = case command of
                 chart
                 (findBookPeriod state)
                 (Period.findFirstDay (bookYears state))
+                (bookCounterparties state)
         posting = Correction.postingContextFor context ledger (bookClearing state)
         decisionContext =
             Decision.DecisionContext
@@ -677,6 +699,7 @@ readiness inputs range state =
             { Readiness.readinessChart = bookChart state
             , Readiness.readinessLedger = bookLedger state
             , Readiness.readinessOffices = bookOffices state
+            , Readiness.readinessCounterparties = bookCounterparties state
             , Readiness.readinessFacts = bookFacts state
             , Readiness.readinessDecisions = bookDecisions state
             , Readiness.readinessAssessments = bookAssessments state
@@ -716,6 +739,8 @@ entityExists ref state = case ref of
     RefReconciliation i -> isJust (Reconciliation.findReconciliation i (bookReconciliation state))
     RefResource i -> isJust (Asset.findResource i (bookAssets state))
     RefOffice i -> isJust (Office.findOffice i (bookOffices state))
+    RefSubaccount i -> any (Map.member i . Account.subaccountsOf) (Account.findAllAccounts (bookChart state))
+    RefCounterparty i -> isJust (Counterparty.findCounterparty i (bookCounterparties state))
     RefImport i -> isJust (Ingestion.findImport i (bookIngestion state))
     RefAccount i -> isJust (Account.findAccount i (bookChart state))
     RefClose i -> isJust (Closing.findClose i (bookClosings state))
@@ -838,3 +863,5 @@ applyEvent state = \case
     ClosingEvent event -> state {closingState = Closing.applyEvent (bookClosings state) event}
     ReportEvent event -> state {reportState = Report.applyEvent (bookReports state) event}
     OfficeEvent event -> state {officeState = Office.applyEvent (bookOffices state) event}
+    CounterpartyEvent event ->
+        state {counterpartyState = Counterparty.applyEvent (bookCounterparties state) event}

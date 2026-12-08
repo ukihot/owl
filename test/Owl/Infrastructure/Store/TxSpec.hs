@@ -1,5 +1,5 @@
 -- | Tx の保存と読込（設計書 9.5・9.6）。
-module Owl.Infrastructure.TxStoreSpec (spec) where
+module Owl.Infrastructure.Store.TxSpec (spec) where
 
 import Data.Foldable (for_, toList)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -25,7 +25,7 @@ import Owl.Domain.Book
 import Owl.Domain.Event (DomainEvent)
 import Owl.Domain.Shared.Id (Id, Kind (KTx))
 import Owl.Infrastructure.Codec (encodeTx)
-import Owl.Infrastructure.TxStore
+import Owl.Infrastructure.Store.Tx
 import Support.Fixtures (mkId)
 import Support.History
 import Support.TempDir (withTempDir)
@@ -46,7 +46,7 @@ stored c = (committedTx c, toList (committedEvents c))
 saveAll :: FilePath -> [StoredTx] -> IO ()
 saveAll root txs =
     for_ (zip ([] : map (pure . txId . fst) txs) txs) \(expected, (h, es)) ->
-        saveTx root expected h es >>= either (fail . show) (const (pure ()))
+        appendTx root expected h es >>= either (fail . show) (const (pure ()))
 
 
 loaded :: FilePath -> IO (Lineage, BookState)
@@ -98,8 +98,8 @@ spec = around withTempDir do
             case storedTxs h of
                 first' : (second, es) : _ -> do
                     saveAll root [first']
-                    saveTx root [] second es `shouldReturn` Left (Stale [] [txId (fst first')])
-                    saveTx root [txId second] second es `shouldReturn` Left (Stale [txId second] [txId (fst first')])
+                    appendTx root [] second es `shouldReturn` Left (Stale [] [txId (fst first')])
+                    appendTx root [txId second] second es `shouldReturn` Left (Stale [txId second] [txId (fst first')])
                     length <$> txFiles root `shouldReturn` 1
                 _ -> expectationFailure "history too short"
         it "never overwrites a stored transaction (a retried save)" \root -> do
@@ -107,7 +107,7 @@ spec = around withTempDir do
             case storedTxs h of
                 (g, es) : _ -> do
                     saveAll root [(g, es)]
-                    saveTx root [txId g] g es `shouldReturn` Left (AlreadyStored (root </> txPath g))
+                    appendTx root [txId g] g es `shouldReturn` Left (AlreadyStored (root </> txPath g))
                     LBS.readFile (root </> txPath g) `shouldReturn` encodeTx g es
                 [] -> expectationFailure "empty history"
         it "rejects a writer while the lock is held, writes nothing and succeeds after release" \root -> do
@@ -115,18 +115,18 @@ spec = around withTempDir do
             case storedTxs h of
                 (g, es) : _ -> do
                     createDirectoryIfMissing True (root </> ".owl" </> "lock")
-                    saveTx root [] g es `shouldReturn` Left (Locked (root </> ".owl" </> "lock"))
+                    appendTx root [] g es `shouldReturn` Left (Locked (root </> ".owl" </> "lock"))
                     txFiles root `shouldReturn` []
                     removeDirectory (root </> ".owl" </> "lock")
-                    saveTx root [] g es `returnsSatisfying` either (const False) (const True)
+                    appendTx root [] g es `returnsSatisfying` either (const False) (const True)
                 [] -> expectationFailure "empty history"
         it "releases the lock after both a successful and a rejected write" \root -> do
             h <- closingHistory
             case storedTxs h of
                 (g, es) : _ -> do
-                    _ <- saveTx root [] g es
+                    _ <- appendTx root [] g es
                     doesDirectoryExist (root </> ".owl" </> "lock") `shouldReturn` False
-                    _ <- saveTx root [] g es
+                    _ <- appendTx root [] g es
                     doesDirectoryExist (root </> ".owl" </> "lock") `shouldReturn` False
                 [] -> expectationFailure "empty history"
 
@@ -180,11 +180,11 @@ spec = around withTempDir do
                 local <- fork 300 "5196" (historyState h)
                 incoming <- fork 301 "5195" (historyState h)
                 -- 端末の系列を保存し、取り込む系列のファイルを（Git の統合のように）置く
-                saveTx root (tipOf txs) (committedTx local) (snd (stored local))
+                appendTx root (tipOf txs) (committedTx local) (snd (stored local))
                     >>= either (fail . show) (const (pure ()))
                 withTempDir \other -> do
                     saveAll other txs
-                    saveTx other (tipOf txs) (committedTx incoming) (snd (stored incoming))
+                    appendTx other (tipOf txs) (committedTx incoming) (snd (stored incoming))
                         >>= either (fail . show) (const (pure ()))
                     createDirectoryIfMissing True (takeDirectory (root </> txPath (committedTx incoming)))
                     copyFile (other </> txPath (committedTx incoming)) (root </> txPath (committedTx incoming))
@@ -192,7 +192,7 @@ spec = around withTempDir do
                 isDiverged lineage `shouldBe` True
                 -- 分岐したままのコマンドの記録は拒否する
                 next <- fork 302 "5194" (historyState h)
-                saveTx root [txId (committedTx local)] (committedTx next) (snd (stored next)) `returnsSatisfying` \case
+                appendTx root [txId (committedTx local)] (committedTx next) (snd (stored next)) `returnsSatisfying` \case
                     Left (Stale _ _) -> True
                     _ -> False
                 -- 科目の追加は帳簿全体に効くので、競合として拒否される（MG2）
@@ -206,7 +206,8 @@ spec = around withTempDir do
                 txs = storedTxs h
             saveAll root txs
             a <- fork 300 "5196" (historyState h)
-            saveTx root (tipOf txs) (committedTx a) (snd (stored a)) >>= either (fail . show) (const (pure ()))
+            appendTx root (tipOf txs) (committedTx a) (snd (stored a))
+                >>= either (fail . show) (const (pure ()))
             -- もう一方の系列は、別の端末で作った Tx を置く
             b <- fork 301 "5195" (historyState h)
             withTempDir \other -> do
@@ -221,7 +222,7 @@ spec = around withTempDir do
                         , txLink = Merges (txId (committedTx a) :| [txId (committedTx b)]) [txId (committedTx b)]
                         }
             length all' `shouldBe` length txs + 2
-            saveTx root [txId (committedTx a), txId (committedTx b)] merge []
+            appendTx root [txId (committedTx a), txId (committedTx b)] merge []
                 `returnsSatisfying` either (const False) (const True)
             (lineage, state) <- loaded root
             isDiverged lineage `shouldBe` False

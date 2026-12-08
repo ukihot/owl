@@ -37,7 +37,7 @@
 | T0-08 | Clearing・Reconciliation・Closing・Reporting | 完了 | `Domain/{Clearing,Reconciliation,Closing,Reporting}` | — |
 | T0-09 | Asset（登録・評価・定額法の償却額の計算と償却仕訳の生成・見積りの改訂・売却と除却） | 完了 | `Domain/Asset` | — |
 | T0-10 | 読み取りモデル `OpenItemView`・`JournalView` | 完了 | `Query/*` | 説明系は T10-04 |
-| T0-11 | 平文の JSON Tx の保存・`linearize`・`mergeBranches` | 完了 | `Infrastructure/TxStore`・`Application/Command/Merge` | Canonical Store への置換は T5-01 |
+| T0-11 | 平文の JSON Tx の保存・`linearize`・`mergeBranches` | 完了 | `Infrastructure/Store/Tx`・`Application/Command/Merge` | Canonical Store への置換は T5-01 |
 | T0-12 | アプリケーション層のユースケース（約 70） | 完了 | `Application/Command/*`・`Port/*` | — |
 
 ## Phase 2：会計上の変更の管理（完了）
@@ -63,8 +63,8 @@
 | T3-06 | Tax の P0 部分：TaxAssessment 集約（6.16.1・6.16.4） | 未着手 | — | 登録状況・仕入税額控除は P1（T13-02・T13-03） |
 | T3-07 | 例外的な削除（redaction、9.15・DEC-022・DEC-031） | 一部 | `Evidence` の `Redacted` の状態のみ | 削除の操作と記録 |
 | T3-08 | 事業所（Office、6.23.1）：帳簿作成時の初回事業所、主たる事業所の切替・閉鎖（MS1・MS2）、CHK-MST-01 | 完了 | `Domain/Office`・`Application/Command/Master/{RegisterOffice,ChangeOffice,SetPrimaryOffice,CloseOffice}`・帳簿作成画面の事業所の入力欄 | `OfficeView`・`owl master office` は T10-06・T10-16 |
-| T3-09 | 補助科目（6.1.3・6.23.3）：Account 集約の子エンティティ、指定必須、明細の補助科目の検証（MS5・J13）、`SubaccountBalanceView`（MS6） | 完了 | `Domain/Book/Account`・`Domain/Ledger/PostingService`・`Application/Command/Chart/{Add,Change,Deactivate,Reactivate}Subaccount`・`SetSubaccountRequirement`・`Query/SubaccountBalanceView` | CHK-MST-03（読込後の検査）は T3-10 の CHK-MST-02 と一緒に足す |
-| T3-10 | 取引先（Counterparty、6.23.2）：登録・変更・無効化、登録番号の形式（MS7）、Fact・JournalLine・Evidence の取引先を自由文字列から `CounterpartyId` へ（保存形式の変更は初回リリース前） | 未着手 | — | AC-095・AC-096（MS4） |
+| T3-09 | 補助科目（6.1.3・6.23.3）：Account 集約の子エンティティ、指定必須、明細の補助科目の検証（MS5・J13）、`SubaccountBalanceView`（MS6） | 完了 | `Domain/Book/Account`・`Domain/Ledger/PostingService`・`Application/Command/Chart/{Add,Change,Deactivate,Reactivate}Subaccount`・`SetSubaccountRequirement`・`Query/SubaccountBalanceView`・`Domain/Book/Readiness`（CHK-MST-03） | — |
+| T3-10 | 取引先（Counterparty、6.23.2）：登録・変更・無効化、登録番号の形式（MS7）、Fact・JournalLine・Evidence の取引先を自由文字列から `CounterpartyId` へ（保存形式の変更は初回リリース前） | 完了 | `Domain/Counterparty`・`Domain/{Fact,Evidence,Ledger/PostingService}`（参照の検証。取消・訂正は元の参照を引き継ぐ）・`Domain/Book/Readiness`（CHK-MST-02）・`Application/Command/Master/{Register,Change,Deactivate,Reactivate}Counterparty`・`Application/Command/Evidence/ChangeEvidenceCounterparty`。取引の一括記録は取引先を名称で受け取り、同じ名称の有効な取引先がなければ同じ Tx で登録する | `CounterpartyView` と TUI のマスタ画面は T10-06・T10-16。設計書 3.4 の `Domain/Master/` への移動（Office・Counterparty）は未実施 |
 
 ## Phase 4：Storage Provider・検索・税務調査向けの出力（未着手）
 
@@ -82,9 +82,9 @@
 | --- | --- | --- | --- | --- |
 | T5-01 | Envelope と保存オブジェクト・用途とアルゴリズム ID を持つハッシュの型（9.2） | 未着手 | — | 今の `ContentHash` は証憑・取込の行・報告版の要約で同じ型を使っている。用途ごとの型に分け、E8 を検証する |
 | T5-02 | Tx DAG（親 Tx の集合、9.3） | 一部 | `Domain/Book/Transaction`（Tx の保存） | 親の集合による因果、統合 Tx の決定論的な ID |
-| T5-03 | Manifest（9.4） | 未着手 | — | 帳簿の更新の告知は、Manifest ができるまで Tx の数と Tx の ID の集合の SHA-256 で代用している（`TxStore.storeDigest`） |
-| T5-04 | 原子的な書込（ロック・fsync・rename、9.5） | 一部 | `TxStore` | Canonical Store の手順への移行、9.5.3 の障害の注入、`owl unlock --force` |
-| T5-05 | 読込・検証・再生・状態キャッシュ（9.6・9.13） | 一部 | `TxStore`・`linearize` | 署名と暗号の検証、`owl cache rebuild` |
+| T5-03 | Manifest（9.4） | 未着手 | — | 帳簿の更新の告知は、Manifest ができるまで Tx の数と Tx の ID の集合の SHA-256 で代用している（`Store.Tx.storeDigest`） |
+| T5-04 | 原子的な書込（ロック・fsync・rename、9.5） | 一部 | `Store.Tx`・`OpenBook` | Canonical Store の手順への移行、9.5.3 の障害の注入、`owl unlock --force` |
+| T5-05 | 読込・検証・再生・状態キャッシュ（9.6・9.13） | 一部 | `Store.Tx`・`linearize` | 署名と暗号の検証、`owl cache rebuild` |
 | T5-06 | 形式の版（9.7） | 未着手 | — | — |
 | T5-07 | バックアップと復元（9.14） | 未着手 | — | AC-091 |
 | T5-08 | Git をアダプタに格下げ（9.16） | 一部 | `Infrastructure/Git`（アプリは Git に依存しない） | 暗号化済みのオブジェクトだけを扱う形にする、`owl backup --git` |

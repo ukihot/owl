@@ -9,6 +9,7 @@ import Data.Map.Strict qualified as Map
 
 import Owl.Domain.Asset
 import Owl.Domain.Book.Account (Side (..))
+import Owl.Domain.Counterparty (emptyCounterparties)
 import Owl.Domain.Period.FiscalYear (PeriodId (..))
 import Owl.Domain.Shared.Actor (Actor (User))
 import Owl.Domain.Shared.Money (RoundingMethod (..), minor, toMoney)
@@ -280,7 +281,7 @@ spec = do
                             []
                             Nothing
                 case F.decide
-                    (F.FactContext (const False))
+                    (F.FactContext (const False) emptyCounterparties)
                     ( F.RecordFact
                         (F.KnowledgeInput (day 2027 4 12) Nothing)
                         disposalFact

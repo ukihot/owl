@@ -15,13 +15,12 @@ import Data.Text (Text)
 import Data.Text qualified as T
 
 import Owl.Application.Command.Error (AppError (..))
-import Owl.Infrastructure.TxStore (StoreError (..))
+import Owl.Infrastructure.OpenBook (Failure (..), StoreError (..))
 import Owl.Interface.Catalog.Failure
 import Owl.Interface.Catalog.Form (fieldErrorText)
 import Owl.Interface.Catalog.Language (Language)
 import Owl.Interface.Controller.Form (FieldError (..))
 import Owl.Interface.Presenter.Notice (Notice (..), Tone (..))
-import Owl.Interface.Session (Failure (..))
 
 
 -- | 読めない欄ごとに、欄の名前（@label@ が画面の言語で引く）と受け付ける入力を示す。

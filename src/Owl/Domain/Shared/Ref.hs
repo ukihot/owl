@@ -31,6 +31,8 @@ data EntityRef
     | RefClose (Id 'KClose)
     | RefReport (Id 'KReport)
     | RefOffice (Id 'KOffice)
+    | RefCounterparty (Id 'KCounterparty)
+    | RefSubaccount (Id 'KSubaccount)
     deriving stock (Data, Eq, Generic, Ord, Show)
 
 
@@ -52,3 +54,5 @@ displayRef = \case
     RefClose i -> displayId i
     RefReport i -> displayId i
     RefOffice i -> displayId i
+    RefCounterparty i -> displayId i
+    RefSubaccount i -> displayId i

@@ -11,6 +11,8 @@ where
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Time.Clock (UTCTime (..))
 
+import Data.List.NonEmpty qualified as NE
+
 import Owl.Application.Command.Env
 import Owl.Application.Command.Error
 import Owl.Application.Command.Run
@@ -22,6 +24,7 @@ import Owl.Domain.Book
     ( BookCommand (..)
     , BookState
     , bookChart
+    , bookCounterparties
     , bookDecisions
     , bookEvidence
     , bookFacts
@@ -31,6 +34,7 @@ import Owl.Domain.Book.Account (Side (..))
 import Owl.Domain.Shared.Money (toMoney)
 import Owl.Domain.Shared.Ref (EntityRef (..))
 
+import Owl.Domain.Counterparty qualified as Counterparty
 import Owl.Domain.Decision qualified as Decision
 import Owl.Domain.Evidence qualified as Evidence
 import Owl.Domain.Fact qualified as Fact
@@ -43,28 +47,44 @@ recordTransaction
     -> RecordTransactionRequest
     -> Either AppError (Committed RecordTransactionResponse)
 recordTransaction env state request = do
-    (debit, credit, amount, recordReason, decisionReason, evidence) <-
+    (debit, credit, amount, recordReason, decisionReason, evidence, known) <-
         requested
-            ( (,,,,,)
+            ( (,,,,,,)
                 <$> resolved (resolveAccount (bookChart state) (rtDebit request))
                 <*> resolved (resolveAccount (bookChart state) (rtCredit request))
                 <*> resolved (resolveAmount (rtAmount request))
                 <*> resolved (resolveReason "recordReason" (rtRecordReason request))
                 <*> traverse (resolved . resolveReason "reason") (rtReason request)
                 <*> traverse (resolved . resolveEvidence (bookEvidence state)) (rtEvidence request)
+                <*> traverse (resolved . findCounterpartyByName (bookCounterparties state)) (rtCounterparty request)
             )
     let
         fact = freshId 1 env
         decision = freshId 2 env
         entry = freshId 3 env
         links = [freshId (3 + i) env | i <- [1 .. length evidence]]
+        -- 名称に一致する取引先がなければ、同じ Tx で登録して参照する（設計書 6.23.2）
+        newParty = freshId (4 + length evidence) env
+        (party, registration) = case (rtCounterparty request, known) of
+            (_, Just (Just existing)) -> (Just existing, [])
+            (Just name, _) ->
+                ( Just newParty
+                ,
+                    [ WriteCounterparty
+                        ( Counterparty.RegisterCounterparty
+                            newParty
+                            (Counterparty.CounterpartyInput name Nothing Nothing (Counterparty.Other :| []))
+                        )
+                    ]
+                )
+            (Nothing, _) -> (Nothing, [])
         line account side =
             Journal.LineInput
                 { Journal.liAccount = account
                 , Journal.liSubaccount = Nothing
                 , Journal.liSide = side
                 , Journal.liAmount = amount
-                , Journal.liCounterparty = rtCounterparty request
+                , Journal.liCounterparty = party
                 , Journal.liDueDate = Nothing
                 , Journal.liMemo = Nothing
                 , Journal.liResource = Nothing
@@ -74,7 +94,7 @@ recordTransaction env state request = do
                 { Fact.kind = rtKind request
                 , Fact.dates = Fact.FactDates (rtDate request) Nothing Nothing Nothing Nothing
                 , Fact.description = rtDescription request
-                , Fact.counterparty = rtCounterparty request
+                , Fact.counterparty = party
                 , Fact.amount = toMoney amount
                 , Fact.items = []
                 , Fact.contract = Nothing
@@ -107,7 +127,7 @@ recordTransaction env state request = do
                 , Decision.targetReversals = []
                 }
     committed <-
-        commitCommands env state $
+        commitCommands env state . NE.prependList registration $
             WriteFact
                 (Fact.RecordFact (factKnowledge env Nothing) fact Fact.AsConfirmed (Fact.Manual recordReason) content)
                 :| ( WriteDecision (Decision.RecordDecision decision decisionInput (Just target))

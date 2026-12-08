@@ -17,6 +17,7 @@ import Support.LedgerFixtures (decisionId, draft, eid, fromDecision, line)
 
 import Owl.Domain.Book.Account qualified as A
 import Owl.Domain.Closing qualified as C
+import Owl.Domain.Counterparty qualified as Cp
 import Owl.Domain.Fact qualified as F
 import Owl.Domain.Ledger.Journal qualified as J
 import Owl.Domain.Office qualified as O
@@ -140,6 +141,90 @@ spec = do
                   , Check.checkId c == "CHK-MST-01"
                   ]
                     `shouldBe` [(Check.Error, [Check.Finding [RefOffice (mkId 900), RefOffice (mkId 901)]])]
+    describe "CHK-MST-02 CHK-MST-03 読込後のマスタ参照の検査（MS4 MS5 A8）" $ do
+        let
+            party = mkId 950 :: Cp.CounterpartyId
+            sub1 = mkId 951 :: A.SubaccountId
+            sub2 = mkId 952 :: A.SubaccountId
+            statusOf checkId state =
+                [ (Check.checkStatus c, Check.checkFindings c)
+                | c <- checkBook emptyCheckInputs state
+                , Check.checkId c == checkId
+                ]
+            -- 仮の状態（取引先・補助科目を登録した状態）で判断したイベントを、登録のない状態に適用する。
+            -- 受信・復元したデータの不整合を模す。正しい decide の結果だけからは生じない
+            judgedIn setup commands state =
+                foldl' applyEvent state (concat (snd (foldl' step (foldl' applyEvent state setup, []) commands)))
+            step (s, acc) command = case decide command s of
+                Right events -> (foldl' applyEvent s events, acc <> [events])
+                Left _ -> (s, acc)
+            registered = [CounterpartyEvent (Cp.CounterpartyRegistered party supplierInput)]
+            eventsOf command state = either (const []) id (decide command state)
+            accountOf code state = maybe (mkId 0) A.accountId (A.findAccountByCode code (bookChart state))
+            postedSale state lineOf =
+                [ WriteJournal
+                    ( J.CreateDraft
+                        (eid 1)
+                        ( draft
+                            (day 2027 1 10)
+                            "売上"
+                            [lineOf (line (accountOf "1012" state) A.Debit 1000), line (accountOf "4001" state) A.Credit 1000]
+                        )
+                    )
+                , WriteJournal (J.Post (eid 1) [])
+                ]
+        it "CHK-MST-02 CHK-MST-03 正常な帳簿では検査が通る" $
+            withBook $ \state -> do
+                map fst (statusOf "CHK-MST-02" state) `shouldBe` [Check.Passed]
+                map fst (statusOf "CHK-MST-03" state) `shouldBe` [Check.Passed]
+        it "CHK-MST-02 確定仕訳の明細が未登録の取引先を参照していれば、明細と取引先を示して Error にする" $
+            withBook $ \state ->
+                statusOf
+                    "CHK-MST-02"
+                    (judgedIn registered (postedSale state \l -> l {J.liCounterparty = Just party}) state)
+                    `shouldBe` [(Check.Error, [Check.Finding [RefLine (J.LineId (eid 1) 1), RefCounterparty party]])]
+        it "CHK-MST-02 事実が未登録の取引先を参照していれば Error にする" $
+            withBook $ \state ->
+                statusOf
+                    "CHK-MST-02"
+                    ( judgedIn
+                        registered
+                        [ WriteFact
+                            ( F.RecordFact
+                                (F.KnowledgeInput (day 2027 1 10) Nothing)
+                                (mkId 960)
+                                F.AsConfirmed
+                                (F.Manual why)
+                                ( F.FactContent
+                                    F.Purchase
+                                    (F.FactDates (day 2027 1 10) Nothing Nothing Nothing Nothing)
+                                    "x"
+                                    (Just party)
+                                    (yen 1)
+                                    []
+                                    Nothing
+                                )
+                            )
+                        ]
+                        state
+                    )
+                    `shouldBe` [(Check.Error, [Check.Finding [RefFact (mkId 960), RefCounterparty party]])]
+        it "CHK-MST-02 確定仕訳の明細の補助科目が親の科目にないとき Error にする" $
+            withBook $ \state -> do
+                let
+                    added = eventsOf (WriteAccount (A.AddSubaccount (accountOf "1012" state) sub1 "01" "みずほ銀行")) state
+                statusOf "CHK-MST-02" (judgedIn added (postedSale state \l -> l {J.liSubaccount = Just sub1}) state)
+                    `shouldBe` [(Check.Error, [Check.Finding [RefLine (J.LineId (eid 1) 1), RefSubaccount sub1]])]
+        it "CHK-MST-03 同じ勘定科目の補助科目コードの重複を、両方を示して Error にする" $
+            withBook $ \state -> do
+                let
+                    bankAccount = accountOf "1012" state
+                    -- それぞれ別の端末で判断した補助科目の追加を、同じ状態に適用する
+                    first = eventsOf (WriteAccount (A.AddSubaccount bankAccount sub1 "01" "みずほ銀行")) state
+                    second = eventsOf (WriteAccount (A.AddSubaccount bankAccount sub2 "01" "三井住友銀行")) state
+                statusOf "CHK-MST-03" (foldl' applyEvent state (first <> second))
+                    `shouldBe` [(Check.Error, [Check.Finding [RefSubaccount sub1, RefSubaccount sub2]])]
+
     describe "B3 FR-BOOK-003 設定の変更履歴" $ do
         it "records old and new settings with the reason and leaves independent aggregates untouched" $
             withBook $ \state ->

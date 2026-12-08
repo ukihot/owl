@@ -24,7 +24,7 @@ recordFact env state request = do
     (content, reason) <-
         requested
             ( (,)
-                <$> resolveFactContent (rfContent request)
+                <$> resolveFactContent state (rfContent request)
                 <*> resolved (resolveReason "reason" (rfReason request))
             )
     committed <-

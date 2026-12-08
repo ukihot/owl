@@ -8,6 +8,7 @@ import Test.QuickCheck (checkCoverage, chooseInteger, cover, forAll, (===))
 import Data.Map.Strict qualified as Map
 
 import Owl.Domain.Book.Account hiding (applyEvent, decide)
+import Owl.Domain.Counterparty (CounterpartyCommand (RegisterCounterparty))
 import Owl.Domain.Ledger.Journal
 import Owl.Domain.Period.FiscalYear (PeriodId (..))
 import Support.Fixtures
@@ -169,8 +170,8 @@ spec = do
             whenRun adjusted (Correct [eid 3, eid 4] (eid 5) (correction (eid 1) 1 right900k))
                 `shouldBe` Left [NoEffectiveChange]
         it "K8 accepts a correction that only changes the counterparty of a line" $
-            whenRun
-                (given (posted (eid 1) purchase))
+            decide
+                ctx {counterparties = counterpartiesFrom [RegisterCounterparty (mkId 41) supplierInput]}
                 ( Correct
                     [eid 2]
                     (eid 3)
@@ -179,10 +180,11 @@ spec = do
                         1
                         purchase
                             { diLines =
-                                [line equipment Debit 1000000, (line payable Credit 1000000) {liCounterparty = Just "取引先"}]
+                                [line equipment Debit 1000000, (line payable Credit 1000000) {liCounterparty = Just (mkId 41)}]
                             }
                     )
                 )
+                (given (posted (eid 1) purchase))
                 `shouldSatisfy` either (const False) (const True)
         it "K9 J10 rejects a correction while a group member has an active clearing" $ do
             let

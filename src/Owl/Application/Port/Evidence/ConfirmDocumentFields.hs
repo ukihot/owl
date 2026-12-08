@@ -15,7 +15,7 @@ data ConfirmDocumentFieldsRequest = ConfirmDocumentFieldsRequest
     , cfTransactionDate :: Maybe Day
     , cfIssueDate :: Maybe Day
     , cfAmount :: Maybe Integer
-    , cfCounterparty :: Maybe Text
+    , cfCounterpartyName :: Maybe Text
     , cfIssuer :: Maybe Text
     , cfRecipient :: Maybe Text
     , cfRegistrationNumber :: Maybe Text

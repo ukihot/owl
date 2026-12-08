@@ -25,6 +25,7 @@ import Owl.Domain.Book.Account
     , subaccountRequirement
     , subaccountStatus
     )
+import Owl.Domain.Counterparty (CounterpartyState, findCounterpartyProblem)
 import Owl.Domain.Ledger.JournalEntry
 import Owl.Domain.Period.FiscalYear (PeriodLookupResult (..), PeriodStatus (..))
 import Owl.Domain.Shared.Id (Id, Kind (..))
@@ -37,6 +38,8 @@ data PostingContext = PostingContext
     , bookStart :: Maybe Day
     , findActiveClearingsOnEntry :: EntryId -> [Id 'KClearing]
     -- ^ 仕訳の明細に充当している有効な消込（J10）。Ledger は Clearing に依存しないため関数として受け取る
+    , counterparties :: CounterpartyState
+    -- ^ 明細の取引先の参照先（MS4・J13）
     }
 
 
@@ -62,7 +65,7 @@ validateNoActiveAdjustments ledger e = case activeAdjustments e ledger of
 
 validatePosting :: PostingContext -> LedgerState -> JournalEntry -> [EntryId] -> [JournalError]
 validatePosting ctx ledger e acks =
-    validatePostingLines (chart ctx) e
+    validatePostingLines ctx e
         <> reversalDateViolation
         <> amendmentDateViolation
         <> periodViolation
@@ -121,11 +124,20 @@ validatePosting ctx ledger e acks =
 取消（反対仕訳）は元の明細を再現するので、後で無効化した補助科目と、後で必須にした科目の
 補助科目のない明細をそのまま受理する（設定を過去の明細に遡及しない）。補助科目の親の一致は常に求める。
 -}
-validatePostingLines :: ChartState -> JournalEntry -> [JournalError]
-validatePostingLines chartState entry =
+validatePostingLines :: PostingContext -> JournalEntry -> [JournalError]
+validatePostingLines ctx entry =
     validateBalance entry
-        <> concatMap (\l -> accountViolation l <> subaccountViolation l) (journalLines entry)
+        <> concatMap
+            (\l -> accountViolation l <> subaccountViolation l <> counterpartyViolation l)
+            (journalLines entry)
     where
+        chartState = chart ctx
+        counterpartyViolation l =
+            [ CounterpartyUnavailableOnLine (lineNo l) c problem
+            | not reproduces
+            , Just c <- [lineCounterparty l]
+            , Just problem <- [findCounterpartyProblem c (counterparties ctx)]
+            ]
         reproduces = case origin entry of
             ReversalOf _ _ -> True
             _ -> False

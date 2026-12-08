@@ -66,7 +66,7 @@ import Data.UUID.Types qualified as UUID
 import Owl.Infrastructure.IdGen (newIdSupply)
 import Owl.Infrastructure.Ipc.Message
 import Owl.Infrastructure.Ipc.Pipe
-import Owl.Infrastructure.TxStore (storeDigest)
+import Owl.Infrastructure.Store.Tx (storeDigest)
 import Owl.Query.NetworkPulse (ConnRole, EngineStop (..), Telemetry (..))
 
 

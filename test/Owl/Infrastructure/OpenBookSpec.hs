@@ -1,5 +1,5 @@
 -- | 開いている帳簿：ユースケースの実行と Canonical Store への保存（NFR-REL-001, E-STO-002）。
-module Owl.Interface.SessionSpec (spec) where
+module Owl.Infrastructure.OpenBookSpec (spec) where
 
 import Test.Hspec
 
@@ -9,35 +9,35 @@ import Owl.Application.Command.Error (AppError (..))
 import Owl.Application.Command.Transaction.RecordTransaction (recordTransaction)
 import Owl.Domain.Book (bookLedger, emptyBookState)
 import Owl.Domain.Shared.Actor (Actor (..))
-import Owl.Infrastructure.TxStore (StoreError (..), txFiles)
-import Owl.Interface.Session
+import Owl.Infrastructure.OpenBook
+import Owl.Infrastructure.Store.Tx (txFiles)
 import Support.AppFixtures (createRequest, purchase)
 import Support.TempDir (withTempDir)
 
 import Owl.Domain.Ledger.Journal qualified as Journal
 
 
-opened :: FilePath -> IO Session
-opened root = openSession (User "owner") root >>= either (fail . show) pure
+opened :: FilePath -> IO OpenBook
+opened root = openBook (User "owner") root >>= either (fail . show) pure
 
 
-ran :: IO (Either Failure (Session, r)) -> IO Session
+ran :: IO (Either Failure (OpenBook, r)) -> IO OpenBook
 ran action = action >>= either (fail . ("expected a saved use case, got " <>) . show) (pure . fst)
 
 
 spec :: Spec
-spec = describe "Session" $ do
+spec = describe "OpenBook" $ do
     it "opens a folder without transactions as a book not yet created" $ withTempDir \root -> do
         s <- opened root
-        (sessionTips s, sessionDiverged s) `shouldBe` ([], False)
-        sessionState s `shouldBe` emptyBookState
+        (openedTips s, openedDiverged s) `shouldBe` ([], False)
+        openedState s `shouldBe` emptyBookState
     it "NFR-REL-001 saves each committed use case and reads the same book back after reopening" $ withTempDir \root -> do
         created <- ran . (`runUseCase` \env st -> createBook env st createRequest) =<< opened root
         recorded <- ran (runUseCase created \env st -> recordTransaction env st purchase)
-        length (Journal.findPostedEntries (bookLedger (sessionState recorded))) `shouldBe` 1
+        length (Journal.findPostedEntries (bookLedger (openedState recorded))) `shouldBe` 1
         reopened <- opened root
-        sessionState reopened `shouldBe` sessionState recorded
-        sessionTips reopened `shouldBe` sessionTips recorded
+        openedState reopened `shouldBe` openedState recorded
+        openedTips reopened `shouldBe` openedTips recorded
         length <$> txFiles root `shouldReturn` 2
     it "NFR-REL-001 writes nothing when the use case refuses" $ withTempDir \root -> do
         s <- opened root

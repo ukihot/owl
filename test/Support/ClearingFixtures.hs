@@ -10,6 +10,7 @@ import Data.Set qualified as Set
 import Owl.Domain.Book.Account hiding (applyEvent, decide)
 import Owl.Domain.Clearing
 import Owl.Domain.Correction (CorrectionContext (..))
+import Owl.Domain.Counterparty (emptyCounterparties)
 import Owl.Domain.Event
 import Owl.Domain.Ledger.Journal hiding (applyEvent, decide)
 import Owl.Query.OpenItemView (OpenItemProjection, emptyOpenItemProjection)
@@ -202,4 +203,5 @@ correctionCtxClosing closed =
         { correctionChart = clearingChart
         , correctionPeriodOf = \d -> P.findPeriod (Set.fromList closed) d fy2027
         , correctionBookStart = P.findFirstDay fy2027
+        , correctionCounterparties = emptyCounterparties
         }

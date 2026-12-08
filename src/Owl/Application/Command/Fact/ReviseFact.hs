@@ -31,7 +31,7 @@ reviseFact env state request = do
         requested
             ( (,,)
                 <$> resolved (resolveFact (bookFacts state) (rvfFact request))
-                <*> resolveFactContent (rvfContent request)
+                <*> resolveFactContent state (rvfContent request)
                 <*> resolved (resolveReason "reason" (rvfReason request))
             )
     committed <-

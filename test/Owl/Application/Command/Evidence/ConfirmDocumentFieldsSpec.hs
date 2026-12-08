@@ -38,7 +38,7 @@ request evidence =
         , cfTransactionDate = Just (fromGregorian 2027 2 10)
         , cfIssueDate = Nothing
         , cfAmount = Just 110000
-        , cfCounterparty = Just "機材商事"
+        , cfCounterpartyName = Just "機材商事"
         , cfIssuer = Just "  "
         , cfRecipient = Nothing
         , cfRegistrationNumber = Just "T1234567890123"
@@ -56,7 +56,7 @@ spec = describe "confirmDocumentFields" $ do
         c <- expectCommitted (confirmDocumentFields (envOn 3) s (request shown))
         e <- confirmed i (committedState c)
         ( Evidence.readField Evidence.dfAmount e
-            , Evidence.readField Evidence.dfCounterparty e
+            , Evidence.readField Evidence.dfCounterpartyName e
             , Evidence.readField Evidence.dfRegistrationNumber e
             )
             `shouldBe` ( Evidence.ConfirmedValue (Money JPY 110000)

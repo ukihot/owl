@@ -33,6 +33,7 @@ library
         Owl.Domain.Shared.ContentHash
         Owl.Domain.Shared.Change
         Owl.Domain.Book.Account
+        Owl.Domain.Counterparty
         Owl.Domain.Office
         Owl.Domain.Book
         Owl.Domain.Book.Settings
@@ -99,6 +100,14 @@ library
         Owl.Application.Port.Chart.SetSubaccountRequirement
         Owl.Application.Command.Master.RegisterOffice
         Owl.Application.Port.Master.RegisterOffice
+        Owl.Application.Command.Master.RegisterCounterparty
+        Owl.Application.Port.Master.RegisterCounterparty
+        Owl.Application.Command.Master.ChangeCounterparty
+        Owl.Application.Port.Master.ChangeCounterparty
+        Owl.Application.Command.Master.DeactivateCounterparty
+        Owl.Application.Port.Master.DeactivateCounterparty
+        Owl.Application.Command.Master.ReactivateCounterparty
+        Owl.Application.Port.Master.ReactivateCounterparty
         Owl.Application.Command.Master.ChangeOffice
         Owl.Application.Port.Master.ChangeOffice
         Owl.Application.Command.Master.SetPrimaryOffice
@@ -170,6 +179,8 @@ library
         Owl.Application.Command.LegalRule.AdoptRuleSet
         Owl.Application.Command.Evidence.WithdrawEvidence
         Owl.Application.Port.Evidence.ConfirmDocumentFields
+        Owl.Application.Command.Evidence.ChangeEvidenceCounterparty
+        Owl.Application.Port.Evidence.ChangeEvidenceCounterparty
         Owl.Application.Port.LegalRule.AdoptRuleSet
         Owl.Application.Port.Evidence.WithdrawEvidence
         Owl.Application.Command.Evidence.UnlinkEvidence
@@ -245,14 +256,14 @@ library
         Owl.Infrastructure.Codec
         Owl.Infrastructure.Git
         Owl.Infrastructure.IdGen
-        Owl.Infrastructure.TxStore
+        Owl.Infrastructure.Store.Tx
         Owl.Infrastructure.Ipc.Wire
         Owl.Infrastructure.Ipc.Message
         Owl.Infrastructure.Ipc.Pipe
         Owl.Infrastructure.Engine
         Owl.Infrastructure.Device
         Owl.Infrastructure.NetworkDemo
-        Owl.Interface.Session
+        Owl.Infrastructure.OpenBook
         Owl.Interface.Preferences
         Owl.Interface.Catalog.Activity
         Owl.Interface.Catalog.Language
@@ -369,6 +380,7 @@ test-suite owl-test
         Owl.Application.Command.Journal.DiscardDraftJournalSpec
         Owl.Application.Command.Evidence.SupersedeEvidenceSpec
         Owl.Application.Command.Evidence.ConfirmDocumentFieldsSpec
+        Owl.Application.Command.Evidence.ChangeEvidenceCounterpartySpec
         Owl.Application.Command.LegalRule.AdoptRuleSetSpec
         Owl.Application.Command.Evidence.WithdrawEvidenceSpec
         Owl.Application.Command.Evidence.UnlinkEvidenceSpec
@@ -398,6 +410,9 @@ test-suite owl-test
         Owl.Application.Command.Chart.DeactivateSubaccountSpec
         Owl.Application.Command.Chart.SetSubaccountRequirementSpec
         Owl.Application.Command.Master.RegisterOfficeSpec
+        Owl.Application.Command.Master.RegisterCounterpartySpec
+        Owl.Application.Command.Master.ChangeCounterpartySpec
+        Owl.Application.Command.Master.DeactivateCounterpartySpec
         Owl.Application.Command.Master.ChangeOfficeSpec
         Owl.Application.Command.Master.SetPrimaryOfficeSpec
         Owl.Application.Command.Master.CloseOfficeSpec
@@ -428,11 +443,12 @@ test-suite owl-test
         Owl.Infrastructure.CodecSpec
         Owl.Infrastructure.GitSpec
         Owl.Infrastructure.IdGenSpec
-        Owl.Infrastructure.TxStoreSpec
+        Owl.Infrastructure.Store.TxSpec
         Owl.Domain.Shared.ValidationSpec
         Owl.Domain.Shared.KernelSpec
         Owl.Domain.Book.AccountSpec
         Owl.Domain.Book.SubaccountSpec
+        Owl.Domain.CounterpartySpec
         Owl.Domain.OfficeSpec
         Owl.Domain.Book.AccountPropertySpec
         Owl.Domain.Period.FiscalYearSpec
@@ -479,7 +495,7 @@ test-suite owl-test
         Owl.Interface.Presenter.LegalRule.ReviewSpec
         Owl.Interface.Presenter.ActivitySpec
         Owl.Interface.Presenter.Network.PulseSpec
-        Owl.Interface.SessionSpec
+        Owl.Infrastructure.OpenBookSpec
         Owl.Interface.PreferencesSpec
         Owl.Interface.Controller.Preferences.SettingsSpec
         Owl.Interface.Presenter.Preferences.SettingsSpec

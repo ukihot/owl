@@ -6,6 +6,7 @@ import Test.Hspec
 import Data.Map.Strict qualified as Map
 
 import Owl.Domain.Book.Account hiding (applyEvent, decide)
+import Owl.Domain.Counterparty (CounterpartyCommand (..), CounterpartyId, CounterpartyProblem (..))
 import Owl.Domain.Ledger.Journal
 import Owl.Domain.Period.FiscalYear (PeriodId (..))
 import Support.Fixtures
@@ -429,6 +430,52 @@ spec = do
                     l
                     (either (const []) id (decide (ctxWith (chartWith [])) (CreateDraft (eid 2) (entry Nothing)) l))
                 )
+                `shouldBe` Right [JournalPosted (eid 2)]
+
+    describe "J13 FR-MST-004 明細の取引先" $ do
+        let
+            supplier = mkId 1 :: CounterpartyId
+            registered = counterpartiesFrom [RegisterCounterparty supplier supplierInput]
+            deactivated =
+                counterpartiesFrom
+                    [RegisterCounterparty supplier supplierInput, DeactivateCounterparty supplier why]
+            onPayable c = (line payable Credit 1) {liCounterparty = c}
+            entry c = draft (day 2027 2 1) "x" [line supplies Debit 1, onPayable c]
+            withParties cs = ctx {counterparties = cs}
+            postIn cs d = decide (withParties cs) (Post (eid 1) []) (givenWith (withParties cs) [CreateDraft (eid 1) d])
+            reverseAfter cs c = do
+                let
+                    l = givenWith (withParties registered) (posted (eid 1) (entry c))
+                decide (withParties cs) (Reverse (eid 1) (eid 2) (day 2027 2 20) why) l
+        it "J13 有効な取引先を受理し、明細に ID を保持する" $ do
+            postIn registered (entry (Just supplier)) `shouldBe` Right [JournalPosted (eid 1)]
+            let
+                l = givenWith (withParties registered) (posted (eid 1) (entry (Just supplier)))
+            fmap (map lineCounterparty . journalLines) (findEntry (eid 1) l)
+                `shouldBe` Just [Nothing, Just supplier]
+        it "MS4 未登録の取引先を拒否する" $
+            postIn registered (entry (Just (mkId 9)))
+                `shouldRejectWith` CounterpartyUnavailableOnLine 2 (mkId 9) UnknownCounterparty
+        it "MS4 J13 無効化した取引先への新しい転記を拒否する" $
+            postIn deactivated (entry (Just supplier))
+                `shouldRejectWith` CounterpartyUnavailableOnLine 2 supplier InactiveCounterparty
+        it "取引先のない明細は取引先の状態に関係なく受理する" $
+            postIn deactivated (entry Nothing) `shouldBe` Right [JournalPosted (eid 1)]
+        it "J9 取消は元の明細の取引先を引き継ぐ" $
+            case reverseAfter registered (Just supplier) of
+                Right [JournalDrafted r, JournalPosted _] ->
+                    map lineCounterparty (journalLines r) `shouldBe` [Nothing, Just supplier]
+                other -> expectationFailure (show other)
+        it "J13 取消は、後で無効化した取引先をそのまま引き継いで受理する" $
+            shouldAccept (reverseAfter deactivated (Just supplier))
+        it "重複の判定で取引先の違う明細を別の効果とする" $ do
+            let
+                l = givenWith (withParties registered) (posted (eid 1) (entry (Just supplier)))
+                ctx' = withParties registered
+            decide
+                ctx'
+                (Post (eid 2) [])
+                (foldl' applyEvent l (either (const []) id (decide ctx' (CreateDraft (eid 2) (entry Nothing)) l)))
                 `shouldBe` Right [JournalPosted (eid 2)]
 
     describe "deriveNetByAccount（確定仕訳だけを集計。下書きは含めない：J12）" $ do

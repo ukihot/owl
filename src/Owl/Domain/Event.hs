@@ -21,6 +21,7 @@ import Owl.Domain.Book.Account (AccountEvent)
 import Owl.Domain.Book.Settings (BookEvent)
 import Owl.Domain.Clearing.Clearing (ClearingEvent)
 import Owl.Domain.Closing (ClosingEvent)
+import Owl.Domain.Counterparty (CounterpartyEvent)
 import Owl.Domain.Decision (DecisionEvent)
 import Owl.Domain.Evidence (EvidenceEvent)
 import Owl.Domain.Fact (FactEvent)
@@ -53,6 +54,7 @@ data DomainEvent
     | ClosingEvent ClosingEvent
     | ReportEvent ReportEvent
     | OfficeEvent OfficeEvent
+    | CounterpartyEvent CounterpartyEvent
     deriving stock (Data, Eq, Generic, Show)
 
 

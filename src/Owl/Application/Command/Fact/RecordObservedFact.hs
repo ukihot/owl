@@ -32,7 +32,7 @@ recordObservedFact env state request = do
         requested
             ( (,,)
                 <$> traverse (resolved . resolveObservation (bookIngestion state)) (roObservations request)
-                <*> resolveFactContent (roContent request)
+                <*> resolveFactContent state (roContent request)
                 <*> resolved (resolveReason "reason" (roReason request))
             )
     committed <-

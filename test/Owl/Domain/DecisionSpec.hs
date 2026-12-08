@@ -8,6 +8,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 
 import Owl.Domain.Book.Account (AccountId, Side (..))
+import Owl.Domain.Counterparty (emptyCounterparties)
 import Owl.Domain.Decision hiding (decisionId)
 import Owl.Domain.Shared.Actor (Actor (User))
 import Owl.Domain.Shared.Change (ChangeCategory (..))
@@ -57,7 +58,7 @@ withContext verify = case (initialFact, initialPolicy) of
     where
         initialFact =
             F.decide
-                (F.FactContext (const False))
+                (F.FactContext (const False) emptyCounterparties)
                 ( F.RecordFact
                     (F.KnowledgeInput (day 2027 4 12) Nothing)
                     fact
@@ -294,7 +295,9 @@ spec = do
                     let
                         facts = decisionFacts context
                     let
-                        changed command = foldl' F.applyEvent facts <$> F.decide (F.FactContext (const True)) command facts
+                        changed command =
+                            foldl' F.applyEvent facts
+                                <$> F.decide (F.FactContext (const True) emptyCounterparties) command facts
                     case ( changed
                             (F.ReviseFact (F.KnowledgeInput (day 2027 4 12) Nothing) fact F.CorrectsRecord factContent why)
                          , changed (F.RetractFact (F.KnowledgeInput (day 2027 4 12) Nothing) fact why)
