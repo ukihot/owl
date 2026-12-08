@@ -465,6 +465,7 @@ decideInBook book command state = case command of
                 posting
                 ledger
                 (A.isConfirmedError (bookAssessments state))
+                (bookYears state)
         ingestionContext = Ingestion.IngestionContext (bookEvidence state) (exists . RefAccount) availableFact
         availableFact i = (Fact.factStatus <$> Fact.findFact i (bookFacts state)) == Just Fact.Confirmed
 

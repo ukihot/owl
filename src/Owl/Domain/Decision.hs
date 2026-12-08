@@ -10,6 +10,7 @@ module Owl.Domain.Decision
     , Amends (..)
     , EstimateBasis (..)
     , Calculation (..)
+    , PeriodEffect (..)
     , DecisionInput (..)
     , JournalTarget (..)
     , DecisionStatus (..)
@@ -57,16 +58,19 @@ import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
 
+import Owl.Domain.Book.Account (AccountId, Side (..))
 import Owl.Domain.Shared.Actor (Actor)
 import Owl.Domain.Shared.Change (ChangeCategory (..))
 import Owl.Domain.Shared.Id
-import Owl.Domain.Shared.Money (Money, RoundingResult)
+import Owl.Domain.Shared.Money (Money (..), RoundingResult, toMoney)
 import Owl.Domain.Shared.Reason (Reason, mkReason)
 import Owl.Domain.Shared.Ref (EntityRef (..))
 import Owl.Domain.Shared.Validation
 
+import Owl.Domain.Book.Account qualified as Account
 import Owl.Domain.Fact qualified as Fact
 import Owl.Domain.Ledger.Journal qualified as Journal
+import Owl.Domain.Period.FiscalYear qualified as Year
 import Owl.Domain.Policy qualified as Policy
 
 
@@ -122,6 +126,20 @@ data DecisionInput = DecisionInput
     , inputManual :: Bool
     , inputChange :: Maybe ChangeCategory
     -- ^ 会計上の変更区分（6.17.3）。改訂・訂正では必須（C1, C2）。利用者が選び、推定しない（C6）
+    , inputPeriodEffects :: [PeriodEffect]
+    -- ^ 過年度の期間別影響額（6.17.8。修正再表示・遡及適用の根拠）
+    , inputImpracticable :: Maybe (Year.FiscalYearId, Reason)
+    -- ^ これより前の年度は実務上算定できない（RS3）
+    }
+    deriving stock (Data, Eq, Generic, Show)
+
+
+-- | 影響を帰属させる過年度と科目、その年度内の増減（借方を正とする）。
+data PeriodEffect = PeriodEffect
+    { effectYear :: Year.FiscalYearId
+    , effectAccount :: AccountId
+    , effectAmount :: Money
+    , effectCalculation :: Maybe Calculation
     }
     deriving stock (Data, Eq, Generic, Show)
 
@@ -265,6 +283,7 @@ data DecisionContext = DecisionContext
     , decisionLedger :: Journal.LedgerState
     , isConfirmedErrorAssessment :: Id 'KAssessment -> Bool
     -- ^ 確定した誤謬の評価で、結論が誤謬に当たらないでないもの（C3）
+    , decisionYears :: Year.FiscalYearState
     }
 
 
@@ -307,6 +326,18 @@ data DecisionError
     | PolicyChangeMismatch PolicyRef (Maybe PolicyRef)
     | EstimateChangeOnKind DecisionKind
     | AmendmentRequiresPosting
+    | -- | 期間別影響額は誤謬の訂正か方針の変更にだけ付けられる
+      PeriodEffectsWithoutRestatement
+    | UnknownEffectYear Year.FiscalYearId
+    | -- | 判断の効力発生日の年度より前でない
+      EffectYearNotPrior Year.FiscalYearId
+    | UnknownEffectAccount AccountId
+    | -- | RS1
+      UnbalancedPeriodEffects Year.FiscalYearId
+    | -- | RS2
+      PeriodEffectsDisagreeWithPostings AccountId
+    | -- | RS3
+      EffectBeforeImpracticable Year.FiscalYearId
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -370,6 +401,58 @@ validateChange context input applied = case inputChange input of
             _ -> False
 
 
+{- | 期間別影響額（6.17.8）。誤謬の訂正か方針の変更にだけ付け、判断の年度より前の既知の年度に帰属させる。
+年度ごとに借方と貸方が一致し（RS1）、資産・負債の科目ごとの累計が当期の仕訳の影響と一致し（RS2）、
+実務上算定できない年度より前の影響を持たない（RS3）。
+-}
+validatePeriodEffects :: DecisionContext -> DecisionInput -> Validation [DecisionError] ()
+validatePeriodEffects context input
+    | null effects && isNothing (inputImpracticable input) = ok ()
+    | otherwise =
+        check restating PeriodEffectsWithoutRestatement
+            *> traverse_ priorYear (map effectYear effects <> foldMap (pure . fst) (inputImpracticable input))
+            *> traverse_ knownAccount (Map.keys byAccount)
+            *> traverse_ balanced (Map.toList (totals effectYear))
+            *> traverse_ agrees (filter isBalanceSheet (Map.keys (Map.union byAccount postingEffects)))
+            *> traverse_ notBeforeImpracticable effects
+    where
+        effects = inputPeriodEffects input
+        restating = case inputChange input of
+            Just (ErrorCorrection _) -> True
+            Just (PolicyChange _) -> True
+            _ -> False
+        yearIndex = Map.fromList [(Year.fiscalYearId y, y) | y <- Year.fiscalYears (decisionYears context)]
+        startOf i = Year.yearStart <$> Map.lookup i yearIndex
+        priorYear i = case Map.lookup i yearIndex of
+            Nothing -> failure [UnknownEffectYear i]
+            Just y -> check (Year.yearEnd y < inputEffectiveOn input) (EffectYearNotPrior i)
+        chart = Journal.chart (decisionPostingContext context)
+        accountTypeOf a = Account.accountType <$> Account.findAccount a chart
+        knownAccount a = check (isJust (accountTypeOf a)) (UnknownEffectAccount a)
+        isBalanceSheet a = accountTypeOf a `elem` [Just Account.Asset, Just Account.Liability]
+        totals :: Ord k => (PeriodEffect -> k) -> Map.Map k Integer
+        totals key = Map.fromListWith (+) [(key e, minor (effectAmount e)) | e <- effects]
+        byAccount = totals effectAccount
+        balanced (year, total) = check (total == 0) (UnbalancedPeriodEffects year)
+        postingEffects = case inputOutcome input of
+            Postings ls _ ->
+                Map.fromListWith
+                    (+)
+                    [ (Journal.liAccount l, if Journal.liSide l == Debit then n else negate n)
+                    | l <- toList ls
+                    , let
+                        n = minor (toMoney (Journal.liAmount l))
+                    ]
+            NoPosting _ -> Map.empty
+        agrees a =
+            check
+                (Map.findWithDefault 0 a byAccount == Map.findWithDefault 0 a postingEffects)
+                (PeriodEffectsDisagreeWithPostings a)
+        notBeforeImpracticable e = case (inputImpracticable input >>= startOf . fst, startOf (effectYear e)) of
+            (Just limitStart, Just start) | start < limitStart -> failure [EffectBeforeImpracticable (effectYear e)]
+            _ -> ok ()
+
+
 policyFor :: DecisionContext -> DecisionInput -> Maybe Policy.PolicyVersion
 policyFor context input = Policy.applicablePolicy (inputEffectiveOn input) (decisionPolicies context)
 
@@ -401,6 +484,7 @@ proposeDecision context (DecisionState decisions) i input =
                     *> check validOutcome InvalidDecisionOutcome
                     *> validateReason
                     <* validateChange context input ref
+                    <* validatePeriodEffects context input
                 )
             <*> validateSubjects context (inputSubjects input)
     where

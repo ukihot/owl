@@ -596,6 +596,9 @@ instance Stored Decision.DecisionEvent
 instance Stored Decision.DecisionInput
 
 
+instance Stored Decision.PeriodEffect
+
+
 instance Stored Decision.DecisionKind
 
 

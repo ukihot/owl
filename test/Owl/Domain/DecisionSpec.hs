@@ -2,11 +2,12 @@ module Owl.Domain.DecisionSpec (spec) where
 
 import Data.List.NonEmpty (NonEmpty (..))
 import Test.Hspec hiding (context)
-import Test.QuickCheck (checkCoverage, chooseInteger, cover, forAll)
+import Test.QuickCheck (checkCoverage, chooseInteger, cover, forAll, ioProperty, oneof)
 
 import Data.Map.Strict qualified as Map
+import Data.Text qualified as T
 
-import Owl.Domain.Book.Account (Side (..))
+import Owl.Domain.Book.Account (AccountId, Side (..))
 import Owl.Domain.Decision hiding (decisionId)
 import Owl.Domain.Shared.Actor (Actor (User))
 import Owl.Domain.Shared.Change (ChangeCategory (..))
@@ -17,6 +18,7 @@ import Support.LedgerFixtures (ctx, decisionId, eid, given, line, posted, purcha
 
 import Owl.Domain.Fact qualified as F
 import Owl.Domain.Ledger.Journal qualified as J
+import Owl.Domain.Period.FiscalYear qualified as Y
 import Owl.Domain.Policy qualified as P
 
 
@@ -49,6 +51,7 @@ withContext verify = case (initialFact, initialPolicy) of
                 , decisionPostingContext = ctx
                 , decisionLedger = J.emptyLedger
                 , isConfirmedErrorAssessment = const False
+                , decisionYears = years
                 }
     results -> expectationFailure ("fixture commands rejected: " <> show results)
     where
@@ -86,6 +89,39 @@ input =
         , inputEffectiveOn = day 2027 2 9
         , inputManual = False
         , inputChange = Nothing
+        , inputPeriodEffects = []
+        , inputImpracticable = Nothing
+        }
+
+
+-- | 2025〜2027 年度。
+years :: Y.FiscalYearState
+years = foldl' add Y.emptyYears [(day y 1 1, day y 12 31) | y <- [2025, 2026, 2027]]
+    where
+        add state (from, to) = either (error . show) (Y.applyEvent state) (Y.decide (Y.AddFiscalYear from to) state)
+
+
+fy :: Integer -> Y.FiscalYearId
+fy n = case [Y.fiscalYearId y | y <- Y.fiscalYears years, Y.yearStart y == day n 1 1] of
+    i : _ -> i
+    [] -> Y.FiscalYearId ("missing " <> T.show n)
+
+
+effect :: Integer -> AccountId -> Integer -> PeriodEffect
+effect year account amount = PeriodEffect (fy year) account (yen amount) Nothing
+
+
+{- | 2026 年度の消耗品費と未払金の計上漏れ 100 を、2027 年度に過年度修正（資本）で訂正する。
+期間別影響額は 2026 年度に消耗品費 +100（借方）・未払金 -100（貸方）。
+-}
+restatement :: DecisionInput
+restatement =
+    input
+        { inputOutcome = Postings (line ownerDraw Debit 100 :| [line payable Credit 100]) Nothing
+        , inputReason = Just why
+        , inputManual = True
+        , inputChange = Just (ErrorCorrection (mkId 31 :| []))
+        , inputPeriodEffects = [effect 2026 supplies 100, effect 2026 payable (-100)]
         }
 
 
@@ -113,7 +149,7 @@ withEffects result verify = case result of
 decisionState :: DecisionState -> [DecisionEffect] -> DecisionState
 decisionState =
     foldl'
-        ( \state effect -> case effect of DecisionChanged event -> applyEvent state event; DecisionJournal _ -> state
+        ( \state change -> case change of DecisionChanged event -> applyEvent state event; DecisionJournal _ -> state
         )
 
 
@@ -383,3 +419,102 @@ spec = do
                     staleDecisions (decisionFacts context) (const True) state `shouldBe` []
                     staleDecisions (decisionFacts context) (const False) state
                         `shouldBe` [(decisionId 1, ErrorAssessmentNotCurrent (mkId 31))]
+    describe "RS1〜RS3 FR-CHG-005 期間別影響額" $ do
+        let
+            proposeWith context changes =
+                decide
+                    context {isConfirmedErrorAssessment = const True}
+                    (ProposeDecision (decisionId 1) (changes restatement))
+                    emptyDecisionState
+            amounts =
+                oneof
+                    [ (\n -> (n, n)) <$> chooseInteger (1, 300)
+                    , (,) <$> chooseInteger (1, 300) <*> chooseInteger (1, 300)
+                    ]
+        it "accepts effects that balance per year and agree with the current posting" $
+            withContext $ \context ->
+                proposeWith context id `shouldSatisfy` either (const False) (const True)
+        it "RS1 rejects effects whose debits and credits differ within a year" $
+            withContext $ \context ->
+                proposeWith
+                    context
+                    (\i -> i {inputPeriodEffects = [effect 2026 supplies 100, effect 2026 payable (-90)]})
+                    `shouldRejectWith` UnbalancedPeriodEffects (fy 2026)
+        it "RS1 holds exactly when each year's effects net to zero" $
+            checkCoverage $
+                forAll amounts $ \(expense, liability) ->
+                    let
+                        changes i =
+                            i
+                                { inputOutcome =
+                                    Postings (line ownerDraw Debit liability :| [line payable Credit liability]) Nothing
+                                , inputPeriodEffects = [effect 2026 supplies expense, effect 2026 payable (negate liability)]
+                                }
+                    in
+                        cover 20 (expense == liability) "balanced" $
+                            cover 20 (expense /= liability) "unbalanced" $
+                                ioProperty $
+                                    withContext $ \context ->
+                                        either (const False) (const True) (proposeWith context changes)
+                                            `shouldBe` (expense == liability)
+        it "RS2 rejects effects on a liability that differ from the current posting" $
+            withContext $ \context ->
+                proposeWith
+                    context
+                    (\i -> i {inputOutcome = Postings (line ownerDraw Debit 90 :| [line payable Credit 90]) Nothing})
+                    `shouldRejectWith` PeriodEffectsDisagreeWithPostings payable
+        it "RS2 requires effects for an asset the current posting touches" $
+            withContext $ \context ->
+                proposeWith
+                    context
+                    ( \i ->
+                        i
+                            { inputOutcome =
+                                Postings
+                                    (line ownerDraw Debit 100 :| [line payable Credit 100, line bank Credit 5, line ownerDraw Debit 5])
+                                    Nothing
+                            }
+                    )
+                    `shouldRejectWith` PeriodEffectsDisagreeWithPostings bank
+        it "RS3 rejects effects before a year declared impracticable" $
+            withContext $ \context ->
+                proposeWith
+                    context
+                    ( \i ->
+                        i
+                            { inputImpracticable = Just (fy 2026, why)
+                            , inputPeriodEffects = inputPeriodEffects i <> [effect 2025 supplies 10, effect 2025 payable (-10)]
+                            , inputOutcome = Postings (line ownerDraw Debit 110 :| [line payable Credit 110]) Nothing
+                            }
+                    )
+                    `shouldRejectWith` EffectBeforeImpracticable (fy 2025)
+        it "RS3 accepts effects from the year declared impracticable on" $
+            withContext $ \context ->
+                proposeWith context (\i -> i {inputImpracticable = Just (fy 2026, why)})
+                    `shouldSatisfy` either (const False) (const True)
+        it "rejects effects attributed to the decision's own or a later year" $
+            withContext $ \context ->
+                proposeWith
+                    context
+                    (\i -> i {inputPeriodEffects = [effect 2027 supplies 100, effect 2027 payable (-100)]})
+                    `shouldRejectWith` EffectYearNotPrior (fy 2027)
+        it "rejects an unknown year and an unknown account" $
+            withContext $ \context -> do
+                proposeWith
+                    context
+                    (\i -> i {inputPeriodEffects = [PeriodEffect (Y.FiscalYearId "FY1999") supplies (yen 0) Nothing]})
+                    `shouldRejectWith` UnknownEffectYear (Y.FiscalYearId "FY1999")
+                proposeWith
+                    context
+                    (\i -> i {inputPeriodEffects = inputPeriodEffects i <> [effect 2026 (aid 9999) 0]})
+                    `shouldRejectWith` UnknownEffectAccount (aid 9999)
+        it "rejects period effects on a decision that is neither an error correction nor a policy change" $
+            withContext $ \context -> do
+                proposeWith context (\i -> i {inputChange = Just EstimateChange})
+                    `shouldRejectWith` PeriodEffectsWithoutRestatement
+                proposeWith context (\i -> i {inputChange = Nothing})
+                    `shouldRejectWith` PeriodEffectsWithoutRestatement
+        it "does not require period effects of an ordinary decision" $
+            withContext $ \context ->
+                decide context (ProposeDecision (decisionId 1) input) emptyDecisionState
+                    `shouldSatisfy` either (const False) (const True)

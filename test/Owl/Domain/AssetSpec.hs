@@ -14,7 +14,7 @@ import Owl.Domain.Shared.Actor (Actor (User))
 import Owl.Domain.Shared.Money (RoundingMethod (..), minor, toMoney)
 import Owl.Domain.Shared.Ref (EntityRef (..))
 import Support.Fixtures
-import Support.LedgerFixtures (ctxOpen, decisionId, eid, line)
+import Support.LedgerFixtures (ctxOpen, decisionId, eid, fy2027, line)
 
 import Owl.Domain.Decision qualified as D
 import Owl.Domain.Fact qualified as F
@@ -58,6 +58,8 @@ recognition =
         acquired
         False
         Nothing
+        []
+        Nothing
 
 
 withContext :: (AssetContext -> Expectation) -> Expectation
@@ -79,6 +81,7 @@ withContext verify =
                         ctxOpen
                         J.emptyLedger
                         (const False)
+                        fy2027
             case D.decide
                 context
                 ( D.RecordDecision

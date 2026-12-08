@@ -1,6 +1,6 @@
 {-# LANGUAGE MultiWayIf #-}
 
--- | 試算表、貸借対照表、損益計算書と確定報告（設計書 6.12）。
+-- | 確定報告と報告版のライフサイクル（設計書 6.12・6.17.7〜6.17.8）。報告の計算と修正版の数値は下位のモジュールにある。
 module Owl.Domain.Reporting
     ( ReportId
     , ReportKind (..)
@@ -16,6 +16,9 @@ module Owl.Domain.Reporting
     , figureDebit
     , figureCredit
     , figureLabel
+    , figureAccount
+    , figureEffects
+    , ReportLine (..)
     , Statement
     , statementStatus
     , statementFigures
@@ -28,6 +31,8 @@ module Owl.Domain.Reporting
     , report
     , ReportEdition (..)
     , ReportLineage (..)
+    , AmendContext (..)
+    , amendReport
     , originalEdition
     , finalizedEdition
     , finalizeEdition
@@ -58,8 +63,8 @@ module Owl.Domain.Reporting
 where
 
 import Data.Data (Data)
-import Data.Foldable (find)
-import Data.List (sort, sortOn)
+import Data.Foldable (find, toList)
+import Data.List.NonEmpty (NonEmpty)
 import Data.Map.Strict (Map)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
@@ -69,214 +74,15 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
 
-import Owl.Domain.Book.Account (Account, AccountType (..), ChartState, Side (..))
-import Owl.Domain.Ledger.Journal (LedgerState)
-import Owl.Domain.Period.FiscalYear (FiscalYearState)
+import Owl.Domain.Decision (DecisionId)
+import Owl.Domain.Reporting.Amendment
+import Owl.Domain.Reporting.Error
+import Owl.Domain.Reporting.Statement
 import Owl.Domain.Shared.ContentHash (ContentHash, frameFields, hashText)
-import Owl.Domain.Shared.DateRange (DateRange, containsDay, rangeEnd)
+import Owl.Domain.Shared.DateRange (rangeEnd)
 import Owl.Domain.Shared.Id
-import Owl.Domain.Shared.Money (Currency (JPY), Money (..), toMoney)
+import Owl.Domain.Shared.Money (Money (..))
 import Owl.Domain.Shared.Reason (Reason, reasonToText)
-
-import Owl.Domain.Book.Account qualified as Account
-import Owl.Domain.Ledger.Journal qualified as Journal
-import Owl.Domain.Period.FiscalYear qualified as Year
-
-
-type ReportId = Id 'KReport
-
-
-data ReportKind = TrialBalance | BalanceSheet | IncomeStatement
-    deriving stock (Data, Eq, Generic, Ord, Show)
-
-
-data ReportRange = AsOfDay Day | During DateRange deriving stock (Data, Eq, Generic, Ord, Show)
-
-
-data ReportBasis = PostedOnly | IncludingDrafts deriving stock (Data, Eq, Generic, Ord, Show)
-
-
-data ReportSpec = ReportSpec
-    { reportKind :: ReportKind
-    , reportRange :: ReportRange
-    , reportBasis :: ReportBasis
-    , reportAt :: Id 'KTx
-    , specificationVersion :: Integer
-    }
-    deriving stock (Data, Eq, Generic, Ord, Show)
-
-
-data ReportStatus = Final | Provisional | IncludesDrafts deriving stock (Data, Eq, Generic, Show)
-
-
-data Figure = Figure
-    { figureKey :: Text
-    , figureLabel :: Text
-    , figureAmount :: Money
-    , figureDebit :: Money
-    , figureCredit :: Money
-    , figureChildren :: [Figure]
-    , figureContributions :: [(LineId, Money)]
-    }
-    deriving stock (Data, Eq, Generic, Show)
-
-
-data Statement = Statement
-    { statementStatus :: ReportStatus
-    , statementFigures :: [Figure]
-    , statementSpec :: ReportSpec
-    , statementPolicies :: [PolicyRef]
-    , statementLimitations :: [Text]
-    , statementCurrency :: Currency
-    }
-    deriving stock (Data, Eq, Generic, Show)
-
-
-data ReportContext = ReportContext
-    { reportChart :: ChartState
-    , reportLedger :: LedgerState
-    , reportYears :: FiscalYearState
-    , snapshotTransaction :: Id 'KTx
-    , snapshotPolicies :: [PolicyRef]
-    }
-
-
-report :: ReportContext -> ReportSpec -> Either ReportError Statement
-report context spec
-    | reportAt spec /= snapshotTransaction context = Left ReportBasisMismatch
-    | specificationVersion spec /= currentSpecificationVersion =
-        Left (UnsupportedReportVersion (specificationVersion spec))
-    | not (null unknown) = Left (ReportUnknownAccounts unknown)
-    | otherwise =
-        (\figures -> Statement status figures spec (snapshotPolicies context) limitations JPY)
-            <$> figuresFor
-    where
-        chart = reportChart context
-        roots =
-            sortOn
-                Account.code
-                [account | account <- Account.findAllAccounts chart, Account.parent account == Nothing]
-        childrenByParent =
-            Map.fromListWith
-                (<>)
-                [ (parent, [account])
-                | account <- Account.findAllAccounts chart
-                , Just parent <- [Account.parent account]
-                ]
-        status = case reportBasis spec of PostedOnly -> Provisional; IncludingDrafts -> IncludesDrafts
-        entries =
-            Journal.findPostedEntries (reportLedger context)
-                <> [ entry
-                   | reportBasis spec == IncludingDrafts
-                   , entry <- Journal.findDraftEntries (reportLedger context)
-                   ]
-        rangeIncludes = case reportRange spec of
-            AsOfDay end -> (<= end)
-            During range -> containsDay range
-        postings =
-            [ ( Journal.lineAccount line
-              ,
-                  ( LineId (Journal.entryId entry) (Journal.lineNo line)
-                  , Journal.lineSide line
-                  , toMoney (Journal.lineAmount line)
-                  , Journal.accountingDate entry
-                  )
-              )
-            | entry <- entries
-            , rangeIncludes (Journal.accountingDate entry)
-            , line <- Journal.journalLines entry
-            ]
-        byAccount = Map.fromListWith (<>) [(i, [posting]) | (i, posting) <- postings]
-        unknown = [i | i <- Map.keys byAccount, Account.findAccount i chart == Nothing]
-        tree side account extra =
-            aggregate
-                (accountKey account)
-                (Account.name account)
-                side
-                (Map.findWithDefault [] (Account.accountId account) byAccount)
-                ( map
-                    (\child -> tree side child [])
-                    (sortOn Account.code (Map.findWithDefault [] (Account.accountId account) childrenByParent))
-                    <> extra
-                )
-        figuresFor = case (reportKind spec, reportRange spec) of
-            (TrialBalance, _) -> Right [tree Debit root [] | root <- roots]
-            (IncomeStatement, During _) ->
-                Right
-                    ( [ tree (elementSide (Account.accountType root)) root []
-                      | root <- roots
-                      , Account.accountType root `elem` [Income, Expense]
-                      ]
-                        <> [aggregate "net-profit" "当期純損益" Credit (profitPostings (const True)) []]
-                    )
-            (BalanceSheet, AsOfDay end) -> case find
-                (\year -> Year.yearStart year <= end && end <= Year.yearEnd year)
-                (Year.fiscalYears (reportYears context)) of
-                Nothing -> Left InvalidReportRange
-                Just year ->
-                    Right
-                        [ tree
-                            (elementSide kind)
-                            root
-                            [ figure
-                            | kind == Equity
-                            , figure <-
-                                [ aggregate "retained-earnings" "繰越利益（導出）" Credit (profitPostings (< Year.yearStart year)) []
-                                , aggregate "current-profit" "当期純損益" Credit (profitPostings (>= Year.yearStart year)) []
-                                ]
-                            ]
-                        | root <- roots
-                        , let
-                            kind = Account.accountType root
-                        , kind `elem` [Asset, Liability, Equity]
-                        ]
-            _ -> Left InvalidReportRange
-        profitPostings within =
-            [ posting
-            | (i, posting@(_, _, _, date)) <- postings
-            , within date
-            , Just account <- [Account.findAccount i chart]
-            , Account.accountType account `elem` [Income, Expense]
-            ]
-        accountKey :: Account -> Text
-        accountKey account = "account:" <> Account.code account
-
-
-currentSpecificationVersion :: Integer
-currentSpecificationVersion = 1
-
-
-elementSide :: AccountType -> Side
-elementSide = \case Asset -> Debit; Expense -> Debit; _ -> Credit
-
-
-aggregate :: Text -> Text -> Side -> [(LineId, Side, Money, Day)] -> [Figure] -> Figure
-aggregate key label side postings children =
-    Figure
-        key
-        label
-        (Money JPY (sum (map (minor . snd) contributions)))
-        (Money JPY (total Debit + sum (map (minor . figureDebit) children)))
-        (Money JPY (total Credit + sum (map (minor . figureCredit) children)))
-        children
-        contributions
-    where
-        total direction = sum [minor value | (_, postingSide, value, _) <- postings, postingSide == direction]
-        contributions =
-            sort
-                ( [ (line, value {minor = if side == postingSide then minor value else negate (minor value)})
-                  | (line, postingSide, value, _) <- postings
-                  ]
-                    <> concatMap figureContributions children
-                )
-
-
-limitations :: [Text]
-limitations =
-    [ "IFRS を参照した処理であり、IFRS 準拠の財務諸表ではありません。"
-    , "キャッシュ・フロー計算書、資本変動計算書および税務処理は対象外です。"
-    , "減損、再評価、構成部分別償却および定額法以外の償却は未対応です。"
-    ]
 
 
 data IssueChannel = Publication | Submission | Delivery
@@ -293,7 +99,16 @@ data Issuance = Issuance
     deriving stock (Data, Eq, Generic, Show)
 
 
-data ReportLineage = Original | Replaces ReportId Reason
+data ReportLineage
+    = Original
+    | -- | 未交付の版の差し替え（RV4）。
+      Replaces ReportId Reason
+    | -- | 過年度誤謬の修正再表示（FR-RPT-023）。
+      Restates ReportId (NonEmpty DecisionId)
+    | -- | 会計方針の遡及適用（FR-RPT-024）。
+      RetrospectivelyApplies ReportId PolicyRef (NonEmpty DecisionId)
+    | -- | 表示方法の変更による組替え（FR-RPT-025）。
+      Reclassifies ReportId Reason
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -385,25 +200,6 @@ data Finalization = NewReport ReportEvent | ExistingReport ReportId
     deriving stock (Data, Eq, Generic, Show)
 
 
-data ReportError
-    = InvalidReportRange
-    | ReportBasisMismatch
-    | ReportContainsDrafts
-    | UnsupportedReportVersion Integer
-    | ReportNotFound ReportId
-    | ReportAlreadyApproved ReportId
-    | ReportNotApproved ReportId
-    | ApprovalBeforePeriodEnd
-    | IssueBeforeApproval
-    | IssuedReportCannotBeReplaced ReportId
-    | ReportAlreadyReplaced ReportId
-    | EmptyReportTitle
-    | EmptyIssueRecipient
-    | DuplicateReportId ReportId
-    | ReportUnknownAccounts [Account.AccountId]
-    deriving stock (Data, Eq, Generic, Show)
-
-
 data Reproduction = Reproduced | FiguresDiffer | CalculationVersionChanged
     deriving stock (Data, Eq, Generic, Show)
 
@@ -412,15 +208,18 @@ verifyReport :: ReportContext -> FinalizedReport -> Either ReportError Reproduct
 verifyReport context finalized
     | reportAt spec /= snapshotTransaction context = Left ReportBasisMismatch
     | specificationVersion spec /= currentSpecificationVersion = Right CalculationVersionChanged
+    | Just _ <- amendedTarget (reportLineage (finalizedEdition finalized)) =
+        Right (reproducedWhen (statementFigures (finalizedStatement finalized)))
     | otherwise = do
         statement <- report context spec
-        pure
-            ( if digestReport (finalizedEdition finalized) (statementFigures statement) == finalizedDigest finalized
-                then Reproduced
-                else FiguresDiffer
-            )
+        pure (reproducedWhen (statementFigures statement))
     where
         spec = finalizedSpec finalized
+        -- 修正した版は台帳から再計算できないので、凍結した数値と digest の整合だけを確かめる。
+        reproducedWhen figures =
+            if digestReport (finalizedEdition finalized) figures == finalizedDigest finalized
+                then Reproduced
+                else FiguresDiffer
 
 
 finalize
@@ -439,18 +238,19 @@ finalizeEdition context i spec edition state@(ReportState reports)
     | reportBasis spec == IncludingDrafts = Left ReportContainsDrafts
     | reportAt spec /= snapshotTransaction context = Left ReportBasisMismatch
     | T.null (T.strip (reportTitle edition)) = Left EmptyReportTitle
+    | Just _ <- amendedTarget (reportLineage edition) = Left LineageMismatch
     | Just existing <- find sameVersion reports =
         Right (ExistingReport (finalizedId existing))
     | Map.member i reports = Left (DuplicateReportId i)
     | otherwise = do
         case reportLineage edition of
-            Original -> pure ()
             Replaces target _ -> case findReport target state of
                 Nothing -> Left (ReportNotFound target)
                 Just old
                     | not (null (issuances old)) -> Left (IssuedReportCannotBeReplaced target)
                     | replaced target state -> Left (ReportAlreadyReplaced target)
                     | otherwise -> pure ()
+            _ -> pure ()
         NewReport . ReportFinalized . freeze <$> report context spec
     where
         sameVersion saved = finalizedSpec saved == spec && reportLineage (finalizedEdition saved) == reportLineage edition
@@ -477,7 +277,7 @@ replaced target = any pointsTo . allReports
     where
         pointsTo saved = case reportLineage (finalizedEdition saved) of
             Replaces i _ -> i == target
-            Original -> False
+            _ -> False
 
 
 approveReport :: ReportId -> Day -> ReportState -> Either ReportError ReportEvent
@@ -504,6 +304,52 @@ issueReport i delivery reports = do
         | otherwise -> Right (ReportIssued i delivery)
 
 
+{- | 交付済みの版を修正した版を確定する（6.17.8、RV5・RV7）。数値は凍結した版から計算し、台帳を再計算しない。
+仕様（基準 Tx を含む）は元の版のものを引き継ぎ、元の版は変えない。
+-}
+amendReport
+    :: AmendContext -> ReportId -> ReportEdition -> ReportState -> Either ReportError Finalization
+amendReport context i edition state@(ReportState reports) = do
+    targetId <- maybe (Left LineageMismatch) Right (amendedTarget (reportLineage edition))
+    target <- maybe (Left (ReportNotFound targetId)) Right (findReport targetId state)
+    let
+        spec = finalizedSpec target
+        frozen = finalizedStatement target
+        sameVersion saved = finalizedSpec saved == spec && reportLineage (finalizedEdition saved) == reportLineage edition
+    if
+        | T.null (T.strip (reportTitle edition)) -> Left EmptyReportTitle
+        | null (issuances target) -> Left (AmendedReportNotIssued targetId)
+        | Just existing <- find sameVersion reports -> Right (ExistingReport (finalizedId existing))
+        | Map.member i reports -> Left (DuplicateReportId i)
+        | otherwise -> do
+            figures <- case reportLineage edition of
+                Reclassifies _ _ -> reclassify (amendChart context) (reportKind spec) (statementFigures frozen)
+                _ -> restate context spec (statementFigures frozen)
+            pure
+                ( NewReport
+                    ( ReportFinalized
+                        ( FinalizedReport
+                            i
+                            spec
+                            frozen {statementFigures = figures}
+                            edition
+                            (digestReport edition figures)
+                            Nothing
+                            []
+                        )
+                    )
+                )
+
+
+amendedTarget :: ReportLineage -> Maybe ReportId
+amendedTarget = \case
+    Restates target _ -> Just target
+    RetrospectivelyApplies target _ _ -> Just target
+    Reclassifies target _ -> Just target
+    Original -> Nothing
+    Replaces _ _ -> Nothing
+
+
 digestReport :: ReportEdition -> [Figure] -> ContentHash
 digestReport edition figures =
     hashText
@@ -514,6 +360,13 @@ digestReport edition figures =
         lineage = case reportLineage edition of
             Original -> "original"
             Replaces (Id target) why -> frameFields ["replaces", UUID.toText target, reasonToText why]
+            Restates (Id target) decisions -> frameFields ["restates", UUID.toText target, encodeDecisions decisions]
+            RetrospectivelyApplies (Id target) policy decisions ->
+                frameFields
+                    ["retrospectively-applies", UUID.toText target, displayPolicyRef policy, encodeDecisions decisions]
+            Reclassifies (Id target) why -> frameFields ["reclassifies", UUID.toText target, reasonToText why]
+        encodeDecisions = encodeList encodeId . toList
+        encodeId (Id x) = UUID.toText x
         encodeFigure figure =
             frameFields
                 [ figureKey figure
@@ -524,6 +377,8 @@ digestReport edition figures =
                 ]
                 <> encodeList encodeContribution (figureContributions figure)
                 <> encodeList encodeFigure (figureChildren figure)
+                <> if null (figureEffects figure) then mempty else encodeList encodeEffect (figureEffects figure)
+        encodeEffect (Id decision, amount) = frameFields [UUID.toText decision, encodeMoney amount]
         encodeContribution (LineId (Id entry) number, amount) =
             frameFields [UUID.toText entry, T.show number, encodeMoney amount]
         encodeMoney (Money currency amount) = T.show currency <> ":" <> T.show amount

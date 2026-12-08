@@ -57,6 +57,9 @@ library
         Owl.Domain.Asset
         Owl.Domain.Closing
         Owl.Domain.Reporting
+        Owl.Domain.Reporting.Amendment
+        Owl.Domain.Reporting.Error
+        Owl.Domain.Reporting.Statement
         Owl.Domain.Event
         Owl.Query.History
         Owl.Query.CorrectionView

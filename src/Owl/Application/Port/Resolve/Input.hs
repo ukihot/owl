@@ -213,6 +213,8 @@ resolveDecisionInput state actor decidedOn request =
             , inputEffectiveOn = drEffectiveOn request
             , inputManual = drManual request
             , inputChange = change
+            , inputPeriodEffects = []
+            , inputImpracticable = Nothing
             }
     )
         <$> traverse (resolved . resolveSubject state) (drSubjects request)

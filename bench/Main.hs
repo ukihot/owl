@@ -10,6 +10,7 @@ module Main (main) where
 
 import Data.Data (Data, gmapQ)
 import Data.Foldable (toList)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Time.Calendar (fromGregorian)
 import Data.Time.Clock (UTCTime (..))
@@ -23,14 +24,18 @@ import Data.Text qualified as T
 
 import Owl.Application.Command.Book.CreateBook (createBook)
 import Owl.Application.Command.Transaction.RecordTransaction (recordTransaction)
-import Owl.Domain.Book (TxHeader (..), bookLedger)
+import Owl.Domain.Book (TxHeader (..), bookChart, bookHead, bookLedger, bookYears)
+import Owl.Domain.Book.Account (AccountType (..))
 import Owl.Domain.Book.Transaction (linearize)
+import Owl.Domain.Decision (PeriodEffect (..))
 import Owl.Domain.Event (DomainEvent)
 import Owl.Domain.Ledger.JournalEntry (LedgerState, findPostedEntries, lineIds)
 import Owl.Domain.LegalRule
 import Owl.Domain.Shared.Actor (Actor (..))
 import Owl.Domain.Shared.ContentHash (hashContent)
 import Owl.Domain.Shared.Id (Id (..))
+import Owl.Domain.Shared.Money (Currency (JPY), Money (..))
+import Owl.Domain.Shared.Reason (mkReason)
 import Owl.Infrastructure.Codec (decodeTx, encodeTx)
 import Owl.Infrastructure.Ipc.Message (ToEngine (..), encodeToEngine, parseAddress, renderAddress)
 import Owl.Interface.Catalog.Language (Language (..))
@@ -42,7 +47,10 @@ import Owl.Query.OpenItemView (emptyOpenItemProjection)
 import Support.AppFixtures (createRequest, purchase)
 import Support.History
 
+import Owl.Domain.Book.Account qualified as Account
 import Owl.Domain.Evidence qualified as Evidence
+import Owl.Domain.Period.FiscalYear qualified as Year
+import Owl.Domain.Reporting qualified as Report
 import Owl.Query.OpenItemView qualified as OpenItems
 
 
@@ -56,6 +64,76 @@ transactions :: Int -> IO History
 transactions n = recording \r -> do
     _ <- commit r "create book" \e s -> createBook e s createRequest
     mapM_ (\i -> commit r ("transaction " <> show i) \e s -> recordTransaction e s purchase) [1 .. n]
+
+
+-- | 履歴の現在の Tx を基準にした報告の文脈。
+reportContextOf :: History -> Report.ReportContext
+reportContextOf h =
+    Report.ReportContext
+        (bookChart s)
+        (bookLedger s)
+        (bookYears s)
+        (fromMaybe (Id (fromWords 0 0 0 0)) (bookHead s))
+        []
+    where
+        s = historyState h
+
+
+balanceSheetOf :: History -> Report.ReportSpec
+balanceSheetOf h =
+    Report.ReportSpec
+        Report.BalanceSheet
+        (Report.AsOfDay (fromGregorian 2027 12 31))
+        Report.PostedOnly
+        (Report.snapshotTransaction (reportContextOf h))
+        1
+
+
+reportId :: Report.ReportId
+reportId = Id (fromWords 0 0 0 1)
+
+
+-- | 貸借対照表を確定・承認・交付した状態。途中で拒否されたら空。
+issuedOf :: History -> Report.ReportState
+issuedOf h = either (const Report.emptyReports) id $ do
+    finalization <- Report.finalize (reportContextOf h) reportId (balanceSheetOf h) Report.emptyReports
+    finalized <- case finalization of
+        Report.NewReport event -> Right (Report.applyEvent Report.emptyReports event)
+        Report.ExistingReport _ -> Left Report.LineageMismatch
+    approved <-
+        Report.applyEvent finalized <$> Report.approveReport reportId (fromGregorian 2027 12 31) finalized
+    Report.applyEvent approved
+        <$> Report.issueReport
+            reportId
+            (Report.Issuance (fromGregorian 2028 1 5) Report.Delivery "owner" Nothing Nothing)
+            approved
+
+
+restatement, reclassification :: Report.ReportLineage
+restatement = Report.Restates reportId (Id (fromWords 0 0 0 2) :| [])
+reclassification = either (error . show) (Report.Reclassifies reportId) (mkReason "bench")
+
+
+-- | 交付済みの貸借対照表を修正する。修正再表示では、資産と負債の科目に 50 組の影響額を置く。
+amend
+    :: History
+    -> Report.ReportLineage
+    -> Report.ReportState
+    -> Either Report.ReportError Report.Finalization
+amend h lineage =
+    Report.amendReport
+        (Report.AmendContext chart (bookYears s) effects)
+        (Id (fromWords 0 0 0 3))
+        (Report.ReportEdition "amended" [] lineage)
+    where
+        s = historyState h
+        chart = bookChart s
+        effects =
+            [ (Id (fromWords 0 0 0 2), PeriodEffect year account (Money JPY amount) Nothing)
+            | year <- take 1 (map Year.fiscalYearId (Year.fiscalYears (bookYears s)))
+            , (account, amount) <- take 100 (cycle (zip (accountsOf Asset <> accountsOf Liability) [1, -1]))
+            ]
+        accountsOf kind = take 1 [Account.accountId a | a <- Account.findAllAccounts chart, Account.accountType a == kind]
 
 
 -- | 内容の違う証憑を @n@ 件取得した状態（重複の検査は件数に比例する）。
@@ -199,6 +277,18 @@ main = do
                 "knowledge at (rich)"
                 (whnf (length . show . knowledgeAt (fromGregorian 2027 12 31)) (historyState rich))
             , bench "lineage (closing)" (whnf (either (const ()) deepForce . linearize . map fst) (txsOf closing))
+            ]
+        , bgroup
+            "reporting"
+            [ bench
+                "balance sheet (300 transactions)"
+                (whnf (either (const ()) deepForce . Report.report (reportContextOf many)) (balanceSheetOf many))
+            , bench
+                "restate with 100 effects (300 transactions)"
+                (whnf (either (const ()) deepForce . amend many restatement) (issuedOf many))
+            , bench
+                "reclassify (300 transactions)"
+                (whnf (either (const ()) deepForce . amend many reclassification) (issuedOf many))
             ]
         , bgroup
             "evidence"

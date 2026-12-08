@@ -93,6 +93,8 @@ recordTransaction env state request = do
                 , Decision.inputEffectiveOn = rtDate request
                 , Decision.inputManual = False
                 , Decision.inputChange = Nothing
+                , Decision.inputPeriodEffects = []
+                , Decision.inputImpracticable = Nothing
                 }
         target =
             Decision.JournalTarget
