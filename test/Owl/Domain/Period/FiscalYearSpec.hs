@@ -16,7 +16,7 @@ fy2027 = AddFiscalYear (day 2027 1 1) (day 2027 12 31)
 
 
 yearsFrom :: [PeriodCommand] -> FiscalYearState
-yearsFrom = foldl step emptyYears
+yearsFrom = foldl' step emptyYears
     where
         step s c = either (error . show) (applyEvent s) (decide c s)
 

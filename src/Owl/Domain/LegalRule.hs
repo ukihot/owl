@@ -22,17 +22,29 @@ module Owl.Domain.LegalRule
     , validateRule
     , RuleSetVersion
     , mkRuleSetVersion
+    , ruleSetVersionText
     , RuleSet
     , ruleSetVersion
     , ruleSetRules
     , mkRuleSet
     , RuleGap (..)
     , selectRule
+    , LegalRuleState
+    , emptyLegalRuleState
+    , findRuleSet
+    , adoptedRuleSets
+    , findAdoptedRule
+    , LegalRuleCommand (..)
+    , LegalRuleEvent (..)
+    , AdoptionError (..)
+    , decide
+    , applyEvent
     )
 where
 
 import Data.Data (Data)
-import Data.List (sortOn)
+import Data.Foldable (traverse_)
+import Data.List (partition, sortOn)
 import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
@@ -44,6 +56,7 @@ import Data.Text qualified as T
 import Owl.Domain.Evidence (AcquisitionMethod, DocumentKind)
 import Owl.Domain.LegalRule.Ref
 import Owl.Domain.Shared.Money (Money (..))
+import Owl.Domain.Shared.Validation
 
 
 -- | 納税者の種類。
@@ -162,7 +175,10 @@ validateRule r =
         <> [NotPrimarySource i v (url (source r)) | checked, not (isPrimarySource (url (source r)))]
         <> [MissingVerification i v | checked, isNothing (verifiedOn (source r))]
         <> [MissingReviewer i v | ProfessionalReviewed who _ <- [review r], T.null (T.strip who)]
-        <> [InvalidEffectivePeriod i v | Just lastDay <- [appliesUntil (effective r)], lastDay < appliesFrom (effective r)]
+        <> [ InvalidEffectivePeriod i v
+           | Just lastDay <- [appliesUntil (effective r)]
+           , lastDay < appliesFrom (effective r)
+           ]
         <> [InvalidRuleValue i v | not (validValue (value r))]
     where
         i = ruleId r
@@ -200,6 +216,10 @@ newtype RuleSetVersion = RuleSetVersion Text
     deriving stock (Data, Eq, Generic, Ord, Show)
 
 
+ruleSetVersionText :: RuleSetVersion -> Text
+ruleSetVersionText (RuleSetVersion t) = t
+
+
 mkRuleSetVersion :: Text -> Maybe RuleSetVersion
 mkRuleSetVersion t
     | T.null (T.strip t) = Nothing
@@ -228,7 +248,8 @@ mkRuleSet v rs = case concatMap validateRule rs <> duplicates of
     where
         duplicates =
             [ DuplicateRuleVersion i n
-            | ((i, n), count) <- Map.toList (Map.fromListWith (+) [((ruleId r, ruleVersion r), 1 :: Int) | r <- rs])
+            | ((i, n), count) <-
+                Map.toList (Map.fromListWith (+) [((ruleId r, ruleVersion r), 1 :: Int) | r <- rs])
             , count > 1
             ]
 
@@ -248,10 +269,10 @@ selectRule set i subject d = case (checked, drafts) of
     ([], r : _) -> Left (DraftOnly (ruleRef r))
     (many, _) -> Left (AmbiguousRules i (map ruleVersion many))
     where
-        candidates =
-            sortOn ruleVersion [r | r <- ruleSetRules set, ruleId r == i, isEffectiveOn d r, appliesToSubject (appliesTo r) subject]
-        checked = filter ((/= Draft) . review) candidates
-        drafts = filter ((== Draft) . review) candidates
+        (drafts, checked) =
+            partition ((== Draft) . review) . sortOn ruleVersion $
+                [ r | r <- ruleSetRules set, ruleId r == i, isEffectiveOn d r, appliesToSubject (appliesTo r) subject
+                ]
 
 
 -- | 限定のある対象は、属性が分かっていて一覧に含まれるときだけ当てはまる。
@@ -264,3 +285,69 @@ appliesToSubject a s =
         within :: Eq x => [x] -> Maybe x -> Bool
         within [] _ = True
         within allowed known = maybe False (`elem` allowed) known
+
+
+-- | 帳簿が採用した規則の組（写し）。過去の判定は、その判定で使った版で再現する（FR-RUL-005）。
+data LegalRuleState = LegalRuleState
+    { adoptedSets :: Map.Map RuleSetVersion RuleSet
+    , adoptedRules :: Map.Map (RuleId, RuleVersion) LegalRule
+    -- ^ 採用した規則の版の索引（組をまたいで、同じ版は同じ内容）
+    }
+    deriving stock (Data, Eq, Generic, Show)
+
+
+emptyLegalRuleState :: LegalRuleState
+emptyLegalRuleState = LegalRuleState Map.empty Map.empty
+
+
+findRuleSet :: RuleSetVersion -> LegalRuleState -> Maybe RuleSet
+findRuleSet v = Map.lookup v . adoptedSets
+
+
+adoptedRuleSets :: LegalRuleState -> [RuleSet]
+adoptedRuleSets = Map.elems . adoptedSets
+
+
+findAdoptedRule :: RuleId -> RuleVersion -> LegalRuleState -> Maybe LegalRule
+findAdoptedRule i v = Map.lookup (i, v) . adoptedRules
+
+
+newtype LegalRuleCommand = AdoptRuleSet RuleSet
+    deriving stock (Data, Eq, Generic, Show)
+
+
+newtype LegalRuleEvent = RuleSetAdopted RuleSet
+    deriving stock (Data, Eq, Generic, Show)
+
+
+data AdoptionError
+    = RuleSetAlreadyAdopted RuleSetVersion
+    | -- | 採用済みの版と内容の違う同じ版（改正は新しい版にする。FR-RUL-004）
+      RuleVersionChanged RuleId RuleVersion
+    deriving stock (Data, Eq, Generic, Show)
+
+
+decide :: LegalRuleCommand -> LegalRuleState -> Either [AdoptionError] [LegalRuleEvent]
+decide (AdoptRuleSet set) state =
+    fmap (: []) . toEither $
+        RuleSetAdopted set
+            <$ ( check
+                    (Map.notMember (ruleSetVersion set) (adoptedSets state))
+                    (RuleSetAlreadyAdopted (ruleSetVersion set))
+                    *> traverse_ unchanged (ruleSetRules set)
+               )
+    where
+        unchanged r = case findAdoptedRule (ruleId r) (ruleVersion r) state of
+            Just earlier | earlier /= r -> failure [RuleVersionChanged (ruleId r) (ruleVersion r)]
+            _ -> ok ()
+
+
+applyEvent :: LegalRuleState -> LegalRuleEvent -> LegalRuleState
+applyEvent state (RuleSetAdopted set) =
+    LegalRuleState
+        { adoptedSets = Map.insert (ruleSetVersion set) set (adoptedSets state)
+        , adoptedRules =
+            Map.union
+                (adoptedRules state)
+                (Map.fromList [((ruleId r, ruleVersion r), r) | r <- ruleSetRules set])
+        }

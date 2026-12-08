@@ -38,3 +38,5 @@ Desktop.ini
 
 # Rust build artifacts
 crates/target/
+# ベンチの計測結果（端末ごとの値）
+bench/*.csv

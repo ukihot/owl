@@ -92,6 +92,7 @@ import Owl.Application.Command.Journal.EditJournalLine (editJournalLine)
 import Owl.Application.Command.Journal.PostJournal (postJournal)
 import Owl.Application.Command.Journal.RemoveJournalLine (removeJournalLine)
 import Owl.Application.Command.Journal.ReverseJournal (reverseJournal)
+import Owl.Application.Command.LegalRule.AdoptRuleSet (adoptRuleSet)
 import Owl.Application.Command.Period.AddFiscalYear (addFiscalYear)
 import Owl.Application.Command.Policy.AdoptPolicyVersion (adoptPolicyVersion)
 import Owl.Application.Command.Reconciliation.ConfirmReconciliation (confirmReconciliation)
@@ -162,6 +163,7 @@ import Owl.Application.Port.Journal.EditJournalLine
 import Owl.Application.Port.Journal.PostJournal
 import Owl.Application.Port.Journal.RemoveJournalLine
 import Owl.Application.Port.Journal.ReverseJournal
+import Owl.Application.Port.LegalRule.AdoptRuleSet (AdoptRuleSetRequest (..))
 import Owl.Application.Port.Period.AddFiscalYear
 import Owl.Application.Port.Policy.AdoptPolicyVersion
 import Owl.Application.Port.Reconciliation.ConfirmReconciliation
@@ -223,6 +225,7 @@ import Support.AppFixtures
     , purchase
     , purchaseContent
     , resourceRequest
+    , ruleSet
     , statementRequest
     , statementRows
     , valuationRequest
@@ -542,6 +545,9 @@ richHistory = recording \r -> do
             waiveEvidence e s (WaiveEvidenceRequest (responseFact paid) NotRequired "銀行振込のため")
     _ <- commit r "revoke waiver" \e s -> revokeWaiver e s (RevokeWaiverRequest waiver "領収書を入手")
 
+    -- 法令の規則
+    _ <- commit r "adopt rule set" \e s -> adoptRuleSet e s (AdoptRuleSetRequest (ruleSet "test-2027.1" 1 0.2))
+
     -- 取込と同一性判定
     _ <- commit r "define profile" \e s -> defineImportProfile e s (DefineImportProfileRequest "bank" bankProfile)
     statement <- commit r "import statement" \e s -> importStatement e s (statementRequest statementRows)
@@ -696,7 +702,7 @@ closingHistory = recording \r -> do
     _ <- commit r "create book" \e s -> createBook e s createRequest
     for_ [1 :: Int .. 12] \m -> do
         let
-            month = "2027-" <> T.justifyRight 2 '0' (T.pack (show m))
+            month = "2027-" <> T.justifyRight 2 '0' (T.show m)
         void $ commitWithAcks r ("close " <> T.unpack month) \acks e s ->
             closePeriod e s (ClosePeriodRequest month acks emptyCheckInputs)
     year <-

@@ -84,7 +84,7 @@ decide ctx cmd ledger = case cmd of
         entry <- createAmendment new di
         let
             reversalEvents = concat [[JournalDrafted x, JournalPosted (entryId x)] | x <- reversals]
-            staged = foldl applyEvent ledger reversalEvents
+            staged = foldl' applyEvent ledger reversalEvents
         (reversalEvents <> [JournalDrafted entry, JournalPosted new])
             <$ validateNone
                 ( concatMap (validateNoActiveClearings ctx) group

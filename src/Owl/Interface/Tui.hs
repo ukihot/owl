@@ -373,7 +373,7 @@ failLaunch e = do
 runTui :: NetworkFeed -> FilePath -> IO ()
 runTui feed root = do
     name <- maybe "owner" T.pack <$> firstJust [lookupEnv "USERNAME", lookupEnv "USER"]
-    actor <- either (\e -> failWith [T.pack (show e)]) pure (mkUser name)
+    actor <- either (\e -> failWith [T.show e]) pure (mkUser name)
     day <- localDay . zonedTimeToLocalTime <$> getZonedTime
     opened <- openSession actor root
     now <- getCurrentTime

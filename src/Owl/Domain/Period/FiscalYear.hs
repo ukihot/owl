@@ -141,8 +141,8 @@ build s e =
             where
                 (y, m, _) = toGregorian d
         month d = let (_, m, _) = toGregorian d in m
-        yyyy d = let (y, _, _) = toGregorian d in T.pack (show y)
-        mm d = T.justifyRight 2 '0' (T.pack (show (month d)))
+        yyyy d = let (y, _, _) = toGregorian d in T.show y
+        mm d = T.justifyRight 2 '0' (T.show (month d))
 
 
 applyEvent :: FiscalYearState -> PeriodEvent -> FiscalYearState

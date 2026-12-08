@@ -40,7 +40,7 @@ settingsText = \case
         ThemeName Phosphor -> "phosphor green"
         ThemeName Amber -> "amber"
         ThemeName Monochrome -> "monochrome"
-        Seconds n -> T.pack (show n) <> " s"
+        Seconds n -> T.show n <> " s"
         SettingsSaved -> "Settings saved."
         SettingsUnreadable path -> "The settings file cannot be read: " <> T.pack path <> ". Using the defaults."
         SettingsNotSaved path ->
@@ -55,7 +55,7 @@ settingsText = \case
         ThemeName Phosphor -> "燐光グリーン"
         ThemeName Amber -> "アンバー"
         ThemeName Monochrome -> "モノクロ"
-        Seconds n -> T.pack (show n) <> " 秒"
+        Seconds n -> T.show n <> " 秒"
         SettingsSaved -> "設定を保存しました。"
         SettingsUnreadable path -> "設定ファイルを読めません：" <> T.pack path <> "。既定の設定を使います。"
         SettingsNotSaved path -> "設定を保存できませんでした：" <> T.pack path <> "。owl を終了するまで有効です。"

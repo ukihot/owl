@@ -39,5 +39,5 @@ activityText = \case
 -- | 待った秒数（1 秒以上のときだけ添える）。
 elapsedText :: Language -> Int -> Text
 elapsedText = \case
-    English -> \s -> " · " <> T.pack (show s) <> "s"
-    Japanese -> \s -> " · " <> T.pack (show s) <> " 秒"
+    English -> \s -> " · " <> T.show s <> "s"
+    Japanese -> \s -> " · " <> T.show s <> " 秒"

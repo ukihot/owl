@@ -38,7 +38,7 @@ newIdSupply = do
     ms <- (\t -> floor (t * 1000)) <$> getPOSIXTime
     bytes <- getEntropy 10
     let
-        word = foldl (\acc x -> acc `shiftL` 8 .|. fromIntegral x) 0 . BS.unpack
+        word = foldl' (\acc x -> acc `shiftL` 8 .|. fromIntegral x) 0 . BS.unpack
         a = fromIntegral (word (BS.take 2 bytes)) :: Word16
         b = word (BS.drop 2 bytes) :: Word64
     pure (\n -> mkUuidV7 ms a (b + fromIntegral n))

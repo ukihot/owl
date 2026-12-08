@@ -55,9 +55,9 @@
 
 | ID | 項目 | 状態 | 実装 | 残り |
 | --- | --- | --- | --- | --- |
-| T3-01 | Evidence の拡張（6.3）：原本（子エンティティ・Artifact ID・取得経路・取得日時・取得者・取得元）、書類の種類（FR-EVD-001 の全種）、記載事項の抽出値と確認値（確認の履歴）、Waiver の理由（未入手・紛失） | 完了 | `Domain/Evidence`・`Application/Command/Evidence/ConfirmDocumentFields` | 法令上の例外の Waiver は T3-03、異なるアルゴリズムのハッシュの比較の禁止（E8）は T5-01、複数の所在（AC-074）は T3-05 |
+| T3-01 | Evidence の拡張（6.3）：原本（子エンティティ・Artifact ID・取得経路・取得日時・取得者・取得元）、書類の種類（FR-EVD-001 の全種）、記載事項の抽出値と確認値（確認の履歴）、Waiver の理由（未入手・紛失） | 完了 | `Domain/Evidence`・`Application/Command/Evidence/ConfirmDocumentFields` | 異なるアルゴリズムのハッシュの比較の禁止（E8）は T5-01、複数の所在（AC-074）は T3-05 |
 | T3-02 | Taxpayer：課税期間ごとの属性（申告の種類・青色申告・課税状態・インボイスの登録・会計期間・課税期間・規則の版）と `ConsumptionTaxMethod` の履歴（6.18） | 未着手 | — | AC-075 |
-| T3-03 | LegalRule：版・出典・公表日・確認状態（`Draft`・`PrimarySourceChecked`・`ProfessionalReviewed`）・規則のデータ（6.19） | 未着手 | — | AC-080・AC-082。一次資料で値を確かめて登録する |
+| T3-03 | LegalRule（6.19）：規則の型（対象・施行日と適用期間・前提・値・例外・評価の版・出典・確認状態）、規則の検査（一次資料の URL・確認日・レビューした者）、規則の組、評価の日による版の選択（`RuleGap`）、帳簿への採用の記録（`RuleSetAdopted`。採用済みの版の書き換えを拒否）、「専門家のレビュー前」の表示（FR-RUL-006）、法令上の例外の Waiver（採用した確認済みの版だけ） | 完了 | `Domain/LegalRule`・`Domain/LegalRule/Ref`・`Application/Command/LegalRule/AdoptRuleSet`・`Interface/Presenter/LegalRule/Review`・`Domain/Evidence` | 同梱する規則のデータは、使う判定（T3-02・T3-04）と一緒に一次資料で確かめて登録する |
 | T3-04 | Preservation：保存義務・措置・評価（`NeedsReview`）・保存期間の計算・電子取引データの検索要件と免除の評価（6.20） | 未着手 | — | AC-076〜AC-078・AC-081。法令の境界値のテスト |
 | T3-05 | Storage：所在と検証の記録（6.21） | 未着手 | — | AC-074 |
 | T3-06 | Tax の P0 部分：TaxAssessment 集約（6.16.1・6.16.4） | 未着手 | — | 登録状況・仕入税額控除は P1（T13-02・T13-03） |
@@ -104,9 +104,9 @@
 | T7-04 | IPC の口：Windows の名前付きパイプ（所有者だけの ACL・最初のインスタンス・リモートの拒否・PID・トークンの定数時間の比較・1 接続） | 完了 | `Ipc/Pipe` | — |
 | T7-05 | IPC の口：Unix Domain Socket | 未着手 | `PipeUnsupported` を返す | Linux・macOS で動かす |
 | T7-06 | hushway の起動・監督・再起動の方針・停止の理由の表示（hushway が止まっても記帳が続く） | 完了 | `Infrastructure/Engine`・`app/Main.hs` | — |
-| T7-07 | CI（quiche の下限・`cargo audit`・テスト） | 未着手 | — | 手元では `just lint`・`just test` で同じ検査をしている |
+| T7-07 | CI（quiche の下限・`cargo audit`・テスト・ベンチ） | 未着手 | — | 手元では `just ci`（lint・test・bench）で同じ検査をしている。CI ではベンチがすべて動くことを確かめる（GREEN との比較は手元の `just bench-compare`） |
 | T7-08 | `owl serve`（同期の間だけ常駐） | 未着手 | — | 今は TUI を開いている間だけ hushway を監督する |
-| T7-09 | justfile（`build`・`test`・`lint`・`run`） | 完了 | `justfile` | — |
+| T7-09 | justfile（`build`・`test`・`lint`・`run`・`bench`・`bench-save`・`bench-compare`・`ci`） | 完了 | `justfile`・`bench/` | — |
 
 ## Phase 8：Peer の認証・ペアリング・Membership（一部）
 
@@ -147,8 +147,10 @@
 | T10-09 | 受入の筋書き（25.7）と AC-001〜AC-091 | 一部 | AC-003〜AC-071 の一部にテストがある | AC-070・AC-072〜AC-091 ほか |
 | T10-10 | 13.14 の 13 項目（25.12） | 未着手 | — | 初回リリースの判定 |
 | T10-11 | 性質テスト P-01〜P-21（13 章） | 一部 | P-01・P-02・P-03・P-09 | P-17〜P-21（同期・暗号）ほか |
-| T10-12 | 性能の測定（12.4） | 未着手 | — | — |
+| T10-12 | 性能の測定（12.4） | 一部 | `bench/`（tasty-bench：実行時間と割り当て量。`just bench-save`・`just bench-compare`） | 12.4 の目標値との照合 |
 | T10-13 | 公開ドキュメント（12.7） | 未着手 | `CHANGELOG.md` は雛形のまま | — |
+| T10-14 | 処理時間の表示：全体の時間と件数（11.7.3、UX-020） | 未着手 | — | `Infrastructure/Timing.timed`（単調な時計・`evaluate . force`）、レスポンス DTO と読み取りモデルの `NFData`、完了の行 |
+| T10-15 | 処理時間の表示：内訳（読込・再生・保存・照会）（11.7.3） | 未着手 | — | 基盤層が段階ごとに `TimingSink` に書く。T10-14 の後 |
 
 ## Phase 11〜14：P1（未着手）
 
@@ -174,4 +176,4 @@
 2. **Phase 5・6**（T5-01〜T5-08・T6-01〜T6-03）：Canonical Store と暗号。Manifest（T5-03）と鍵（T6-02）が、Phase 8・9 の残りの前提になる。
 3. **Phase 4**（T4-01〜T4-05）：Storage Provider と検索。Phase 3 と Canonical Store に依存する。
 4. **Phase 8・9 の残り**（T8-03〜T8-05・T9-03〜T9-09）、`owl serve`（T7-08）、Unix Domain Socket（T7-05）、CI（T7-07）。
-5. **Phase 10**（T10-04〜T10-13）：コマンドの入口・説明系・受入・性能・公開ドキュメント。ここで初回リリースを判定する。
+5. **Phase 10**（T10-04〜T10-15）：コマンドの入口・説明系・受入・性能・公開ドキュメント。ここで初回リリースを判定する。

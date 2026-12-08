@@ -143,8 +143,10 @@ library
         Owl.Application.Command.Evidence.SupersedeEvidence
         Owl.Application.Port.Evidence.SupersedeEvidence
         Owl.Application.Command.Evidence.ConfirmDocumentFields
+        Owl.Application.Command.LegalRule.AdoptRuleSet
         Owl.Application.Command.Evidence.WithdrawEvidence
         Owl.Application.Port.Evidence.ConfirmDocumentFields
+        Owl.Application.Port.LegalRule.AdoptRuleSet
         Owl.Application.Port.Evidence.WithdrawEvidence
         Owl.Application.Command.Evidence.UnlinkEvidence
         Owl.Application.Port.Evidence.UnlinkEvidence
@@ -234,6 +236,7 @@ library
         Owl.Interface.Catalog.Form
         Owl.Interface.Catalog.Journal.JournalList
         Owl.Interface.Catalog.Journal.ReverseJournal
+        Owl.Interface.Catalog.LegalRule.Review
         Owl.Interface.Catalog.Network.Pulse
         Owl.Interface.Catalog.Preferences.Settings
         Owl.Interface.Catalog.Transaction.RecordTransaction
@@ -251,6 +254,7 @@ library
         Owl.Interface.Presenter.Transaction.RecordTransaction
         Owl.Interface.Presenter.Journal.ReverseJournal
         Owl.Interface.Presenter.Journal.JournalList
+        Owl.Interface.Presenter.LegalRule.Review
         Owl.Interface.Presenter.Activity
         Owl.Interface.Presenter.Network.Pulse
         Owl.Interface.View.Name
@@ -338,6 +342,7 @@ test-suite owl-test
         Owl.Application.Command.Journal.DiscardDraftJournalSpec
         Owl.Application.Command.Evidence.SupersedeEvidenceSpec
         Owl.Application.Command.Evidence.ConfirmDocumentFieldsSpec
+        Owl.Application.Command.LegalRule.AdoptRuleSetSpec
         Owl.Application.Command.Evidence.WithdrawEvidenceSpec
         Owl.Application.Command.Evidence.UnlinkEvidenceSpec
         Owl.Application.Command.Evidence.RevokeWaiverSpec
@@ -433,6 +438,7 @@ test-suite owl-test
         Owl.Interface.Presenter.Transaction.RecordTransactionSpec
         Owl.Interface.Presenter.Journal.ReverseJournalSpec
         Owl.Interface.Presenter.Journal.JournalListSpec
+        Owl.Interface.Presenter.LegalRule.ReviewSpec
         Owl.Interface.Presenter.ActivitySpec
         Owl.Interface.Presenter.Network.PulseSpec
         Owl.Interface.SessionSpec
@@ -459,3 +465,23 @@ test-suite owl-test
     if os(windows)
         build-depends: Win32
     build-tool-depends: hspec-discover:hspec-discover
+
+
+-- 実行時間とメモリの計測（CLAUDE.md 8 の REFACTOR。just bench）
+benchmark owl-bench
+    import:             shared
+    type:               exitcode-stdio-1.0
+    hs-source-dirs:     bench test
+    main-is:            Main.hs
+    ghc-options:        -threaded -rtsopts "-with-rtsopts=-T -A32m"
+    other-modules:
+        Support.AppFixtures
+        Support.History
+    build-depends:
+        owl,
+        bytestring,
+        containers,
+        tasty-bench,
+        text,
+        time,
+        uuid-types

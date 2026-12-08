@@ -52,7 +52,7 @@ arbitraryCommand =
         , ReactivateAccount <$> elements idPool <*> pure why
         ]
     where
-        code' = elements (map (T.pack . show) [1012 :: Int, 5110, 9001, 9002, 9003] <> ["", "51"])
+        code' = elements (map (T.show) [1012 :: Int, 5110, 9001, 9002, 9003] <> ["", "51"])
         newAccount =
             NewAccount
                 <$> code'
@@ -70,12 +70,12 @@ newIds = map aid [9001 .. 9006]
 
 
 freshCode :: Gen T.Text
-freshCode = T.pack . show <$> chooseInt (6000, 6999)
+freshCode = T.show <$> chooseInt (6000, 6999)
 
 
 -- | 受理されたコマンドだけを適用し、各コマンドの受理・拒否を記録する。
 runAll :: [AccountCommand] -> (ChartState, [Bool])
-runAll = foldl step (stdChart, [])
+runAll = foldl' step (stdChart, [])
     where
         step (c, rs) cmd = case decide (const unused) cmd c of
             Right ev -> (applyEvent c ev, rs <> [True])

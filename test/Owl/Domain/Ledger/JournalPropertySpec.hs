@@ -53,12 +53,12 @@ postedFrom ls = do
     let
         l0 = given [CreateDraft (eid 1) (draft (day 2027 2 1) "p" ls)]
     evs <- decide ctx (Post (eid 1) []) l0
-    pure (foldl applyEvent l0 evs)
+    pure (foldl' applyEvent l0 evs)
 
 
 reversedFrom :: [LineInput] -> Either [JournalError] LedgerState
 reversedFrom ls =
-    postedFrom ls >>= \l -> foldl applyEvent l <$> decide ctx (Reverse (eid 1) (eid 2) (day 2027 2 28) why) l
+    postedFrom ls >>= \l -> foldl' applyEvent l <$> decide ctx (Reverse (eid 1) (eid 2) (day 2027 2 28) why) l
 
 
 sides :: JournalEntry -> (Integer, Integer)

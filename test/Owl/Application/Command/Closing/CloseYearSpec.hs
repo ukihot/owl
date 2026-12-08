@@ -37,7 +37,7 @@ monthsClosed n = go (1 :: Int) [] =<< bookCreated
                     expectResolved
                         (resolveClose (bookClosings (committedState c)) (responseClose (committedResponse c)))
                 go (m + 1) (i : ids) (committedState c)
-        month m = "2027-" <> (if m < 10 then "0" else "") <> T.pack (show m)
+        month m = "2027-" <> (if m < 10 then "0" else "") <> T.show m
 
 
 spec :: Spec

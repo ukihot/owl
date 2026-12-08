@@ -70,7 +70,7 @@ data PolicyRef = PolicyRef PolicyId Integer
 
 
 displayPolicyRef :: PolicyRef -> Text
-displayPolicyRef (PolicyRef (PolicyId slug) version) = slug <> "@" <> T.pack (show version)
+displayPolicyRef (PolicyRef (PolicyId slug) version) = slug <> "@" <> T.show version
 
 
 defaultPolicyId :: PolicyId

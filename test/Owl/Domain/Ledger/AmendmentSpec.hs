@@ -39,7 +39,7 @@ right850k = right900k {diLines = [line equipment Debit 850000, line payable Cred
 
 withLedger
     :: Either [JournalError] [JournalEvent] -> LedgerState -> (LedgerState -> Expectation) -> Expectation
-withLedger result l verify = either (expectationFailure . ("rejected: " <>) . show) (verify . foldl applyEvent l) result
+withLedger result l verify = either (expectationFailure . ("rejected: " <>) . show) (verify . foldl' applyEvent l) result
 
 
 -- | 元仕訳と、それに対する差額修正（eid 2）を確定した台帳。
@@ -212,5 +212,5 @@ spec = do
                                 case whenRun adjusted (Correct [eid 3, eid 4] (eid 5) (correction (eid 1) 2 corrected)) of
                                     Left errors -> errors === [NoEffectiveChange]
                                     Right events ->
-                                        deriveNetByAccount (foldl applyEvent adjusted events)
+                                        deriveNetByAccount (foldl' applyEvent adjusted events)
                                             === Map.fromList [(equipment, amount), (payable, negate amount)]

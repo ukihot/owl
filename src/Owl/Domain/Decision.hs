@@ -420,7 +420,7 @@ proposeDecision context (DecisionState decisions) i input =
             Just reason -> ok reason
             Nothing -> case policySupports of
                 Just version | not (nonRecognition || inputManual input) ->
-                    case mkReason ("Routine treatment under " <> displayPolicyRef version <> ": " <> T.pack (show treatment)) of
+                    case mkReason ("Routine treatment under " <> displayPolicyRef version <> ": " <> T.show treatment) of
                         Right reason -> ok reason
                         Left _ -> failure [DecisionReasonRequired]
                 _ -> failure [DecisionReasonRequired]

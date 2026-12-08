@@ -102,10 +102,10 @@ journalCommands =
 
 -- | コマンドを順に判断・適用し、状態と発生したイベントを返す。途中で拒否されたらテスト失敗。
 collect :: Show e => (s -> c -> Either e [ev]) -> (s -> ev -> s) -> s -> [c] -> (s, [ev])
-collect run step s0 = foldl go (s0, [])
+collect run step s0 = foldl' go (s0, [])
     where
         go (s, evs) c = case run s c of
-            Right new -> (foldl step s new, evs <> new)
+            Right new -> (foldl' step s new, evs <> new)
             Left e -> error ("fixture command rejected: " <> show e)
 
 
@@ -185,7 +185,7 @@ clearingsFrom = fst . clearingsAndEvents
 -- | 読み取り側：基礎のイベント列と消込のイベント列から射影した未消込明細。
 projectionAfter :: [ClearingCommand] -> OpenItemProjection
 projectionAfter cmds =
-    foldl
+    foldl'
         V.applyEvent
         emptyOpenItemProjection
         (baseEvents <> map ClearingEvent (snd (clearingsAndEvents cmds)))

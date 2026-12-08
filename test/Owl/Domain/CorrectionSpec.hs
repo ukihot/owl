@@ -35,8 +35,8 @@ reverseAlone cmds e =
 -- | 訂正の結果を両方の状態に適用する。
 applied :: [ClearingCommand] -> CorrectionEvents -> (LedgerState, ClearingState)
 applied cmds evs =
-    ( foldl J.applyEvent ledger0 (journalEvents evs)
-    , foldl C.applyEvent (clearingsFrom cmds) (clearingEvents evs)
+    ( foldl' J.applyEvent ledger0 (journalEvents evs)
+    , foldl' C.applyEvent (clearingsFrom cmds) (clearingEvents evs)
     )
 
 

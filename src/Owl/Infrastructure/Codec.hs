@@ -71,6 +71,7 @@ import Owl.Domain.Evidence qualified as Evidence
 import Owl.Domain.Fact qualified as Fact
 import Owl.Domain.Ingestion qualified as Ingestion
 import Owl.Domain.Ledger.JournalEntry qualified as Journal
+import Owl.Domain.LegalRule qualified as LegalRule
 import Owl.Domain.Period.FiscalYear qualified as Period
 import Owl.Domain.Policy qualified as Policy
 import Owl.Domain.Reconciliation qualified as Reconciliation
@@ -447,6 +448,22 @@ instance Stored Char where
 instance (Stored a, Stored b) => Stored (Either a b)
 
 
+-- 規則の識別子と版は、読むときにも作るときと同じ検査を通す
+instance Stored LegalRule.RuleId where
+    toStored = toStored . LegalRule.ruleIdText
+    fromStored v = fromStored v >>= maybe (fail "規則の識別子でない") pure . LegalRule.mkRuleId
+
+
+instance Stored LegalRule.RuleVersion where
+    toStored = toStored . LegalRule.ruleVersionNumber
+    fromStored v = fromStored v >>= maybe (fail "規則の版でない") pure . LegalRule.mkRuleVersion
+
+
+instance Stored LegalRule.RuleSetVersion where
+    toStored = gToStored . from
+    fromStored v = fromStored v >>= maybe (fail "規則の組の版でない") pure . LegalRule.mkRuleSetVersion
+
+
 -- * 帳簿の型（Generic による既定の形）
 
 
@@ -634,6 +651,45 @@ instance Stored Evidence.WaiverKind
 
 
 instance Stored Evidence.WaiverStatus
+
+
+instance Stored LegalRule.Applicability
+
+
+instance Stored LegalRule.Condition
+
+
+instance Stored LegalRule.EffectivePeriod
+
+
+instance Stored LegalRule.EvaluatorVersion
+
+
+instance Stored LegalRule.LegalRule
+
+
+instance Stored LegalRule.LegalRuleEvent
+
+
+instance Stored LegalRule.LegalRuleRef
+
+
+instance Stored LegalRule.ReviewStatus
+
+
+instance Stored LegalRule.RuleException
+
+
+instance Stored LegalRule.RuleSet
+
+
+instance Stored LegalRule.RuleValue
+
+
+instance Stored LegalRule.Source
+
+
+instance Stored LegalRule.TaxpayerType
 
 
 instance Stored Fact.BusinessEvent

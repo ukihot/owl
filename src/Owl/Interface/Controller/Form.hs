@@ -105,4 +105,4 @@ yesNo = yesNoTokens
 
 
 showDay :: Day -> Text
-showDay = T.pack . show
+showDay = T.show

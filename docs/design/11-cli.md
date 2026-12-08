@@ -191,3 +191,14 @@ EVD-5b7c20d9  Invoice (electronic transaction)            NEEDS REVIEW
 - **Controller・Presenter・View には文字列・文字のリテラルを書かない。** 文言は Catalog から、入力する語（`yes`・`purchase` などの選択肢と既定値）は `Owl.Interface.Catalog.Token` から取る。この規則はテスト（`Owl.Interface.LiteralSpec`）で検査する。
 - 入力する語・識別子・記録の内容は言語に依存させない。言語を変えても同じ語で入力でき、帳簿の記録は変わらない。入力欄は表示名ではなく機能ごとの型（`BookField`・`TransactionField`・`ReversalField`）で識別する。
 - 採らなかった方式：shakespeare-i18n（文言がない言語を別の言語に黙って置き換える。依存が重い）、hgettext（C の libintl に依存し、Windows での導入が重い。メッセージが型付きでない）、i18n（実行時に .po を読む。型付きでない）。
+
+### 11.7.3. 処理時間の表示
+
+操作を終えたら、右下の処理中の行を完了の行に変え、処理の名前・かかった秒数（照会なら件数も）を示す（UX-020）。例：「取引を記録しました · 0.12 秒」「仕訳 300 件 · 0.04 秒」。完了の行は通信の行と同じく時間とともに薄くなって消え（秒数は 11.7.2 の設定）、処理中の行と同じ区画に置く。文言は `Owl.Interface.Catalog.Activity`、秒数の書式は `Owl.Interface.Presenter.Activity` が持つ。
+
+処理時間は会計業務の要件ではなく表示のための値なので、ドメイン層・アプリケーション層に計測を持ち込まない。帳簿に記録せず、同期せず、ログにも出さない。値は処理の名前・件数・時間だけで、記録の内容を含まない。
+
+- **全体の時間**：計測の関数は一つだけ置く（`Owl.Infrastructure.Timing.timed :: NFData a => IO a -> IO (a, Elapsed)`）。時計は基盤層の責務なのでここに置き、単調な時計（base の `GHC.Clock.getMonotonicTimeNSec`）を使う。記録日時に使う時計とは別物で、壁時計の巻き戻しに影響されない。プレゼンテーション層（TUI の `transit`・CLI の入口）が、ユースケースや照会の呼び出しをこの関数で囲む。
+- **遅延評価**：結果を `evaluate . force`（deepseq）で最後まで評価してから時計を止める。そうしないと、計算の一部が計測の後（表示のとき）に行われ、短く見える。このため、プレゼンテーション層に返すレスポンス DTO と読み取りモデルは `NFData` を導出する（`deriving anyclass (NFData)`、`Generic` 経由）。
+- **内訳**：Canonical Store の読み込み（読み出し・復号・署名の検証）・イベントの再生・保存は基盤層が段階ごとに測り、操作ごとの受け皿（`Owl.Infrastructure.Timing` の `TimingSink`）に書く。受け皿は起動の組み立てがプレゼンテーション層と基盤層に渡し、アプリケーション層とドメイン層は知らない。照会（`Owl.Query.*`）は純粋なので、プレゼンテーション層が呼び出しを囲んで測る。完了の行には、測った段階だけを括弧で添える（例：「· 0.12 秒（読込 0.03 · 保存 0.08）」）。測っていない部分を推定で埋めない。
+- hushway が送る通信の出来事（9.9.4 の `Telemetry`）とは別の概念で、型も表示の区画も混ぜない。

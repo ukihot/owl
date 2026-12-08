@@ -42,7 +42,7 @@ displayRef = \case
     RefAssessment i -> displayId i
     RefDecision i -> displayId i
     RefJournal i -> displayId i
-    RefLine (LineId i n) -> displayId i <> "/" <> T.pack (show n)
+    RefLine (LineId i n) -> displayId i <> "/" <> T.show n
     RefClearing i -> displayId i
     RefReconciliation i -> displayId i
     RefResource i -> displayId i

@@ -12,6 +12,7 @@ module Owl.Domain.Book
     , bookLedger
     , bookEvidence
     , bookAssessments
+    , bookLegalRules
     , bookDecisions
     , bookIngestion
     , bookClearing
@@ -79,6 +80,7 @@ import Owl.Domain.Evidence qualified as Evidence
 import Owl.Domain.Fact qualified as Fact
 import Owl.Domain.Ingestion qualified as Ingestion
 import Owl.Domain.Ledger.Journal qualified as Journal
+import Owl.Domain.LegalRule qualified as LegalRule
 import Owl.Domain.Period.FiscalYear qualified as Period
 import Owl.Domain.Policy qualified as Policy
 import Owl.Domain.Reconciliation qualified as Reconciliation
@@ -94,6 +96,7 @@ data BookState = BookState
     , ledgerState :: Journal.LedgerState
     , evidenceState :: Evidence.EvidenceState
     , assessmentState :: A.AssessmentState
+    , legalRuleState :: LegalRule.LegalRuleState
     , decisionState :: Decision.DecisionState
     , ingestionState :: Ingestion.IngestionState
     , clearingState :: Clearing.ClearingState
@@ -118,6 +121,7 @@ emptyBookState =
         Journal.emptyLedger
         Evidence.emptyEvidenceState
         A.emptyAssessments
+        LegalRule.emptyLegalRuleState
         Decision.emptyDecisionState
         Ingestion.emptyIngestion
         Clearing.emptyClearingState
@@ -163,6 +167,11 @@ bookEvidence = evidenceState
 
 bookAssessments :: BookState -> A.AssessmentState
 bookAssessments = assessmentState
+
+
+-- | 帳簿が採用した法令の規則の組（写し）。
+bookLegalRules :: BookState -> LegalRule.LegalRuleState
+bookLegalRules = legalRuleState
 
 
 bookDecisions :: BookState -> Decision.DecisionState
@@ -268,6 +277,7 @@ data BookCommand
     | WriteEvidence Evidence.EvidenceCommand
     | AdoptPolicy Policy.PolicyCommand
     | WriteAssessment A.AssessmentCommand
+    | WriteLegalRules LegalRule.LegalRuleCommand
     | WriteDecision Decision.DecisionCommand
     | WriteIngestion Ingestion.IngestionCommand
     | WriteReconciliation Reconciliation.ReconciliationCommand
@@ -297,6 +307,7 @@ data BookError
     | BookEvidenceError Evidence.EvidenceError
     | BookPolicyError Policy.PolicyError
     | BookAssessmentError A.AssessmentError
+    | BookLegalRuleError LegalRule.AdoptionError
     | BookDecisionError Decision.DecisionError
     | BookIngestionError Ingestion.IngestionError
     | BookReconciliationError Reconciliation.ReconciliationError
@@ -370,7 +381,7 @@ decideInBook book command state = case command of
         events BookJournalError JournalEvent (Journal.decide posting journal ledger)
     WriteEvidence evidence ->
         events BookEvidenceError EvidenceEvent $
-            Evidence.decide (Evidence.EvidenceContext exists) evidence (bookEvidence state)
+            Evidence.decide (Evidence.EvidenceContext exists adoptedRuleRef) evidence (bookEvidence state)
     AdoptPolicy policy ->
         events BookPolicyError PolicyEvent $
             Policy.decide (Closing.closedThrough (bookClosings state)) policy (bookPolicies state)
@@ -379,6 +390,8 @@ decideInBook book command state = case command of
             BookAssessmentError
             AssessmentEvent
             (A.decide (assessmentContext state) assessment (bookAssessments state))
+    WriteLegalRules adoption ->
+        events BookLegalRuleError LegalRuleEvent (LegalRule.decide adoption (bookLegalRules state))
     WriteDecision decision ->
         events BookDecisionError decisionEvent $
             Decision.decide decisionContext decision (bookDecisions state)
@@ -435,6 +448,7 @@ decideInBook book command state = case command of
         events wrapError wrapEvent = bimap (map wrapError) (map wrapEvent)
         single wrapError wrapEvent = bimap (map wrapError) (pure . wrapEvent)
         exists = flip entityExists state
+        adoptedRuleRef i v = LegalRule.ruleRef <$> LegalRule.findAdoptedRule i v (bookLegalRules state)
         chart = bookChart state
         ledger = bookLedger state
         context =
@@ -715,6 +729,7 @@ applyEvent state = \case
     JournalEvent event -> state {ledgerState = Journal.applyEvent (bookLedger state) event}
     EvidenceEvent event -> state {evidenceState = Evidence.applyEvent (bookEvidence state) event}
     AssessmentEvent event -> state {assessmentState = A.applyEvent (bookAssessments state) event}
+    LegalRuleEvent event -> state {legalRuleState = LegalRule.applyEvent (bookLegalRules state) event}
     DecisionEvent event -> state {decisionState = Decision.applyEvent (bookDecisions state) event}
     IngestionEvent event -> state {ingestionState = Ingestion.applyEvent (bookIngestion state) event}
     ClearingEvent event -> state {clearingState = Clearing.applyEvent (bookClearing state) event}

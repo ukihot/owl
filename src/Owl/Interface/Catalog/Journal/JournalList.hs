@@ -67,4 +67,4 @@ groupDigits :: Integer -> Text
 groupDigits n
     | n < 0 = T.cons '-' (groupDigits (negate n))
     | otherwise =
-        T.reverse (T.intercalate (T.singleton digitSeparator) (T.chunksOf 3 (T.reverse (T.pack (show n)))))
+        T.reverse (T.intercalate (T.singleton digitSeparator) (T.chunksOf 3 (T.reverse (T.show n))))

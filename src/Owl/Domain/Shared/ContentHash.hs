@@ -43,4 +43,4 @@ hashText = hashContent . Text.encodeUtf8
 
 
 frameFields :: [Text] -> Text
-frameFields = T.concat . map (\value -> T.pack (show (T.length value)) <> ":" <> value)
+frameFields = T.concat . map (\value -> T.show (T.length value) <> ":" <> value)

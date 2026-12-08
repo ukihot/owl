@@ -525,6 +525,6 @@ digestReport edition figures =
                 <> encodeList encodeContribution (figureContributions figure)
                 <> encodeList encodeFigure (figureChildren figure)
         encodeContribution (LineId (Id entry) number, amount) =
-            frameFields [UUID.toText entry, T.pack (show number), encodeMoney amount]
-        encodeMoney (Money currency amount) = T.pack (show currency <> ":" <> show amount)
-        encodeList encode values = frameFields (T.pack (show (length values)) : map encode values)
+            frameFields [UUID.toText entry, T.show number, encodeMoney amount]
+        encodeMoney (Money currency amount) = T.show currency <> ":" <> T.show amount
+        encodeList encode values = frameFields (T.show (length values) : map encode values)

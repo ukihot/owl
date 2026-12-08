@@ -138,6 +138,7 @@ applyEvent p = \case
     FactEvent _ -> p
     PolicyEvent _ -> p
     AssessmentEvent _ -> p
+    LegalRuleEvent _ -> p
     DecisionEvent _ -> p
     IngestionEvent _ -> p
     ReconciliationEvent _ -> p

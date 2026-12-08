@@ -95,6 +95,7 @@ import GHC.Generics (Generic)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 
+import Owl.Domain.LegalRule.Ref (LegalRuleRef (..), ReviewStatus (..), RuleId, RuleVersion)
 import Owl.Domain.Shared.Actor (Actor)
 import Owl.Domain.Shared.Check (CheckResult)
 import Owl.Domain.Shared.ContentHash (ContentHash, hashContent, parseContentHash)
@@ -241,7 +242,13 @@ data EvidenceLink = EvidenceLink
 
 
 -- | 証憑が存在しない理由（FR-EVD-007）。どれも保存義務を終わらせない（E7）。
-data WaiverKind = NotRequired | Unobtainable | NotYetObtained | Lost
+data WaiverKind
+    = NotRequired
+    | Unobtainable
+    | NotYetObtained
+    | Lost
+    | -- | 法令上の例外を適用した（帳簿が採用した規則と版。下書きは不可）
+      LegalExceptionApplied LegalRuleRef
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -380,7 +387,11 @@ data EvidenceState = EvidenceState
     deriving stock (Data, Eq, Generic, Show)
 
 
-newtype EvidenceContext = EvidenceContext {subjectExists :: EntityRef -> Bool}
+data EvidenceContext = EvidenceContext
+    { subjectExists :: EntityRef -> Bool
+    , adoptedRuleRef :: RuleId -> RuleVersion -> Maybe LegalRuleRef
+    -- ^ 帳簿が採用した規則の版（6.19.1）
+    }
 
 
 data EvidenceCommand
@@ -436,6 +447,9 @@ data EvidenceError
     | SubjectAlreadyEvidenced EntityRef
     | WaiverNotFound LinkId
     | AlreadyRevoked LinkId
+    | -- | 帳簿が採用していない規則の版（確認状態が採用したものと違う場合も含む）
+      UnadoptedLegalRule LegalRuleRef
+    | DraftLegalRule LegalRuleRef
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -680,11 +694,21 @@ waiveEvidence ctx state i subject kind reason =
                 *> validateSubject ctx subject
                 *> traverse_ (failure . pure . AlreadyWaived . waiverId) (findActiveWaiver subject state)
                 *> check noEvidence (SubjectAlreadyEvidenced subject)
+                *> validateWaiverKind ctx kind
            )
     where
         noEvidence = case deriveSubjectEvidenceStatus subject state of
             Evidenced _ -> False
             _ -> True
+
+
+-- | 法令上の例外は、帳簿が採用した確認済みの規則の版だけを根拠にできる（FR-RUL-003, FR-RUL-005）。
+validateWaiverKind :: EvidenceContext -> WaiverKind -> Validation [EvidenceError] ()
+validateWaiverKind ctx = \case
+    LegalExceptionApplied ref@(LegalRuleRef i v status)
+        | adoptedRuleRef ctx i v /= Just ref -> failure [UnadoptedLegalRule ref]
+        | status == Draft -> failure [DraftLegalRule ref]
+    _ -> ok ()
 
 
 revokeWaiver :: EvidenceState -> LinkId -> Reason -> Validation [EvidenceError] EvidenceEvent

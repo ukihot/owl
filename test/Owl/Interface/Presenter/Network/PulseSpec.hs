@@ -22,7 +22,7 @@ later s = addUTCTime s t0
 
 
 heard :: [Telemetry] -> NetworkPulseView
-heard = foldl (flip (observe t0)) emptyPulse
+heard = foldl' (flip (observe t0)) emptyPulse
 
 
 listening :: Telemetry
@@ -99,7 +99,7 @@ spec = describe "presentPulse" $ do
             [(tel, pulseMood r, pulseText r) | (tel, _, _) <- texts, r <- rowAt 0 tel] `shouldBe` texts
         it "shows how many times a folded event happened" $ do
             let
-                v = foldl (flip (observe t0)) emptyPulse (replicate 3 (ReceiveFailed ConnectionReset))
+                v = foldl' (flip (observe t0)) emptyPulse (replicate 3 (ReceiveFailed ConnectionReset))
             map pulseText (panelRows (presentPulse English Live 6 t0 0 v))
                 `shouldBe` ["receive failed: connection reset ×3"]
         it "every line has a glyph" $ do

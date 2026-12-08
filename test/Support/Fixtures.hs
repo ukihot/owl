@@ -120,7 +120,7 @@ standardChart =
 
 -- | コマンド列を順に適用した科目表。途中で拒否されたらテスト失敗。
 chartFrom :: [AccountCommand] -> ChartState
-chartFrom = foldl step emptyChart
+chartFrom = foldl' step emptyChart
     where
         step c cmd = case decide (const unused) cmd c of
             Right ev -> applyEvent c ev

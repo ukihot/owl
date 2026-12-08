@@ -103,6 +103,7 @@ data EvidenceStatus = Evidenced [Id 'KEvidence] | Waived EvidenceWaiver
 - 未登録（`Missing`）と各宣言を区別する（FR-EVD-007, FR-TRC-025）。システムは存在しない証憑を補完しない（3.3）。
 - 証憑が関連付けられた記録に Waiver は付けられない。同じ対象への有効な Waiver の重複も許さない。
 - Waiver は保存義務の免除を意味しない（E7）。
+- 法令上の例外（`LegalExceptionApplied`）は、帳簿が採用した規則の版（6.19.1）と確認状態がそのまま一致するときだけ記録できる。採用していない版・確認状態の違う参照（`UnadoptedLegalRule`）と下書きの規則（`DraftLegalRule`）は拒否する。採用済みの規則は `Book` が `EvidenceContext` の `adoptedRuleRef` として渡し、Evidence は LegalRule の集約を直接読まない。
 
 ## 6.3.6. コマンドとイベント
 

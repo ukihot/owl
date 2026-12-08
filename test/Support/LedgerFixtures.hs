@@ -90,9 +90,9 @@ fromDecision n key d = d {diOrigin = FromDecisions (pure (decisionId n)), diPost
 
 -- | コマンド列を順に適用した台帳。途中で拒否されたらテスト失敗。
 givenWith :: PostingContext -> [JournalCommand] -> LedgerState
-givenWith c = foldl step emptyLedger
+givenWith c = foldl' step emptyLedger
     where
-        step l cmd = either (error . ("fixture rejected: " <>) . show) (foldl applyEvent l) (decide c cmd l)
+        step l cmd = either (error . ("fixture rejected: " <>) . show) (foldl' applyEvent l) (decide c cmd l)
 
 
 given :: [JournalCommand] -> LedgerState

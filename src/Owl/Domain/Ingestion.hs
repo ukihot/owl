@@ -599,7 +599,7 @@ importStatement context state@(IngestionState _ batches observations) i proposed
             registered <-
                 first (map ImportEvidenceError) $
                     Evidence.decide
-                        (Evidence.EvidenceContext (const False))
+                        (Evidence.EvidenceContext (const False) (\_ _ -> Nothing))
                         (Evidence.AcquireEvidence proposedEvidence input)
                         (importEvidence context)
             pure (proposedEvidence, map IngestionEvidence registered)
@@ -683,13 +683,13 @@ fingerprint (Id account) date amount description balance occurrence =
     where
         fields =
             [ UUID.toText account
-            , T.pack (show date)
+            , T.show date
             , renderMoney amount
             , description
             , maybe "" renderMoney balance
-            , T.pack (show occurrence)
+            , T.show occurrence
             ]
-        renderMoney value = T.pack (show (currency value) <> ":" <> show (minor value))
+        renderMoney value = T.show (currency value) <> ":" <> T.show (minor value)
 
 
 inferredCoverage :: [Observation] -> Maybe Coverage

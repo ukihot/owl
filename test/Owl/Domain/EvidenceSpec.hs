@@ -2,6 +2,7 @@
 module Owl.Domain.EvidenceSpec (spec) where
 
 import Data.Data (dataTypeConstrs, dataTypeOf, showConstr)
+import Data.Maybe (fromMaybe)
 import Data.Time.Clock (UTCTime (..))
 import Test.Hspec
 import Test.QuickCheck (checkCoverage, cover, elements, forAll, frequency, vectorOf)
@@ -10,6 +11,14 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 
 import Owl.Domain.Evidence
+import Owl.Domain.LegalRule.Ref
+    ( LegalRuleRef (..)
+    , ReviewStatus (..)
+    , RuleId
+    , RuleVersion
+    , mkRuleId
+    , mkRuleVersion
+    )
 import Owl.Domain.Shared.Actor (Actor (..))
 import Owl.Domain.Shared.Id (LineId (..))
 import Owl.Domain.Shared.Ref
@@ -72,15 +81,32 @@ fields amount =
         }
 
 
--- | 存在する対象は fact 1〜9 のみ。
+-- | 存在する対象は fact 1〜9 のみ。帳簿は規則 test.exception の第 1 版（確認済み）と第 2 版（下書き）を採用している。
 ctx :: EvidenceContext
-ctx = EvidenceContext {subjectExists = (`elem` map fact [1 .. 9])}
+ctx = EvidenceContext {subjectExists = (`elem` map fact [1 .. 9]), adoptedRuleRef = adopted}
+    where
+        adopted i v = lookup (i, v) [((ruleIdOf r, versionOf r), r) | r <- [exceptionRule, draftExceptionRule]]
+        ruleIdOf (LegalRuleRef i _ _) = i
+        versionOf (LegalRuleRef _ v _) = v
+
+
+exceptionRule, draftExceptionRule :: LegalRuleRef
+exceptionRule = LegalRuleRef exceptionId (ruleVer 1) PrimarySourceChecked
+draftExceptionRule = LegalRuleRef exceptionId (ruleVer 2) Draft
+
+
+exceptionId :: RuleId
+exceptionId = fromMaybe (error "fixture rule id") (mkRuleId "test.exception")
+
+
+ruleVer :: Int -> RuleVersion
+ruleVer n = fromMaybe (error "fixture rule version") (mkRuleVersion n)
 
 
 stateFrom :: [EvidenceCommand] -> EvidenceState
-stateFrom = foldl step emptyEvidenceState
+stateFrom = foldl' step emptyEvidenceState
     where
-        step s c = either (error . ("fixture rejected: " <>) . show) (foldl applyEvent s) (decide ctx c s)
+        step s c = either (error . ("fixture rejected: " <>) . show) (foldl' applyEvent s) (decide ctx c s)
 
 
 run :: [EvidenceCommand] -> EvidenceCommand -> Either [EvidenceError] [EvidenceEvent]
@@ -291,12 +317,15 @@ spec = do
         it "can link to a stable journal line identifier" $ do
             let
                 target = RefLine (LineId (mkId 25) 2)
-            decide (EvidenceContext (== target)) (LinkEvidence (lnk 1) target (evd 1)) (stateFrom registered)
+            decide
+                ctx {subjectExists = (== target)}
+                (LinkEvidence (lnk 1) target (evd 1))
+                (stateFrom registered)
                 `shouldSatisfy` (\case Right [EvidenceLinked link] -> linkSubject link == target; _ -> False)
         it "rejects clearing as a direct evidence target even if it exists" $ do
             let
                 target = RefClearing (mkId 25)
-            decide (EvidenceContext (const True)) (LinkEvidence (lnk 1) target (evd 1)) (stateFrom registered)
+            decide ctx {subjectExists = const True} (LinkEvidence (lnk 1) target (evd 1)) (stateFrom registered)
                 `shouldBe` Left [InvalidSubject target]
         it "FR-TRC-005 retains a link's note independently of the revocation reason" $ do
             let
@@ -485,10 +514,36 @@ spec = do
                 `shouldRejectWith` AlreadyRevoked (lnk 1)
         it "FR-EVD-007 distinguishes not required, unobtainable, not yet obtained, lost and missing" $ do
             let
-                kinds = [NotRequired, Unobtainable, NotYetObtained, Lost]
+                kinds = [NotRequired, Unobtainable, NotYetObtained, Lost, LegalExceptionApplied exceptionRule]
                 st = stateFrom [WaiveEvidence (lnk n) (fact n) k why | (n, k) <- zip [1 ..] kinds]
-            map (\n -> deriveSubjectEvidenceStatus (fact n) st) [1 .. 5]
+            map (\n -> deriveSubjectEvidenceStatus (fact n) st) [1 .. 6]
                 `shouldBe` map (`Waived` why) kinds <> [NoEvidence]
+        it "FR-EVD-007 records the adopted rule and version of a legal exception" $
+            fmap
+                waiverKind
+                ( findWaiver
+                    (lnk 1)
+                    (stateFrom [WaiveEvidence (lnk 1) (fact 1) (LegalExceptionApplied exceptionRule) why])
+                )
+                `shouldBe` Just (LegalExceptionApplied exceptionRule)
+        it "FR-RUL-005 rejects a legal exception whose rule version the book has not adopted" $ do
+            let
+                unknown = LegalRuleRef exceptionId (ruleVer 3) PrimarySourceChecked
+            run [] (WaiveEvidence (lnk 1) (fact 1) (LegalExceptionApplied unknown) why)
+                `shouldRejectWith` UnadoptedLegalRule unknown
+        it "FR-RUL-006 rejects a legal exception that claims a review the adopted rule does not have" $ do
+            let
+                claimed = LegalRuleRef exceptionId (ruleVer 1) (ProfessionalReviewed "山田税理士事務所" (day 2027 1 4))
+            run [] (WaiveEvidence (lnk 1) (fact 1) (LegalExceptionApplied claimed) why)
+                `shouldRejectWith` UnadoptedLegalRule claimed
+        it "FR-RUL-003 rejects a legal exception that rests on a draft rule" $
+            run [] (WaiveEvidence (lnk 1) (fact 1) (LegalExceptionApplied draftExceptionRule) why)
+                `shouldRejectWith` DraftLegalRule draftExceptionRule
+        it "E7 keeps a legal exception waiver revocable like any other" $
+            run
+                [WaiveEvidence (lnk 1) (fact 1) (LegalExceptionApplied exceptionRule) why]
+                (RevokeWaiver (lnk 1) why)
+                `shouldSatisfy` either (const False) (not . null)
         it "waiver ids and link ids share one id space" $
             run
                 (registered <> [LinkEvidence (lnk 1) (fact 1) (evd 1)])

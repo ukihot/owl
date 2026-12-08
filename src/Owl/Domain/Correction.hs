@@ -121,7 +121,7 @@ decideCorrection ctx (ReverseWithClearings target new day r) ledger clearings
         cancellations = concat [evs | (_, Right evs) <- cancellationResults]
 
         -- 消込をすべて取り消した後の仮の状態で、仕訳の取消を仕訳の判断で検証する
-        afterCancellation = foldl C.applyEvent clearings [ClearingCancelled (clearingId c) r | c <- targets]
+        afterCancellation = foldl' C.applyEvent clearings [ClearingCancelled (clearingId c) r | c <- targets]
         journalResult = J.decide (postingContextFor ctx ledger afterCancellation) (Reverse target new day r) ledger
         reversal = either (const []) id journalResult
 

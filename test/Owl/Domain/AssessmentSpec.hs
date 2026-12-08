@@ -73,17 +73,17 @@ spec = describe "FR-CHG-002 FR-CHG-003" $ do
                         )
                         state
                 let
-                    proposedState = foldl applyEvent state proposedEvents
+                    proposedState = foldl' applyEvent state proposedEvents
                 confirmedEvents <- decide ctx (ConfirmAssessment (mkId 4)) proposedState
-                pure (foldl applyEvent proposedState confirmedEvents)
+                pure (foldl' applyEvent proposedState confirmedEvents)
             confirmedAs = confirmedIn ctx
             confirmedIn assessContext conclusion = do
                 proposedEvents <-
                     decide assessContext (proposal (observation conclusion (Yes why))) emptyAssessments
                 let
-                    proposedState = foldl applyEvent emptyAssessments proposedEvents
+                    proposedState = foldl' applyEvent emptyAssessments proposedEvents
                 confirmedEvents <- decide assessContext (ConfirmAssessment assessment) proposedState
-                pure (foldl applyEvent proposedState confirmedEvents)
+                pure (foldl' applyEvent proposedState confirmedEvents)
         it "warns about a confirmed prior period error without a materiality judgement" $
             case confirmedAs PriorPeriodError of
                 Right state -> do
@@ -99,7 +99,7 @@ spec = describe "FR-CHG-002 FR-CHG-003" $ do
                 Left errors -> expectationFailure (show errors)
         it "does not warn about a proposal or a current period error" $ do
             case run (observation PriorPeriodError (Yes why)) of
-                Right events -> priorPeriodErrorsWithoutMateriality (foldl applyEvent emptyAssessments events) `shouldBe` []
+                Right events -> priorPeriodErrorsWithoutMateriality (foldl' applyEvent emptyAssessments events) `shouldBe` []
                 Left errors -> expectationFailure (show errors)
             case confirmedIn ctx {periodFor = const (Just period {reportedIn = []})} CurrentPeriodError of
                 Right state -> do

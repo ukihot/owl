@@ -237,7 +237,7 @@ displayImportIn = displayIdAmong . importIds
 
 -- | 'resolveProfile' で解決できる @名前\@版@ の形。
 displayProfile :: ProfileRef -> Text
-displayProfile (ProfileRef name n) = name <> "@" <> T.pack (show n)
+displayProfile (ProfileRef name n) = name <> "@" <> T.show n
 
 
 displayReconciliationIn :: ReconciliationState -> ReconciliationId -> Text
@@ -294,7 +294,7 @@ displayWaiverIn = displayIdAmong . waiverIds
 
 -- | 'resolveLine' で解決できる @JE-xxxxxxxx/n@ の形。
 displayLineIn :: LedgerState -> LineId -> Text
-displayLineIn ledger (LineId entry n) = displayEntryIn ledger entry <> "/" <> T.pack (show n)
+displayLineIn ledger (LineId entry n) = displayEntryIn ledger entry <> "/" <> T.show n
 
 
 observationIds :: IngestionState -> [ObservationId]

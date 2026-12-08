@@ -60,7 +60,7 @@ journalRows lang ledger = map toView (journalView ledger)
         toView row =
             RowView
                 (display (rowEntry row))
-                [ T.pack (show (rowDate row))
+                [ T.show (rowDate row)
                 , display (rowEntry row)
                 , say (StatusText (rowStatus row))
                 , groupDigits (rowAmount row)

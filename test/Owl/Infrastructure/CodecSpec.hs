@@ -25,10 +25,12 @@ import Owl.Domain.Book.Settings (BookEvent)
 import Owl.Domain.Clearing.Clearing (ClearingEvent)
 import Owl.Domain.Closing (ClosingEvent)
 import Owl.Domain.Decision (DecisionEvent)
+import Owl.Domain.Event (DomainEvent)
 import Owl.Domain.Evidence (EvidenceEvent)
 import Owl.Domain.Fact (FactEvent)
 import Owl.Domain.Ingestion (IngestionEvent)
 import Owl.Domain.Ledger.JournalEntry (JournalEvent)
+import Owl.Domain.LegalRule (LegalRuleEvent)
 import Owl.Domain.Period.FiscalYear (PeriodEvent)
 import Owl.Domain.Policy (PolicyEvent)
 import Owl.Domain.Reconciliation (ReconciliationEvent)
@@ -78,6 +80,7 @@ allEventTags =
         , namesOf "PolicyEvent" (Proxy :: Proxy PolicyEvent)
         , namesOf "DecisionEvent" (Proxy :: Proxy DecisionEvent)
         , namesOf "IngestionEvent" (Proxy :: Proxy IngestionEvent)
+        , namesOf "LegalRuleEvent" (Proxy :: Proxy LegalRuleEvent)
         , namesOf "ReconciliationEvent" (Proxy :: Proxy ReconciliationEvent)
         , namesOf "AssessmentEvent" (Proxy :: Proxy AssessmentEvent)
         , namesOf "AssetEvent" (Proxy :: Proxy AssetEvent)
@@ -164,6 +167,9 @@ spec = do
                         merge = g {txLink = Merges (mkId 1 :| [mkId 2, mkId 3]) [mkId 3, mkId 2]}
                     decodeTx (encodeTx merge []) `shouldBe` Right (merge, [])
                 [] -> expectationFailure "empty history"
+        it "lists the events of every context of DomainEvent (a new context is not skipped)" $
+            Set.fromList (map fst allEventTags)
+                `shouldBe` Set.fromList (conNames (Proxy :: Proxy (Rep DomainEvent)))
         it "exercises every event constructor across the two histories (coverage of the round trip)" $ do
             rich <- richHistory
             closing <- closingHistory

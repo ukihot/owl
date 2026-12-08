@@ -38,7 +38,7 @@ presentFailure lang =
     where
         say = failureText lang
         refused = \case
-            InvalidRequest es -> say RequestUnreadable : map ((detailIndent <>) . T.pack . show) es
+            InvalidRequest es -> say RequestUnreadable : map ((detailIndent <>) . T.show) es
             Rejected es -> (say BookRefused : map ((detailIndent <>) . errorName) es) <> [say CorrectAndRetry]
             TransactionRejected e -> [say (TransactionNotApplied (errorName e))]
             NothingToRecord -> [say NothingToRecordMessage]

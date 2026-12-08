@@ -28,7 +28,7 @@ peerB = fromWords 0xb0b0b0b0 0 0 2
 
 -- | 時刻を 1 秒ずつ進めながら順に観測する。
 observeAll :: [Telemetry] -> NetworkPulseView
-observeAll = foldl (\v (i, tel) -> observe (at i) tel v) emptyPulse . zip [0 ..]
+observeAll = foldl' (\v (i, tel) -> observe (at i) tel v) emptyPulse . zip [0 ..]
 
 
 listening :: Telemetry

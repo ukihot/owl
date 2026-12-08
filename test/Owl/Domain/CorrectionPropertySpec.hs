@@ -62,17 +62,17 @@ runSteps = go (ledger0, emptyClearingState) (1000 :: Int) [] []
             ClearingStep cmd ->
                 either
                     (const Nothing)
-                    (\evs -> Just (l, foldl C.applyEvent c evs))
+                    (\evs -> Just (l, foldl' C.applyEvent c evs))
                     (C.decide (clearingContextFor correctionCtx l) cmd c)
             ReverseAlone e ->
                 either
                     (const Nothing)
-                    (\evs -> Just (foldl J.applyEvent l evs, c))
+                    (\evs -> Just (foldl' J.applyEvent l evs, c))
                     (J.decide (postingContextFor correctionCtx l c) (Reverse e (eid n) (day 2027 4 30) why) l)
             ReverseWithClearingsStep e ->
                 either
                     (const Nothing)
-                    (\evs -> Just (foldl J.applyEvent l (journalEvents evs), foldl C.applyEvent c (clearingEvents evs)))
+                    (\evs -> Just (foldl' J.applyEvent l (journalEvents evs), foldl' C.applyEvent c (clearingEvents evs)))
                     (decideCorrection correctionCtx (ReverseWithClearings e (eid n) (day 2027 4 30) why) l c)
 
 

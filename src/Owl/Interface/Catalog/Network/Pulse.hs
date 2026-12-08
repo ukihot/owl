@@ -38,14 +38,14 @@ statusText = \case
             ListeningWith addr peers ->
                 maybe "listening" ("listening on " <>) addr <> " · " <> case peers of
                     1 -> "1 peer"
-                    n -> number n <> " peers"
+                    n -> T.show n <> " peers"
             UnreachableWith failure -> failureEn failure <> offlineEn
             NotRunning -> "not running" <> offlineEn
             Stopped stop -> stopEn stop <> offlineEn
     Japanese -> \demo status ->
         (if demo then "[デモ] " else mempty) <> "hushway · " <> case status of
             ListeningWith addr peers ->
-                maybe "待受中" (<> " で待受中") addr <> " · 端末 " <> number peers <> " 台"
+                maybe "待受中" (<> " で待受中") addr <> " · 端末 " <> T.show peers <> " 台"
             UnreachableWith failure -> failureJa failure <> offlineJa
             NotRunning -> "起動していません" <> offlineJa
             Stopped stop -> stopJa stop <> offlineJa
@@ -96,15 +96,15 @@ telemetryText = \case
                 LocalRefused -> "we refused the peer's proof"
                 PeerRefused -> "the peer refused our proof"
                 LocalDeclined -> "owl declined to authenticate"
-        StreamRefused c stream -> conn c <> " closed: stream " <> number stream <> " before auth"
+        StreamRefused c stream -> conn c <> " closed: stream " <> T.show stream <> " before auth"
         Closed c -> conn c <> " closed"
         SendFailed failure -> "send failed: " <> failureEn failure
         ReceiveFailed failure -> "receive failed: " <> failureEn failure
-        Announced n 1 -> "announced manifest #" <> number n <> " to 1 peer"
-        Announced n peers -> "announced manifest #" <> number n <> " to " <> number peers <> " peers"
-        GossipHeard c peer n -> conn c <> " peer " <> short peer <> " announced manifest #" <> number n
+        Announced n 1 -> "announced manifest #" <> T.show n <> " to 1 peer"
+        Announced n peers -> "announced manifest #" <> T.show n <> " to " <> T.show peers <> " peers"
+        GossipHeard c peer n -> conn c <> " peer " <> short peer <> " announced manifest #" <> T.show n
         GossipRefused c -> conn c <> " closed: unreadable gossip"
-        StreamBlocked c stream -> conn c <> " closed: stream " <> number stream <> " blocked"
+        StreamBlocked c stream -> conn c <> " closed: stream " <> T.show stream <> " blocked"
     Japanese -> \case
         Listening addr -> addr <> " で待受中"
         Dialing _ addr -> addr <> " に接続中"
@@ -121,19 +121,19 @@ telemetryText = \case
                 LocalRefused -> "相手の証明を拒否"
                 PeerRefused -> "相手がこちらの証明を拒否"
                 LocalDeclined -> "owl が認証を辞退"
-        StreamRefused c stream -> conn c <> " 切断：認証前のストリーム " <> number stream
+        StreamRefused c stream -> conn c <> " 切断：認証前のストリーム " <> T.show stream
         Closed c -> conn c <> " 切断"
         SendFailed failure -> "送信の失敗：" <> failureJa failure
         ReceiveFailed failure -> "受信の失敗：" <> failureJa failure
-        Announced n peers -> "Manifest #" <> number n <> " を " <> number peers <> " 台に告知"
-        GossipHeard c peer n -> conn c <> " 端末 " <> short peer <> " の Manifest #" <> number n <> " を受信"
+        Announced n peers -> "Manifest #" <> T.show n <> " を " <> T.show peers <> " 台に告知"
+        GossipHeard c peer n -> conn c <> " 端末 " <> short peer <> " の Manifest #" <> T.show n <> " を受信"
         GossipRefused c -> conn c <> " 切断：読めない告知"
-        StreamBlocked c stream -> conn c <> " 切断：ストリーム " <> number stream <> " が詰まった"
+        StreamBlocked c stream -> conn c <> " 切断：ストリーム " <> T.show stream <> " が詰まった"
 
 
 -- | 同じ出来事をまとめた回数。
 timesText :: Int -> Text
-timesText n = " ×" <> number n
+timesText n = " ×" <> T.show n
 
 
 telemetryGlyph :: Telemetry -> Text
@@ -185,12 +185,8 @@ failureJa = \case
 
 
 conn :: ConnNo -> Text
-conn (ConnNo n) = "#" <> number n
+conn (ConnNo n) = "#" <> T.show n
 
 
 short :: UUID -> Text
 short = T.take 8 . UUID.toText
-
-
-number :: Show a => a -> Text
-number = T.pack . show

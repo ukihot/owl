@@ -144,10 +144,10 @@ ipv6Groups text = case T.splitOn "::" text of
 -- | 表示用。IPv6 は @[…]:port@ で、最も長い 0 の連なり（2 組以上、同じ長さなら最初）を @::@ にする（RFC 5952）。
 renderAddress :: Address -> Text
 renderAddress (Address ip port)
-    | BS.length ip == 4 = T.intercalate "." (map (T.pack . show) (BS.unpack ip)) <> suffix
+    | BS.length ip == 4 = T.intercalate "." (map (T.show) (BS.unpack ip)) <> suffix
     | otherwise = "[" <> compressed (groupsOf (BS.unpack ip)) <> "]" <> suffix
     where
-        suffix = ":" <> T.pack (show port)
+        suffix = ":" <> T.show port
         groupsOf (hi : lo : rest) = (fromIntegral hi `shiftL` 8 .|. fromIntegral lo :: Word16) : groupsOf rest
         groupsOf _ = []
         hex g = T.pack (showHex g "")
@@ -159,7 +159,7 @@ renderAddress (Address ip port)
 
 -- | 2 組以上の 0 の連なりのうち最も長いもの（同じ長さなら最初）の位置と長さ。
 longestZeroRun :: [Word16] -> Maybe (Int, Int)
-longestZeroRun groups = foldl longer Nothing runs
+longestZeroRun groups = foldl' longer Nothing runs
     where
         runs =
             [ (i, length (takeWhile (== 0) (drop i groups)))
@@ -347,7 +347,7 @@ frameLength :: ByteString -> Maybe Int
 frameLength header = case BS.unpack header of
     [a, b, c, d] ->
         let
-            n = foldl (\acc x -> acc `shiftL` 8 .|. fromIntegral x) 0 [a, b, c, d] :: Word64
+            n = foldl' (\acc x -> acc `shiftL` 8 .|. fromIntegral x) 0 [a, b, c, d] :: Word64
         in
             fromIntegral n <$ guard (n <= fromIntegral maxMessage)
     _ -> Nothing

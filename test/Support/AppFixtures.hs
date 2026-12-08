@@ -6,6 +6,7 @@
 module Support.AppFixtures where
 
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Time.Calendar (Day, fromGregorian)
 import Data.Time.Clock (UTCTime (..))
@@ -82,6 +83,20 @@ import Owl.Domain.Ingestion
     , RawRow (..)
     )
 import Owl.Domain.Ledger.Journal (EntryId, EntryKind (..))
+import Owl.Domain.LegalRule
+    ( EffectivePeriod (..)
+    , EvaluatorVersion (..)
+    , LegalRule (..)
+    , ReviewStatus (..)
+    , RuleSet
+    , RuleValue (..)
+    , Source (..)
+    , anyone
+    , mkRuleId
+    , mkRuleSet
+    , mkRuleSetVersion
+    , mkRuleVersion
+    )
 import Owl.Domain.Policy (StandardRef (IAS8), Treatment (..))
 import Owl.Domain.Shared.Actor (Actor (..))
 import Owl.Domain.Shared.Check (checkId)
@@ -624,3 +639,33 @@ purchaseTyped =
 -- | 知らせのどこかの行が語を含む。
 mentions :: Text -> Notice -> Bool
 mentions word = any (word `T.isInfixOf`) . noticeLines
+
+
+{- | 規則の組の採用の検証に使う。版 @n@ の値が @rate@ の規則だけを持つ、版 @v@ の規則の組。
+規則は検証のための架空のデータであり、実在の法令の値ではない。
+-}
+ruleSet :: Text -> Int -> Rational -> RuleSet
+ruleSet v n rate =
+    either (error . show) id $
+        mkRuleSet
+            (fromMaybe (error "fixture set version") (mkRuleSetVersion v))
+            [ LegalRule
+                { ruleId = fromMaybe (error "fixture rule id") (mkRuleId "test.rate")
+                , ruleVersion = fromMaybe (error "fixture version") (mkRuleVersion n)
+                , appliesTo = anyone
+                , effective = EffectivePeriod (fromGregorian 2026 4 1) (fromGregorian 2026 10 1) Nothing
+                , preconditions = []
+                , value = Percentage rate
+                , exceptions = []
+                , evaluator = EvaluatorVersion 1
+                , source =
+                    Source
+                        "国税庁"
+                        "検証用の資料"
+                        "https://www.nta.go.jp/example"
+                        (fromGregorian 2025 4 1)
+                        "第1条"
+                        (Just (fromGregorian 2026 12 1))
+                , review = PrimarySourceChecked
+                }
+            ]

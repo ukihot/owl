@@ -55,7 +55,7 @@ runAll = go emptyClearingState [] [] []
         go s evs rs hist (c : cs) = case runClearing s c of
             Right new ->
                 let
-                    s' = foldl applyEvent s new
+                    s' = foldl' applyEvent s new
                     evs' = evs <> new
                 in
                     go s' evs' (True : rs) ((s', evs') : hist) cs
@@ -85,7 +85,7 @@ writeSideHolds s = conjoin [counterexample (show l) (activeAllocated s l <= orig
 readSideAgrees :: ClearingState -> [ClearingEvent] -> Property
 readSideAgrees s evs = conjoin (map perLine allLines)
     where
-        projection = foldl V.applyEvent emptyOpenItemProjection (baseEvents <> map ClearingEvent evs)
+        projection = foldl' V.applyEvent emptyOpenItemProjection (baseEvents <> map ClearingEvent evs)
         perLine l = case findOpenItemView (day 2027 12 31) l projection of
             Nothing -> counterexample ("no view for " <> show l) False
             Just v ->
