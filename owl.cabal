@@ -65,6 +65,7 @@ library
         Owl.Query.CorrectionView
         Owl.Query.JournalView
         Owl.Query.NetworkPulse
+        Owl.Query.ReportLineageView
         Owl.Query.SubsequentEventView
         Owl.Query.OpenItemView
         Owl.Application.Command.Env
@@ -201,7 +202,9 @@ library
         Owl.Application.Port.Closing.CloseYear
         Owl.Application.Command.Closing.ReopenClose
         Owl.Application.Port.Closing.ReopenClose
+        Owl.Application.Command.Reporting.AmendReport
         Owl.Application.Command.Reporting.ApproveReport
+        Owl.Application.Port.Reporting.AmendReport
         Owl.Application.Port.Reporting.ApproveReport
         Owl.Application.Command.Reporting.IssueReport
         Owl.Application.Port.Reporting.IssueReport
@@ -315,6 +318,7 @@ test-suite owl-test
         Owl.Application.Command.Closing.ClosePeriodSpec
         Owl.Application.Command.Closing.CloseYearSpec
         Owl.Application.Command.Closing.ReopenCloseSpec
+        Owl.Application.Command.Reporting.AmendReportSpec
         Owl.Application.Command.Reporting.ApproveReportSpec
         Owl.Application.Command.Reporting.IssueReportSpec
         Owl.Application.Command.Reporting.FinalizeReportSpec

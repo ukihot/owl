@@ -46,7 +46,7 @@ where
 import Control.Monad (foldM, unless, when)
 import Data.Bifunctor (bimap, first)
 import Data.Data (Data)
-import Data.Foldable (find, for_, toList)
+import Data.Foldable (find, for_, toList, traverse_)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import Data.Maybe (isJust)
@@ -60,12 +60,14 @@ import Owl.Domain.Book.Settings hiding (applyEvent)
 import Owl.Domain.Book.StandardChart (standardAccountCommands)
 import Owl.Domain.Book.Transaction
 import Owl.Domain.Event
+import Owl.Domain.Shared.Change (ChangeCategory (..))
 import Owl.Domain.Shared.Check (CheckResult)
 import Owl.Domain.Shared.DateRange (DateRange, containsDay, mkDateRange)
 import Owl.Domain.Shared.Id
 import Owl.Domain.Shared.Money (minor, toMoney)
 import Owl.Domain.Shared.Reason (Reason, mkReason)
 import Owl.Domain.Shared.Ref (EntityRef (..))
+import Owl.Domain.Shared.Validation (check, failure, ok, toEither)
 
 import Owl.Domain.Assessment qualified as A
 import Owl.Domain.Asset qualified as Asset
@@ -290,6 +292,7 @@ data BookCommand
     | ApproveReport Report.ReportId Day
     | IssueReport Report.ReportId Report.Issuance
     | FinalizeReport Report.ReportId Report.ReportSpec Report.ReportEdition
+    | AmendReport Report.ReportId Report.ReportEdition
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -318,6 +321,11 @@ data BookError
     | MissingReportBase
     | BookClosingError Closing.ClosingError
     | BookReportError Report.ReportError
+    | AmendmentDecisionUnavailable Decision.DecisionId
+    | RestatementNeedsErrorCorrection Decision.DecisionId
+    | RestatementNeedsJudgedPriorPeriodError A.AssessmentId
+    | RetrospectiveNeedsPolicyChange Decision.DecisionId
+    | PolicyNotRetrospective PolicyRef
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -444,6 +452,9 @@ decideInBook book command state = case command of
     FinalizeReport i specification edition ->
         (\case Report.NewReport event -> [ReportEvent event]; Report.ExistingReport _ -> [])
             <$> finalizeBookReport i specification edition state
+    AmendReport i edition ->
+        (\case Report.NewReport event -> [ReportEvent event]; Report.ExistingReport _ -> [])
+            <$> amendBookReport i edition state
     where
         events wrapError wrapEvent = bimap (map wrapError) (map wrapEvent)
         single wrapError wrapEvent = bimap (map wrapError) (pure . wrapEvent)
@@ -572,6 +583,72 @@ finalizeBookReport i specification edition state = do
         policies = maybe [] (\covered -> bookPoliciesDuring covered state) range
 
 
+{- | 交付済みの報告版を修正した版の確定（6.17.8）。系譜が指す判断の前提を帳簿の状態で確かめ、判断の期間別影響額を渡す。
+修正再表示：確定した判断が誤謬の訂正で、参照する評価が重要性の判断のある過年度誤謬（結論は問わない）。
+遡及適用：方針の版が遡及適用で、確定した判断がその版への方針の変更。
+-}
+amendBookReport
+    :: Report.ReportId -> Report.ReportEdition -> BookState -> Either [BookError] Report.Finalization
+amendBookReport i edition state = do
+    toEither prerequisites
+    first (pure . BookReportError) (Report.amendReport context i edition (bookReports state))
+    where
+        lineage = Report.reportLineage edition
+        referenced = case lineage of
+            Report.Restates _ ds -> toList ds
+            Report.RetrospectivelyApplies _ _ ds -> toList ds
+            _ -> []
+        found =
+            [ (d, decision)
+            | d <- referenced
+            , Just decision <- [Decision.findDecision d (bookDecisions state)]
+            , Decision.decisionStatus decision == Decision.Confirmed
+            ]
+        judged = A.judgedPriorPeriodErrors (bookAssessments state)
+        prerequisites =
+            traverse_ (\d -> check (d `elem` map fst found) (AmendmentDecisionUnavailable d)) referenced
+                *> case lineage of
+                    Report.Restates _ _ -> traverse_ restating found
+                    Report.RetrospectivelyApplies _ ref _ ->
+                        check (transitionOf ref == Just Policy.Retrospective) (PolicyNotRetrospective ref)
+                            *> traverse_
+                                ( \(d, decision) ->
+                                    check
+                                        (Decision.decisionChange decision == Just (PolicyChange ref))
+                                        (RetrospectiveNeedsPolicyChange d)
+                                )
+                                found
+                    _ -> ok ()
+        restating (d, decision) = case Decision.decisionChange decision of
+            Just (ErrorCorrection assessments) ->
+                traverse_ (\a -> check (a `elem` judged) (RestatementNeedsJudgedPriorPeriodError a)) assessments
+            _ -> failure [RestatementNeedsErrorCorrection d]
+        transitionOf ref =
+            Policy.policyTransition . Policy.versionContent
+                <$> Policy.findPolicyVersion ref (bookPolicies state)
+        context =
+            Report.AmendContext
+                (bookChart state)
+                (bookYears state)
+                [ (d, effect)
+                | (d, decision) <- found
+                , effect <- Decision.inputPeriodEffects (Decision.decisionInput decision)
+                ]
+
+
+-- | 修正再表示の版がある過年度誤謬の評価（CHK-CHG-01 の対象から除く）。
+restatedErrors :: BookState -> [A.AssessmentId]
+restatedErrors state =
+    [ a
+    | saved <- Report.allReports (bookReports state)
+    , Report.Restates _ ds <- [Report.reportLineage (Report.finalizedEdition saved)]
+    , d <- toList ds
+    , Just decision <- [Decision.findDecision d (bookDecisions state)]
+    , Just (ErrorCorrection assessments) <- [Decision.decisionChange decision]
+    , a <- toList assessments
+    ]
+
+
 readiness :: CheckInputs -> DateRange -> BookState -> [CheckResult]
 readiness inputs range state =
     Readiness.evaluate
@@ -591,6 +668,7 @@ readiness inputs range state =
             , Readiness.readinessAssets = bookAssets state
             , Readiness.readinessPeriodOf = findBookPeriod state
             , Readiness.readinessReferenceExists = flip entityExists state
+            , Readiness.readinessRestatedErrors = restatedErrors state
             }
 
 

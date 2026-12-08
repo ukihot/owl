@@ -437,6 +437,8 @@ richHistory = recording \r -> do
                     , drOutcome = PostLines (line "5110" Debit 100000 :| [line "2012" Credit 100000])
                     , drReason = Just "少額のため費用処理"
                     , drChange = Just ChangeNone
+                    , drPeriodEffects = []
+                    , drImpracticable = Nothing
                     }
                 "費用処理に変更"
                 (Just (JournalRequest "消耗品として費用処理" False))
@@ -450,6 +452,8 @@ richHistory = recording \r -> do
                 , drEffectiveOn = fromGregorian 2027 2 25
                 , drReason = Just "請求書の金額に合わせる"
                 , drChange = Just (ChangeErrorCorrection (displayAssessmentIn (bookAssessments s) assessed :| []))
+                , drPeriodEffects = []
+                , drImpracticable = Nothing
                 }
     _ <- commit r "adjust journal" \e s ->
         recordDecision

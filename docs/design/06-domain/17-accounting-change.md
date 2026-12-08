@@ -281,6 +281,10 @@ inputImpracticable :: Maybe (FiscalYearId, Reason)   -- これより前の年度
 | Retrospectively applied | 会計方針の遡及適用 | 方針の版の `transition = Retrospective`。判断が `PolicyChange v` | Restated と同じ計算。根拠は方針変更の判断 |
 | Reclassified | 表示方法の変更による組替え | 理由。判断（`PresentationChange`）を任意で添える | 凍結した寄与明細と金額をそのまま使い、別の時点の科目体系の木で集計し直す。合計は変わらない |
 
+- 修正した版は `AmendReport ReportId ReportEdition`（ユースケース `AmendReport`）で確定する。仕様と基準 Tx は元の版のものを引き継ぐ。表示行は科目 ID（`figureAccount`）を持ち、影響額と組替えは科目コードではなく科目 ID で行と対応させる（科目コードは後から変わり得る）。凍結した版にない行への影響額は拒否する（`RestatedLinesMissing`）。
+- 前提を満たさない判断は帳簿が拒否する：確定していない（`AmendmentDecisionUnavailable`）、誤謬の訂正でない（`RestatementNeedsErrorCorrection`）、参照する評価が重要性の判断のある過年度誤謬でない（`RestatementNeedsJudgedPriorPeriodError`）、方針の版が遡及適用でない（`PolicyNotRetrospective`）、方針の変更の判断でない（`RetrospectiveNeedsPolicyChange`）。
+- 修正した版は台帳から再計算できないので、`verifyReport` は凍結した数値と digest の整合だけを確かめる。digest は影響額のある表示行だけで影響額を含め、既存の版の digest を変えない。
+- 系譜の読み取りモデル `ReportLineageView`（FR-RPT-026）は、元の版へ遡る系譜・根拠の判断・承認と交付・各表示行の As-reported の数値・修正後の数値・元の寄与・期間別影響額を示す。
 - 貸借対照表（ある日時点）は、その日が属する年度以前の影響額の累計を加える。損益計算書（期間）は、その期間の年度の影響額を加える。
 - 修正後の各表示行には、元の寄与明細に加えて「期間別影響額（DEC-…）」を寄与として示す。
 - 重要性の結論から処理を自動では決めない。状態表示では、重要と判断した過年度誤謬に修正再表示の報告版がない場合と、過年度誤謬の評価に重要性判断がない場合を Warning とする（CHK-CHG-01・02、FR-CHG-004）。

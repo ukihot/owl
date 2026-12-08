@@ -40,16 +40,16 @@
 | T0-11 | 平文の JSON Tx の保存・`linearize`・`mergeBranches` | 完了 | `Infrastructure/TxStore`・`Application/Command/Merge` | Canonical Store への置換は T5-01 |
 | T0-12 | アプリケーション層のユースケース（約 70） | 完了 | `Application/Command/*`・`Port/*` | — |
 
-## Phase 2：会計上の変更の管理（ほぼ完了）
+## Phase 2：会計上の変更の管理（完了）
 
 | ID | 項目 | 状態 | 実装 | 残り |
 | --- | --- | --- | --- | --- |
 | T2-01 | 仕訳の訂正方式（取消・訂正・差額修正）と消込を含む取消（J10） | 完了 | `Domain/Correction`・`Decision` | — |
 | T2-02 | 変更区分（C1〜C6） | 完了 | `Domain/Shared/Change`・`Decision` | — |
 | T2-03 | 評価判断（誤謬・重要性） | 完了 | `Domain/Assessment` | — |
-| T2-04 | 報告版の確定・承認・交付 | 完了 | `Domain/Reporting` | AC-070 の ID を付けたテストがない。付け足す |
+| T2-04 | 報告版の確定・承認・交付 | 完了 | `Domain/Reporting` | — |
 | T2-05 | `KnownOn` と記録時点・認識時点の区別 | 完了 | `Query/History`・`CorrectionView`・`SubsequentEventView` | — |
-| T2-06 | 修正した報告版（restate・retro・reclassify） | 未着手 | — | P1（T13-05） |
+| T2-06 | 修正した報告版（修正再表示・遡及適用・組替え）と期間別影響額（RS1〜RS3） | 完了 | `Domain/Decision`・`Domain/Reporting/Amendment`・`Command/Reporting/AmendReport`・`Query/ReportLineageView` | 画面（TUI）は T10 で |
 
 ## Phase 3：証憑と法定保存のドメイン（一部）
 
@@ -164,7 +164,6 @@
 | T13-02 | 13 | インボイス制度の登録状況 | 未着手 |
 | T13-03 | 13 | 仕入税額控除と経過措置 | 未着手 |
 | T13-04 | 13 | 判断規則と自動提案（6.7.5） | 未着手 |
-| T13-05 | 13 | 修正再表示・遡及適用・組替え | 未着手 |
 | T14-01 | 14 | 完全な税務調査向けの出力（会計記録・判定・訂正の履歴・監査の証跡） | 未着手 |
 | T14-02 | 14 | hledger 形式の出力 | 未着手 |
 | T14-03 | 14 | 専門家に見せる資料（6.19.6、FR-RUL-007：青色申告決算書・消費税申告・法人の決算書と内訳明細書などに対応する数字と根拠。任意の出力で、どの操作の条件にもしない） | 未着手 |

@@ -117,6 +117,8 @@ spec = describe "recordDecision" $ do
                                 )
                         , drEffectiveOn = fromGregorian 2027 2 20
                         , drChange = Just ChangeNone
+                        , drPeriodEffects = []
+                        , drImpracticable = Nothing
                         }
                 record env state request =
                     recordDecision env state (RecordDecisionRequest request (Just (JournalRequest "取得原価の訂正" True)))

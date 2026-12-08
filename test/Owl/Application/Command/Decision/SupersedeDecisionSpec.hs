@@ -40,6 +40,8 @@ expensed fact =
                 )
         , drReason = Just "少額のため費用処理"
         , drChange = Just ChangeNone
+        , drPeriodEffects = []
+        , drImpracticable = Nothing
         }
 
 

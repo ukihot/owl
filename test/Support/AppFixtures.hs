@@ -289,6 +289,8 @@ capitalize fact =
         , drEffectiveOn = fromGregorian 2027 2 10
         , drManual = False
         , drChange = Nothing
+        , drPeriodEffects = []
+        , drImpracticable = Nothing
         }
 
 

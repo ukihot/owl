@@ -12,6 +12,7 @@ module Owl.Application.Port.Resolve.Input
     , AmendsRequest (..)
     , ChangeRequest (..)
     , DecisionRequest (..)
+    , PeriodEffectRequest (..)
     , resolveDecisionInput
     , AnswerRequest (..)
     , MeasureRequest (..)
@@ -71,6 +72,7 @@ import Owl.Domain.Decision
     , DecisionKind
     , JournalTarget (..)
     , Outcome (..)
+    , PeriodEffect (..)
     )
 import Owl.Domain.Evidence
     ( Acquisition (..)
@@ -87,6 +89,7 @@ import Owl.Domain.Ledger.Journal
     , LineInput (..)
     , correctionGroup
     )
+import Owl.Domain.Period.FiscalYear (FiscalYearId (..))
 import Owl.Domain.Policy (StandardRef, Treatment)
 import Owl.Domain.Shared.Actor (Actor)
 import Owl.Domain.Shared.Change (ChangeCategory (..))
@@ -191,6 +194,19 @@ data DecisionRequest = DecisionRequest
     , drEffectiveOn :: Day
     , drManual :: Bool
     , drChange :: Maybe ChangeRequest
+    , drPeriodEffects :: [PeriodEffectRequest]
+    -- ^ 遡及処理の期間別影響額（6.17.8）。誤謬の訂正か方針の変更にだけ付ける。
+    , drImpracticable :: Maybe (Text, Text)
+    -- ^ これより前は実務上算定できない年度と、その理由。
+    }
+    deriving stock (Eq, Show)
+
+
+-- | 期間別影響額：年度の ID・科目コード・その年度内の増減（借方を正、円）。
+data PeriodEffectRequest = PeriodEffectRequest
+    { perYear :: Text
+    , perAccount :: Text
+    , perAmount :: Integer
     }
     deriving stock (Eq, Show)
 
@@ -198,7 +214,7 @@ data DecisionRequest = DecisionRequest
 -- | 判断者と判断日は、リクエストではなく実行の文脈から与える。
 resolveDecisionInput :: BookState -> Actor -> Day -> DecisionRequest -> Resolving DecisionInput
 resolveDecisionInput state actor decidedOn request =
-    ( \subjects outcome reason change ->
+    ( \subjects outcome reason change effects impracticable ->
         DecisionInput
             { inputSubjects = subjects
             , inputKind = drKind request
@@ -213,15 +229,22 @@ resolveDecisionInput state actor decidedOn request =
             , inputEffectiveOn = drEffectiveOn request
             , inputManual = drManual request
             , inputChange = change
-            , inputPeriodEffects = []
-            , inputImpracticable = Nothing
+            , inputPeriodEffects = effects
+            , inputImpracticable = impracticable
             }
     )
         <$> traverse (resolved . resolveSubject state) (drSubjects request)
         <*> outcomeOf (drOutcome request)
         <*> traverse (resolved . resolveReason "reason") (drReason request)
         <*> traverse changeOf (drChange request)
+        <*> traverse effectOf (drPeriodEffects request)
+        <*> traverse
+            (\(year, why) -> (FiscalYearId year,) <$> resolved (resolveReason "impracticable" why))
+            (drImpracticable request)
     where
+        effectOf e =
+            (\account -> PeriodEffect (FiscalYearId (perYear e)) account (Money JPY (perAmount e)) Nothing)
+                <$> resolved (resolveAccount (bookChart state) (perAccount e))
         outcomeOf = \case
             PostLines ls -> (`Postings` Nothing) <$> traverse (resolveLineInput state) ls
             AmendLines how ls -> flip Postings . Just <$> amendsOf how <*> traverse (resolveLineInput state) ls

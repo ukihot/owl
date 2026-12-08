@@ -36,6 +36,7 @@ module Owl.Domain.Assessment
     , staleMateriality
     , priorPeriodErrorsWithoutMateriality
     , materialPriorPeriodErrors
+    , judgedPriorPeriodErrors
     , decide
     , applyEvent
     )
@@ -265,9 +266,14 @@ priorPeriodErrorsWithoutMateriality state =
 
 -- | 重要と判断した、確定した過年度誤謬の評価（CHK-CHG-01）。
 materialPriorPeriodErrors :: AssessmentState -> [AssessmentId]
--- ponytail: 修正再表示（P1）がまだないので、重要な過年度誤謬はすべて警告する。Restates を作るときに除く
 materialPriorPeriodErrors state =
     [i | i <- priorPeriodErrors state, (i, Material) `elem` materialityJudgements state]
+
+
+-- | 重要性の判断がある、確定した過年度誤謬の評価。修正再表示の前提（6.17.8）で、結論は問わない。
+judgedPriorPeriodErrors :: AssessmentState -> [AssessmentId]
+judgedPriorPeriodErrors state =
+    [i | i <- priorPeriodErrors state, i `elem` map fst (materialityJudgements state)]
 
 
 priorPeriodErrors :: AssessmentState -> [AssessmentId]

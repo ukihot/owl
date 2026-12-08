@@ -16,7 +16,7 @@ import Support.AppFixtures
 
 
 spec :: Spec
-spec = it "RV3 FR-RPT-020 records the stage through the application command" $ do
+spec = it "AC-070 RV3 FR-RPT-020 records the stage through the application command" $ do
     sc <- scenario
     let
         date = read "2027-02-28"

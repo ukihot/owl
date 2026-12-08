@@ -60,6 +60,8 @@ data ReadinessState = ReadinessState
     , readinessAssets :: Asset.AssetState
     , readinessPeriodOf :: Day -> PeriodLookupResult
     , readinessReferenceExists :: EntityRef -> Bool
+    , readinessRestatedErrors :: [Assessment.AssessmentId]
+    -- ^ 修正再表示の版がある過年度誤謬の評価。
     }
 
 
@@ -376,7 +378,10 @@ changeChecks state =
         "CHK-CHG-01"
         Warning
         applicable
-        (map RefAssessment (Assessment.materialPriorPeriodErrors assessments))
+        [ RefAssessment i
+        | i <- Assessment.materialPriorPeriodErrors assessments
+        , i `notElem` readinessRestatedErrors state
+        ]
     , checkRefs
         "CHK-CHG-02"
         Warning
