@@ -35,8 +35,8 @@ expensed fact =
         { drTreatment = Expense
         , drOutcome =
             PostLines
-                ( LineRequest "5110" Debit 100000 Nothing Nothing Nothing Nothing
-                    :| [LineRequest "2012" Credit 100000 (Just "機材商事") Nothing Nothing Nothing]
+                ( LineRequest "5110" Debit 100000 Nothing Nothing Nothing Nothing Nothing
+                    :| [LineRequest "2012" Credit 100000 (Just "機材商事") Nothing Nothing Nothing Nothing]
                 )
         , drReason = Just "少額のため費用処理"
         , drChange = Just ChangeNone

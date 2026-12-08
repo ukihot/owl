@@ -14,11 +14,11 @@
 | E-ACC-005 | DuplicateSubaccountCode | A8 |
 | E-ACC-006 | SubaccountAccountMismatch | A9 |
 | E-ACC-007 | RequiredSubaccountMissing | A9 |
-| E-MST-001 | InvalidPrimaryOffice | M1 |
-| E-MST-002 | InvalidOfficeDates | M2 |
-| E-MST-003 | UnknownCounterparty | J13, M4 |
-| E-MST-004 | InactiveMasterReference | M4 |
-| E-MST-005 | InvalidRegistrationNumber | M7 |
+| E-MST-001 | InvalidPrimaryOffice | MS1 |
+| E-MST-002 | InvalidOfficeDates | MS2 |
+| E-MST-003 | UnknownCounterparty | J13, MS4 |
+| E-MST-004 | InactiveMasterReference | MS4 |
+| E-MST-005 | InvalidRegistrationNumber | MS7 |
 | E-PRD-001 | OverlappingFiscalYear | PR1 |
 | E-PRD-002 | DateOutsideFiscalYears | PR3 |
 | E-EVD-001 | DuplicateEvidence | E1 |

@@ -789,7 +789,7 @@ carryingAmount valuation ledger date =
 assetLine :: AccountId -> Side -> ResourceId -> Integer -> Either [AssetError] Journal.LineInput
 assetLine account side i amount = do
     positive <- first (const [InvalidAssetJournalAmount]) (mkPositive (Money JPY amount))
-    pure (Journal.LineInput account side positive Nothing Nothing Nothing (Just i))
+    pure (Journal.LineInput account Nothing side positive Nothing Nothing Nothing (Just i))
 
 
 disposalLines

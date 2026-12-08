@@ -72,6 +72,7 @@ import Owl.Domain.Fact qualified as Fact
 import Owl.Domain.Ingestion qualified as Ingestion
 import Owl.Domain.Ledger.JournalEntry qualified as Journal
 import Owl.Domain.LegalRule qualified as LegalRule
+import Owl.Domain.Office qualified as Office
 import Owl.Domain.Period.FiscalYear qualified as Period
 import Owl.Domain.Policy qualified as Policy
 import Owl.Domain.Reconciliation qualified as Reconciliation
@@ -471,6 +472,12 @@ instance Stored Account.Account
 
 
 instance Stored Account.AccountEvent
+
+
+instance Stored Account.Subaccount
+
+
+instance Stored Account.SubaccountRequirement
 
 
 instance Stored Account.AccountStatus
@@ -966,3 +973,12 @@ instance Stored Settings.Entity
 
 
 instance Stored Settings.EntityKind
+
+
+instance Stored Office.OfficeAddress
+
+
+instance Stored Office.OfficeInput
+
+
+instance Stored Office.OfficeEvent

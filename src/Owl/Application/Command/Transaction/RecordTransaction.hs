@@ -61,6 +61,7 @@ recordTransaction env state request = do
         line account side =
             Journal.LineInput
                 { Journal.liAccount = account
+                , Journal.liSubaccount = Nothing
                 , Journal.liSide = side
                 , Journal.liAmount = amount
                 , Journal.liCounterparty = rtCounterparty request

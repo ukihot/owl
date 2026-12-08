@@ -44,7 +44,14 @@ spec = describe "submit" $ do
                     English
                     s0
                     BookForm
-                    (filled (bookFields today) [(BookNameField, "shop"), (EntityNameField, "x")])
+                    ( filled
+                        (bookFields today)
+                        [ (BookNameField, "shop")
+                        , (EntityNameField, "x")
+                        , (OfficeNameField, "store")
+                        , (OfficeAddressField, "Tokyo")
+                        ]
+                    )
         (next, shown) <- submit English s1 TransactionForm (filled (transactionFields today) purchaseTyped)
         s2 <- saved (next, shown)
         shown `shouldSatisfy` mentions "posted"
@@ -65,7 +72,14 @@ spec = describe "submit" $ do
                     English
                     s0
                     BookForm
-                    (filled (bookFields today) [(BookNameField, "shop"), (EntityNameField, "x")])
+                    ( filled
+                        (bookFields today)
+                        [ (BookNameField, "shop")
+                        , (EntityNameField, "x")
+                        , (OfficeNameField, "store")
+                        , (OfficeAddressField, "Tokyo")
+                        ]
+                    )
         (next, shown) <-
             submit
                 English

@@ -28,7 +28,7 @@ spec = describe "editJournalLine" $ do
                 ( editJournalLine
                     (envOn 3)
                     s
-                    (EditJournalLineRequest ref (LineRequest "5110" Debit 3300 Nothing Nothing Nothing Nothing))
+                    (EditJournalLineRequest ref (LineRequest "5110" Debit 3300 Nothing Nothing Nothing Nothing Nothing))
                 )
         ( fmap (toMoney . Journal.lineAmount) . Journal.findLine 1
                 =<< Journal.findEntry e (bookLedger (committedState c))
@@ -41,7 +41,7 @@ spec = describe "editJournalLine" $ do
             (scState sc)
             ( EditJournalLineRequest
                 (scPurchase sc <> "/1")
-                (LineRequest "1111" Debit 1 Nothing Nothing Nothing Nothing)
+                (LineRequest "1111" Debit 1 Nothing Nothing Nothing Nothing Nothing)
             )
             `shouldSatisfy` isRejected
     it "rejects a reference without a line number before reaching the domain" $ do
@@ -52,6 +52,6 @@ spec = describe "editJournalLine" $ do
             ( editJournalLine
                 (envOn 3)
                 s
-                (EditJournalLineRequest ref (LineRequest "5110" Debit 1 Nothing Nothing Nothing Nothing))
+                (EditJournalLineRequest ref (LineRequest "5110" Debit 1 Nothing Nothing Nothing Nothing Nothing))
             )
             `shouldBe` [MalformedReference ref]

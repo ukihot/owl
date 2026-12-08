@@ -8,6 +8,7 @@ where
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
 
+import Owl.Application.Port.Resolve.Input (OfficeRequest)
 import Owl.Domain.Book.Settings (EntityKind)
 
 
@@ -19,6 +20,7 @@ data CreateBookRequest = CreateBookRequest
     , cbTimeZone :: Text
     , cbYearStart :: Day
     , cbYearEnd :: Day
+    , cbOffice :: OfficeRequest
     }
     deriving stock (Eq, Show)
 

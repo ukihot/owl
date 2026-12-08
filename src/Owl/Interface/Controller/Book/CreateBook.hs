@@ -12,6 +12,7 @@ import Data.Time.Calendar (Day, fromGregorian, toGregorian)
 
 import Owl.Application.Command.Book.CreateBook (createBook)
 import Owl.Application.Port.Book.CreateBook
+import Owl.Application.Port.Resolve.Input (OfficeRequest (..))
 import Owl.Domain.Shared.Validation (toEither)
 import Owl.Interface.Catalog.Token
     ( defaultCurrency
@@ -31,10 +32,14 @@ data BookField
     | TimeZoneField
     | YearStartField
     | YearEndField
+    | OfficeNameField
+    | OfficePostalCodeField
+    | OfficeAddressField
+    | OfficeOpenedOnField
     deriving stock (Bounded, Enum, Eq, Ord, Show)
 
 
--- | 入力欄と初期値。会計年度の初期値は今日を含む暦年。
+-- | 入力欄と初期値。会計年度の初期値は今日を含む暦年、初回事業所の開設日の初期値はその開始日。
 bookFields :: Day -> [(BookField, Text)]
 bookFields today =
     [ (BookNameField, mempty)
@@ -44,6 +49,10 @@ bookFields today =
     , (TimeZoneField, defaultTimeZone)
     , (YearStartField, showDay (fromGregorian year 1 1))
     , (YearEndField, showDay (fromGregorian year 12 31))
+    , (OfficeNameField, mempty)
+    , (OfficePostalCodeField, mempty)
+    , (OfficeAddressField, mempty)
+    , (OfficeOpenedOnField, showDay (fromGregorian year 1 1))
     ]
     where
         (year, _, _) = toGregorian today
@@ -60,6 +69,12 @@ bookRequest form =
             <*> text form TimeZoneField
             <*> date form YearStartField
             <*> date form YearEndField
+            <*> ( OfficeRequest
+                    <$> text form OfficeNameField
+                    <*> optional form OfficePostalCodeField
+                    <*> text form OfficeAddressField
+                    <*> date form OfficeOpenedOnField
+                )
         )
 
 

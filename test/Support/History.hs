@@ -43,10 +43,15 @@ import Owl.Application.Command.Asset.RunDepreciation (runDepreciation)
 import Owl.Application.Command.Book.ChangeBookSetting (changeBookSetting)
 import Owl.Application.Command.Book.CreateBook (createBook)
 import Owl.Application.Command.Chart.AddAccount (addAccount)
+import Owl.Application.Command.Chart.AddSubaccount (addSubaccount)
+import Owl.Application.Command.Chart.ChangeSubaccount (changeSubaccount)
 import Owl.Application.Command.Chart.DeactivateAccount (deactivateAccount)
+import Owl.Application.Command.Chart.DeactivateSubaccount (deactivateSubaccount)
 import Owl.Application.Command.Chart.MoveAccount (moveAccount)
 import Owl.Application.Command.Chart.ReactivateAccount (reactivateAccount)
+import Owl.Application.Command.Chart.ReactivateSubaccount (reactivateSubaccount)
 import Owl.Application.Command.Chart.RenameAccount (renameAccount)
+import Owl.Application.Command.Chart.SetSubaccountRequirement (setSubaccountRequirement)
 import Owl.Application.Command.Clearing.CancelClearing (cancelClearing)
 import Owl.Application.Command.Clearing.CorrectClearing (correctClearing)
 import Owl.Application.Command.Clearing.RecordClearing (recordClearing)
@@ -93,6 +98,9 @@ import Owl.Application.Command.Journal.PostJournal (postJournal)
 import Owl.Application.Command.Journal.RemoveJournalLine (removeJournalLine)
 import Owl.Application.Command.Journal.ReverseJournal (reverseJournal)
 import Owl.Application.Command.LegalRule.AdoptRuleSet (adoptRuleSet)
+import Owl.Application.Command.Master.ChangeOffice (changeOffice)
+import Owl.Application.Command.Master.CloseOffice (closeOffice)
+import Owl.Application.Command.Master.RegisterOffice (registerOffice)
 import Owl.Application.Command.Period.AddFiscalYear (addFiscalYear)
 import Owl.Application.Command.Policy.AdoptPolicyVersion (adoptPolicyVersion)
 import Owl.Application.Command.Reconciliation.ConfirmReconciliation (confirmReconciliation)
@@ -116,10 +124,15 @@ import Owl.Application.Port.Asset.ReviseEstimate
 import Owl.Application.Port.Asset.RunDepreciation
 import Owl.Application.Port.Book.ChangeBookSetting
 import Owl.Application.Port.Chart.AddAccount
+import Owl.Application.Port.Chart.AddSubaccount
+import Owl.Application.Port.Chart.ChangeSubaccount
 import Owl.Application.Port.Chart.DeactivateAccount
+import Owl.Application.Port.Chart.DeactivateSubaccount
 import Owl.Application.Port.Chart.MoveAccount
 import Owl.Application.Port.Chart.ReactivateAccount
+import Owl.Application.Port.Chart.ReactivateSubaccount
 import Owl.Application.Port.Chart.RenameAccount
+import Owl.Application.Port.Chart.SetSubaccountRequirement
 import Owl.Application.Port.Clearing.CancelClearing
 import Owl.Application.Port.Clearing.CorrectClearing
 import Owl.Application.Port.Clearing.RecordClearing (RecordClearingResponse (..))
@@ -164,6 +177,9 @@ import Owl.Application.Port.Journal.PostJournal
 import Owl.Application.Port.Journal.RemoveJournalLine
 import Owl.Application.Port.Journal.ReverseJournal
 import Owl.Application.Port.LegalRule.AdoptRuleSet (AdoptRuleSetRequest (..))
+import Owl.Application.Port.Master.ChangeOffice
+import Owl.Application.Port.Master.CloseOffice
+import Owl.Application.Port.Master.RegisterOffice
 import Owl.Application.Port.Period.AddFiscalYear
 import Owl.Application.Port.Policy.AdoptPolicyVersion
 import Owl.Application.Port.Reconciliation.ConfirmReconciliation
@@ -222,6 +238,7 @@ import Support.AppFixtures
     , errorAssessment
     , evidenceRequest
     , payment
+    , primaryOffice
     , purchase
     , purchaseContent
     , resourceRequest
@@ -308,7 +325,7 @@ commitWithAcks recorder@(Recorder ref) label run = do
 
 
 line :: Text -> Side -> Integer -> LineRequest
-line account side amount = LineRequest account side amount Nothing Nothing Nothing Nothing
+line account side amount = LineRequest account side amount Nothing Nothing Nothing Nothing Nothing
 
 
 -- | 締め以外のすべての種類のイベントを含む履歴。
@@ -328,6 +345,42 @@ richHistory = recording \r -> do
         deactivateAccount e s (DeactivateAccountRequest "5197" "使用しない")
     _ <- commit r "reactivate account" \e s ->
         reactivateAccount e s (ReactivateAccountRequest "5197" "再び使用する")
+
+    -- 補助科目（普通預金の口座別。必須にしてから任意に戻す）
+    _ <- commit r "add subaccount" \e s -> addSubaccount e s (AddSubaccountRequest "1012" "01" "みずほ銀行")
+    _ <- commit r "add second subaccount" \e s -> addSubaccount e s (AddSubaccountRequest "1012" "02" "三井住友銀行")
+    _ <- commit r "change subaccount" \e s ->
+        changeSubaccount e s (ChangeSubaccountRequest "1012" "02" "02" "三井住友銀行 本店" "名称の整理")
+    _ <- commit r "require subaccount" \e s ->
+        setSubaccountRequirement e s (SetSubaccountRequirementRequest "1012" True "口座別に管理")
+    _ <- commit r "deactivate subaccount" \e s ->
+        deactivateSubaccount e s (DeactivateSubaccountRequest "1012" "02" "解約")
+    _ <- commit r "reactivate subaccount" \e s ->
+        reactivateSubaccount e s (ReactivateSubaccountRequest "1012" "02" "再開")
+    _ <- commit r "relax subaccount requirement" \e s ->
+        setSubaccountRequirement e s (SetSubaccountRequirementRequest "1012" False "全体で管理")
+
+    -- 事業所（主たる事業所の閉鎖は後継への切替と同じ Tx）
+    branch <-
+        responseOffice <$> commit r "register office" \e s ->
+            registerOffice
+                e
+                s
+                (RegisterOfficeRequest (OfficeRequest "大阪支店" Nothing "大阪府大阪市北区1-1" (fromGregorian 2027 4 1)))
+    _ <- commit r "change office" \e s ->
+        changeOffice
+            e
+            s
+            ( ChangeOfficeRequest
+                branch
+                (OfficeRequest "大阪支店" (Just "530-0001") "大阪府大阪市北区梅田1-1" (fromGregorian 2027 4 1))
+                "移転"
+            )
+    _ <- commit r "close primary office" \e s ->
+        closeOffice
+            e
+            s
+            (CloseOfficeRequest (primaryOffice s) (fromGregorian 2027 9 30) (Just branch) "本店の移転")
     _ <- commit r "add fiscal year" \e s ->
         addFiscalYear e s (AddFiscalYearRequest (fromGregorian 2028 1 1) (fromGregorian 2028 12 31))
     _ <- commit r "adopt policy" \e s ->
@@ -636,8 +689,8 @@ richHistory = recording \r -> do
                     (capitalize acquisition)
                         { drOutcome =
                             PostLines
-                                ( LineRequest "1111" Debit 100000 Nothing Nothing Nothing (Just resource)
-                                    :| [LineRequest "2012" Credit 100000 (Just "機材商事") Nothing Nothing Nothing]
+                                ( LineRequest "1111" Debit 100000 Nothing Nothing Nothing (Just resource) Nothing
+                                    :| [LineRequest "2012" Credit 100000 (Just "機材商事") Nothing Nothing Nothing Nothing]
                                 )
                         }
                     (Just (JournalRequest "機材の購入" True))

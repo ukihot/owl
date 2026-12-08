@@ -18,6 +18,8 @@ import Owl.Domain.Shared.Validation (Validation, failure, ok)
 
 data RequestError
     = UnknownAccountCode Text
+    | -- | 勘定科目のコードと、その科目にない補助科目のコード
+      UnknownSubaccountCode Text Text
     | UnknownReference Text
     | AmbiguousReference Text [Text]
     | WrongReferenceKind Text

@@ -30,6 +30,7 @@ data EntityRef
     | RefAccount (Id 'KAccount)
     | RefClose (Id 'KClose)
     | RefReport (Id 'KReport)
+    | RefOffice (Id 'KOffice)
     deriving stock (Data, Eq, Generic, Ord, Show)
 
 
@@ -50,3 +51,4 @@ displayRef = \case
     RefAccount i -> displayId i
     RefClose i -> displayId i
     RefReport i -> displayId i
+    RefOffice i -> displayId i

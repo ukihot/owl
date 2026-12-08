@@ -25,6 +25,7 @@ module Owl.Domain.Ledger.JournalEntry
     , JournalLine
     , lineNo
     , lineAccount
+    , lineSubaccount
     , lineSide
     , lineAmount
     , lineCounterparty
@@ -70,6 +71,7 @@ module Owl.Domain.Ledger.JournalEntry
     , findLineById
     , findActiveEntries
     , findPostedEntries
+    , signedAmount
     , findDraftEntries
     , deriveNetByAccount
     , activeAdjustments
@@ -90,7 +92,7 @@ import GHC.Generics (Generic)
 
 import Data.Map.Strict qualified as Map
 
-import Owl.Domain.Book.Account (AccountId, Side (..), opposite)
+import Owl.Domain.Book.Account (AccountId, Side (..), SubaccountId, opposite)
 import Owl.Domain.Period.FiscalYear (PeriodId)
 import Owl.Domain.Shared.Id
 import Owl.Domain.Shared.Money
@@ -126,6 +128,7 @@ data Origin
 
 data LineInput = LineInput
     { liAccount :: AccountId
+    , liSubaccount :: Maybe SubaccountId
     , liSide :: Side
     , liAmount :: Positive
     , liCounterparty :: Maybe Text
@@ -160,6 +163,10 @@ data JournalError
     | UnknownAccountOnLine Int AccountId
     | AggregateAccountOnLine Int AccountId
     | InactiveAccountOnLine Int AccountId
+    | -- | 明細の補助科目が明細の勘定科目に属さない（未登録を含む。A9）。
+      SubaccountAccountMismatch Int SubaccountId AccountId
+    | InactiveSubaccountOnLine Int SubaccountId
+    | RequiredSubaccountMissing Int AccountId
     | OutsideFiscalYears Day
     | PeriodClosed PeriodId
     | DuplicatePostingKey PostingKey EntryId
@@ -186,6 +193,7 @@ data JournalLine
     = JournalLine
         Int
         AccountId
+        (Maybe SubaccountId)
         Side
         Positive
         (Maybe Text)
@@ -199,6 +207,7 @@ data JournalLine
 pattern LineView
     :: Int
     -> AccountId
+    -> Maybe SubaccountId
     -> Side
     -> Positive
     -> Maybe Text
@@ -206,10 +215,21 @@ pattern LineView
     -> Maybe Text
     -> Maybe (Id 'KResource)
     -> JournalLine
-pattern LineView {lineNo, lineAccount, lineSide, lineAmount, lineCounterparty, lineDueDate, lineMemo, lineResource} <-
+pattern LineView
+    { lineNo
+    , lineAccount
+    , lineSubaccount
+    , lineSide
+    , lineAmount
+    , lineCounterparty
+    , lineDueDate
+    , lineMemo
+    , lineResource
+    } <-
     JournalLine
         lineNo
         lineAccount
+        lineSubaccount
         lineSide
         lineAmount
         lineCounterparty
@@ -226,6 +246,7 @@ toLine n li =
     JournalLine
         n
         (liAccount li)
+        (liSubaccount li)
         (liSide li)
         (liAmount li)
         (liCounterparty li)
@@ -371,11 +392,14 @@ isActive :: JournalEntry -> Bool
 isActive e = entryStatus e == Posted && reversedBy e == Nothing && entryKind e /= Reversal
 
 
--- | 会計日と明細（科目・貸借・金額）の組が同じか。手動仕訳の重複検出に使う（FR-JNL-013）。
+-- | 会計日と明細（科目・補助科目・貸借・金額）の組が同じか。手動仕訳の重複検出に使う（FR-JNL-013）。
 hasSameEffect :: JournalEntry -> JournalEntry -> Bool
 hasSameEffect a b = signature a == signature b
     where
-        signature x = (accountingDate x, sort [(lineAccount l, lineSide l, lineAmount l) | l <- journalLines x])
+        signature x =
+            ( accountingDate x
+            , sort [(lineAccount l, lineSubaccount l, lineSide l, lineAmount l) | l <- journalLines x]
+            )
 
 
 -- | 訂正・差額修正の対象にできるか（K1, K3, K6）。対象は確定済みで取り消されていないグループの根。
@@ -388,15 +412,19 @@ validateAmendable e
     | otherwise = Right e
 
 
-{- | 仕訳の集まりの正味の効果。科目・取引先・期日・資源ごとの借方を正とした合計で、零は除く（K8）。
+{- | 仕訳の集まりの正味の効果。科目・補助科目・取引先・期日・資源ごとの借方を正とした合計で、零は除く（K8）。
 摘要・メモ・会計日は効果に含めない。
 -}
-netEffect :: [JournalEntry] -> Map (AccountId, Maybe Text, Maybe Day, Maybe (Id 'KResource)) Integer
+netEffect
+    :: [JournalEntry]
+    -> Map (AccountId, Maybe SubaccountId, Maybe Text, Maybe Day, Maybe (Id 'KResource)) Integer
 netEffect entries =
     Map.filter (/= 0) $
         Map.fromListWith
             (+)
-            [ ((lineAccount l, lineCounterparty l, lineDueDate l, lineResource l), signedAmount l)
+            [ ( (lineAccount l, lineSubaccount l, lineCounterparty l, lineDueDate l, lineResource l)
+              , signedAmount l
+              )
             | e <- entries
             , l <- journalLines e
             ]
@@ -408,7 +436,7 @@ signedAmount l = let n = minor (toMoney (lineAmount l)) in if lineSide l == Debi
 
 {- | この仕訳を取り消す反対仕訳を作る（FR-COR-001, J8, J9）。
 日付が元仕訳より前でないことは、2 つの仕訳の関係なので転記時に PostingService が確かめる。
-明細番号・科目・金額・取引先・期日・メモを保ったまま貸借だけを反転する。
+明細番号・科目・補助科目・金額・取引先・期日・メモを保ったまま貸借だけを反転する。
 -}
 reverseEntry :: EntryId -> Day -> Reason -> JournalEntry -> Either [JournalError] JournalEntry
 reverseEntry new day r e
@@ -428,8 +456,8 @@ reverseEntry new day r e
                 , reversedBy = Nothing
                 }
     where
-        reverseLine (LineView n account side amount counterparty due memo resource) =
-            JournalLine n account (opposite side) amount counterparty due memo resource
+        reverseLine (LineView n account subaccount side amount counterparty due memo resource) =
+            JournalLine n account subaccount (opposite side) amount counterparty due memo resource
 
 
 -- 台帳 ----------------------------------------------------------------------

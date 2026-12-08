@@ -31,6 +31,7 @@ import Owl.Domain.Evidence qualified as Evidence
 import Owl.Domain.Fact qualified as Fact
 import Owl.Domain.Ingestion qualified as Ingestion
 import Owl.Domain.Ledger.Journal qualified as Journal
+import Owl.Domain.Office qualified as Office
 import Owl.Domain.Policy qualified as Policy
 import Owl.Domain.Reconciliation qualified as Reconciliation
 
@@ -62,6 +63,7 @@ data ReadinessState = ReadinessState
     , readinessReferenceExists :: EntityRef -> Bool
     , readinessRestatedErrors :: [Assessment.AssessmentId]
     -- ^ 修正再表示の版がある過年度誤謬の評価。
+    , readinessOffices :: Office.OfficeState
     }
 
 
@@ -79,6 +81,7 @@ evaluate inputs range state =
         <> assetChecks range state
         <> changeChecks state
         <> openItemChecks range state
+        <> [officeCheck state]
 
 
 checkRefs :: CheckId -> CheckStatus -> Bool -> [EntityRef] -> CheckResult
@@ -437,3 +440,18 @@ openItemChecks range state =
                 | clearing <- Clearing.findActiveClearingsOn i (readinessClearing state)
                 , Clearing.appliedOn clearing <= cutoff
                 ]
+
+
+-- | 事業所の整合（CHK-MST-01、MS1・MS2）。帳簿全体の状態を対象にし、受信・復元したデータの不整合も検出する。
+officeCheck :: ReadinessState -> CheckResult
+officeCheck state =
+    mkCheckResult
+        "CHK-MST-01"
+        Error
+        (map (Finding . refs) (Office.validateOffices (readinessOffices state)))
+    where
+        refs = \case
+            Office.NoPrimaryOffice -> []
+            Office.ManyPrimaryOffices offices -> map RefOffice offices
+            Office.ClosedPrimaryOffice office -> [RefOffice office]
+            Office.OfficeDatesInverted office -> [RefOffice office]

@@ -14,7 +14,17 @@ where
 
 import Data.Time.Calendar (Day)
 
-import Owl.Domain.Book.Account (ChartState, PostabilityStatus (..), derivePostability)
+import Owl.Domain.Book.Account
+    ( AccountStatus (..)
+    , ChartState
+    , PostabilityStatus (..)
+    , SubaccountRequirement (..)
+    , derivePostability
+    , findAccount
+    , findSubaccount
+    , subaccountRequirement
+    , subaccountStatus
+    )
 import Owl.Domain.Ledger.JournalEntry
 import Owl.Domain.Period.FiscalYear (PeriodLookupResult (..), PeriodStatus (..))
 import Owl.Domain.Shared.Id (Id, Kind (..))
@@ -106,9 +116,28 @@ validatePosting ctx ledger e acks =
             _ -> []
 
 
+{- | 明細の科目と補助科目（J4, A3, A9, J13）。
+
+取消（反対仕訳）は元の明細を再現するので、後で無効化した補助科目と、後で必須にした科目の
+補助科目のない明細をそのまま受理する（設定を過去の明細に遡及しない）。補助科目の親の一致は常に求める。
+-}
 validatePostingLines :: ChartState -> JournalEntry -> [JournalError]
-validatePostingLines chartState entry = validateBalance entry <> concatMap accountViolation (journalLines entry)
+validatePostingLines chartState entry =
+    validateBalance entry
+        <> concatMap (\l -> accountViolation l <> subaccountViolation l) (journalLines entry)
     where
+        reproduces = case origin entry of
+            ReversalOf _ _ -> True
+            _ -> False
+        subaccountViolation l = case lineSubaccount l of
+            Just s -> case findSubaccount (lineAccount l) s chartState of
+                Nothing -> [SubaccountAccountMismatch (lineNo l) s (lineAccount l)]
+                Just sub -> [InactiveSubaccountOnLine (lineNo l) s | not reproduces, subaccountStatus sub /= Active]
+            Nothing ->
+                [ RequiredSubaccountMissing (lineNo l) (lineAccount l)
+                | not reproduces
+                , fmap subaccountRequirement (findAccount (lineAccount l) chartState) == Just Required
+                ]
         accountViolation l = case derivePostability (lineAccount l) chartState of
             Postable -> []
             UnknownAccount -> [UnknownAccountOnLine (lineNo l) (lineAccount l)]

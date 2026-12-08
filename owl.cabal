@@ -33,6 +33,7 @@ library
         Owl.Domain.Shared.ContentHash
         Owl.Domain.Shared.Change
         Owl.Domain.Book.Account
+        Owl.Domain.Office
         Owl.Domain.Book
         Owl.Domain.Book.Settings
         Owl.Domain.Book.Transaction
@@ -66,6 +67,7 @@ library
         Owl.Query.JournalView
         Owl.Query.NetworkPulse
         Owl.Query.ReportLineageView
+        Owl.Query.SubaccountBalanceView
         Owl.Query.SubsequentEventView
         Owl.Query.OpenItemView
         Owl.Application.Command.Env
@@ -85,6 +87,24 @@ library
         Owl.Application.Port.Chart.AddAccount
         Owl.Application.Command.Chart.RenameAccount
         Owl.Application.Port.Chart.RenameAccount
+        Owl.Application.Command.Chart.AddSubaccount
+        Owl.Application.Port.Chart.AddSubaccount
+        Owl.Application.Command.Chart.ChangeSubaccount
+        Owl.Application.Port.Chart.ChangeSubaccount
+        Owl.Application.Command.Chart.DeactivateSubaccount
+        Owl.Application.Port.Chart.DeactivateSubaccount
+        Owl.Application.Command.Chart.ReactivateSubaccount
+        Owl.Application.Port.Chart.ReactivateSubaccount
+        Owl.Application.Command.Chart.SetSubaccountRequirement
+        Owl.Application.Port.Chart.SetSubaccountRequirement
+        Owl.Application.Command.Master.RegisterOffice
+        Owl.Application.Port.Master.RegisterOffice
+        Owl.Application.Command.Master.ChangeOffice
+        Owl.Application.Port.Master.ChangeOffice
+        Owl.Application.Command.Master.SetPrimaryOffice
+        Owl.Application.Port.Master.SetPrimaryOffice
+        Owl.Application.Command.Master.CloseOffice
+        Owl.Application.Port.Master.CloseOffice
         Owl.Application.Command.Chart.MoveAccount
         Owl.Application.Port.Chart.MoveAccount
         Owl.Application.Command.Chart.DeactivateAccount
@@ -373,6 +393,14 @@ test-suite owl-test
         Owl.Application.Command.Decision.SupersedeDecisionSpec
         Owl.Application.Command.Chart.AddAccountSpec
         Owl.Application.Command.Chart.RenameAccountSpec
+        Owl.Application.Command.Chart.AddSubaccountSpec
+        Owl.Application.Command.Chart.ChangeSubaccountSpec
+        Owl.Application.Command.Chart.DeactivateSubaccountSpec
+        Owl.Application.Command.Chart.SetSubaccountRequirementSpec
+        Owl.Application.Command.Master.RegisterOfficeSpec
+        Owl.Application.Command.Master.ChangeOfficeSpec
+        Owl.Application.Command.Master.SetPrimaryOfficeSpec
+        Owl.Application.Command.Master.CloseOfficeSpec
         Owl.Application.Command.Chart.MoveAccountSpec
         Owl.Application.Command.Chart.DeactivateAccountSpec
         Owl.Application.Command.Chart.ReactivateAccountSpec
@@ -404,6 +432,8 @@ test-suite owl-test
         Owl.Domain.Shared.ValidationSpec
         Owl.Domain.Shared.KernelSpec
         Owl.Domain.Book.AccountSpec
+        Owl.Domain.Book.SubaccountSpec
+        Owl.Domain.OfficeSpec
         Owl.Domain.Book.AccountPropertySpec
         Owl.Domain.Period.FiscalYearSpec
         Owl.Domain.Ledger.JournalSpec
@@ -430,6 +460,7 @@ test-suite owl-test
         Owl.Query.CorrectionViewSpec
         Owl.Query.SubsequentEventViewSpec
         Owl.Query.OpenItemViewSpec
+        Owl.Query.SubaccountBalanceViewSpec
         Owl.Query.JournalViewSpec
         Owl.Query.NetworkPulseSpec
         Owl.Infrastructure.Ipc.WireSpec

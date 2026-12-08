@@ -188,7 +188,7 @@ correction fact assessment =
         , drImpracticable = Nothing
         }
     where
-        line account side amount = LineRequest account side amount Nothing Nothing Nothing Nothing
+        line account side amount = LineRequest account side amount Nothing Nothing Nothing Nothing Nothing
 
 
 -- | 重要な過年度誤謬に修正再表示の版がないことの警告（CHK-CHG-01）。

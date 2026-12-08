@@ -28,6 +28,10 @@ bookFieldLabel = \case
         TimeZoneField -> "Time zone"
         YearStartField -> "Year start"
         YearEndField -> "Year end"
+        OfficeNameField -> "Office name"
+        OfficePostalCodeField -> "Office postal code (optional)"
+        OfficeAddressField -> "Office address"
+        OfficeOpenedOnField -> "Office opened on"
     Japanese -> \case
         BookNameField -> "帳簿の名前"
         EntityNameField -> "事業者の名前"
@@ -36,6 +40,10 @@ bookFieldLabel = \case
         TimeZoneField -> "時間帯"
         YearStartField -> "会計年度の開始日"
         YearEndField -> "会計年度の終了日"
+        OfficeNameField -> "事業所の名前"
+        OfficePostalCodeField -> "事業所の郵便番号（任意）"
+        OfficeAddressField -> "事業所の所在地"
+        OfficeOpenedOnField -> "事業所の開設日"
 
 
 -- | 作成した帳簿の短縮 ID を添える。

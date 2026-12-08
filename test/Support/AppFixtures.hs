@@ -22,6 +22,7 @@ import Owl.Application.Command.Assessment.ProposeAssessment (proposeAssessment)
 import Owl.Application.Command.Asset.EstablishValuation (establishValuation)
 import Owl.Application.Command.Asset.RegisterResource (registerResource)
 import Owl.Application.Command.Book.CreateBook (createBook)
+import Owl.Application.Command.Chart.AddSubaccount (addSubaccount)
 import Owl.Application.Command.Clearing.RecordClearing (recordClearing)
 import Owl.Application.Command.Decision.ProposeDecision (proposeDecision)
 import Owl.Application.Command.Decision.RecordDecision (recordDecision)
@@ -31,6 +32,7 @@ import Owl.Application.Command.Fact.RecordFact (recordFact)
 import Owl.Application.Command.Ingestion.DefineImportProfile (defineImportProfile)
 import Owl.Application.Command.Ingestion.ImportStatement (importStatement)
 import Owl.Application.Command.Journal.CreateDraftJournal (createDraftJournal)
+import Owl.Application.Command.Master.RegisterOffice (registerOffice)
 import Owl.Application.Command.Transaction.RecordTransaction (recordTransaction)
 import Owl.Application.Port.Assessment.ConfirmAssessment (ConfirmAssessmentRequest (..))
 import Owl.Application.Port.Assessment.ProposeAssessment
@@ -40,6 +42,7 @@ import Owl.Application.Port.Assessment.ProposeAssessment
 import Owl.Application.Port.Asset.EstablishValuation
 import Owl.Application.Port.Asset.RegisterResource
 import Owl.Application.Port.Book.CreateBook
+import Owl.Application.Port.Chart.AddSubaccount (AddSubaccountRequest (..))
 import Owl.Application.Port.Clearing.RecordClearing
 import Owl.Application.Port.Decision.ProposeDecision
 import Owl.Application.Port.Decision.RecordDecision
@@ -48,6 +51,10 @@ import Owl.Application.Port.Fact.RecordFact
 import Owl.Application.Port.Ingestion.DefineImportProfile
 import Owl.Application.Port.Ingestion.ImportStatement
 import Owl.Application.Port.Journal.CreateDraftJournal
+import Owl.Application.Port.Master.RegisterOffice
+    ( RegisterOfficeRequest (..)
+    , RegisterOfficeResponse (..)
+    )
 import Owl.Application.Port.Resolve.Error (RequestError)
 import Owl.Application.Port.Resolve.Input
 import Owl.Application.Port.Resolve.Reference
@@ -63,6 +70,7 @@ import Owl.Domain.Book
     , bookFacts
     , bookIngestion
     , bookLedger
+    , bookOffices
     , emptyBookState
     )
 import Owl.Domain.Book.Account (Side (..))
@@ -97,6 +105,7 @@ import Owl.Domain.LegalRule
     , mkRuleSetVersion
     , mkRuleVersion
     )
+import Owl.Domain.Office (findPrimaryOffice, officeId)
 import Owl.Domain.Policy (StandardRef (IAS8), Treatment (..))
 import Owl.Domain.Shared.Actor (Actor (..))
 import Owl.Domain.Shared.Check (checkId)
@@ -136,7 +145,35 @@ createRequest =
         , cbTimeZone = "Asia/Tokyo"
         , cbYearStart = fromGregorian 2027 1 1
         , cbYearEnd = fromGregorian 2027 12 31
+        , cbOffice = OfficeRequest "本店" (Just "100-0001") "東京都千代田区千代田1-1" (fromGregorian 2027 1 1)
         }
+
+
+-- | 主たる事業所の表示形式。主たる事業所がなければ空（どの ID にも解決しない）。
+primaryOffice :: BookState -> Text
+primaryOffice s = maybe mempty (displayOfficeIn (bookOffices s) . officeId) (findPrimaryOffice (bookOffices s))
+
+
+-- | 帳簿の作成に続けて、普通預金（1012）に補助科目「01 みずほ銀行」を足した状態。
+withBankSubaccount :: IO BookState
+withBankSubaccount = do
+    s <- bookCreated
+    committedState
+        <$> expectCommitted (addSubaccount (envOn 2) s (AddSubaccountRequest "1012" "01" "みずほ銀行"))
+
+
+-- | 帳簿の作成に続けて支店を登録した状態と、支店の表示形式。
+withBranchOffice :: IO (BookState, Text)
+withBranchOffice = do
+    s <- bookCreated
+    c <-
+        expectCommitted
+            ( registerOffice
+                (envOn 2)
+                s
+                (RegisterOfficeRequest (OfficeRequest "大阪支店" Nothing "大阪府大阪市北区1-1" (fromGregorian 2027 4 1)))
+            )
+    pure (committedState c, responseOffice (committedResponse c))
 
 
 -- | 帳簿を作成した直後の状態。作成に失敗したらテスト失敗。
@@ -281,8 +318,8 @@ capitalize fact =
         , drTreatment = CapitalizePPE
         , drOutcome =
             PostLines
-                ( LineRequest "1111" Debit 100000 Nothing Nothing Nothing Nothing
-                    :| [LineRequest "2012" Credit 100000 (Just "機材商事") Nothing Nothing Nothing]
+                ( LineRequest "1111" Debit 100000 Nothing Nothing Nothing Nothing Nothing
+                    :| [LineRequest "2012" Credit 100000 (Just "機材商事") Nothing Nothing Nothing Nothing]
                 )
         , drReason = Just "事業用の機材として資産計上"
         , drBasisFacts = []
@@ -361,8 +398,8 @@ draftRequest =
         , cjDate = fromGregorian 2027 2 15
         , cjDescription = "消耗品の購入"
         , cjLines =
-            [ LineRequest "5110" Debit 3000 Nothing Nothing Nothing Nothing
-            , LineRequest "1011" Credit 3000 Nothing Nothing Nothing Nothing
+            [ LineRequest "5110" Debit 3000 Nothing Nothing Nothing Nothing Nothing
+            , LineRequest "1011" Credit 3000 Nothing Nothing Nothing Nothing Nothing
             ]
         , cjReason = "レシートに基づき手入力"
         }
@@ -556,8 +593,8 @@ registered = do
             (capitalize (displayFactIn (bookFacts withResource) fact))
                 { drOutcome =
                     PostLines
-                        ( LineRequest "1111" Debit 100000 Nothing Nothing Nothing (Just resourceRef)
-                            :| [LineRequest "2012" Credit 100000 (Just "機材商事") Nothing Nothing Nothing]
+                        ( LineRequest "1111" Debit 100000 Nothing Nothing Nothing (Just resourceRef) Nothing
+                            :| [LineRequest "2012" Credit 100000 (Just "機材商事") Nothing Nothing Nothing Nothing]
                         )
                 }
     d <-

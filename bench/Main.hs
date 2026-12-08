@@ -44,11 +44,13 @@ import Owl.Interface.Presenter.LegalRule.Review (presentRuleBasis)
 import Owl.Query.History (RecordedAt (..), asRecordedAt, knowledgeAt)
 import Owl.Query.JournalView (journalView)
 import Owl.Query.OpenItemView (emptyOpenItemProjection)
+import Owl.Query.SubaccountBalanceView (subaccountBalanceView)
 import Support.AppFixtures (createRequest, purchase)
 import Support.History
 
 import Owl.Domain.Book.Account qualified as Account
 import Owl.Domain.Evidence qualified as Evidence
+import Owl.Domain.Office qualified as Office
 import Owl.Domain.Period.FiscalYear qualified as Year
 import Owl.Domain.Reporting qualified as Report
 import Owl.Query.OpenItemView qualified as OpenItems
@@ -234,6 +236,34 @@ ruleIdOf :: Int -> RuleId
 ruleIdOf i = fromMaybe (error "rule id") (mkRuleId (T.pack ("bench.rule-" <> show i)))
 
 
+-- | 科目コードの識別子（標準勘定科目にあるもの）。
+accountIdOf :: T.Text -> History -> Account.AccountId
+accountIdOf code h =
+    maybe
+        (error "account")
+        Account.accountId
+        (Account.findAccountByCode code (bookChart (historyState h)))
+
+
+-- | 事業所を @n@ 件登録した状態（最初の事業所が主たる事業所）。
+offices :: Int -> Office.OfficeState
+offices n =
+    foldl'
+        Office.applyEvent
+        Office.emptyOffices
+        [ Office.OfficeRegistered (officeIdOf i) officeInput (i == 1)
+        | i <- [1 .. n]
+        ]
+
+
+officeIdOf :: Int -> Office.OfficeId
+officeIdOf i = Id (fromWords 0 0 1 (fromIntegral i))
+
+
+officeInput :: Office.OfficeInput
+officeInput = Office.OfficeInput "本店" (Office.OfficeAddress Nothing ("東京都" :| [])) (fromGregorian 2027 1 1)
+
+
 main :: IO ()
 main = do
     rich <- richHistory
@@ -274,6 +304,21 @@ main = do
             [ bench "journal view (300 transactions)" (whnf (length . show . journalView) (ledgerOf many))
             , bench "open items (300 transactions)" (whnf (openItems (ledgerOf many)) (txsOf many))
             , bench
+                "subaccount balances (300 transactions)"
+                ( whnf
+                    ( length
+                        . show
+                        . ( \h ->
+                                subaccountBalanceView
+                                    (bookChart (historyState h))
+                                    (ledgerOf h)
+                                    (accountIdOf "1012" h)
+                                    (fromGregorian 2027 12 31)
+                          )
+                    )
+                    many
+                )
+            , bench
                 "knowledge at (rich)"
                 (whnf (length . show . knowledgeAt (fromGregorian 2027 12 31)) (historyState rich))
             , bench "lineage (closing)" (whnf (either (const ()) deepForce . linearize . map fst) (txsOf closing))
@@ -289,6 +334,24 @@ main = do
             , bench
                 "reclassify (300 transactions)"
                 (whnf (either (const ()) deepForce . amend many reclassification) (issuedOf many))
+            ]
+        , bgroup
+            "master"
+            [ bench
+                "close the primary office among 200"
+                ( whnf
+                    ( either (const ()) deepForce
+                        . Office.decide
+                            ( Office.CloseOffice
+                                (officeIdOf 1)
+                                (fromGregorian 2027 6 30)
+                                (Just (officeIdOf 2))
+                                (fromMaybe (error "reason") (either (const Nothing) Just (mkReason "移転")))
+                            )
+                    )
+                    (offices 200)
+                )
+            , bench "check 200 offices" (whnf (length . Office.validateOffices) (offices 200))
             ]
         , bgroup
             "evidence"

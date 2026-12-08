@@ -18,6 +18,7 @@ module Owl.Application.Port.Resolve.Reference
     , resolveProfile
     , resolveReconciliation
     , resolveResource
+    , resolveOffice
     , resolveStatementItem
     , resolveReport
     , resolveAssessment
@@ -38,6 +39,7 @@ module Owl.Application.Port.Resolve.Reference
     , displayReportIn
     , displayReconciliationIn
     , displayResourceIn
+    , displayOfficeIn
     , displayObservationIn
     , displayImportIn
     , displayProfile
@@ -94,6 +96,7 @@ import Owl.Domain.Ledger.Journal
     , findDraftEntries
     , findPostedEntries
     )
+import Owl.Domain.Office (OfficeId, OfficeState, findAllOffices, officeId)
 import Owl.Domain.Reconciliation
     ( ReconciliationId
     , ReconciliationState
@@ -157,6 +160,10 @@ resolveReconciliation = resolveAmong . reconciliationIds
 
 resolveResource :: AssetState -> Text -> Either [RequestError] ResourceId
 resolveResource = resolveAmong . resourceIds
+
+
+resolveOffice :: OfficeState -> Text -> Either [RequestError] OfficeId
+resolveOffice = resolveAmong . officeIds
 
 
 -- | 照合の対象：明細の観測情報（@OBS-@）または帳簿の仕訳明細（@JE-xxxxxxxx/n@）。
@@ -248,6 +255,10 @@ displayResourceIn :: AssetState -> ResourceId -> Text
 displayResourceIn = displayIdAmong . resourceIds
 
 
+displayOfficeIn :: OfficeState -> OfficeId -> Text
+displayOfficeIn = displayIdAmong . officeIds
+
+
 displayCloseIn :: ClosingState -> CloseId -> Text
 displayCloseIn = displayIdAmong . closeIds
 
@@ -311,6 +322,10 @@ reconciliationIds = map reconciliationId . allReconciliations
 
 resourceIds :: AssetState -> [ResourceId]
 resourceIds = map resourceId . allResources
+
+
+officeIds :: OfficeState -> [OfficeId]
+officeIds = map officeId . findAllOffices
 
 
 closeIds :: ClosingState -> [CloseId]

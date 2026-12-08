@@ -23,14 +23,32 @@ today = fromGregorian 2027 3 1
 spec :: Spec
 spec = describe "bookRequest" $ do
     it "UC-001 fills the request from the form, defaulting to the calendar year of today" $
-        bookRequest (filled (bookFields today) [(BookNameField, "my-business"), (EntityNameField, "山田商店")])
+        bookRequest
+            ( filled
+                (bookFields today)
+                [ (BookNameField, "my-business")
+                , (EntityNameField, "山田商店")
+                , (OfficeNameField, "本店")
+                , (OfficePostalCodeField, "100-0001")
+                , (OfficeAddressField, "東京都千代田区千代田1-1")
+                ]
+            )
             `shouldBe` Right createRequest
     it "UC-001 hands the request to the use case, which creates the book" $ do
         useCase <-
             either
                 (fail . show)
                 pure
-                (bookUseCase (filled (bookFields today) [(BookNameField, "shop"), (EntityNameField, "x")]))
+                ( bookUseCase
+                    ( filled
+                        (bookFields today)
+                        [ (BookNameField, "shop")
+                        , (EntityNameField, "x")
+                        , (OfficeNameField, "本店")
+                        , (OfficeAddressField, "東京")
+                        ]
+                    )
+                )
         c <- expectCommitted (useCase (envOn 1) emptyBookState)
         bookIdentity (committedState c) `shouldSatisfy` isJust
     it "collects every unreadable field instead of stopping at the first" $

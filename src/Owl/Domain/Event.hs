@@ -27,6 +27,7 @@ import Owl.Domain.Fact (FactEvent)
 import Owl.Domain.Ingestion (IngestionEvent)
 import Owl.Domain.Ledger.JournalEntry (JournalEvent)
 import Owl.Domain.LegalRule (LegalRuleEvent)
+import Owl.Domain.Office (OfficeEvent)
 import Owl.Domain.Period.FiscalYear (PeriodEvent)
 import Owl.Domain.Policy (PolicyEvent)
 import Owl.Domain.Reconciliation (ReconciliationEvent)
@@ -51,6 +52,7 @@ data DomainEvent
     | BookEvent BookEvent
     | ClosingEvent ClosingEvent
     | ReportEvent ReportEvent
+    | OfficeEvent OfficeEvent
     deriving stock (Data, Eq, Generic, Show)
 
 

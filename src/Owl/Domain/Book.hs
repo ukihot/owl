@@ -20,6 +20,7 @@ module Owl.Domain.Book
     , bookAssets
     , bookClosings
     , bookReports
+    , bookOffices
     , CheckInputs (..)
     , emptyCheckInputs
     , readiness
@@ -83,6 +84,7 @@ import Owl.Domain.Fact qualified as Fact
 import Owl.Domain.Ingestion qualified as Ingestion
 import Owl.Domain.Ledger.Journal qualified as Journal
 import Owl.Domain.LegalRule qualified as LegalRule
+import Owl.Domain.Office qualified as Office
 import Owl.Domain.Period.FiscalYear qualified as Period
 import Owl.Domain.Policy qualified as Policy
 import Owl.Domain.Reconciliation qualified as Reconciliation
@@ -106,6 +108,7 @@ data BookState = BookState
     , assetState :: Asset.AssetState
     , closingState :: Closing.ClosingState
     , reportState :: Report.ReportState
+    , officeState :: Office.OfficeState
     , headState :: Maybe (Id 'KTx)
     , transactions :: Map (Id 'KTx) TxHeader
     }
@@ -131,6 +134,7 @@ emptyBookState =
         Asset.emptyAssets
         Closing.emptyClosings
         Report.emptyReports
+        Office.emptyOffices
         Nothing
         Map.empty
 
@@ -204,6 +208,10 @@ bookReports :: BookState -> Report.ReportState
 bookReports = reportState
 
 
+bookOffices :: BookState -> Office.OfficeState
+bookOffices = officeState
+
+
 data TransactionError
     = ForeignTransaction BookId BookId
     | DuplicateTransaction (Id 'KTx)
@@ -272,7 +280,8 @@ admit header events state = do
 
 
 data BookCommand
-    = CreateBook BookId BookInput Day Day [Account.AccountId]
+    = -- | 帳簿・初回事業所・会計年度・標準勘定科目の識別子。
+      CreateBook BookId BookInput Office.OfficeId Office.OfficeInput Day Day [Account.AccountId]
     | ChangeBookSetting BookSetting Reason
     | WriteFact Fact.FactCommand
     | WriteJournal Journal.JournalCommand
@@ -285,6 +294,7 @@ data BookCommand
     | WriteReconciliation Reconciliation.ReconciliationCommand
     | WriteAsset Asset.AssetCommand
     | WriteAccount Account.AccountCommand
+    | WriteOffice Office.OfficeCommand
     | WritePeriod Period.PeriodCommand
     | WriteClearing Clearing.ClearingCommand
     | CorrectJournal Correction.CorrectionCommand
@@ -316,6 +326,7 @@ data BookError
     | BookReconciliationError Reconciliation.ReconciliationError
     | BookAssetError Asset.AssetError
     | BookAccountError Account.AccountError
+    | BookOfficeError Office.OfficeError
     | BookClearingError Clearing.ClearingError
     | BookCorrectionError Correction.CorrectionError
     | MissingReportBase
@@ -331,9 +342,9 @@ data BookError
 
 decide :: BookCommand -> BookState -> Either [BookError] [DomainEvent]
 decide command state = case command of
-    CreateBook i settings yearStart yearEnd ids
+    CreateBook i settings officeId office yearStart yearEnd ids
         | isJust (bookIdentity state) -> Left [BookAlreadyCreated]
-        | otherwise -> createInitialState state i settings yearStart yearEnd ids
+        | otherwise -> createInitialState state i settings (officeId, office) yearStart yearEnd ids
     _ -> case bookIdentity state of
         Nothing -> Left [BookNotCreated]
         Just book -> do
@@ -345,12 +356,17 @@ createInitialState
     :: BookState
     -> BookId
     -> BookInput
+    -> (Office.OfficeId, Office.OfficeInput)
     -> Day
     -> Day
     -> [Account.AccountId]
     -> Either [BookError] [DomainEvent]
-createInitialState state i settings start end ids = do
+createInitialState state i settings (officeId, office) start end ids = do
     created <- BookEvent <$> first (map BookSettingError) (Settings.createBook i settings)
+    offices <-
+        first
+            (map BookOfficeError)
+            (Office.decide (Office.RegisterOffice officeId office) (bookOffices state))
     period <-
         PeriodEvent
             <$> first (map BookPeriodError) (Period.decide (Period.AddFiscalYear start end) (bookYears state))
@@ -365,7 +381,8 @@ createInitialState state i settings start end ids = do
                 (Policy.AdoptPolicyVersion Policy.defaultPolicyId Policy.defaultPolicyContent start reason)
                 (bookPolicies state)
             )
-    pure (created : period : reverse accountEvents <> map PolicyEvent policies)
+    pure
+        (created : map OfficeEvent offices <> (period : reverse accountEvents) <> map PolicyEvent policies)
     where
         addAccount (chart, events) account = do
             event <-
@@ -414,6 +431,8 @@ decideInBook book command state = case command of
             Asset.decide (Asset.AssetContext decisionContext (bookDecisions state)) asset (bookAssets state)
     WriteAccount account ->
         single BookAccountError AccountEvent (Account.decide (accountUsage state) account chart)
+    WriteOffice office ->
+        events BookOfficeError OfficeEvent (Office.decide office (bookOffices state))
     WritePeriod period ->
         single BookPeriodError PeriodEvent (Period.decide period (bookYears state))
     WriteClearing clearing ->
@@ -657,6 +676,7 @@ readiness inputs range state =
         Readiness.ReadinessState
             { Readiness.readinessChart = bookChart state
             , Readiness.readinessLedger = bookLedger state
+            , Readiness.readinessOffices = bookOffices state
             , Readiness.readinessFacts = bookFacts state
             , Readiness.readinessDecisions = bookDecisions state
             , Readiness.readinessAssessments = bookAssessments state
@@ -695,6 +715,7 @@ entityExists ref state = case ref of
     RefClearing i -> isJust (Clearing.findClearing i (bookClearing state))
     RefReconciliation i -> isJust (Reconciliation.findReconciliation i (bookReconciliation state))
     RefResource i -> isJust (Asset.findResource i (bookAssets state))
+    RefOffice i -> isJust (Office.findOffice i (bookOffices state))
     RefImport i -> isJust (Ingestion.findImport i (bookIngestion state))
     RefAccount i -> isJust (Account.findAccount i (bookChart state))
     RefClose i -> isJust (Closing.findClose i (bookClosings state))
@@ -816,3 +837,4 @@ applyEvent state = \case
     AssetEvent event -> state {assetState = Asset.applyEvent (bookAssets state) event}
     ClosingEvent event -> state {closingState = Closing.applyEvent (bookClosings state) event}
     ReportEvent event -> state {reportState = Report.applyEvent (bookReports state) event}
+    OfficeEvent event -> state {officeState = Office.applyEvent (bookOffices state) event}

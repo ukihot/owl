@@ -31,6 +31,7 @@ import Owl.Domain.Fact (FactEvent)
 import Owl.Domain.Ingestion (IngestionEvent)
 import Owl.Domain.Ledger.JournalEntry (JournalEvent)
 import Owl.Domain.LegalRule (LegalRuleEvent)
+import Owl.Domain.Office (OfficeEvent)
 import Owl.Domain.Period.FiscalYear (PeriodEvent)
 import Owl.Domain.Policy (PolicyEvent)
 import Owl.Domain.Reconciliation (ReconciliationEvent)
@@ -87,6 +88,7 @@ allEventTags =
         , namesOf "BookEvent" (Proxy :: Proxy BookEvent)
         , namesOf "ClosingEvent" (Proxy :: Proxy ClosingEvent)
         , namesOf "ReportEvent" (Proxy :: Proxy ReportEvent)
+        , namesOf "OfficeEvent" (Proxy :: Proxy OfficeEvent)
         ]
 
 

@@ -1,4 +1,4 @@
-{- | 複数のユースケースが共有する入力の詰め替え：経済的事実の内容・仕訳明細・会計判断・消込の内容・証憑のファイル・耐用年数の見積り・締めの承認（Port）。
+{- | 複数のユースケースが共有する入力の詰め替え：経済的事実の内容・仕訳明細・会計判断・消込の内容・証憑のファイル・耐用年数の見積り・締めの承認・事業所の内容（Port）。
 
 利用者が入力する形（科目コード・短縮 ID・整数の金額）を、ドメインの入力に詰め替える。
 問題は集めて返し、ドメインの検証（判断の可否・仕訳の貸借など）は行わない。
@@ -30,10 +30,12 @@ module Owl.Application.Port.Resolve.Input
     , toEstimateInput
     , AckRequest (..)
     , resolveAck
+    , OfficeRequest (..)
+    , toOfficeInput
     )
 where
 
-import Data.List.NonEmpty (NonEmpty)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
 import Data.Time.Clock (UTCTime)
@@ -51,6 +53,7 @@ import Owl.Application.Port.Resolve.Value
     , resolveAmount
     , resolveContentHash
     , resolveReason
+    , resolveSubaccount
     )
 import Owl.Domain.Assessment
     ( Answer (..)
@@ -89,6 +92,7 @@ import Owl.Domain.Ledger.Journal
     , LineInput (..)
     , correctionGroup
     )
+import Owl.Domain.Office (OfficeAddress (..), OfficeInput (..))
 import Owl.Domain.Period.FiscalYear (FiscalYearId (..))
 import Owl.Domain.Policy (StandardRef, Treatment)
 import Owl.Domain.Shared.Actor (Actor)
@@ -136,15 +140,18 @@ data LineRequest = LineRequest
     , lrMemo :: Maybe Text
     , lrResource :: Maybe Text
     -- ^ 資産計上・償却・処分の明細が対象とする資源
+    , lrSubaccount :: Maybe Text
+    -- ^ 補助科目。勘定科目の中のコードで指定する
     }
     deriving stock (Eq, Show)
 
 
 resolveLineInput :: BookState -> LineRequest -> Resolving LineInput
 resolveLineInput state request =
-    ( \account money resource ->
+    ( \(account, subaccount) money resource ->
         LineInput
             { liAccount = account
+            , liSubaccount = subaccount
             , liSide = lrSide request
             , liAmount = money
             , liCounterparty = lrCounterparty request
@@ -153,9 +160,14 @@ resolveLineInput state request =
             , liResource = resource
             }
     )
-        <$> resolved (resolveAccount (bookChart state) (lrAccount request))
+        <$> resolved accountOf
         <*> resolved (resolveAmount (lrAmount request))
         <*> traverse (resolved . resolveResource (bookAssets state)) (lrResource request)
+    where
+        chart = bookChart state
+        accountOf = do
+            account <- resolveAccount chart (lrAccount request)
+            (account,) <$> traverse (resolveSubaccount chart account (lrAccount request)) (lrSubaccount request)
 
 
 data OutcomeRequest
@@ -454,3 +466,17 @@ data AckRequest = AckRequest
 
 resolveAck :: AckRequest -> Resolving Ack
 resolveAck request = Ack (akCheck request) <$> resolved (resolveReason "reason" (akReason request))
+
+
+-- | 事業所の内容（帳簿の作成・事業所の登録と変更）。名称・住所の妥当性はドメインが判断する。
+data OfficeRequest = OfficeRequest
+    { orName :: Text
+    , orPostalCode :: Maybe Text
+    , orAddress :: Text
+    , orOpenedOn :: Day
+    }
+    deriving stock (Eq, Show)
+
+
+toOfficeInput :: OfficeRequest -> OfficeInput
+toOfficeInput r = OfficeInput (orName r) (OfficeAddress (orPostalCode r) (orAddress r :| [])) (orOpenedOn r)

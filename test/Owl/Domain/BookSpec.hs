@@ -1,6 +1,7 @@
 module Owl.Domain.BookSpec (spec) where
 
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Time.Calendar (Day)
 import Data.Time.Clock (UTCTime (..))
 import Test.Hspec
 import Test.QuickCheck (checkCoverage, cover, elements, forAll)
@@ -10,6 +11,7 @@ import Owl.Domain.Event
 import Owl.Domain.Shared.Actor (Actor (User))
 import Owl.Domain.Shared.DateRange (mkDateRange)
 import Owl.Domain.Shared.Money (Currency (JPY))
+import Owl.Domain.Shared.Ref (EntityRef (..))
 import Support.Fixtures
 import Support.LedgerFixtures (decisionId, draft, eid, fromDecision, line)
 
@@ -17,6 +19,7 @@ import Owl.Domain.Book.Account qualified as A
 import Owl.Domain.Closing qualified as C
 import Owl.Domain.Fact qualified as F
 import Owl.Domain.Ledger.Journal qualified as J
+import Owl.Domain.Office qualified as O
 import Owl.Domain.Period.FiscalYear qualified as FY
 import Owl.Domain.Policy qualified as P
 import Owl.Domain.Reporting qualified as R
@@ -31,8 +34,16 @@ ids :: [A.AccountId]
 ids = map mkId [1000 ..]
 
 
+office :: O.OfficeInput
+office = O.OfficeInput "本店" (O.OfficeAddress Nothing ("東京都千代田区千代田1-1" :| [])) (day 2027 1 1)
+
+
+create :: Day -> [A.AccountId] -> BookCommand
+create yearStart = CreateBook (mkId 1000) settings (mkId 900) office yearStart (day 2027 12 31)
+
+
 start :: BookCommand
-start = CreateBook (mkId 1000) settings (day 2027 1 1) (day 2027 12 31) ids
+start = create (day 2027 1 1) ids
 
 
 withBook :: (BookState -> Expectation) -> Expectation
@@ -74,9 +85,9 @@ spec = do
                     `shouldBe` Just P.defaultPolicyContent
                 decide start state `shouldRejectWith` BookAlreadyCreated
         it "returns no initialization events for a missing id supply or invalid fiscal year" $ do
-            decide (CreateBook (mkId 1000) settings (day 2027 1 1) (day 2027 12 31) []) emptyBookState
+            decide (create (day 2027 1 1) []) emptyBookState
                 `shouldRejectWith` InsufficientStandardAccountIds
-            decide (CreateBook (mkId 1000) settings (day 2027 1 2) (day 2027 12 31) ids) emptyBookState
+            decide (create (day 2027 1 2) ids) emptyBookState
                 `shouldRejectWith` BookPeriodError FY.StartNotMonthStart
             decide (ChangeBookSetting (RenameBook "other") why) emptyBookState `shouldBe` Left [BookNotCreated]
         it "replays one book's transaction chain and rejects a foreign transaction before applying events" $
@@ -94,6 +105,41 @@ spec = do
                                 `shouldBe` Left (ForeignTransaction (mkId 1000) (mkId 3000))
                             applyTransaction header (event :| events) state `shouldBe` Left (DuplicateTransaction (mkId 1001))
                 result -> expectationFailure ("missing initialization events: " <> show result)
+    describe "B4 FR-MST-001 初回事業所" $ do
+        it "B4 帳簿作成と同じ判断で初回事業所を主たる事業所として登録する" $
+            withBook $ \state ->
+                fmap O.officeId (O.findPrimaryOffice (bookOffices state)) `shouldBe` Just (mkId 900)
+        it "B4 初回事業所の誤りで帳簿を作らない" $
+            decide
+                ( CreateBook
+                    (mkId 1000)
+                    settings
+                    (mkId 900)
+                    office {O.officeName = ""}
+                    (day 2027 1 1)
+                    (day 2027 12 31)
+                    ids
+                )
+                emptyBookState
+                `shouldRejectWith` BookOfficeError O.BlankOfficeName
+        it "MS1 事業所の操作は帳簿のコマンドとして判断する" $
+            withBook $ \state ->
+                withTransaction 2 (WriteOffice (O.RegisterOffice (mkId 901) office {O.officeName = "支店"})) state $ \next ->
+                    decide (WriteOffice (O.CloseOffice (mkId 900) (day 2027 6 30) Nothing (reason "x"))) next
+                        `shouldRejectWith` BookOfficeError (O.InvalidPrimaryOffice O.SuccessorRequired)
+        it "CHK-MST-01 正常な帳簿では事業所の検査が通る" $
+            withBook $ \state ->
+                [Check.checkStatus c | c <- checkBook emptyCheckInputs state, Check.checkId c == "CHK-MST-01"]
+                    `shouldBe` [Check.Passed]
+        it "CHK-MST-01 読み込んだ状態で主たる事業所が二つあれば、両方を示して Error にする" $
+            withBook $ \state -> do
+                let
+                    broken = applyEvent state (OfficeEvent (O.OfficeRegistered (mkId 901) office True))
+                [ (Check.checkStatus c, Check.checkFindings c)
+                  | c <- checkBook emptyCheckInputs broken
+                  , Check.checkId c == "CHK-MST-01"
+                  ]
+                    `shouldBe` [(Check.Error, [Check.Finding [RefOffice (mkId 900), RefOffice (mkId 901)]])]
     describe "B3 FR-BOOK-003 設定の変更履歴" $ do
         it "records old and new settings with the reason and leaves independent aggregates untouched" $
             withBook $ \state ->

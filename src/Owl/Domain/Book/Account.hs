@@ -1,7 +1,8 @@
-{- | 勘定科目（設計書 6.1.2）。IFRS の要素を根とする木構造。
+{- | 勘定科目（設計書 6.1.2）と、その子エンティティの補助科目（6.1.3）。IFRS の要素を根とする木構造。
 
-'Account' と 'Chart' の構成子は公開しない。科目の状態を変えられるのは
-'decide' が検証して返した 'AccountEvent' を 'apply' することだけである。
+'Account'・'Subaccount'・'ChartState' の構成子は公開しない。科目と補助科目の状態を変えられるのは
+'decide' が検証して返した 'AccountEvent' を 'applyEvent' することだけである。
+補助科目は親の勘定科目を経由してだけ作成・変更・無効化する（A8）。
 -}
 module Owl.Domain.Book.Account
     ( AccountId
@@ -21,6 +22,16 @@ module Owl.Domain.Book.Account
     , reconcilable
     , status
     , AccountStatus (..)
+    , subaccountsOf
+    , subaccountRequirement
+    , SubaccountId
+    , Subaccount
+    , subaccountId
+    , subaccountCode
+    , subaccountName
+    , subaccountStatus
+    , SubaccountRequirement (..)
+    , findSubaccount
     , deriveNormalSide
     , ChartState
     , emptyChart
@@ -88,7 +99,27 @@ data Account = Account
     , openItem :: Bool
     , reconcilable :: Bool
     , status :: AccountStatus
+    , subaccountsOf :: Map SubaccountId Subaccount
+    , subaccountRequirement :: SubaccountRequirement
     }
+    deriving stock (Data, Eq, Generic, Show)
+
+
+type SubaccountId = Id 'KSubaccount
+
+
+-- | 補助科目。コードは親の勘定科目の中で一意（A8）。
+data Subaccount = Subaccount
+    { subaccountId :: SubaccountId
+    , subaccountCode :: AccountCode
+    , subaccountName :: Text
+    , subaccountStatus :: AccountStatus
+    }
+    deriving stock (Data, Eq, Generic, Show)
+
+
+-- | 転記で補助科目の指定を求めるか（A9）。
+data SubaccountRequirement = Optional | Required
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -124,6 +155,11 @@ data AccountCommand
     | MoveAccount AccountId AccountId Reason
     | DeactivateAccount AccountId Reason
     | ReactivateAccount AccountId Reason
+    | AddSubaccount AccountId SubaccountId AccountCode Text
+    | ChangeSubaccount AccountId SubaccountId AccountCode Text Reason
+    | DeactivateSubaccount AccountId SubaccountId Reason
+    | ReactivateSubaccount AccountId SubaccountId Reason
+    | SetSubaccountRequirement AccountId SubaccountRequirement Reason
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -133,6 +169,11 @@ data AccountEvent
     | AccountMoved AccountId AccountId Reason
     | AccountDeactivated AccountId Reason
     | AccountReactivated AccountId Reason
+    | SubaccountAdded AccountId Subaccount
+    | SubaccountChanged AccountId SubaccountId AccountCode Text Reason
+    | SubaccountDeactivated AccountId SubaccountId Reason
+    | SubaccountReactivated AccountId SubaccountId Reason
+    | SubaccountRequirementChanged AccountId SubaccountRequirement Reason
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -160,6 +201,17 @@ data AccountError
     | CannotDeactivateRoot
     | AlreadyInactive AccountId
     | AlreadyActive AccountId
+    | AccountInactive AccountId
+    | DuplicateSubaccountId SubaccountId
+    | DuplicateSubaccountCode AccountId AccountCode
+    | EmptySubaccountCode
+    | EmptySubaccountName
+    | SubaccountOnAggregate AccountId
+    | SubaccountNotFound AccountId SubaccountId
+    | SubaccountAlreadyInactive SubaccountId
+    | SubaccountAlreadyActive SubaccountId
+    | RequiredWithoutSubaccounts AccountId
+    | SubaccountRequirementUnchanged AccountId
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -181,6 +233,11 @@ findAccount i (ChartState m) = Map.lookup i m
 
 findAllAccounts :: ChartState -> [Account]
 findAllAccounts (ChartState m) = Map.elems m
+
+
+-- | 親の勘定科目の下の補助科目。親が違えば見つからない。
+findSubaccount :: AccountId -> SubaccountId -> ChartState -> Maybe Subaccount
+findSubaccount a s chart = findAccount a chart >>= Map.lookup s . subaccountsOf
 
 
 findAccountByCode :: AccountCode -> ChartState -> Maybe Account
@@ -239,6 +296,8 @@ decide usage cmd chart@(ChartState m) = case cmd of
                         , openItem = naOpenItem na
                         , reconcilable = naReconcilable na
                         , status = Active
+                        , subaccountsOf = Map.empty
+                        , subaccountRequirement = Optional
                         }
         in
             toEither (mk <$> (common *> placement na))
@@ -284,8 +343,48 @@ decide usage cmd chart@(ChartState m) = case cmd of
                 <$ ( check (not (isActive a)) (AlreadyActive i)
                         *> traverse_ (\p -> check (maybe False isActive (findAccount p chart)) (ParentInactive p)) (parent a)
                    )
+    AddSubaccount a s c0 n0 -> withAccount a \account ->
+        let
+            c = T.strip c0
+            n = T.strip n0
+        in
+            toEither $
+                SubaccountAdded a (Subaccount s c n Active)
+                    -- ponytail: 補助科目 ID の重複は全科目を走査する。追加は稀なので索引は持たない。
+                    <$ ( check (not (any (Map.member s . subaccountsOf) (Map.elems m))) (DuplicateSubaccountId s)
+                            *> validateSubaccountNames account a c n Nothing
+                            *> check (postable account) (SubaccountOnAggregate a)
+                            *> check (isActive account) (AccountInactive a)
+                       )
+    ChangeSubaccount a s c0 n0 r -> withSubaccount a s \account _ ->
+        let
+            c = T.strip c0
+            n = T.strip n0
+        in
+            toEither (SubaccountChanged a s c n r <$ validateSubaccountNames account a c n (Just s))
+    DeactivateSubaccount a s r -> withSubaccount a s \account sub ->
+        toEither $
+            SubaccountDeactivated a s r
+                <$ ( check (subaccountStatus sub == Active) (SubaccountAlreadyInactive s)
+                        *> check
+                            (subaccountRequirement account == Optional || hasActiveSubaccount account (Just s))
+                            (RequiredWithoutSubaccounts a)
+                   )
+    ReactivateSubaccount a s r -> withSubaccount a s \_ sub ->
+        toEither
+            (SubaccountReactivated a s r <$ check (subaccountStatus sub /= Active) (SubaccountAlreadyActive s))
+    SetSubaccountRequirement a requirement r -> withAccount a \account ->
+        toEither $
+            SubaccountRequirementChanged a requirement r
+                <$ ( check (subaccountRequirement account /= requirement) (SubaccountRequirementUnchanged a)
+                        *> check
+                            (requirement == Optional || hasActiveSubaccount account Nothing)
+                            (RequiredWithoutSubaccounts a)
+                   )
     where
         withAccount i k = maybe (Left [AccountNotFound i]) k (findAccount i chart)
+        withSubaccount a s k =
+            withAccount a \account -> maybe (Left [SubaccountNotFound a s]) (k account) (Map.lookup s (subaccountsOf account))
 
         -- 根か子かで要素の決まり方と制約が変わる（A2, A3）。
         placement na = case naParent na of
@@ -316,3 +415,34 @@ applyEvent (ChartState m) ev = ChartState $ case ev of
     AccountMoved i p _ -> Map.adjust (\a -> a {parent = Just p}) i m
     AccountDeactivated i r -> Map.adjust (\a -> a {status = Inactive r}) i m
     AccountReactivated i _ -> Map.adjust (\a -> a {status = Active}) i m
+    SubaccountAdded a sub -> Map.adjust (\x -> x {subaccountsOf = Map.insert (subaccountId sub) sub (subaccountsOf x)}) a m
+    SubaccountChanged a s c n _ -> adjustSubaccount a s (\x -> x {subaccountCode = c, subaccountName = n}) m
+    SubaccountDeactivated a s r -> adjustSubaccount a s (\x -> x {subaccountStatus = Inactive r}) m
+    SubaccountReactivated a s _ -> adjustSubaccount a s (\x -> x {subaccountStatus = Active}) m
+    SubaccountRequirementChanged a requirement _ -> Map.adjust (\x -> x {subaccountRequirement = requirement}) a m
+
+
+adjustSubaccount
+    :: AccountId
+    -> SubaccountId
+    -> (Subaccount -> Subaccount)
+    -> Map AccountId Account
+    -> Map AccountId Account
+adjustSubaccount a s f = Map.adjust (\x -> x {subaccountsOf = Map.adjust f s (subaccountsOf x)}) a
+
+
+-- | 補助科目のコードと名称（A8：コードは親の勘定科目の中で、無効化したものも含めて一意）。
+validateSubaccountNames
+    :: Account -> AccountId -> AccountCode -> Text -> Maybe SubaccountId -> Validation [AccountError] ()
+validateSubaccountNames account a c n self =
+    check (not (T.null c)) EmptySubaccountCode
+        *> check (T.null c || not taken) (DuplicateSubaccountCode a c)
+        *> check (not (T.null n)) EmptySubaccountName
+    where
+        taken = any (\x -> subaccountCode x == c && Just (subaccountId x) /= self) (subaccountsOf account)
+
+
+-- | 有効な補助科目があるか（@except@ を除いて）。
+hasActiveSubaccount :: Account -> Maybe SubaccountId -> Bool
+hasActiveSubaccount account except =
+    any (\x -> subaccountStatus x == Active && Just (subaccountId x) /= except) (subaccountsOf account)

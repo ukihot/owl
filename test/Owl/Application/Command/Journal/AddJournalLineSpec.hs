@@ -18,7 +18,7 @@ import Owl.Domain.Ledger.Journal qualified as Journal
 
 
 memoLine :: LineRequest
-memoLine = LineRequest "5199" Debit 500 Nothing Nothing (Just "送料") Nothing
+memoLine = LineRequest "5199" Debit 500 Nothing Nothing (Just "送料") Nothing Nothing
 
 
 spec :: Spec

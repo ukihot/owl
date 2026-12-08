@@ -62,8 +62,8 @@
 | T3-05 | Storage：所在と検証の記録（6.21） | 未着手 | — | AC-074 |
 | T3-06 | Tax の P0 部分：TaxAssessment 集約（6.16.1・6.16.4） | 未着手 | — | 登録状況・仕入税額控除は P1（T13-02・T13-03） |
 | T3-07 | 例外的な削除（redaction、9.15・DEC-022・DEC-031） | 一部 | `Evidence` の `Redacted` の状態のみ | 削除の操作と記録 |
-| T3-08 | 事業所（Office、6.23.1）：帳簿作成時の初回事業所、主たる事業所の切替・閉鎖（MS1・MS2） | 未着手 | — | AC-092 |
-| T3-09 | 補助科目（6.1.3・6.23.3）：Account 集約の子エンティティ、指定必須、明細の補助科目の検証（MS5・J13）、`SubaccountBalanceView`（MS6） | 未着手 | — | AC-093・AC-094 |
+| T3-08 | 事業所（Office、6.23.1）：帳簿作成時の初回事業所、主たる事業所の切替・閉鎖（MS1・MS2）、CHK-MST-01 | 完了 | `Domain/Office`・`Application/Command/Master/{RegisterOffice,ChangeOffice,SetPrimaryOffice,CloseOffice}`・帳簿作成画面の事業所の入力欄 | `OfficeView`・`owl master office` は T10-06・T10-16 |
+| T3-09 | 補助科目（6.1.3・6.23.3）：Account 集約の子エンティティ、指定必須、明細の補助科目の検証（MS5・J13）、`SubaccountBalanceView`（MS6） | 完了 | `Domain/Book/Account`・`Domain/Ledger/PostingService`・`Application/Command/Chart/{Add,Change,Deactivate,Reactivate}Subaccount`・`SetSubaccountRequirement`・`Query/SubaccountBalanceView` | CHK-MST-03（読込後の検査）は T3-10 の CHK-MST-02 と一緒に足す |
 | T3-10 | 取引先（Counterparty、6.23.2）：登録・変更・無効化、登録番号の形式（MS7）、Fact・JournalLine・Evidence の取引先を自由文字列から `CounterpartyId` へ（保存形式の変更は初回リリース前） | 未着手 | — | AC-095・AC-096（MS4） |
 
 ## Phase 4：Storage Provider・検索・税務調査向けの出力（未着手）

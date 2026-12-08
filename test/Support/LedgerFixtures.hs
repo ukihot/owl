@@ -58,6 +58,7 @@ line :: AccountId -> Side -> Integer -> LineInput
 line a s n =
     LineInput
         { liAccount = a
+        , liSubaccount = Nothing
         , liSide = s
         , liAmount = pos n
         , liCounterparty = Nothing

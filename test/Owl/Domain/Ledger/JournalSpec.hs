@@ -370,6 +370,67 @@ spec = do
                 (Reverse (eid 1) (eid 2) (day 2027 2 20) why)
                 `shouldRejectWith` DuplicateEntryId (eid 2)
 
+    describe "A9 J13 FR-MST-003 明細の補助科目" $ do
+        let
+            sub = mkId 1 :: SubaccountId
+            otherSub = mkId 2 :: SubaccountId
+            subs = [AddSubaccount bank sub "01" "みずほ銀行", AddSubaccount payable otherSub "01" "山田商事"]
+            chartWith extra = chartFrom (standardChart <> subs <> extra)
+            onBank s = (line bank Debit 1) {liSubaccount = s}
+            entry s = draft (day 2027 2 1) "x" [onBank s, line sales Credit 1]
+            postIn c d = decide (ctxWith c) (Post (eid 1) []) (givenWith (ctxWith c) [CreateDraft (eid 1) d])
+            -- 補助科目付きの明細を転記した後に科目表を変え、取り消す。
+            reverseAfter extra s = do
+                let
+                    l = givenWith (ctxWith (chartWith [])) (posted (eid 1) (entry s))
+                decide (ctxWith (chartWith extra)) (Reverse (eid 1) (eid 2) (day 2027 2 20) why) l
+        it "A9 明細の勘定科目に属する補助科目を受理し、明細に保持する" $ do
+            postIn (chartWith []) (entry (Just sub)) `shouldBe` Right [JournalPosted (eid 1)]
+            let
+                l = givenWith (ctxWith (chartWith [])) (posted (eid 1) (entry (Just sub)))
+            fmap (map lineSubaccount . journalLines) (findEntry (eid 1) l) `shouldBe` Just [Just sub, Nothing]
+        it "A9 他の勘定科目の補助科目を拒否する" $
+            postIn (chartWith []) (entry (Just otherSub))
+                `shouldRejectWith` SubaccountAccountMismatch 1 otherSub bank
+        it "A9 未登録の補助科目を拒否する" $
+            postIn (chartWith []) (entry (Just (mkId 9)))
+                `shouldRejectWith` SubaccountAccountMismatch 1 (mkId 9) bank
+        it "J13 無効化した補助科目への新しい転記を拒否する" $
+            postIn (chartWith [DeactivateSubaccount bank sub why]) (entry (Just sub))
+                `shouldRejectWith` InactiveSubaccountOnLine 1 sub
+        it "A9 補助科目が必須の勘定科目で、指定のない明細を拒否する" $
+            postIn (chartWith [SetSubaccountRequirement bank Required why]) (entry Nothing)
+                `shouldRejectWith` RequiredSubaccountMissing 1 bank
+        it "A9 必須の勘定科目でも、補助科目を指定すれば受理する" $
+            shouldAccept (postIn (chartWith [SetSubaccountRequirement bank Required why]) (entry (Just sub)))
+        it "J9 取消は元の明細の補助科目を引き継ぐ" $
+            case reverseAfter [] (Just sub) of
+                Right [JournalDrafted r, JournalPosted _] ->
+                    map lineSubaccount (journalLines r) `shouldBe` [Just sub, Nothing]
+                other -> expectationFailure (show other)
+        it "J13 取消は、後で無効化した補助科目をそのまま引き継いで受理する" $
+            shouldAccept (reverseAfter [DeactivateSubaccount bank sub why] (Just sub))
+        it "J13 取消は、後で必須にした科目の補助科目のない明細も受理する（遡及しない）" $
+            shouldAccept (reverseAfter [SetSubaccountRequirement bank Required why] Nothing)
+        it "J13 取消でも他の勘定科目の補助科目は受理しない" $ do
+            let
+                l = givenWith (ctxWith (chartWith [])) (posted (eid 1) (entry (Just sub)))
+                moved = chartFrom (standardChart <> [AddSubaccount payable sub "01" "x"])
+            decide (ctxWith moved) (Reverse (eid 1) (eid 2) (day 2027 2 20) why) l
+                `shouldRejectWith` SubaccountAccountMismatch 1 sub bank
+        it "重複の判定で補助科目の違う明細を別の効果とする" $ do
+            let
+                l = givenWith (ctxWith (chartWith [])) (posted (eid 1) (entry (Just sub)))
+            decide
+                (ctxWith (chartWith []))
+                (Post (eid 2) [])
+                ( foldl'
+                    applyEvent
+                    l
+                    (either (const []) id (decide (ctxWith (chartWith [])) (CreateDraft (eid 2) (entry Nothing)) l))
+                )
+                `shouldBe` Right [JournalPosted (eid 2)]
+
     describe "deriveNetByAccount（確定仕訳だけを集計。下書きは含めない：J12）" $ do
         it "sums posted lines as debit minus credit" $
             deriveNetByAccount (given (posted (eid 1) purchase))

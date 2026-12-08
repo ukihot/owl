@@ -28,7 +28,7 @@ spec = describe "createDraftJournal" $ do
         let
             request =
                 draftRequest
-                    { cjLines = [LineRequest "9999" Debit 0 Nothing Nothing Nothing Nothing]
+                    { cjLines = [LineRequest "9999" Debit 0 Nothing Nothing Nothing Nothing Nothing]
                     , cjReason = ""
                     }
         requestErrors (createDraftJournal (envOn 2) s request)
@@ -37,7 +37,9 @@ spec = describe "createDraftJournal" $ do
         s <- bookCreated
         let
             request =
-                draftRequest {cjLines = [LineRequest "1111" Debit 1 Nothing Nothing Nothing (Just "AST-00000000")]}
+                draftRequest
+                    { cjLines = [LineRequest "1111" Debit 1 Nothing Nothing Nothing (Just "AST-00000000") Nothing]
+                    }
         requestErrors (createDraftJournal (envOn 2) s request) `shouldBe` [UnknownReference "AST-00000000"]
     it "rejects an opening entry through the domain (opening balances have their own origin)" $ do
         s <- bookCreated
