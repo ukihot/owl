@@ -115,7 +115,7 @@ error[E-JNL-001]: journal entry JE-219e2d23 is not balanced
 
 エラー出力には識別子と、原因の理解に必要な数値のみを含め、摘要・取引先・証憑の内容等は `--verbose` 指定時のみ表示する（NFR-SEC-007）。秘密鍵・招待コード・Exporter の値は `--verbose` でも表示しない。
 
-法令に基づく判定の出力（`owl compliance`・`owl taxpayer`・`owl status` の Preservation 欄）には、規則の版と確認状態を必ず表示する（6.19.3）。
+法令に基づく判定の出力（`owl compliance`・`owl taxpayer`・`owl status` の Preservation 欄）には、規則の版・出典・一次資料の確認日を必ず表示する（6.19.3）。
 
 ```
 $ owl compliance status EVD-5b7c20d9
@@ -124,8 +124,8 @@ EVD-5b7c20d9  Invoice (electronic transaction)            NEEDS REVIEW
   satisfied    original stored (LOC-93b0c5e2, verified 2027-03-01 09:00)
                search: date / amount / counterparty
   unsatisfied  tamper prevention: no measure recorded
-  rules        retention.individual.etx@1  PrimarySourceChecked
-               (一次資料の確認済み・専門家のレビュー前)
+  rules        retention.individual.etx 第 1 版
+               国税庁 電子帳簿保存法一問一答（問 xx） · 一次資料で確認（2026-12-04）
   note         this assessment is not a determination by the tax authority
 ```
 

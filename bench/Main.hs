@@ -246,7 +246,7 @@ main = do
                 ( whnf
                     ( \set ->
                         length
-                            (show [presentRuleBasis lang (ruleRef r) | lang <- [English, Japanese], r <- ruleSetRules set])
+                            (show [presentRuleBasis lang r | lang <- [English, Japanese], r <- ruleSetRules set])
                     )
                     (rules 500)
                 )

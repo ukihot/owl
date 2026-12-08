@@ -53,7 +53,7 @@
 | E-TXP-001 | OverlappingTaxPeriod | TP1 |
 | E-TXP-002 | ProfileMissing（課税期間の属性がない） | TP3 |
 | E-RUL-001 | RuleGap（規則なし・重複・下書きのみ。判定は NeedsReview） | FR-RUL-003 |
-| E-RUL-002 | InvalidReviewStatus（レビューした者のない ProfessionalReviewed） | FR-RUL-003 |
+| E-RUL-002 | MissingVerification（確認日のない PrimarySourceChecked） | FR-RUL-003 |
 | E-PRS-001 | UnclassifiedEvidence | FR-PRS-001 |
 | E-PRS-002 | ObligationActive（保存義務の残る所在・値の削除） | FR-PRS-007, ST3 |
 | E-STG-001 | DuplicateStorageIdentity | ST6 |

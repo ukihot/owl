@@ -161,7 +161,6 @@ data RuleError
     = EmptySourceField RuleId RuleVersion Text
     | NotPrimarySource RuleId RuleVersion Text
     | MissingVerification RuleId RuleVersion
-    | MissingReviewer RuleId RuleVersion
     | InvalidEffectivePeriod RuleId RuleVersion
     | InvalidRuleValue RuleId RuleVersion
     | DuplicateRuleVersion RuleId RuleVersion
@@ -174,7 +173,6 @@ validateRule r =
     [EmptySourceField i v name | (name, field) <- fields, T.null (T.strip (field (source r)))]
         <> [NotPrimarySource i v (url (source r)) | checked, not (isPrimarySource (url (source r)))]
         <> [MissingVerification i v | checked, isNothing (verifiedOn (source r))]
-        <> [MissingReviewer i v | ProfessionalReviewed who _ <- [review r], T.null (T.strip who)]
         <> [ InvalidEffectivePeriod i v
            | Just lastDay <- [appliesUntil (effective r)]
            , lastDay < appliesFrom (effective r)

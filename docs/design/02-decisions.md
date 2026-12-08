@@ -39,7 +39,7 @@
 | DEC-029 | 派生データ | 状態キャッシュ・SQLite の索引・スナップショットは暗号化した派生データとし、`owl cache rebuild` で再構築できる。 | 9.13 |
 | DEC-030 | Quarantine と失効の判定 | 10 段階の検証。失効は Tx の Epoch と失効の Epoch で判定する。 | 9.11.6, 6.22.2 |
 | DEC-031 | 抹消できる値はソルト付きのハッシュで署名 | 抹消できる値を `RedactableValue` に分け、Tx には `RedactionHash` を持つ。鍵の破棄を保存義務の手段にしない。 | 9.15 |
-| DEC-032 | 規則の値は一次資料で確認、確認状態、専門家のレビューは任意 | `ReviewStatus`（`Draft`・`PrimarySourceChecked`・`ProfessionalReviewed`）と出典の 9 項目。`ProfessionalReviewed` でない規則による判定には「専門家のレビュー前」を必ず表示する。 | 6.19 |
+| DEC-032 | 規則の値は一次資料で確認、確認状態、専門家の確認を前提にしない | `ReviewStatus`（`Draft`・`PrimarySourceChecked`）と出典。判定には規則の版・出典・一次資料の確認日を表示する（`presentRuleBasis`）。専門家の確認を記録する状態や、それを条件とする操作を作らない。専門家に見せる資料は任意の出力（FR-RUL-007、P1） | 6.19 |
 
 ## 2.2. 技術選定・会計・初期リリースの制約
 

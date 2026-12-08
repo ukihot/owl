@@ -30,7 +30,7 @@ data Source = Source                          -- 出典（FR-RUL-002 の残り�
   , publishedOn :: Day, provision :: Text
   , verifiedOn :: Maybe Day }                 -- 下書きは未確認でよい
 
-data ReviewStatus = Draft | PrimarySourceChecked | ProfessionalReviewed Text Day   -- レビューした者と日
+data ReviewStatus = Draft | PrimarySourceChecked   -- 規則のデータの確かさ（利用者の業務の手順ではない）
 
 data RuleSet = RuleSet { setVersion :: RuleSetVersion, rules :: [LegalRule] }   -- mkRuleSet で検査してから作る
 data LegalRuleRef = LegalRuleRef RuleId RuleVersion ReviewStatus   -- 判定に記録する参照（Evidence から循環なく参照できるよう LegalRule.Ref に置く）
@@ -42,7 +42,7 @@ data LegalRuleRef = LegalRuleRef RuleId RuleVersion ReviewStatus   -- 判定に�
 - 規則は帳簿の外の版付きのデータ（`rules/<jurisdiction>/<rule-id>@<version>.toml`）として OWL に同梱し、採用した規則の内容の写しを `RuleSetAdopted` イベントで正本に記録する。同梱のデータが更新されても、正本に記録した版で過去の判定を再現できる（FR-RUL-005）。同梱するデータは、それを使う判定（6.18・6.20）と一緒に一次資料で確かめて登録する。
 - 採用は帳簿全体の集約（`LegalRuleState`：採用した組と、`(RuleId, RuleVersion)` から規則を引く索引）への `AdoptRuleSet` で行う。同じ組の版の二度目の採用（`RuleSetAlreadyAdopted`）と、採用済みの規則の版を別の内容で含む組（`RuleVersionChanged`。改正は新しい版にする）を拒否する。採用済みの組は変わらない。ユースケースは `Owl.Application.Command.LegalRule.AdoptRuleSet`。
 - 規則の値は一次資料で確認したものだけを `PrimarySourceChecked` で登録する。解説記事だけを根拠にしない（FR-RUL-002）。
-- `ProfessionalReviewed` は、実在の専門家のレビューを記録した場合に限る。AI のレビューや開発者の判断では設定できない（データの検査で、レビューした者が空でないことを確かめる。FR-RUL-003）。
+- OWL は専門家のいない利用者が自分で申告の準備まで進めることを前提とする。専門家の確認を記録する状態や、専門家の確認を条件とする操作を作らない（FR-RUL-003）。
 
 ## 6.19.2. 規則の選択
 
@@ -60,17 +60,17 @@ data RuleGap = NoRuleFor RuleId Day | AmbiguousRules RuleId [RuleVersion] | Draf
 
 ## 6.19.3. 判定の表示
 
-すべての判定結果（`ComplianceAssessment`・`RetentionResult`・`MethodEligibility`・`TaxAssessment`）は、使用した `LegalRuleRef` を持つ。表示層は確認状態から次の表示を必ず付ける（FR-RUL-006）。
+すべての判定結果（`ComplianceAssessment`・`RetentionResult`・`MethodEligibility`・`TaxAssessment`）は、使用した `LegalRuleRef` を持つ。表示層は帳簿が採用した規則（`findAdoptedRule`）から根拠を必ず添える（FR-RUL-006）。
 
-| 確認状態 | 表示 |
+| 欄 | 表示 |
 | --- | --- |
-| `Draft` | 「規則が下書き・専門家のレビュー前」（判定は `NeedsReview`） |
-| `PrimarySourceChecked` | 「一次資料の確認済み・専門家のレビュー前」 |
-| `ProfessionalReviewed` | 「専門家のレビュー済み（レビューした者・日）」 |
+| 規則 | 規則 ID と版（例：「retention.individual.etx 第 1 版」） |
+| 出典 | 発行機関・資料名・該当条項 |
+| 確認 | `PrimarySourceChecked`：「一次資料で確認（確認日）」／`Draft`：「規則が下書き（要確認）」（判定は `NeedsReview`） |
 
-適合（`Compliant`）の判定でも表示を省略しない。判定を専門家の保証や税務当局の認定のように表現しない。
+適合（`Compliant`）の判定でも根拠を省略しない。判定を専門家の保証や税務当局の認定のように表現しない。
 
-判定を表示する画面は、`Owl.Interface.Presenter.LegalRule.Review` の `presentRuleBasis`（規則と版・確認状態の行）を通して規則を示し、確認状態を省略できないようにする。文言は `Owl.Interface.Catalog.LegalRule.Review`。
+判定を表示する画面は、`Owl.Interface.Presenter.LegalRule.Review` の `presentRuleBasis`（規則・出典・確認の行）を通して規則を示し、根拠を省略できないようにする。文言は `Owl.Interface.Catalog.LegalRule.Review`。
 
 ## 6.19.4. 規則の改正と再評価
 
@@ -82,4 +82,18 @@ data RuleGap = NoRuleFor RuleId Day | AmbiguousRules RuleId [RuleVersion] | Draf
 - 施行日の前日・当日、経過措置の各段階の開始日・終了日で、選ばれる版が切り替わる。
 - 新しい版を追加しても、過去の判定の再現結果が変わらない。
 - 下書き・規則なし・版の重複で `NeedsReview` になる。
-- `PrimarySourceChecked` の規則による適合の表示に「専門家のレビュー前」が付く。
+- 適合の表示にも、規則の版・出典・一次資料の確認日が付く。
+- 専門家の確認を記録する状態・それを条件とする操作が存在しない。
+
+## 6.19.6. 専門家に見せる資料（P1）
+
+OWL は、専門家のいない利用者が自分で記帳し、申告の準備まで進められることを前提とする。専門家に相談したいときのために、申告に関わる書類に対応する資料を任意で出力する（FR-RUL-007、`owl export advisor <書類> <期間>`）。
+
+| 納税者 | 書類 |
+| --- | --- |
+| 個人事業者 | 所得税の青色申告決算書（または収支内訳書）、消費税及び地方消費税の確定申告書と付表 |
+| 法人 | 決算書（貸借対照表・損益計算書・株主資本等変動計算書）、勘定科目内訳明細書、法人事業概況説明書、消費税及び地方消費税の確定申告書と付表 |
+
+- 資料は読み取りモデル（`Owl.Query.*`）から作る。各数字に、構成要素・用いた規則の版と出典（6.19.3）・方針・会計判断を添え、要確認（`NeedsReview`）のまま残っている項目を先頭に並べる。どの書類を対象にするかは、課税期間の属性（6.18：申告の種類・消費税の計算方式）から決める。
+- 出力は記録を変えない。出力したこと・専門家が確認したことを、どの操作の条件にもしない。専門家が確認したかどうかを入力させる欄を作らない。
+- 書類の様式そのもの（申告書の作成）は作らない。資料は、利用者または専門家が書類を作るときの根拠の一覧である。

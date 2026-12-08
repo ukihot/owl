@@ -4,6 +4,7 @@
 -}
 module Owl.Domain.LegalRuleSpec (spec) where
 
+import Data.Data (dataTypeConstrs, dataTypeOf, showConstr)
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text (Text)
 import Data.Time.Calendar (addDays)
@@ -106,11 +107,8 @@ spec = do
             map (isJust . mkRuleSetVersion) ["", "  ", "jp-2027.1"] `shouldBe` [False, False, True]
 
     describe "FR-RUL-003 確認状態" $ do
-        it "only a professional review counts as professionally reviewed" $
-            map
-                isProfessionallyReviewed
-                [Draft, PrimarySourceChecked, ProfessionalReviewed "税理士 山田" (day 2027 1 5)]
-                `shouldBe` [False, False, True]
+        it "DEC-032 knows only a draft and a primary-source check, with no professional review to wait for" $
+            map showConstr (dataTypeConstrs (dataTypeOf Draft)) `shouldBe` ["Draft", "PrimarySourceChecked"]
         it "the reference carries the review status for every judgement" $
             ruleRef rule `shouldBe` LegalRuleRef (rid "test.rate") (ver 1) PrimarySourceChecked
 
@@ -146,9 +144,6 @@ spec = do
         it "requires the date the primary source was checked" $
             validateRule rule {source = checkedSource {verifiedOn = Nothing}}
                 `shouldBe` [MissingVerification (rid "test.rate") (ver 1)]
-        it "FR-RUL-003 rejects a professional review without the reviewer's name" $
-            validateRule rule {review = ProfessionalReviewed " " (day 2027 1 5)}
-                `shouldBe` [MissingReviewer (rid "test.rate") (ver 1)]
         it "requires the authority, title, URL and provision" $
             validateRule
                 rule
@@ -185,12 +180,11 @@ spec = do
             length
                 ( validateRule
                     rule
-                        { review = ProfessionalReviewed "" (day 2027 1 5)
-                        , source = checkedSource {verifiedOn = Nothing, title = ""}
+                        { source = checkedSource {verifiedOn = Nothing, title = ""}
                         , value = Percentage 2
                         }
                 )
-                `shouldBe` 4
+                `shouldBe` 3
 
     describe "FR-RUL-004 規則の組" $ do
         it "rejects two rules with the same identifier and version" $

@@ -1,29 +1,25 @@
--- | 文言：法令の規則の確認状態と版（設計書 6.19.3、FR-RUL-006）。
+-- | 文言：法令に基づく判定の根拠となった規則（設計書 6.19.3、FR-RUL-006）。
 module Owl.Interface.Catalog.LegalRule.Review
-    ( reviewText
-    , ruleRefText
+    ( ruleRefText
+    , sourceText
+    , checkText
     )
 where
 
 import Data.Text (Text)
+import Data.Time.Calendar (Day)
 
 import Data.Text qualified as T
 
-import Owl.Domain.LegalRule (ReviewStatus (..), RuleId, RuleVersion, ruleIdText, ruleVersionNumber)
+import Owl.Domain.LegalRule
+    ( ReviewStatus (..)
+    , RuleId
+    , RuleVersion
+    , Source (..)
+    , ruleIdText
+    , ruleVersionNumber
+    )
 import Owl.Interface.Catalog.Language (Language (..))
-
-
--- | 確認状態。専門家のレビュー済みでなければ、必ず「専門家のレビュー前」を含める。
-reviewText :: Language -> ReviewStatus -> Text
-reviewText = \case
-    English -> \case
-        Draft -> "draft rule, before professional review"
-        PrimarySourceChecked -> "checked against primary sources, before professional review"
-        ProfessionalReviewed reviewer on -> "reviewed by a professional (" <> reviewer <> ", " <> T.show on <> ")"
-    Japanese -> \case
-        Draft -> "規則が下書き・専門家のレビュー前"
-        PrimarySourceChecked -> "一次資料の確認済み・専門家のレビュー前"
-        ProfessionalReviewed reviewer on -> "専門家のレビュー済み（" <> reviewer <> "・" <> T.show on <> "）"
 
 
 -- | 判定に使った規則と版。
@@ -33,3 +29,21 @@ ruleRefText = \case
     Japanese -> \i v -> ruleIdText i <> " 第 " <> number v <> " 版"
     where
         number = T.show . ruleVersionNumber
+
+
+-- | 出典：発行機関・資料名・該当条項。
+sourceText :: Language -> Source -> Text
+sourceText = \case
+    English -> \s -> T.intercalate ", " [authority s, title s, provision s]
+    Japanese -> \s -> authority s <> "「" <> title s <> "」" <> provision s
+
+
+-- | 一次資料の確認（下書きは要確認）。確認日は分かるときだけ添える。
+checkText :: Language -> ReviewStatus -> Maybe Day -> Text
+checkText = \case
+    English -> \cases
+        Draft _ -> "draft rule (needs review)"
+        PrimarySourceChecked on -> "checked against the primary source" <> foldMap (\d -> " (" <> T.show d <> ")") on
+    Japanese -> \cases
+        Draft _ -> "規則が下書き（要確認）"
+        PrimarySourceChecked on -> "一次資料で確認" <> foldMap (\d -> "（" <> T.show d <> "）") on

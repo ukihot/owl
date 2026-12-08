@@ -11,7 +11,6 @@ module Owl.Domain.LegalRule.Ref
     , mkRuleVersion
     , ruleVersionNumber
     , ReviewStatus (..)
-    , isProfessionallyReviewed
     , LegalRuleRef (..)
     )
 where
@@ -19,7 +18,6 @@ where
 import Data.Char (isAsciiLower, isDigit)
 import Data.Data (Data)
 import Data.Text (Text)
-import Data.Time.Calendar (Day)
 import GHC.Generics (Generic)
 
 import Data.Text qualified as T
@@ -61,21 +59,11 @@ ruleVersionNumber :: RuleVersion -> Int
 ruleVersionNumber (RuleVersion n) = n
 
 
-{- | 規則の確認状態（FR-RUL-003）。一次資料の確認と専門家のレビューは別の状態である。
-'ProfessionalReviewed' は実在の専門家のレビューを記録した場合に限る（AI のレビューや開発者の判断では付けない）。
+{- | 規則の確認状態（FR-RUL-003）。規則のデータの確かさであり、利用者の業務の手順ではない。
+専門家の確認を待つ状態は持たない（DEC-032）。
 -}
-data ReviewStatus
-    = Draft
-    | PrimarySourceChecked
-    | -- | レビューした者と日
-      ProfessionalReviewed Text Day
+data ReviewStatus = Draft | PrimarySourceChecked
     deriving stock (Data, Eq, Generic, Show)
-
-
-isProfessionallyReviewed :: ReviewStatus -> Bool
-isProfessionallyReviewed = \case
-    ProfessionalReviewed _ _ -> True
-    _ -> False
 
 
 data LegalRuleRef = LegalRuleRef RuleId RuleVersion ReviewStatus

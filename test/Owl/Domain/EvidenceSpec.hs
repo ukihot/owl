@@ -531,9 +531,9 @@ spec = do
                 unknown = LegalRuleRef exceptionId (ruleVer 3) PrimarySourceChecked
             run [] (WaiveEvidence (lnk 1) (fact 1) (LegalExceptionApplied unknown) why)
                 `shouldRejectWith` UnadoptedLegalRule unknown
-        it "FR-RUL-006 rejects a legal exception that claims a review the adopted rule does not have" $ do
+        it "FR-RUL-005 rejects a legal exception that claims a status the adopted rule does not have" $ do
             let
-                claimed = LegalRuleRef exceptionId (ruleVer 1) (ProfessionalReviewed "山田税理士事務所" (day 2027 1 4))
+                claimed = LegalRuleRef exceptionId (ruleVer 2) PrimarySourceChecked
             run [] (WaiveEvidence (lnk 1) (fact 1) (LegalExceptionApplied claimed) why)
                 `shouldRejectWith` UnadoptedLegalRule claimed
         it "FR-RUL-003 rejects a legal exception that rests on a draft rule" $
