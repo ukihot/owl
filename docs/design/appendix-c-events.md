@@ -2,9 +2,10 @@
 
 | コンテキスト | イベント |
 | --- | --- |
-| Book | BookCreated, BookSettingChanged, AccountAdded, AccountRenamed, AccountMoved, AccountDeactivated, AccountReactivated, RuleSetAdopted（法令の規則の写し、6.19）, LabelAttached（6.14.1） |
+| Book | BookCreated, BookSettingChanged, AccountAdded, AccountRenamed, AccountMoved, AccountDeactivated, AccountReactivated, SubaccountAdded, SubaccountChanged, SubaccountDeactivated, SubaccountReactivated, SubaccountRequirementChanged, RuleSetAdopted（法令の規則の写し、6.19）, LabelAttached（6.14.1） |
+| Master | OfficeRegistered, OfficeChanged, PrimaryOfficeChanged, OfficeClosed, CounterpartyRegistered, CounterpartyChanged, CounterpartyDeactivated, CounterpartyReactivated, JournalTemplateRegistered, JournalTemplateChanged, JournalTemplateDeactivated（仕訳辞書は P1、6.23） |
 | Period | FiscalYearAdded |
-| Evidence | EvidenceAcquired, DocumentFieldsExtracted, DocumentFieldsConfirmed, EvidenceSuperseded, EvidenceWithdrawn, EvidenceLinked, EvidenceUnlinked, EvidenceWaived, WaiverRevoked |
+| Evidence | EvidenceAcquired, DocumentFieldsExtracted, DocumentFieldsConfirmed, EvidenceCounterpartyChanged, EvidenceSuperseded, EvidenceWithdrawn, EvidenceLinked, EvidenceUnlinked, EvidenceWaived, WaiverRevoked |
 | Ingestion | StatementImported（取込結果・観測情報・プロファイルの写しを含む）, ObservationIdentified, MatchCandidateRejected, ObservationMarkedDuplicate, ObservationIgnored, ObservationUnresolved |
 | Fact | FactRecorded, DraftFactEdited, DraftFactDiscarded, FactConfirmed, FactRevised（`CorrectsRecord` / `AddsInformation`、`KnownOn`）, FactRetracted, FactsLinked, FactLinkRevoked |
 | Policy | PolicyVersionAdopted（判断規則を含む） |

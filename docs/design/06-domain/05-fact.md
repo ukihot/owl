@@ -19,7 +19,7 @@ data KnownOn = Declared Day | DefaultedToRecordedDay Day   -- 記録日より後
 
 data FactContent = FactContent
   { kind :: FactKind, dates :: FactDates, description :: Text
-  , counterparty :: Maybe Text, amount :: Money
+  , counterparty :: Maybe (Id 'KCounterparty), amount :: Money
   , items :: [Text]                     -- 対象となる物品・サービス
   , contract :: Maybe Text }
 

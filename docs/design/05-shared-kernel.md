@@ -35,6 +35,7 @@ roundMoney :: RoundingMode -> Currency -> Rational -> (Money, RoundingTrace)
 data Kind = KEvidence | KArtifact | KImport | KObservation | KFact | KPolicy | KDecision
           | KJournal | KClearing | KReconciliation | KClose | KReport
           | KAccount | KResource | KTx | KBook | KLink
+          | KOffice | KCounterparty | KSubaccount | KJournalTemplate
           | KAssessment                                  -- 評価判断（6.17）
           | KTaxpayer | KTaxAssessment                   -- 6.18, 6.16
           | KObligation | KPreservationRecord | KCompliance   -- 6.20
@@ -65,6 +66,10 @@ data LineRef = LineRef (Id 'KJournal) Int   -- 仕訳明細：仕訳 ID ＋ 明�
 | 評価判断 | ASM | ASM-7d20c3e1 |
 | 関連付け | LNK | LNK-1a8f62dd |
 | 経済的資源 | AST | AST-8c4b2e57 |
+| 事業所 | OFF | OFF-6d3c9a21 |
+| 取引先 | CP | CP-9a21d3c6 |
+| 補助科目 | SUB | SUB-1f62a8c4 |
+| 仕訳辞書 | TPL | TPL-3c84b1e7 |
 | トランザクション | TX | TX-f03d9a1c |
 | 納税者 | TXP | TXP-4e8b21a0 |
 | 税務判定 | TAX | TAX-c3a90f17 |
@@ -138,6 +143,8 @@ data EntityRef
   | RJournal (Id 'KJournal) | RLine LineRef | RClearing (Id 'KClearing)
   | RReconciliation (Id 'KReconciliation) | RClose (Id 'KClose)
   | RReport (Id 'KReport) | RFigure FigureRef | RAccount (Id 'KAccount)
+  | ROffice (Id 'KOffice) | RCounterparty (Id 'KCounterparty)
+  | RSubaccount (Id 'KSubaccount) | RJournalTemplate (Id 'KJournalTemplate)
   | RResource (Id 'KResource) | RAssessment (Id 'KAssessment)
   | RArtifact (Id 'KArtifact) | RLocation (Id 'KLocation) | RObligation (Id 'KObligation)
   | RCompliance (Id 'KCompliance) | RTaxpayer (Id 'KTaxpayer) | RTx (Id 'KTx)

@@ -5,6 +5,11 @@
 | ユースケース | CLI | 処理 | 要件 |
 | --- | --- | --- | --- |
 | 帳簿の作成 | `owl init` | `CreateBook` ＋ `CreateOrganization`（最初の端末を Owner）＋鍵の生成・復旧コードの表示（9.8.5）＋既定の保存先の登録 | UC-001, FR-BOOK-001, UX-003 |
+| マスタ管理 | `owl master office / counterparty` | 事業所・取引先の登録、変更、状態管理。初回事業所は `CreateBook` と同じ Tx で登録 | FR-MST-001, FR-MST-004 |
+| 科目マスタ | `owl account subaccount` | Account 集約経由で補助科目と指定必須設定を管理。残高は Ledger から導出 | FR-MST-002〜003 |
+| 証憑の取引先 | `owl evidence add / counterparty` | 取引先 ID を割り当てる。書類に記載された相手方の抽出値は別に保持 | FR-MST-004 |
+| 仕訳辞書（P1） | `owl master template` | 辞書の登録・選択・編集可能な下書きへの展開。確定は `owl post` の明示操作 | FR-MST-005 |
+| 事業所別の財務報告（P1） | `owl report --office <OFF>` | 対象事業所の仕訳を集計し、未指定分は `NoOffice` として全体との差を説明 | FR-MST-001 |
 | 納税者の登録 | `owl taxpayer register / profile / method` | `RegisterTaxpayer`・`RecordPeriodProfile`・`SelectConsumptionTaxMethod` | FR-TXP-* |
 | 期首残高 | `owl opening` | 期首残高仕訳の作成・転記、証憑関連付け | FR-BOOK-004 |
 | 証憑の取得 | `owl evidence add` | 原本の保存（9.12.2）→ `AcquireEvidence`・`LocationRegistered`・`EvidenceVerified`・保存区分の判定（一つの Tx） | FR-EVD-*, FR-STG-* |
@@ -78,7 +83,7 @@ impact ctx cmd s = do
 
 | 出力 | 形式 | 内容 | 要件 |
 | --- | --- | --- | --- |
-| `owl export journal` | CSV, JSON | 仕訳 ID、明細番号、会計日、科目コード・名、借方/貸方、金額、通貨、摘要、取引先、由来の識別子（判断・事実・証憑） | FR-EXP-002 |
+| `owl export journal` | CSV, JSON | 仕訳 ID、明細番号、会計日、科目コード・名、借方/貸方、金額、通貨、摘要、取引先 ID・表示名、由来の識別子（判断・事実・証憑） | FR-EXP-002, FR-MST-004 |
 | `owl export report` | CSV, JSON, テキスト | 確定報告または指定の報告。ヘッダ（範囲・状態・方針・制約）を含む | FR-EXP-003 |
 | `owl export trace` | JSON | ノード（識別子・種別・要約）と関係（6.13.1 の Edge）の一覧 | FR-EXP-004 |
 | `owl export all` | JSON | 帳簿全体の現在状態 ＋ 関係 | FR-EXP-001 |

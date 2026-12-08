@@ -47,7 +47,7 @@ data SemanticDiff = SemanticDiff
   , journals :: Changes (Id 'KJournal)      -- 追加・取消・訂正・差額修正（FR-DIF-004）
   , relations :: [EdgeChange]               -- 消込・照合・証憑関連付け等（FR-DIF-005）
   , balances :: [(Id 'KAccount, Money, Money)]        -- 科目別の前後残高（FR-DIF-006）
-  , financial :: [(Element, Money, Money)]            -- 資産・負債・資本・収益・費用・損益（FR-DIF-007）
+  , financial :: [(Element, Money, Money)]            -- 資産・負債・純資産・収益・費用・損益（FR-DIF-007）
   , reasons :: Map EntityRef Reason          -- 変更理由（FR-DIF-008）
   , missing :: [Id 'KTx]                     -- 比較元にあり比較先にない Tx（記録の欠落。取消ではない）
   , integrity :: [CheckResult] }             -- 比較先の状態の検証結果

@@ -24,3 +24,4 @@
 - [6.20. Preservation（法定保存）](20-preservation.md)
 - [6.21. Storage（証憑の保存先と所在）](21-storage.md)
 - [6.22. Membership（組織と端末）](22-membership.md)
+- [6.23. Master（事業所・取引先・仕訳辞書）](23-master.md)

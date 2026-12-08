@@ -102,8 +102,9 @@ src/Owl/
   Query/                          -- 読み取りモデル（*View・*Explanation）。検索・集計・税務調査向けの出力の一覧
   Domain/
     Shared/                       -- Money Id IdResolution Actor Reason Ref Check Validation DateRange ContentHash
-    Book/ Period/ Ledger/ Clearing/   -- 既存
+    Book/ Period/ Ledger/ Clearing/   -- Book に Account と Subaccount を含む
     Evidence  Ingestion  Fact  Policy  Decision  Correction  Reconciliation  Closing  Reporting  Asset
+    Master/                       -- Office・Counterparty・JournalTemplate（6.23）
     Change/                       -- 会計上の変更区分・評価判断・報告版（6.17）
     Taxpayer/ LegalRule/ Preservation/ Tax/ Storage/ Membership/   -- 6.18〜6.22
     Event.hs                      -- DomainEvent（各コンテキストのイベントの和）

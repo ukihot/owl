@@ -42,6 +42,9 @@ statusView  :: CheckInputs -> BookState -> StatusView                  -- owl st
 | CHK-INT-13 | 未完了の書込の残骸（一時ファイル）、正本に含まれない到達できない Tx（9.4.2） | Info / Warning | INV-014 |
 | CHK-INT-14 | 循環・自己参照を禁止する関係の循環 | Error | FR-TRC-007 |
 | CHK-INT-15 | 試算表の借方合計 ≠ 貸方合計、貸借対照表の等式不成立 | Error | INV-012, NFR-ACC-005 |
+| CHK-MST-01 | 開設中事業所に主たる事業所がない・複数ある、または閉鎖日等の不整合 | Error | M1, M2 |
+| CHK-MST-02 | 仕訳・事実・証憑の未解決な事業所・取引先 ID、または親科目が異なる補助科目 ID。事業所の会計日が開設・閉鎖日の範囲外 | Error | M2, M4, M5, J13, J14 |
+| CHK-MST-03 | 同一勘定科目内の補助科目コード重複、または補助科目必須の仕訳明細で指定がない | Error | A8, A9 |
 | CHK-EVD-01 | 原本の最新の検証でハッシュが一致しない（`Corrupted`） | Error | INV-011, FR-EVD-003 |
 | CHK-EVD-02 | 原本のすべての所在が `Missing`、または紛失の宣言 | Warning | FR-EVD-008 |
 | CHK-EVD-03 | 証憑要求の対象で証憑・Waiver がない | Warning | FR-EVD-007 |

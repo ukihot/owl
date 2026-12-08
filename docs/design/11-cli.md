@@ -15,21 +15,25 @@
 
 | コマンド | 下位コマンド・主な引数 | 主な要件 | 優先 |
 | --- | --- | --- | --- |
-| `owl init <dir>` | `--name --entity --fy-start --chart jp-sole-proprietor --policy owl-jp-ifrs-oriented`。組織・最初の端末・鍵を作り、復旧コードを表示する | FR-BOOK-001, UC-001 | P0 |
+| `owl init <dir>` | `--name --entity --fy-start --chart jp-sole-proprietor --policy owl-jp-ifrs-oriented --office-name --office-address --office-opened-on`。初回事業所を主たる事業所として作成し、組織・最初の端末・鍵を作り、復旧コードを表示する | FR-BOOK-001, FR-MST-001, UC-001 | P0 |
+| `owl master office` | `add / list / show / change <OFF> --reason / set-primary <OFF> --reason / close <OFF> --date --reason` | FR-MST-001 | P0 |
+| `owl master counterparty` | `add / list / show / change <CP> --reason / deactivate <CP> --reason / reactivate <CP> --reason` | FR-MST-004 | P0 |
+| `owl master list` | `office / accounts [--element] / counterparty / template`。科目は会計要素別・親子・コード順に表示する | FR-MST-002, FR-MST-006 | P0 |
 | `owl taxpayer` | `register / show / profile add|correct <課税期間> / method select <課税期間> <方式> / history` | FR-TXP-* | P0 |
 | `owl status` | `[--period]` | UX-004, UX-005, 17.3, FR-BOOK-005 | P0 |
-| `owl account` | `add / list / show / tree / rename / move / deactivate / reactivate` | FR-ACC-* | P0 |
+| `owl account` | `add / list / show / tree / balance [--subaccount <SUB> | --all-subaccounts] / rename / move / deactivate / reactivate / subaccount add|list|show|change|deactivate / subaccount-requirement <科目> required|optional` | FR-ACC-*, FR-MST-002〜003 | P0 |
 | `owl period` | `list / add-year / reopen <period> --reason` | FR-PRD-*, FR-CLS-017 | P0 |
 | `owl policy` | `show / list / adopt --effective-from --reason` | FR-POL-* | P0 |
-| `owl opening` | `--line <科目>:<dr|cr>:<金額>[:取引先[:期日]] … --evidence / --waive-evidence` | FR-BOOK-004 | P0 |
-| `owl evidence` | `add <file> [--kind --electronic --link <ID>] / list / show / search --date --amount --counterparty / confirm-fields / link / unlink / supersede / withdraw / waive <ID> --not-required|--unobtainable|--not-yet|--lost|--legal-exception --reason / fetch <EVD> [--from <peer>]` | FR-EVD-*, FR-ETX-003 | P0 |
+| `owl opening` | `--line <科目>[:<SUB-ID>]:<dr|cr>:<金額>[:<CP-ID>[:期日]] … --evidence / --waive-evidence` | FR-BOOK-004, FR-MST-003〜004 | P0 |
+| `owl evidence` | `add <file> [--kind --electronic --counterparty <CP> --link <ID>] / list / show / search --date --amount --counterparty / counterparty <EVD> <CP> --reason / confirm-fields / link / unlink / supersede / withdraw / waive <ID> --not-required|--unobtainable|--not-yet|--lost|--legal-exception --reason / fetch <EVD> [--from <peer>]` | FR-EVD-*, FR-ETX-003, FR-MST-004 | P0 |
 | `owl import` | `<csv> --profile <name> [--account --from --to] / profile add|list|show / list / show <IMP>` | FR-IMP-* | P0 |
 | `owl match` | `[OBS]`（未解決一覧・候補）`/ confirm OBS EVT / reject / duplicate / ignore / unresolve` | FR-MAT-* | P0 |
-| `owl add <kind>` | `--date --amount --counterparty --desc [--from OBS] [--evidence EVD] [--draft] [--entry … --post]` | FR-EVT-*, 7.1 | P0 |
+| `owl add <kind>` | `--date --amount --counterparty <CP> --desc [--from OBS] [--evidence EVD] [--draft] [--entry … --post]`。未登録の相手方は先に登録して ID を選ぶ | FR-EVT-*, FR-MST-004, 7.1 | P0 |
 | `owl event` | `show / edit / confirm / revise / retract / link` | FR-EVT-* | P0 |
 | `owl decide <EVT…>` | `--entry <借方科目>=<貸方科目>[:金額] | --line … | --no-entry` `--treatment --reason --estimate --manual --propose --post` | FR-DEC-* | P0 |
 | `owl review` | 未確定事項（下書き事実・提案判断・要再判断・不正な下書き仕訳）の一覧と確定 | FR-DEC-007, FR-DEC-008, 7.2 | P0 |
-| `owl journal` | `new / edit / discard / show / list` | FR-JNL-007, FR-JNL-009 | P0 |
+| `owl journal` | `new / edit / discard / show / list`。明細は勘定科目と任意の補助科目・取引先 ID を指定。P1 の事業所付与は `new` 時に `--office <OFF>` を指定 | FR-JNL-007, FR-JNL-009, FR-MST-001, FR-MST-003〜004 | P0（事業所付与は P1） |
+| `owl master template` | `add / list / show / change <TPL> --reason / deactivate <TPL> --reason / apply <TPL> [入力欄で修正]` | FR-MST-005 | P1 |
 | `owl post` | `<JE…> | --all-valid [--period]` | FR-JNL-* | P0 |
 | `owl reverse <JE>` | `--date --reason [--cascade]` | FR-COR-001, FR-COR-006 | P0 |
 | `owl amend <ID>` | 種別で振り分け：JE→訂正・差額修正（`--method correct|adjust`）、EVT→改訂（`--corrects|--adds`、`--known-on`）、DEC→判断の改訂（`--change <変更区分>`、＋仕訳の訂正）、CLR→消込の訂正、OBS→関連付けの訂正 | FR-COR-*, FR-CHG-001, FR-EVT-007, FR-DEC-009, FR-CLR-010 | P0 |
@@ -48,7 +52,7 @@
 | `owl diff <A> [<B>]` | `[--period]`（B の既定は現在の状態） | FR-DIF-*, 17.6 | P0 |
 | `owl check` | `[--fast]`（原本のハッシュの照合を省略し、その項目を NOT CHECKED と表示）`[--adopt]`（9.4.2） | 21.3 | P0 |
 | `owl close` | `<period> | --year <FY>` `[--dry-run] [--ack <CHK>=<理由> …]` | FR-CLS-* | P0 |
-| `owl report` | `tb | bs | pl | journal | ledger <科目>` `[--period --as-of --at --known-at --include-drafts --compare --finalize]` `/ show <RPT> [--verify] / approve <RPT> / issue <RPT> --channel --to / restate|retro|reclassify <RPT> …` | FR-RPT-*, FR-HIS-014 | P0（restate・retro・reclassify は P1） |
+| `owl report` | `tb | bs | pl | journal | ledger <科目>` `[--period --as-of --at --known-at --include-drafts --compare --finalize --office <OFF>]` `/ show <RPT> [--verify] / approve <RPT> / issue <RPT> --channel --to / restate|retro|reclassify <RPT> …` | FR-RPT-*, FR-HIS-014, FR-MST-001 | P0（restate・retro・reclassify・`--office` は P1） |
 | `owl export` | `journal | report | trace | all` `--format csv|json --out` | FR-EXP-* | P0 |
 | `owl compliance` | `status [--evidence EVD | --period] / retention [EVD] / rules [--show <rule>] / reassess [--scope] / export --from --to --out [--format csv|text]` | FR-PRS-*, FR-ETX-*, FR-RET-*, FR-RUL-*, FR-INS-* | P0（完全な出力は P1） |
 | `owl storage` | `add <種類> <場所> [--encrypt] / list / show / verify [--evidence --storage] / locate <EVD> / retire` | FR-STG-* | P0（ローカル）、P1（NAS・S3） |
@@ -66,7 +70,7 @@
 ## 11.3. 識別子の入力
 
 - 識別子は完全な UUID、表示形式（`JE-3f9a2c71`）、または末尾 6 桁以上の一意な省略形で指定できる（5.2）。
-- 勘定科目は科目コード、科目名、`AC-…` のいずれでも指定できる。曖昧な場合は候補を列挙してエラー。
+- 勘定科目は科目コード、科目名、`AC-…` のいずれでも指定できる。曖昧な場合は候補を列挙してエラー。補助科目・取引先・事業所も入力時に一意な項目を選び、記録には ID を保存する。`--counterparty` は自由記述欄ではなく Counterparty ID の選択である。
 - 仕訳明細は `JE-…/<n>` で指定する。
 - 出力に表示した識別子は、そのまま他のコマンドの引数に使える（UX-014, UX-015）。
 
@@ -153,7 +157,11 @@ EVD-5b7c20d9  Invoice (electronic transaction)            NEEDS REVIEW
 | Session | 時計・時間帯・UUIDv7・主体をユースケースに渡し、確定した Tx を Canonical Store に保存する。読み込んだ時点の末端と違えば保存しない（E-STO-002）。分岐した帳簿には書き込まない（E-STO-004） | `Owl.Interface.Session` |
 
 - 機能ごとに 1 モジュールとし、まとめファイルを作らない。テストも同じ単位で `test/Owl/Interface/...Spec.hs` に置く。
-- 帳簿がまだなければ帳簿の作成の画面から始める。仕訳の一覧（`Owl.Query.JournalView`）から、取引の記録（`n`）・選んだ仕訳の取消（`r`）・設定（`s`、11.7.2）を行う。
+- 帳簿がまだなければ帳簿作成画面で初回事業所（名称・所在地・開設日を含む）も入力する。仕訳の一覧（`Owl.Query.JournalView`）から、取引の記録（`n`）・選んだ仕訳の取消（`r`）・設定（`s`、11.7.2）を行う。
+- `m` はどの画面からもマスタ画面を開く共通キーとする。マスタ画面は事業所・科目（会計要素別）・取引先・仕訳辞書のタブを持ち、`Tab` / `Shift+Tab` で切り替える。仕訳辞書の機能が未実装の段階では空状態を表示し、利用できない操作を提示しない。
+- 画面下部のキー案内は、Controller が実際に受け付けるキー集合から生成する。各画面の案内が受理キーと一致することをテストし、マスタ画面への `m` は全画面で案内する（FR-MST-006）。
+- キー処理は Brick の `Brick.Keybindings` で組む。画面ごとに「操作（`KeyEvent` の型）とその処理」の一覧を一つだけ持ち、`keyDispatcher` と下部の案内の両方をその一覧から作る。既定のキーと操作の説明は Catalog に置く。キーの衝突は `keyDispatcher` が `Left` で返すので、各画面で衝突がないことをテストする。
+- 列のある一覧（科目・取引先など）は `Brick.Widgets.Table` で描き、金額の列は右寄せにする。
 - 消込を一緒に取り消すのは、入力欄で `yes` と答えたときだけとする（J10）。
 - 拒否・保存の失敗では帳簿もセッションも変えず、原因と直し方を示す。
 

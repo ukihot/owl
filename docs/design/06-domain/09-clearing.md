@@ -9,7 +9,7 @@ data OpenItem = OpenItem
   { line :: LineRef, account :: Id 'KAccount
   , role :: Origination      -- 明細の貸借が科目の通常残高側（未払金の貸方＝発生）
           | Resolution       -- 反対側（未払金の借方＝支払等の解消）
-  , original :: Positive, counterparty :: Maybe Text, dueDate :: Maybe Day
+  , original :: Positive, counterparty :: Maybe (Id 'KCounterparty), dueDate :: Maybe Day
   , accountingDate :: Day }
 
 openItems   :: OpenItemQuery -> AsOf -> BookState -> [OpenItemView]

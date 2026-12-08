@@ -19,6 +19,7 @@ data Evidence = Evidence                       -- 集約ルート。構成子は
   { evidenceId :: Id 'KEvidence
   , kind :: DocumentKind                       -- 業務上の書類の種類
   , note :: Maybe Text
+  , counterparty :: Maybe (Id 'KCounterparty)  -- 取引先マスタへの参照（6.23）
   , artifact :: OriginalArtifact               -- 子エンティティ。取得のときに一度だけ作る
   , extracted :: Maybe DocumentFields          -- 自動で抽出した値
   , confirmations :: [DocumentFields]          -- 利用者が確認した値の履歴（新しいものが先頭。FR-EVD-010）
@@ -30,7 +31,7 @@ data DocumentKind
 
 data DocumentFields = DocumentFields
   { transactionDate :: Maybe Day, issueDate :: Maybe Day
-  , amount :: Maybe Money, counterparty :: Maybe Text
+  , amount :: Maybe Money, counterpartyName :: Maybe Text
   , issuer :: Maybe Text, recipient :: Maybe Text
   , registrationNumber :: Maybe Text }        -- 適格請求書発行事業者の登録番号（記載のまま）
 
@@ -54,6 +55,7 @@ data AcquisitionMethod
 - **原本と派生データ**：`OriginalArtifact` は取得したままのバイト列を指す。OCR の結果・サムネイル・プレビュー・抽出テキスト・形式を変換したデータは派生データとして Evidence の外（読み取り側の索引、9.13）に置き、原本と置き換えない（FR-EVD-009）。
 - **原本は一つ**：証憑は取得した原本を一つだけ持つ。原本は置き換えず、訂正版は新しい証憑として登録する（E2）。原本は Artifact ID で識別し、所在（6.21）はこの ID を参照する。
 - **抽出値と確認値**：`extracted` は抽出した値、`confirmations` は利用者が確認した値の履歴である。一項目の読みは `readField :: (DocumentFields -> Maybe a) -> Evidence -> FieldReading a`（`ConfirmedValue`・`UnconfirmedValue`・`NotRecorded`）で取り出す。確認があれば最新の確認だけを見て、確認で空にした項目に抽出値を持ち出さない。確認がなければ抽出値を `UnconfirmedValue` とする。検索・税務調査向けの出力・法定保存の評価は確認値を優先し、抽出値しかない項目は「未確認」と表示する。
+- **取引先**：証憑に関連付ける業務上の取引先は `Evidence.counterparty` の `CounterpartyId` で参照する。書類から抽出・確認した相手方の文字列は `counterpartyName` として保持し、マスタ ID と取り違えない（FR-MST-004）。
 - **取得経路**：保存区分の判定（6.20.2）の入力になる。拡張子やメディアタイプだけで保存区分を決めない。
 
 ## 6.3.3. 不変条件
@@ -115,6 +117,7 @@ data EvidenceStatus = Evidenced [Id 'KEvidence] | Waived EvidenceWaiver
 | `SupersedeEvidence` | `EvidenceSuperseded` | 訂正版との関係 |
 | `WithdrawEvidence` | `EvidenceWithdrawn` | 取下げ（理由必須） |
 | `LinkEvidence` / `UnlinkEvidence` | `EvidenceLinked` / `EvidenceUnlinked` | 関連付けとその取消 |
+| `ChangeEvidenceCounterparty { counterparty, reason }` | `EvidenceCounterpartyChanged` | 取引先マスタへの関連付け。書類の原文項目は変更しない（FR-MST-004） |
 | `WaiveEvidence` / `RevokeWaiver` | `EvidenceWaived` / `WaiverRevoked` | 証憑が存在しない理由の宣言とその取消 |
 
 ## 6.3.7. テスト観点
