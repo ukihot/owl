@@ -51,6 +51,8 @@ preconditions = []                          # 利用者の回答を求める条�
 
 [applies-to]
 taxpayers = ["corporation"]                 # "individual"・"corporation"。空なら限定なし
+# documents = ["invoice", "receipt"]       # 書類の種類（6.3。自由記述の種類は対象にできない）。省略・空なら限定なし
+# acquisitions = ["e-invoice"]             # 取得経路（6.3）。省略・空なら限定なし
 
 [effective]
 enacted-on = 1965-03-31

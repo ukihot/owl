@@ -40,3 +40,6 @@ Desktop.ini
 crates/target/
 # ベンチの計測結果（端末ごとの値）
 bench/*.csv
+
+# 試しに作った帳簿（owl を実行したフォルダーに作られる）
+tx/

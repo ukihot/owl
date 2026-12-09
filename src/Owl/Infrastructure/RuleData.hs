@@ -9,12 +9,15 @@ module Owl.Infrastructure.RuleData
     , decodeRule
     , decodeRuleSetVersion
     , loadRuleSet
+    , documentKindNames
+    , acquisitionMethodNames
     )
 where
 
 import Control.Exception (IOException, try)
 import Data.Char (isDigit)
 import Data.List (sort)
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
 import System.Directory (listDirectory)
@@ -25,7 +28,9 @@ import Toml.Schema
     , ParseTable
     , Value'
     , failAt
+    , listOf
     , optKey
+    , optKeyOf
     , parseTableFromValue
     , reqKey
     , reqKeyOf
@@ -36,6 +41,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Toml qualified
 
+import Owl.Domain.Evidence (AcquisitionMethod (..), DocumentKind (..))
 import Owl.Domain.LegalRule
     ( Applicability (..)
     , Condition (..)
@@ -163,8 +169,46 @@ newtype ApplicabilityTable = ApplicabilityTable {unApplicability :: Applicabilit
 instance FromValue ApplicabilityTable where
     fromValue =
         parseTableFromValue $
-            (\ts -> ApplicabilityTable (Applicability ts [] []))
-                <$> (maybe [] (map unTaxpayer) <$> optKey "taxpayers")
+            fmap ApplicabilityTable $
+                Applicability
+                    <$> (maybe [] (map unTaxpayer) <$> optKey "taxpayers")
+                    <*> namesOf "documents" "document kind" documentKindNames
+                    <*> namesOf "acquisitions" "acquisition method" acquisitionMethodNames
+        where
+            namesOf key what table = fromMaybe [] <$> optKeyOf key (listOf (const (enum what table)))
+
+
+{- | 規則の対象にできる書類の種類の名前（自由記述の 'OtherBusinessDocument' は規則の対象にしない）。
+構成子を足したら、ここにも足す（テストで全構成子との対応を検査する）。
+-}
+documentKindNames :: [(Text, DocumentKind)]
+documentKindNames =
+    [ ("invoice", Invoice)
+    , ("receipt", Receipt)
+    , ("credit-note", CreditNote)
+    , ("debit-note", DebitNote)
+    , ("delivery-note", DeliveryNote)
+    , ("contract", Contract)
+    , ("purchase-order", PurchaseOrder)
+    , ("bank-statement", BankStatement)
+    , ("card-statement", CardStatement)
+    , ("payment-notice", PaymentNotice)
+    ]
+
+
+-- | 規則の対象にできる取得経路の名前（自由記述の 'OtherAcquisition' は規則の対象にしない）。
+acquisitionMethodNames :: [(Text, AcquisitionMethod)]
+acquisitionMethodNames =
+    [ ("electronic-transaction", ElectronicTransaction)
+    , ("email-attachment", EmailAttachment)
+    , ("email-body", EmailBody)
+    , ("web-download", WebDownload)
+    , ("e-invoice", EInvoice)
+    , ("paper-original", PaperOriginal)
+    , ("scanned-paper", ScannedPaper)
+    , ("manual-import", ManualImport)
+    , ("external-system-import", ExternalSystemImport)
+    ]
 
 
 newtype TaxpayerName = TaxpayerName {unTaxpayer :: TaxpayerType}
