@@ -75,7 +75,7 @@ import Owl.Interface.Preferences
     )
 import Owl.Interface.Presenter.Activity (presentActivity)
 import Owl.Interface.Presenter.Book.CreateBook (presentCreatedBook)
-import Owl.Interface.Presenter.Failure (presentFailure, presentFieldErrors)
+import Owl.Interface.Presenter.Failure (labelsFor, plainLabels, presentFailure, presentFieldErrors)
 import Owl.Interface.Presenter.Journal.JournalList
     ( JournalScreen (..)
     , RowView (..)
@@ -154,7 +154,9 @@ submit lang openedBook kind form = case kind of
         run present = \case
             Left errors -> pure (Nothing, presentFieldErrors lang (fieldLabel lang kind) errors)
             Right useCase ->
-                either (\e -> (Nothing, presentFailure lang e)) (\(next, r) -> (Just next, present r))
+                either
+                    (\e -> (Nothing, presentFailure lang (labelsFor (openedState openedBook)) e))
+                    (\(next, r) -> (Just next, present r))
                     <$> runUseCase openedBook useCase
 
 
@@ -383,7 +385,7 @@ runTui feed root = do
         chosen = either (const defaultPreferences) id loaded
         warning = either (Just . presentPreferencesError (prefLanguage chosen)) (const Nothing) loaded
     case opened of
-        Left e -> failWith (noticeLines (presentFailure (prefLanguage chosen) (NotSaved e)))
+        Left e -> failWith (noticeLines (presentFailure (prefLanguage chosen) plainLabels (NotSaved e)))
         Right s -> do
             events <- newBChan 64
             void (forkIO (ticking events))

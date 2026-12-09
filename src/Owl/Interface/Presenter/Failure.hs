@@ -1,13 +1,19 @@
-{- | プレゼンター：入力欄・ユースケース・保存の失敗。何が起きたか・帳簿が変わっていないこと・どう直すかを示す。
+{- | プレゼンター：入力欄・ユースケース・保存の失敗。帳簿が変わっていないことと、
+失敗ごとにコード・何が起きたか・なぜ・どう直すかを示す（11.5, UX-012）。
 
-失敗には識別子と原因の名前だけを出し、摘要・取引先・金額は出さない（NFR-SEC-007）。
+科目はコードと名前、記録は短縮 ID で示し、摘要・取引先名・証憑の内容は出さない（NFR-SEC-007）。
+説明の文言がまだない規則は、規則の名前（構成子）を示す。同じ説明は一度だけ示す。
 -}
 module Owl.Interface.Presenter.Failure
     ( presentFieldErrors
     , presentFailure
+    , FailureLabels
+    , labelsFor
+    , plainLabels
     )
 where
 
+import Data.Containers.ListUtils (nubOrd)
 import Data.Data (Data, gmapQ, showConstr, toConstr)
 import Data.List (isSuffixOf)
 import Data.Text (Text)
@@ -15,12 +21,20 @@ import Data.Text (Text)
 import Data.Text qualified as T
 
 import Owl.Application.Command.Error (AppError (..))
+import Owl.Application.Port.Resolve.Reference (displayEntryIn)
+import Owl.Domain.Book (BookError (..), BookState, bookChart, bookLedger)
+import Owl.Domain.Shared.Id (displayId)
 import Owl.Infrastructure.OpenBook (Failure (..), StoreError (..))
 import Owl.Interface.Catalog.Failure
+import Owl.Interface.Catalog.Failure.Journal (journalExplanation)
+import Owl.Interface.Catalog.Failure.Request (requestExplanation)
 import Owl.Interface.Catalog.Form (fieldErrorText)
 import Owl.Interface.Catalog.Language (Language)
 import Owl.Interface.Controller.Form (FieldError (..))
 import Owl.Interface.Presenter.Notice (Notice (..), Tone (..))
+
+import Owl.Domain.Book.Account qualified as Account
+import Owl.Domain.Decision qualified as Decision
 
 
 -- | 読めない欄ごとに、欄の名前（@label@ が画面の言語で引く）と受け付ける入力を示す。
@@ -28,8 +42,32 @@ presentFieldErrors :: Language -> (f -> Text) -> [FieldError f] -> Notice
 presentFieldErrors lang label = Notice Failed . map (\(FieldError key problem) -> fieldErrorText lang (label key) problem)
 
 
-presentFailure :: Language -> Failure -> Notice
-presentFailure lang =
+-- | 帳簿の科目表と仕訳から、説明に使う表示を作る。
+labelsFor :: BookState -> FailureLabels
+labelsFor state =
+    FailureLabels
+        { accountLabel = \a -> maybe (displayId a) named (Account.findAccount a chart)
+        , subaccountLabel = \s ->
+            case [ sub
+                 | account <- Account.findAllAccounts chart
+                 , Just sub <- [Account.findSubaccount (Account.accountId account) s chart]
+                 ] of
+                sub : _ -> namedAccount (Account.subaccountCode sub) (Account.subaccountName sub)
+                [] -> displayId s
+        , entryLabel = displayEntryIn (bookLedger state)
+        }
+    where
+        chart = bookChart state
+        named account = namedAccount (Account.code account) (Account.name account)
+
+
+-- | 帳簿を開けていないときの表示（短縮 ID だけ）。
+plainLabels :: FailureLabels
+plainLabels = FailureLabels displayId displayId displayId
+
+
+presentFailure :: Language -> FailureLabels -> Failure -> Notice
+presentFailure lang labels =
     Notice Failed . \case
         Refused e -> refused e
         NotSaved e -> notSaved e
@@ -37,10 +75,17 @@ presentFailure lang =
     where
         say = failureText lang
         refused = \case
-            InvalidRequest es -> say RequestUnreadable : map ((detailIndent <>) . T.show) es
-            Rejected es -> (say BookRefused : map ((detailIndent <>) . errorName) es) <> [say CorrectAndRetry]
+            InvalidRequest es -> say RequestUnreadable : explained (map (Right . requestExplanation lang) es)
+            Rejected es -> (say BookRefused : explained (map bookExplanation es)) <> [say CorrectAndRetry]
             TransactionRejected e -> [say (TransactionNotApplied (errorName e))]
             NothingToRecord -> [say NothingToRecordMessage]
+        explained = concatMap (either (pure . (detailIndent <>)) (explanationLines lang)) . nubOrd
+        -- 説明の文言がある規則は説明を、ない規則は名前を返す
+        bookExplanation = \case
+            BookJournalError e -> Right (journal e)
+            BookDecisionError (Decision.DecisionPostingError e) -> Right (journal e)
+            other -> Left (errorName other)
+        journal = journalExplanation lang labels
         notSaved = \case
             Locked _ -> [say LockedMessage]
             Stale _ _ -> [say StaleMessage, say ReopenToSeeLatest]

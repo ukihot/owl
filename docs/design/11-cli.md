@@ -152,7 +152,7 @@ EVD-5b7c20d9  Invoice (electronic transaction)            NEEDS REVIEW
 | 部品 | 責務 | モジュール |
 | --- | --- | --- |
 | Controller | 入力欄の文字列を読み取り、リクエスト DTO にしてユースケースに渡す。止めるのは日付・金額・選択肢として読めない入力だけで、値の妥当性はドメインが判断する | `Owl.Interface.Controller.<コンテキスト>.<ユースケース>` |
-| Presenter | レスポンス DTO・失敗・読み取りモデルを表示用の値にする。失敗には識別子と規則の名前だけを出す（11.5, NFR-SEC-007） | `Owl.Interface.Presenter.<コンテキスト>.<ユースケース>` |
+| Presenter | レスポンス DTO・失敗・読み取りモデルを表示用の値にする。失敗はコード・何が起きたか（どの明細・どの科目か）・なぜ・どう直すかで示す（11.5）。文言は `Catalog.Failure.<コンテキスト>` に置き、文言がまだない規則は規則の名前を示す。科目はコードと名前、記録は短縮 ID で示し、摘要・取引先名は出さない（NFR-SEC-007） | `Owl.Interface.Presenter.<コンテキスト>.<ユースケース>` |
 | View | 表示用の値を Brick の部品にする。判断も変換も持たない | `Owl.Interface.View.<コンテキスト>.<画面>` |
 | OpenBook | IO の外殻。帳簿を読み込み、時計・時間帯・UUIDv7・主体をユースケースに渡し、確定した Tx を Canonical Store に追記する。読み込んだ時点の末端と違えば追記しない（E-STO-002）。分岐した帳簿には書き込まない（E-STO-004） | `Owl.Infrastructure.OpenBook` |
 

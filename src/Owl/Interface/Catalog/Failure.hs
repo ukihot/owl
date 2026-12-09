@@ -5,6 +5,10 @@
 module Owl.Interface.Catalog.Failure
     ( FailureMessage (..)
     , failureText
+    , Explanation (..)
+    , explanationLines
+    , namedAccount
+    , FailureLabels (..)
     , nameSeparator
     , listSeparator
     , detailIndent
@@ -14,7 +18,27 @@ where
 
 import Data.Text (Text)
 
+import Owl.Domain.Book.Account (AccountId, SubaccountId)
+import Owl.Domain.Ledger.JournalEntry (EntryId)
 import Owl.Interface.Catalog.Language (Language (..))
+
+
+-- | 失敗の説明（11.5, UX-012）：コード・何が起きたか（どの情報か）・なぜ・どう直すか。
+data Explanation = Explanation
+    { explanationCode :: Text
+    , explanationWhat :: Text
+    , explanationWhy :: Text
+    , explanationFix :: Text
+    }
+    deriving stock (Eq, Ord, Show)
+
+
+-- | 失敗の説明で記録を示す表示（科目はコードと名前、記録は帳簿の中で一意な短縮 ID）。
+data FailureLabels = FailureLabels
+    { accountLabel :: AccountId -> Text
+    , subaccountLabel :: SubaccountId -> Text
+    , entryLabel :: EntryId -> Text
+    }
 
 
 data FailureMessage
@@ -35,6 +59,8 @@ data FailureMessage
     | CannotReplay Text
     | WriteFailed Text
     | CheckFolder
+    | WhyLabel
+    | FixLabel
     deriving stock (Eq, Show)
 
 
@@ -58,6 +84,8 @@ failureText = \case
         CannotReplay name -> "The stored transactions cannot be replayed: " <> name
         WriteFailed reason -> "The book could not be written: " <> reason
         CheckFolder -> "Check the folder's permissions and free space."
+        WhyLabel -> "Why: "
+        FixLabel -> "Fix: "
     Japanese -> \case
         RequestUnreadable -> "要求を読み取れませんでした。何も記録していません："
         BookRefused -> "帳簿が変更を受け付けませんでした。何も記録していません："
@@ -76,6 +104,22 @@ failureText = \case
         CannotReplay name -> "保存された Tx を再生できません：" <> name
         WriteFailed reason -> "帳簿に書き込めませんでした：" <> reason
         CheckFolder -> "フォルダの権限と空き容量を確かめてください。"
+        WhyLabel -> "理由："
+        FixLabel -> "直し方："
+
+
+-- | 説明の行：1 行目にコードと何が起きたか、続けて理由と直し方。
+explanationLines :: Language -> Explanation -> [Text]
+explanationLines lang (Explanation code what why fix) =
+    [ "[" <> code <> "] " <> what
+    , detailIndent <> failureText lang WhyLabel <> why
+    , detailIndent <> failureText lang FixLabel <> fix
+    ]
+
+
+-- | 科目のコードと名前。
+namedAccount :: Text -> Text -> Text
+namedAccount code name = code <> " " <> name
 
 
 -- | 包む規則の名前と中身の名前の区切り。

@@ -291,6 +291,8 @@ library
         Owl.Interface.Catalog.Launch
         Owl.Interface.Catalog.Book.CreateBook
         Owl.Interface.Catalog.Failure
+        Owl.Interface.Catalog.Failure.Journal
+        Owl.Interface.Catalog.Failure.Request
         Owl.Interface.Catalog.Form
         Owl.Interface.Catalog.Journal.JournalList
         Owl.Interface.Catalog.Journal.ReverseJournal

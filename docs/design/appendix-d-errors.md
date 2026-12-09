@@ -7,6 +7,12 @@
 | E-SHR-001 | UnsupportedCurrency | DR-003 |
 | E-SHR-002 | AmbiguousId | 5.2 |
 | E-SHR-003 | UnknownId | INV-003 |
+| E-SHR-004 | WrongReferenceKind（ID の種類が欄と違う） | 5.2 |
+| E-SHR-005 | MalformedReference | 5.2 |
+| E-SHR-006 | TooShortReference | 5.2 |
+| E-SHR-007 | NonPositiveAmount | 5.1 |
+| E-SHR-008 | InvalidContentHash | 7 |
+| E-SHR-009 | InvalidDateRange | 5.1 |
 | E-ACC-001 | DuplicateAccountCode | A1 |
 | E-ACC-002 | NotPostable | A3 |
 | E-ACC-003 | AttributeLocked | A5 |
@@ -19,6 +25,7 @@
 | E-MST-003 | UnknownCounterparty | J13, MS4 |
 | E-MST-004 | InactiveMasterReference | MS4 |
 | E-MST-005 | InvalidRegistrationNumber | MS7 |
+| E-MST-006 | AmbiguousCounterpartyName（同名の有効な取引先が複数） | MS4 |
 | E-PRD-001 | OverlappingFiscalYear | PR1 |
 | E-PRD-002 | DateOutsideFiscalYears | PR3 |
 | E-EVD-001 | DuplicateEvidence | E1 |
@@ -39,6 +46,25 @@
 | E-JNL-007 | AlreadyReversed | J8 |
 | E-JNL-008 | HasActiveClearings | J10 |
 | E-JNL-009 | PossibleDuplicate | 6.8.3 |
+| E-JNL-010 | DuplicateEntryId | 6.8 |
+| E-JNL-011 | NotDraft | 6.8 |
+| E-JNL-012 | LineNotFound | 6.8 |
+| E-JNL-013 | ReversalOnlyViaReverse | J8 |
+| E-JNL-014 | OriginKindMismatch | 6.8 |
+| E-JNL-015 | NoDebitLine | J2 |
+| E-JNL-016 | NoCreditLine | J2 |
+| E-JNL-017 | InactiveSubaccount | A9 |
+| E-JNL-018 | OpeningNotOnFirstDay | 6.8 |
+| E-JNL-019 | OpeningExists | 6.8 |
+| E-JNL-020 | NotPosted | J8 |
+| E-JNL-021 | CannotReverseReversal | J8 |
+| E-JNL-022 | ReversalBeforeOriginal | J8 |
+| E-JNL-023 | HasActiveAdjustments | J10 |
+| E-JNL-024 | CannotAmendAdjustment | 6.17 |
+| E-JNL-025 | AmendmentBeforeOriginal | 6.17 |
+| E-JNL-026 | AmendmentOnlyViaCommand | 6.17 |
+| E-JNL-027 | CorrectionGroupMismatch | 6.17 |
+| E-JNL-028 | NoEffectiveChange | 6.17 |
 | E-CLR-001 | OverClearing | C2 |
 | E-CLR-002 | AccountOrRoleMismatch | C1 |
 | E-CLR-003 | AppliedBeforeOrigin | C3 |
