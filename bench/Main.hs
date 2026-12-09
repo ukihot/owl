@@ -12,7 +12,7 @@ import Data.Data (Data, gmapQ)
 import Data.Foldable (toList)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Maybe (fromMaybe, mapMaybe)
-import Data.Time.Calendar (fromGregorian)
+import Data.Time.Calendar (Day, fromGregorian)
 import Data.Time.Clock (UTCTime (..))
 import Data.UUID.Types (UUID, fromWords)
 import Test.Tasty.Bench
@@ -40,11 +40,19 @@ import Owl.Domain.Decision (PeriodEffect (..))
 import Owl.Domain.Event (DomainEvent)
 import Owl.Domain.Ledger.JournalEntry (LedgerState, findPostedEntries, lineIds)
 import Owl.Domain.LegalRule
+import Owl.Domain.Preservation.Retention
+    ( DocumentCategory (..)
+    , RetentionInput (..)
+    , RetentionResult (..)
+    , calculateRetention
+    )
 import Owl.Domain.Shared.Actor (Actor (..))
 import Owl.Domain.Shared.ContentHash (hashContent)
+import Owl.Domain.Shared.DateRange (DateRange)
 import Owl.Domain.Shared.Id (Id (..))
 import Owl.Domain.Shared.Money (Currency (JPY), Money (..))
 import Owl.Domain.Shared.Reason (mkReason)
+import Owl.Domain.Taxpayer (Filing (..))
 import Owl.Infrastructure.Codec (decodeTx, encodeTx)
 import Owl.Infrastructure.Ipc.Message (ToEngine (..), encodeToEngine, parseAddress, renderAddress)
 import Owl.Interface.Catalog.Language (Language (..))
@@ -56,6 +64,8 @@ import Owl.Query.OpenItemView (emptyOpenItemProjection)
 import Owl.Query.SubaccountBalanceView (subaccountBalanceView)
 import Support.AppFixtures (createRequest, purchase)
 import Support.History
+import Support.Rules (bundledRules)
+import Support.TaxpayerFixtures (calendarYear)
 
 import Owl.Domain.Book.Account qualified as Account
 import Owl.Domain.Evidence qualified as Evidence
@@ -269,6 +279,21 @@ officeIdOf :: Int -> Office.OfficeId
 officeIdOf i = Id (fromWords 0 0 1 (fromIntegral i))
 
 
+retentionOn :: DateRange -> DocumentCategory -> Day -> RetentionInput
+retentionOn year category base =
+    RetentionInput
+        { retentionTaxpayer = IndividualBusiness
+        , retentionFiling = BlueReturn
+        , retentionCategory = category
+        , retentionBaseDay = Just base
+        , retentionBusinessYear = year
+        , retentionConsumptionTaxPeriod = Nothing
+        , retentionDeductionClaimed = Nothing
+        , retentionLossYear = Nothing
+        , retentionFilingExtension = 0
+        }
+
+
 officeInput :: Office.OfficeInput
 officeInput = Office.OfficeInput "本店" (Office.OfficeAddress Nothing ("東京都" :| [])) (fromGregorian 2027 1 1)
 
@@ -278,6 +303,8 @@ main = do
     rich <- richHistory
     closing <- closingHistory
     many <- transactions 300
+    bundled <- bundledRules
+    year <- calendarYear 2026
     let
         txsOf h = [(header, toList events) | (header, events) <- historyTxs h]
         encoded h = map (uncurry encodeTx) (txsOf h)
@@ -368,6 +395,21 @@ main = do
         , bgroup
             "evidence"
             [bench ("acquire " <> show n) (whnf (deepForce . acquired) n) | n <- evidenceSizes]
+        , bgroup
+            "retention"
+            [ bench
+                "every day of a year, every category (bundled rules)"
+                ( whnf
+                    ( \set ->
+                        sum
+                            [ length (retentionComponents (calculateRetention set (retentionOn year category base)))
+                            | category <- [minBound .. maxBound]
+                            , base <- [fromGregorian 2026 1 1 .. fromGregorian 2026 12 31]
+                            ]
+                    )
+                    bundled
+                )
+            ]
         , bgroup
             "legal rule"
             [ bench

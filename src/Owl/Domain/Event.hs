@@ -31,9 +31,14 @@ import Owl.Domain.LegalRule (LegalRuleEvent)
 import Owl.Domain.Office (OfficeEvent)
 import Owl.Domain.Period.FiscalYear (PeriodEvent)
 import Owl.Domain.Policy (PolicyEvent)
+import Owl.Domain.Preservation (PreservationEvent)
 import Owl.Domain.Reconciliation (ReconciliationEvent)
+import Owl.Domain.Redaction (RedactionEvent)
 import Owl.Domain.Reporting (ReportEvent)
 import Owl.Domain.Shared.Id (Id, Kind (KAccount, KFact))
+import Owl.Domain.Storage (StorageEvent)
+import Owl.Domain.Tax (TaxEvent)
+import Owl.Domain.Taxpayer (TaxpayerEvent)
 
 
 data DomainEvent
@@ -55,6 +60,11 @@ data DomainEvent
     | ReportEvent ReportEvent
     | OfficeEvent OfficeEvent
     | CounterpartyEvent CounterpartyEvent
+    | TaxpayerEvent TaxpayerEvent
+    | PreservationEvent PreservationEvent
+    | StorageEvent StorageEvent
+    | TaxEvent TaxEvent
+    | RedactionEvent RedactionEvent
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -74,13 +84,14 @@ touchedRecords = go
         idCon = typeRepTyCon (typeRep (Proxy :: Proxy (Id 'KFact)))
 
 
--- | 帳簿全体に効く記録（勘定科目・会計年度・方針・法令の規則の組・帳簿の設定・締め）。統合の競合 MG2 の判定に使う。
+-- | 帳簿全体に効く記録（勘定科目・会計年度・方針・法令の規則の組・納税者の属性・帳簿の設定・締め）。統合の競合 MG2 の判定に使う。
 isBookWide :: DomainEvent -> Bool
 isBookWide = \case
     AccountEvent _ -> True
     PeriodEvent _ -> True
     PolicyEvent _ -> True
     LegalRuleEvent _ -> True
+    TaxpayerEvent _ -> True
     BookEvent _ -> True
     ClosingEvent _ -> True
     _ -> False

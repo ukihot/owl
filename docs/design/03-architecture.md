@@ -118,7 +118,10 @@ src/Owl/
     Evidence  Ingestion  Fact  Policy  Decision  Correction  Reconciliation  Closing  Reporting  Asset
     Master/                       -- Office・Counterparty・JournalTemplate（6.23）
     Change/                       -- 会計上の変更区分・評価判断・報告版（6.17）
-    Taxpayer/ LegalRule/ Preservation/ Tax/ Storage/ Membership/   -- 6.18〜6.22
+    Book/{Settings,State,Replay,Command,Context,Reporting}.hs   -- 帳簿の集約（設定・状態・Tx の再生・コマンド・各集約への文脈・報告）
+    Taxpayer/{Profile,Method}.hs  LegalRule/  Tax.hs            -- 6.18・6.19・6.16
+    Preservation/{Classification,Retention,Obligation,Measure,Practice,Compliance}.hs   -- 6.20
+    Storage/{Provider,Location}.hs  Redaction.hs  Membership/   -- 6.21・9.15・6.22
     Event.hs                      -- DomainEvent（各コンテキストのイベントの和）
   Infrastructure/
     OpenBook.hs                   -- IO の外殻：帳簿の読込・時計と識別子の供給・確定した Tx の追記（10.3）
@@ -131,6 +134,7 @@ src/Owl/
     Storage/                      -- Storage Provider のアダプタ（9.12）
     Index/                        -- 状態キャッシュ・SQLite の索引（9.13）
     Backup.hs  Migration.hs  Git.hs  -- 9.14, 9.17, 9.16
+    RuleData.hs                   -- 同梱の法令の規則のデータ（rules/jp/*.toml）の読込（6.19.1）
     Csv.hs  Config.hs  IdGen.hs  Clock.hs
 test/
   Main.hs                         -- 標準出力を UTF-8 に固定

@@ -35,12 +35,17 @@ import Owl.Domain.LegalRule (LegalRuleEvent)
 import Owl.Domain.Office (OfficeEvent)
 import Owl.Domain.Period.FiscalYear (PeriodEvent)
 import Owl.Domain.Policy (PolicyEvent)
+import Owl.Domain.Preservation (PreservationEvent)
 import Owl.Domain.Reconciliation (ReconciliationEvent)
+import Owl.Domain.Redaction (RedactionEvent)
 import Owl.Domain.Reporting (ReportEvent)
 import Owl.Domain.Shared.DateRange (DateRange)
 import Owl.Domain.Shared.Id (Id, Kind (KFact))
 import Owl.Domain.Shared.Money (Currency (JPY), Money (..), Positive)
 import Owl.Domain.Shared.Reason (Reason)
+import Owl.Domain.Storage (StorageEvent)
+import Owl.Domain.Tax (TaxEvent)
+import Owl.Domain.Taxpayer (TaxpayerEvent)
 import Owl.Infrastructure.Codec
 import Support.Fixtures (day, mkId)
 import Support.History
@@ -91,6 +96,11 @@ allEventTags =
         , namesOf "ReportEvent" (Proxy :: Proxy ReportEvent)
         , namesOf "OfficeEvent" (Proxy :: Proxy OfficeEvent)
         , namesOf "CounterpartyEvent" (Proxy :: Proxy CounterpartyEvent)
+        , namesOf "TaxpayerEvent" (Proxy :: Proxy TaxpayerEvent)
+        , namesOf "PreservationEvent" (Proxy :: Proxy PreservationEvent)
+        , namesOf "StorageEvent" (Proxy :: Proxy StorageEvent)
+        , namesOf "TaxEvent" (Proxy :: Proxy TaxEvent)
+        , namesOf "RedactionEvent" (Proxy :: Proxy RedactionEvent)
         ]
 
 

@@ -1,0 +1,24 @@
+# 仕入税額控除の要件として保存する帳簿・請求書等：課税期間の末日の翌日から2月を経過した日から7年。
+# OWL が扱う期間の始まり（2024-01-01）から適用する。それより前の日には規則がなく、判定は要確認になる。
+id = "retention.consumption-tax.input-credit"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+exceptions = ["第50条第1項ただし書（財務省令で定める場合の5年）は、OWL では使わない（長い方で保存する）"]
+
+[effective]
+enacted-on = 1988-12-30
+applies-from = 2024-01-01
+
+[value]
+kind = "retention"
+years = 7
+start = { kind = "months-after-period-end", basis = "consumption-tax-period", months = 2, filing-extension = false }
+
+[source]
+authority = "e-Gov 法令検索（デジタル庁）"
+title = "消費税法施行令（昭和六十三年政令第三百六十号）"
+url = "https://laws.e-gov.go.jp/law/363CO0000000360"
+published-on = 1988-12-30
+provision = "第50条第1項"
+verified-on = 2026-12-09

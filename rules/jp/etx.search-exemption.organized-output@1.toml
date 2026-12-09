@@ -1,0 +1,22 @@
+# 出力書面（整然とした形式で、取引年月日その他の日付及び取引先ごとに整理したもの）の提示・提出と、ダウンロードの求めに応じることができる場合は検索要件を不要とする。
+id = "etx.search-exemption.organized-output"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+preconditions = ["etx.download-on-request", "etx.organized-printout"]
+
+[effective]
+enacted-on = 2024-01-01
+applies-from = 2024-01-01
+
+[value]
+kind = "flag"
+flag = true
+
+[source]
+authority = "e-Gov 法令検索（デジタル庁）"
+title = "電子計算機を使用して作成する国税関係帳簿書類の保存方法等の特例に関する法律施行規則（平成十年大蔵省令第四十三号）"
+url = "https://laws.e-gov.go.jp/law/410M50000040043"
+published-on = 1998-03-31
+provision = "第4条第1項（括弧書き）"
+verified-on = 2026-12-09

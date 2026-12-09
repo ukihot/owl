@@ -45,6 +45,14 @@ data Kind
     | KOffice
     | KSubaccount
     | KCounterparty
+    | KTaxpayer
+    | KTaxAssessment
+    | KObligation
+    | KPreservationRecord
+    | KCompliance
+    | KStorage
+    | KLocation
+    | KVerification
 
 
 newtype Id (k :: Kind) = Id UUID
@@ -142,6 +150,30 @@ instance HasPrefix 'KSubaccount where prefix _ = "SUB"
 
 
 instance HasPrefix 'KCounterparty where prefix _ = "CP"
+
+
+instance HasPrefix 'KTaxpayer where prefix _ = "TXP"
+
+
+instance HasPrefix 'KTaxAssessment where prefix _ = "TAX"
+
+
+instance HasPrefix 'KObligation where prefix _ = "OBL"
+
+
+instance HasPrefix 'KPreservationRecord where prefix _ = "PRS"
+
+
+instance HasPrefix 'KCompliance where prefix _ = "CMP"
+
+
+instance HasPrefix 'KStorage where prefix _ = "STG"
+
+
+instance HasPrefix 'KLocation where prefix _ = "LOC"
+
+
+instance HasPrefix 'KVerification where prefix _ = "VRF"
 
 
 -- | 表示形式：接頭辞と UUID 末尾 8 桁（乱数部）。

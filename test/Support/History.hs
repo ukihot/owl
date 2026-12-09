@@ -23,10 +23,12 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Time.Calendar (fromGregorian)
-import Data.Time.Clock (UTCTime (..), secondsToDiffTime)
+import Data.Time.Clock (UTCTime (..), nominalDay, secondsToDiffTime)
 import Data.Time.LocalTime (minutesToTimeZone)
 import Data.Word (Word64)
 
+import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
 
@@ -212,7 +214,15 @@ import Owl.Application.Port.Resolve.Reference
 import Owl.Application.Port.Transaction.RecordTransaction
 import Owl.Domain.Assessment (FactorKind (..), Materiality (..), QualitativeFactor (..))
 import Owl.Domain.Book
-    ( BookCommand (WriteEvidence)
+    ( BookCommand
+        ( Redact
+        , WriteEvidence
+        , WriteLegalRules
+        , WritePreservation
+        , WriteStorage
+        , WriteTax
+        , WriteTaxpayer
+        )
     , BookError (..)
     , BookState
     , TxHeader
@@ -234,12 +244,17 @@ import Owl.Domain.Evidence
     )
 import Owl.Domain.Fact (FactKind (..), FactRelationKind (..), InitialFactStatus (..))
 import Owl.Domain.Ingestion (RawRow (..))
+import Owl.Domain.LegalRule (LegalRule (..), LegalRuleCommand (..))
 import Owl.Domain.Policy (StandardRef (IAS1), Treatment (..))
 import Owl.Domain.Reconciliation (DifferenceKind (..))
 import Owl.Domain.Reporting (Issuance (..), IssueChannel (..), ReportBasis (..), ReportKind (..))
 import Owl.Domain.Shared.Actor (Actor (..))
 import Owl.Domain.Shared.Check (checkId)
+import Owl.Domain.Shared.Id (Id (..))
 import Owl.Domain.Shared.Money (Currency (JPY), Money (..))
+import Owl.Domain.Shared.Reason (mkReason)
+import Owl.Domain.Shared.Ref (EntityRef (..))
+import Owl.Domain.Taxpayer (PeriodProfile (..))
 import Support.AppFixtures
     ( bankProfile
     , capitalize
@@ -258,6 +273,15 @@ import Support.AppFixtures
     , supplierRequest
     , valuationRequest
     )
+import Support.Rules (bundledRule, bundledRules)
+import Support.TaxpayerFixtures (individualProfile)
+
+import Owl.Domain.Evidence qualified as Evidence
+import Owl.Domain.Preservation qualified as Preservation
+import Owl.Domain.Redaction qualified as Redaction
+import Owl.Domain.Storage qualified as Storage
+import Owl.Domain.Tax qualified as Tax
+import Owl.Domain.Taxpayer qualified as Taxpayer
 
 
 -- | 一つの Tx：ヘッダとイベント。
@@ -777,6 +801,169 @@ richHistory = recording \r -> do
         responseClose <$> commitWithAcks r "close january" \acks e s ->
             closePeriod e s (ClosePeriodRequest "2027-01" acks emptyCheckInputs)
     _ <- commit r "reopen january" \e s -> reopenClose e s (ReopenCloseRequest january "訂正のため再開")
+
+    -- 納税者・法定保存・保存先・税務・例外的な削除（ユースケースはまだないので、ドメインのコマンドを直接使う）
+    jp <- bundledRules
+    profile <- individualProfile 2027
+    twoTenths <- bundledRule "consumption-tax.special-two-tenths" 1
+    let
+        reasonOf = either (fail . show) pure . mkReason
+    exempt <- reasonOf "免税事業者に訂正"
+    profileCorrected <- reasonOf "属性の訂正"
+    nonTaxable <- reasonOf "非課税に訂正"
+    expired <- reasonOf "保存期間の経過"
+    let
+        period = profilePeriod profile
+        obligation = mkId 9002
+        storage = mkId 9003
+        location = mkId 9004
+        on d = UTCTime d (secondsToDiffTime 36000)
+        inBook label commands = void $ commit r label \e s -> commands s >>= commitCommands e s
+        withEvidence k s = do
+            i <- requested (resolved (resolveEvidence (bookEvidence s) reissued))
+            artifact <-
+                maybe
+                    (Left (Rejected []))
+                    (Right . Evidence.originalArtifact)
+                    (Evidence.findEvidence i (bookEvidence s))
+            pure (k i artifact :| [])
+        taxInput i =
+            Tax.TaxAssessmentInput
+                (RefEvidence i)
+                period
+                [i]
+                Tax.Taxable
+                (Just (1 / 10))
+                (Just (Money JPY 100000))
+                (Just (Money JPY 10000))
+                (ruleId twoTenths)
+    inBook "adopt bundled rules" \_ -> pure (WriteLegalRules (AdoptRuleSet jp) :| [])
+    inBook "register taxpayer" \_ ->
+        pure
+            ( WriteTaxpayer
+                (Taxpayer.RegisterTaxpayer (mkId 9001) (Taxpayer.TaxpayerInput "山田太郎" (Just "山田商店") Taxpayer.JP))
+                :| []
+            )
+    inBook "record period profile" \_ -> pure (WriteTaxpayer (Taxpayer.RecordPeriodProfile profile) :| [])
+    inBook "select consumption tax method" \_ ->
+        pure
+            ( WriteTaxpayer
+                ( Taxpayer.SelectConsumptionTaxMethod
+                    period
+                    (Taxpayer.MethodSelection Taxpayer.GeneralTaxation Map.empty Nothing Nothing)
+                )
+                :| []
+            )
+    inBook "classify evidence" $ withEvidence \i _ -> WritePreservation (Preservation.ClassifyEvidence i Nothing)
+    inBook "establish obligation" $ withEvidence \i _ ->
+        WritePreservation
+            ( Preservation.EstablishObligation
+                obligation
+                i
+                period
+                ( Preservation.ObligationInput
+                    Preservation.OtherDocuments
+                    (Just (fromGregorian 2027 3 1))
+                    (Just True)
+                    Nothing
+                )
+            )
+    inBook "correct period profile" \_ ->
+        pure
+            ( WriteTaxpayer
+                (Taxpayer.CorrectPeriodProfile profile {profileConsumptionTax = Taxpayer.ExemptBusiness} exempt)
+                :| []
+            )
+    inBook "recalculate retention" \_ -> pure (WritePreservation (Preservation.RecalculateRetention obligation profileCorrected) :| [])
+    inBook "declare practice" \_ ->
+        pure
+            ( WritePreservation
+                ( Preservation.DeclarePractice
+                    period
+                    (Preservation.PracticeDeclaration Preservation.SalesThresholdExemption Map.empty)
+                )
+                :| []
+            )
+    identity <- maybe (fail "storage identity") pure (Storage.mkStorageIdentity "volume:0f3c-55aa")
+    inBook "register storage" \_ ->
+        pure
+            ( WriteStorage
+                ( Storage.RegisterStorage
+                    storage
+                    ( Storage.StorageInput
+                        Storage.ExternalDisk
+                        identity
+                        (Set.fromList [Storage.ReadObject, Storage.VerifyObject])
+                        []
+                    )
+                )
+                :| []
+            )
+    inBook "register location" $ withEvidence \i artifact ->
+        WriteStorage
+            ( Storage.RegisterLocation
+                location
+                ( Storage.LocationInput
+                    i
+                    (Evidence.artifactId artifact)
+                    storage
+                    (Storage.SealedLocator "sealed:00")
+                    "山田"
+                    1
+                )
+                (on (fromGregorian 2027 3 2))
+            )
+    inBook "verify original" $ withEvidence \_ artifact ->
+        WriteStorage
+            ( Storage.RecordVerification
+                ( Storage.Verification
+                    (mkId 9005)
+                    location
+                    Storage.ContentHashVerified
+                    (on (fromGregorian 2027 3 3))
+                    (User "owner")
+                    "sha256"
+                    (Just (Evidence.artifactHash artifact))
+                    (Just (Evidence.artifactHash artifact))
+                    Storage.Passed
+                )
+            )
+    inBook "observe location" \_ ->
+        pure
+            ( WriteStorage (Storage.RecordAvailability location Storage.Online (on (fromGregorian 2027 3 4)))
+                :| []
+            )
+    inBook "record preservation" $ withEvidence \i _ ->
+        WritePreservation
+            ( Preservation.RecordPreservation
+                ( Preservation.PreservationRecord
+                    (mkId 9006)
+                    i
+                    (Just obligation)
+                    (Preservation.TamperPrevention Preservation.TimestampReceived)
+                    (on (fromGregorian 2027 3 4))
+                    (User "owner")
+                    "受領時のタイムスタンプ"
+                    (Just location)
+                )
+            )
+    inBook "assess compliance" $ withEvidence \i _ ->
+        WritePreservation
+            (Preservation.AssessCompliance (mkId 9007) i (on (fromGregorian 2027 3 5)) (30 * nominalDay) Nothing)
+    inBook "assess tax" $ withEvidence \i _ -> WriteTax (Tax.AssessTax (mkId 9008) (taxInput i) (on (fromGregorian 2027 3 5)))
+    inBook "reassess tax" $ withEvidence \i _ ->
+        WriteTax
+            ( Tax.ReassessTax
+                (mkId 9009)
+                (mkId 9008)
+                (taxInput i) {Tax.taxCategory = Tax.NonTaxable}
+                (on (fromGregorian 2027 3 6))
+                nonTaxable
+            )
+    inBook "release obligation" \_ ->
+        pure
+            (WritePreservation (Preservation.ReleaseObligation obligation expired (fromGregorian 2040 1 1)) :| [])
+    inBook "redact original" $ withEvidence \i _ -> Redact (Redaction.RedactOriginal i expired (fromGregorian 2040 1 1))
     pure ()
 
 
@@ -794,3 +981,8 @@ closingHistory = recording \r -> do
             closeYear e s (CloseYearRequest "FY2027" acks emptyCheckInputs)
     _ <- commit r "reopen year" \e s -> reopenClose e s (ReopenCloseRequest year "決算の修正")
     pure ()
+
+
+-- | ドメインのコマンドを直接使う記録の識別子（ユースケースの識別子とは上位の語で分ける）。
+mkId :: Word64 -> Id k
+mkId n = Id (UUID.fromWords64 0x0198000000007000 (0x8000000000000000 + n))

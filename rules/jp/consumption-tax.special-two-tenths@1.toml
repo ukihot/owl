@@ -1,0 +1,24 @@
+# 2割特例：令和5年10月1日から令和8年9月30日までの日の属する課税期間。売上税額の8割を控除する。
+# 前提：インボイス発行事業者の登録がなければ免税事業者となる課税期間である（課税事業者選択届出書の提出による場合の制限を含む）。
+id = "consumption-tax.special-two-tenths"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+preconditions = ["consumption-tax.special.exempt-but-for-registration"]
+
+[effective]
+enacted-on = 2023-10-01
+applies-from = 2023-10-01
+applies-until = 2026-09-30
+
+[value]
+kind = "percentage"
+rate = "0.8"
+
+[source]
+authority = "国税庁"
+title = "２割特例（インボイス発行事業者となる小規模事業者に対する負担軽減措置）の概要"
+url = "https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/qa/s07.pdf"
+published-on = 2024-04-01
+provision = "平成28年改正法附則第51条の2"
+verified-on = 2026-12-09

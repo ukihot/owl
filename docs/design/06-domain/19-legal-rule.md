@@ -40,6 +40,57 @@ data LegalRuleRef = LegalRuleRef RuleId RuleVersion ReviewStatus   -- 判定に�
 - `RuleId` は小文字の英数字・`-`・`.` だけで、`.` で始まらず終わらず、`..` を含まない。
 
 - 規則は帳簿の外の版付きのデータ（`rules/<jurisdiction>/<rule-id>@<version>.toml`）として OWL に同梱し、採用した規則の内容の写しを `RuleSetAdopted` イベントで正本に記録する。同梱のデータが更新されても、正本に記録した版で過去の判定を再現できる（FR-RUL-005）。同梱するデータは、それを使う判定（6.18・6.20）と一緒に一次資料で確かめて登録する。
+- 同梱のデータの読込は `Owl.Infrastructure.RuleData.loadRuleSet`（ディレクトリの `rule-set.toml` が組の版、その他の `*.toml` が 1 ファイル 1 規則）。ファイル名は `<id>@<version>.toml` と内容の一致を検査し、知らないキー・型の違い・解析の警告は読込の失敗（`RuleDataError`）とする。最後に `mkRuleSet` の検査を通す。日付は TOML の日付で、割合は 10 進の文字列（`"0.8"`）で書き、浮動小数を経ずに `Rational` にする。
+
+```toml
+id = "retention.corporation.books-documents"
+version = 1
+review = "primary-source-checked"          # または "draft"（確認日がなくてよい）
+evaluator = 1
+preconditions = []                          # 利用者の回答を求める条件（省略すると空）
+
+[applies-to]
+taxpayers = ["corporation"]                 # "individual"・"corporation"。空なら限定なし
+
+[effective]
+enacted-on = 1965-03-31
+applies-from = 2024-01-01
+# applies-until = 2028-12-31              # なければ改正まで
+
+[value]
+kind = "retention"                          # retention・percentage（rate = "0.8"）・threshold／amount-cap（yen）・flag
+years = 7
+start = { kind = "months-after-period-end", basis = "business-year", months = 2, filing-extension = true }
+# 個人：start = { kind = "day-after-in-next-year", month = 3, day = 15 }
+
+[source]
+authority = "e-Gov 法令検索（デジタル庁）"
+title = "法人税法施行規則（昭和四十年大蔵省令第十二号）"
+url = "https://laws.e-gov.go.jp/law/340M50000040012"
+published-on = 1965-03-31
+provision = "第59条第1項"
+verified-on = 2026-12-09
+```
+
+- 同梱する規則（`rules/jp`、組の版 `jp-2026.12`）は、2024-01-01 以降の判定に使う版から登録する（それより前の期間は規則がなく `RuleGap` になる）：
+
+| 規則 | 値 | 出典 |
+| --- | --- | --- |
+| `retention.individual.blue.*`・`retention.individual.white.*` | 帳簿・決算関係書類・現金預金取引等関係書類 7 年、その他 5 年（白色は法定帳簿 7 年、その他 5 年）。起算は翌年 3 月 15 日の翌日 | 所得税法施行規則 63 条・102 条 |
+| `retention.corporation.books-documents` | 7 年。事業年度の末日の翌日から 2 か月（延長の月数を加える） | 法人税法施行規則 59 条 |
+| `retention.corporation.loss-year` | 欠損金の年度は 10 年（2018-04-01 以後に開始する事業年度） | 国税庁タックスアンサー 5930・法人税法施行規則 26 条の 3 |
+| `retention.consumption-tax.input-credit` | 7 年。課税期間の末日の翌日から 2 か月 | 消費税法施行令 50 条 1 項 |
+| `etx.preservation` | 電子取引データの保存（前提：見読性・システム概要書） | 電子帳簿保存法施行規則 4 条 |
+| `etx.search-exemption.sales-limit` | v1 1,000 万円（2023 年まで、下書き）・v2 5,000 万円（2024 年から。前提：ダウンロードの求め） | 同 4 条 1 項 |
+| `etx.search-exemption.organized-output` | 整理した書面とダウンロードの求め | 同 4 条 1 項 |
+| `etx.grace-measure` | 相当の理由・ダウンロードの求め・書面の提示 | 同 4 条 3 項 |
+| `consumption-tax.simplified.base-sales-limit` | 5,000 万円（前提：届出） | 国税庁タックスアンサー 6505 |
+| `consumption-tax.small-business.base-sales-limit` | 1,000 万円 | 国税庁タックスアンサー 6501 |
+| `consumption-tax.special-two-tenths` | 80%（2023-10-01〜2026-09-30） | 平成 28 年改正法附則 51 条の 2 |
+| `consumption-tax.special-three-tenths` | 70%（個人事業者、2027〜2028 年。前提：申告書への付記） | 国税庁「3割特例」の案内（令和 8 年度改正） |
+
+- 2026 年の改正で同梱のデータに関わるもの：個人事業者の 3 割特例の創設（上表）。令和 7 年度改正の特定電磁的記録は保存措置（`SpecifiedRecordSystem`、6.20.3）として記録でき、過少申告加算税・青色申告特別控除への効果は P1 で扱う。法人の関連者間取引の特定事項記載書類（2026-04-01 以後に開始する事業年度、7 年）は、書類の区分を足すときに規則として登録する。
+
 - 採用は帳簿全体の集約（`LegalRuleState`：採用した組と、`(RuleId, RuleVersion)` から規則を引く索引）への `AdoptRuleSet` で行う。同じ組の版の二度目の採用（`RuleSetAlreadyAdopted`）と、採用済みの規則の版を別の内容で含む組（`RuleVersionChanged`。改正は新しい版にする）を拒否する。採用済みの組は変わらない。ユースケースは `Owl.Application.Command.LegalRule.AdoptRuleSet`。
 - 規則の値は一次資料で確認したものだけを `PrimarySourceChecked` で登録する。解説記事だけを根拠にしない（FR-RUL-002）。
 - OWL は専門家のいない利用者が自分で申告の準備まで進めることを前提とする。専門家の確認を記録する状態や、専門家の確認を条件とする操作を作らない（FR-RUL-003）。

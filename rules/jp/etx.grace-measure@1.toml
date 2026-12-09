@@ -1,0 +1,22 @@
+# 猶予措置：所轄税務署長が相当の理由があると認め、電磁的記録のダウンロードと出力書面の提示・提出の求めに応じることができる場合は、要件に従わずに保存できる。
+id = "etx.grace-measure"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+preconditions = ["etx.grace.reasonable-cause", "etx.download-on-request", "etx.grace.printout-on-request"]
+
+[effective]
+enacted-on = 2024-01-01
+applies-from = 2024-01-01
+
+[value]
+kind = "flag"
+flag = true
+
+[source]
+authority = "e-Gov 法令検索（デジタル庁）"
+title = "電子計算機を使用して作成する国税関係帳簿書類の保存方法等の特例に関する法律施行規則（平成十年大蔵省令第四十三号）"
+url = "https://laws.e-gov.go.jp/law/410M50000040043"
+published-on = 1998-03-31
+provision = "第4条第3項"
+verified-on = 2026-12-09

@@ -1,0 +1,23 @@
+# 簡易課税制度：基準期間の課税売上高5,000万円以下で、適用する課税期間の初日の前日までに簡易課税制度選択届出書を提出している。
+# OWL が扱う期間の始まり（2024-01-01）から適用する。それより前の日には規則がなく、判定は要確認になる。
+id = "consumption-tax.simplified.base-sales-limit"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+preconditions = ["consumption-tax.simplified.election-filed"]
+
+[effective]
+enacted-on = 2024-01-01
+applies-from = 2024-01-01
+
+[value]
+kind = "threshold"
+yen = 50000000
+
+[source]
+authority = "国税庁"
+title = "タックスアンサー No.6505 簡易課税制度"
+url = "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shohi/6505.htm"
+published-on = 2026-04-01
+provision = "消費税法第37条第1項"
+verified-on = 2026-12-09

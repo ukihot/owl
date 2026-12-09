@@ -36,6 +36,11 @@ library
         Owl.Domain.Counterparty
         Owl.Domain.Office
         Owl.Domain.Book
+        Owl.Domain.Book.Command
+        Owl.Domain.Book.Context
+        Owl.Domain.Book.Replay
+        Owl.Domain.Book.Reporting
+        Owl.Domain.Book.State
         Owl.Domain.Book.Settings
         Owl.Domain.Book.Transaction
         Owl.Domain.Period.FiscalYear
@@ -50,6 +55,21 @@ library
         Owl.Domain.Evidence
         Owl.Domain.LegalRule
         Owl.Domain.LegalRule.Ref
+        Owl.Domain.Taxpayer
+        Owl.Domain.Taxpayer.Method
+        Owl.Domain.Taxpayer.Profile
+        Owl.Domain.Storage
+        Owl.Domain.Storage.Location
+        Owl.Domain.Storage.Provider
+        Owl.Domain.Preservation
+        Owl.Domain.Preservation.Retention
+        Owl.Domain.Preservation.Classification
+        Owl.Domain.Preservation.Compliance
+        Owl.Domain.Preservation.Measure
+        Owl.Domain.Preservation.Obligation
+        Owl.Domain.Preservation.Practice
+        Owl.Domain.Tax
+        Owl.Domain.Redaction
         Owl.Domain.Fact
         Owl.Domain.Policy
         Owl.Domain.Decision
@@ -264,6 +284,7 @@ library
         Owl.Infrastructure.Device
         Owl.Infrastructure.NetworkDemo
         Owl.Infrastructure.OpenBook
+        Owl.Infrastructure.RuleData
         Owl.Interface.Preferences
         Owl.Interface.Catalog.Activity
         Owl.Interface.Catalog.Language
@@ -318,6 +339,7 @@ library
         process,
         text,
         time,
+        toml-parser,
         uuid-types,
         vty
     if os(windows)
@@ -344,6 +366,15 @@ test-suite owl-test
         Support.History
         Support.SourceFiles
         Support.TempDir
+        Support.Rules
+        Support.TaxpayerFixtures
+        Owl.Infrastructure.RuleDataSpec
+        Owl.Domain.TaxpayerSpec
+        Owl.Domain.Preservation.RetentionSpec
+        Owl.Domain.PreservationSpec
+        Owl.Domain.StorageSpec
+        Owl.Domain.TaxSpec
+        Owl.Domain.RedactionSpec
         Owl.Application.Command.MergeSpec
         Owl.Application.Command.RunSpec
         Owl.Application.Command.Closing.ClosePeriodSpec
@@ -531,6 +562,8 @@ benchmark owl-bench
     other-modules:
         Support.AppFixtures
         Support.History
+        Support.Rules
+        Support.TaxpayerFixtures
     build-depends:
         owl,
         bytestring,

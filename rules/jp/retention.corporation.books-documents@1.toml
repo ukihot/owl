@@ -1,0 +1,26 @@
+# 法人の帳簿書類：確定申告書の提出期限の翌日（事業年度終了の日の翌日から2月、延長があればその月数を加えた日）から7年。
+# OWL が扱う期間の始まり（2024-01-01）から適用する。それより前の日には規則がなく、判定は要確認になる。
+id = "retention.corporation.books-documents"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+
+[applies-to]
+taxpayers = ["corporation"]
+
+[effective]
+enacted-on = 1965-03-31
+applies-from = 2024-01-01
+
+[value]
+kind = "retention"
+years = 7
+start = { kind = "months-after-period-end", basis = "business-year", months = 2, filing-extension = true }
+
+[source]
+authority = "e-Gov 法令検索（デジタル庁）"
+title = "法人税法施行規則（昭和四十年大蔵省令第十二号）"
+url = "https://laws.e-gov.go.jp/law/340M50000040012"
+published-on = 1965-03-31
+provision = "第59条第1項"
+verified-on = 2026-12-09

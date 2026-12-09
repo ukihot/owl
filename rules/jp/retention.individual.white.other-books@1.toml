@@ -1,0 +1,26 @@
+# 白色申告者の任意帳簿：5年。
+# OWL が扱う期間の始まり（2024-01-01）から適用する。それより前の日には規則がなく、判定は要確認になる。
+id = "retention.individual.white.other-books"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+
+[applies-to]
+taxpayers = ["individual"]
+
+[effective]
+enacted-on = 1965-03-31
+applies-from = 2024-01-01
+
+[value]
+kind = "retention"
+years = 5
+start = { kind = "day-after-in-next-year", month = 3, day = 15 }
+
+[source]
+authority = "e-Gov 法令検索（デジタル庁）"
+title = "所得税法施行規則（昭和四十年大蔵省令第十一号）"
+url = "https://laws.e-gov.go.jp/law/340M50000040011"
+published-on = 1965-03-31
+provision = "第102条第1項・第4項"
+verified-on = 2026-12-09

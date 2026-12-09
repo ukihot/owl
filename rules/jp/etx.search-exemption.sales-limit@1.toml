@@ -1,0 +1,23 @@
+# 令和5年12月31日までの電子取引：基準期間の売上高1,000万円以下で検索要件を不要とする（旧規定）。
+# 施行日・適用期間を一次資料で確かめていないため下書き。
+id = "etx.search-exemption.sales-limit"
+version = 1
+review = "draft"
+evaluator = 1
+preconditions = ["etx.download-on-request"]
+
+[effective]
+enacted-on = 2022-01-01
+applies-from = 2022-01-01
+applies-until = 2023-12-31
+
+[value]
+kind = "threshold"
+yen = 10000000
+
+[source]
+authority = "e-Gov 法令検索（デジタル庁）"
+title = "電子計算機を使用して作成する国税関係帳簿書類の保存方法等の特例に関する法律施行規則（平成十年大蔵省令第四十三号）"
+url = "https://laws.e-gov.go.jp/law/410M50000040043"
+published-on = 1998-03-31
+provision = "第4条第1項"

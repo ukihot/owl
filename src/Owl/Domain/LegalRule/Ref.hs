@@ -6,6 +6,7 @@
 module Owl.Domain.LegalRule.Ref
     ( RuleId
     , mkRuleId
+    , constantRuleId
     , ruleIdText
     , RuleVersion
     , mkRuleVersion
@@ -17,6 +18,7 @@ where
 
 import Data.Char (isAsciiLower, isDigit)
 import Data.Data (Data)
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import GHC.Generics (Generic)
 
@@ -38,6 +40,13 @@ mkRuleId t
     | otherwise = Nothing
     where
         allowed c = isAsciiLower c || isDigit c || c == '.' || c == '-'
+
+
+{- | コードに書く規則 ID の定数。形式に合わない文字列は、どの規則にも一致しない ID（空文字列。'mkRuleId' が拒否するので
+規則のデータには現れない）になり、判定は規則なしとして要確認になる。
+-}
+constantRuleId :: Text -> RuleId
+constantRuleId t = fromMaybe (RuleId "") (mkRuleId t)
 
 
 ruleIdText :: RuleId -> Text

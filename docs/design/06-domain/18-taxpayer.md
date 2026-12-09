@@ -27,13 +27,17 @@ data PeriodProfile = PeriodProfile            -- 子
 data ConsumptionTaxMethod
   = GeneralTaxation | SimplifiedTaxation | SpecialTwoTenths | SpecialThreeTenths
 
+data MethodSelection = MethodSelection        -- 利用者の選択（SelectConsumptionTaxMethod）
+  { selectedMethod :: ConsumptionTaxMethod
+  , selectionAnswers :: Map Condition Bool    -- 規則の前提への回答（届出・申告書への付記など）
+  , selectionAppliedOn :: Maybe Day           -- 申告で適用した日
+  , selectionElection :: Maybe (Id 'KEvidence) }   -- 届出書等
+
 data TaxPeriodMethod = TaxPeriodMethod        -- 子
-  { taxPeriod :: TaxPeriodId
-  , selected :: ConsumptionTaxMethod          -- 利用者が採用した方式
-  , eligibility :: MethodEligibility          -- 制度上適用できたかの評価（6.18.2）
-  , appliedOn :: Maybe Day                    -- 申告で適用した日
-  , electionEvidence :: Maybe (Id 'KEvidence) -- 届出書等
-  , recordedBy :: Actor }
+  { methodPeriod :: TaxPeriodId
+  , methodSelection :: MethodSelection        -- 利用者が採用した方式
+  , methodEligibility :: MethodEligibility    -- 制度上適用できたかの評価（6.18.2）
+  , methodRules :: RuleSetVersion }           -- 評価に使った規則の組の版
 ```
 
 `ConsumptionTaxMethod` は内部モデル上の分類であり、適用できることを表さない。
@@ -41,12 +45,23 @@ data TaxPeriodMethod = TaxPeriodMethod        -- 子
 ## 6.18.2. 計算方式の適用可否の評価
 
 ```haskell
-assessMethod :: RuleSet -> PeriodProfile -> [PeriodProfile] -> ConsumptionTaxMethod -> MethodEligibility
+assessMethod :: RuleSet -> PeriodProfile -> Map Condition Bool -> ConsumptionTaxMethod -> MethodEligibility
 data MethodEligibility
-  = Eligible LegalRuleRef [Condition]              -- 満たした条件と規則
-  | NotEligible LegalRuleRef [Condition]           -- 満たさない条件
-  | NeedsReview LegalRuleRef [Text]                -- 判断できない条件（基準期間の売上高が未登録等）
+  = Eligible [LegalRuleRef] [Condition]            -- 満たした条件と規則
+  | NotEligible [LegalRuleRef] [Unmet]             -- 免税事業者・未登録・基準期間の売上高の超過・前提の不成立・適用期間外・対象外
+  | MethodNeedsReview [LegalRuleRef] [Unresolved]  -- 規則を選べない・基準期間の売上高が未登録・前提が未回答
 ```
+
+| 方式 | 評価する規則 |
+| --- | --- |
+| `GeneralTaxation` | なし（課税事業者なら適用可） |
+| `SimplifiedTaxation` | `consumption-tax.simplified.base-sales-limit`（基準期間の課税売上高 5,000 万円以下と届出） |
+| `SpecialTwoTenths` | `consumption-tax.special-two-tenths`（課税期間の適用期間と前提）・インボイスの登録・`consumption-tax.small-business.base-sales-limit`（登録がなければ免税事業者だったこと） |
+| `SpecialThreeTenths` | `consumption-tax.special-three-tenths`（個人事業者のみ。申告書への付記）・登録・同上 |
+
+- 規則は課税期間と重なる適用期間の版を選ぶ。確認済みの規則があるのに選べないなら、適用期間外か対象外として `NotEligible` とし、規則が一つもなければ `MethodNeedsReview` とする。
+- 満たさない条件が一つでもあれば `NotEligible`、そうでなく判断できない条件があれば `MethodNeedsReview`。
+- 境界の日（2割特例の終了日・3割特例の開始日など）は規則のデータから読み、コードに書かない。
 
 - 規則（6.19）の適用期間・対象者・条件で評価する。インボイスの登録だけを根拠に特例を適用可とはしない（FR-TXP-004）。
 - 基準期間の課税売上高など、判定に必要な値は `PeriodProfile` の履歴と、帳簿から導出した値を入力とする。入力が欠ければ `NeedsReview`。

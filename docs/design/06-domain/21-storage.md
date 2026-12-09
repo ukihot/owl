@@ -73,7 +73,7 @@ data EvidenceVerification = EvidenceVerification   -- 検証の記録（追記�
 | `RegisterLocation` | `LocationRegistered` | 原本の所在の登録（取得時は `AcquireEvidence` と同じ Tx） |
 | `RecordVerification` | `EvidenceVerified` | 検証の記録。Infrastructure の結果を受け取る |
 | `RecordAvailability` | `AvailabilityObserved` | 接続・到達の観測 |
-| `RemoveLocation` | `LocationRemoved` | 保存義務の評価を通った場合だけ |
+| `RemoveLocation`（評価し直す日を取る） | `LocationRemoved` | その日の保存義務の評価（`releaseBlockers`、6.20.6）が空の場合だけ。続いていれば `ObligationActive`（E-PRS-002） |
 
 所在・検証のイベントは、証憑のメタデータとして暗号化して端末間で同期する（FR-EVD-011）。原本そのものは同期しない。
 

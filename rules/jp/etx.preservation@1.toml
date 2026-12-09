@@ -1,0 +1,24 @@
+# 電子取引の取引情報に係る電磁的記録の保存（令和6年1月1日以後に行う電子取引）。
+# 前提：見読可能装置（ディスプレイ・プリンタ等と操作説明書）の備付け、自社開発のプログラムを使う場合のシステム概要書の備付け。
+# 真実性の措置（同項第1号〜第4号）は保存措置の記録で評価する。
+id = "etx.preservation"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+preconditions = ["etx.readable-display", "etx.system-documentation"]
+
+[effective]
+enacted-on = 2024-01-01
+applies-from = 2024-01-01
+
+[value]
+kind = "flag"
+flag = true
+
+[source]
+authority = "e-Gov 法令検索（デジタル庁）"
+title = "電子計算機を使用して作成する国税関係帳簿書類の保存方法等の特例に関する法律施行規則（平成十年大蔵省令第四十三号）"
+url = "https://laws.e-gov.go.jp/law/410M50000040043"
+published-on = 1998-03-31
+provision = "第4条第1項（第2条第2項第2号・第6項第5号・第6号）"
+verified-on = 2026-12-09

@@ -76,13 +76,18 @@ import Owl.Domain.LegalRule qualified as LegalRule
 import Owl.Domain.Office qualified as Office
 import Owl.Domain.Period.FiscalYear qualified as Period
 import Owl.Domain.Policy qualified as Policy
+import Owl.Domain.Preservation qualified as Preservation
 import Owl.Domain.Reconciliation qualified as Reconciliation
+import Owl.Domain.Redaction qualified as Redaction
 import Owl.Domain.Reporting qualified as Reporting
 import Owl.Domain.Shared.Actor qualified as Actor
 import Owl.Domain.Shared.Check qualified as Check
 import Owl.Domain.Shared.Id qualified as Id
 import Owl.Domain.Shared.Money qualified as Money
 import Owl.Domain.Shared.Ref qualified as Ref
+import Owl.Domain.Storage qualified as Storage
+import Owl.Domain.Tax qualified as Tax
+import Owl.Domain.Taxpayer qualified as Taxpayer
 
 
 -- | 保存できる値。既定の実装は Generic による（上の「構成子の形」）。
@@ -459,6 +464,17 @@ instance Stored LegalRule.RuleId where
 instance Stored LegalRule.RuleVersion where
     toStored = toStored . LegalRule.ruleVersionNumber
     fromStored v = fromStored v >>= maybe (fail "規則の版でない") pure . LegalRule.mkRuleVersion
+
+
+-- 課税期間の識別子と保存先の識別情報は、読むときにも作るときと同じ検査を通す（識別情報に認証情報を通さない。ST1）
+instance Stored Taxpayer.TaxPeriodId where
+    toStored = toStored . Taxpayer.taxPeriodText
+    fromStored v = fromStored v >>= maybe (fail "課税期間の識別子でない") pure . Taxpayer.mkTaxPeriodId
+
+
+instance Stored Storage.StorageIdentity where
+    toStored = toStored . Storage.storageIdentityText
+    fromStored v = fromStored v >>= maybe (fail "保存先の識別情報でない") pure . Storage.mkStorageIdentity
 
 
 instance Stored LegalRule.RuleSetVersion where
@@ -999,3 +1015,192 @@ instance Stored Counterparty.CounterpartyInput
 
 
 instance Stored Counterparty.CounterpartyEvent
+
+
+-- * 納税者・法定保存・保存先・税務・例外的な削除
+
+
+instance Stored LegalRule.RuleGap
+
+
+instance Stored LegalRule.StartRule
+
+
+instance Stored LegalRule.PeriodBasis
+
+
+instance Stored Taxpayer.Jurisdiction
+
+
+instance Stored Taxpayer.TaxpayerInput
+
+
+instance Stored Taxpayer.Filing
+
+
+instance Stored Taxpayer.ConsumptionTaxStatus
+
+
+instance Stored Taxpayer.InvoiceRegistration
+
+
+instance Stored Taxpayer.PeriodProfile
+
+
+instance Stored Taxpayer.ConsumptionTaxMethod
+
+
+instance Stored Taxpayer.Unmet
+
+
+instance Stored Taxpayer.Unresolved
+
+
+instance Stored Taxpayer.MethodEligibility
+
+
+instance Stored Taxpayer.MethodSelection
+
+
+instance Stored Taxpayer.TaxPeriodMethod
+
+
+instance Stored Taxpayer.TaxpayerEvent
+
+
+instance Stored Storage.ProviderType
+
+
+instance Stored Storage.StorageOperation
+
+
+instance Stored Storage.RetentionFeatureKind
+
+
+instance Stored Storage.FeatureCheck
+
+
+instance Stored Storage.RetentionFeature
+
+
+instance Stored Storage.StorageInput
+
+
+instance Stored Storage.SealedLocator
+
+
+instance Stored Storage.LocationInput
+
+
+instance Stored Storage.Availability
+
+
+instance Stored Storage.VerificationKind
+
+
+instance Stored Storage.FailureReason
+
+
+instance Stored Storage.VerificationResult
+
+
+instance Stored Storage.Verification
+
+
+instance Stored Storage.StorageEvent
+
+
+instance Stored Preservation.DocumentCategory
+
+
+instance Stored Preservation.RetentionInput
+
+
+instance Stored Preservation.RetentionComponent
+
+
+instance Stored Preservation.RetentionGap
+
+
+instance Stored Preservation.RetentionResult
+
+
+instance Stored Preservation.PreservationProfile
+
+
+instance Stored Preservation.ClassificationBasis
+
+
+instance Stored Preservation.Classification
+
+
+instance Stored Preservation.ObligationInput
+
+
+instance Stored Preservation.RetentionRecord
+
+
+instance Stored Preservation.ObligationStatus
+
+
+instance Stored Preservation.PreservationObligation
+
+
+instance Stored Preservation.TamperMeasure
+
+
+instance Stored Preservation.MeasureKind
+
+
+instance Stored Preservation.PreservationRecord
+
+
+instance Stored Preservation.SearchArrangement
+
+
+instance Stored Preservation.PracticeDeclaration
+
+
+instance Stored Preservation.LocationFact
+
+
+instance Stored Preservation.Requirement
+
+
+instance Stored Preservation.Problem
+
+
+instance Stored Preservation.Finding
+
+
+instance Stored Preservation.ComplianceResult
+
+
+instance Stored Preservation.ComplianceAssessment
+
+
+instance Stored Preservation.PreservationEvent
+
+
+instance Stored Tax.TaxCategory
+
+
+instance Stored Tax.DeductionEligibility
+
+
+instance Stored Tax.TaxBasis
+
+
+instance Stored Tax.TaxAssessmentInput
+
+
+instance Stored Tax.TaxAssessmentStatus
+
+
+instance Stored Tax.TaxAssessment
+
+
+instance Stored Tax.TaxEvent
+
+
+instance Stored Redaction.RedactionEvent

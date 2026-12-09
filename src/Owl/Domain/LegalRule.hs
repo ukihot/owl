@@ -14,6 +14,8 @@ module Owl.Domain.LegalRule
     , RuleException (..)
     , EvaluatorVersion (..)
     , RuleValue (..)
+    , StartRule (..)
+    , PeriodBasis (..)
     , Source (..)
     , LegalRule (..)
     , ruleRef
@@ -29,6 +31,7 @@ module Owl.Domain.LegalRule
     , mkRuleSet
     , RuleGap (..)
     , selectRule
+    , selectRuleOverlapping
     , LegalRuleState
     , emptyLegalRuleState
     , findRuleSet
@@ -45,9 +48,9 @@ where
 import Data.Data (Data)
 import Data.Foldable (traverse_)
 import Data.List (partition, sortOn)
-import Data.Maybe (isNothing)
+import Data.Maybe (isJust, isNothing)
 import Data.Text (Text)
-import Data.Time.Calendar (Day)
+import Data.Time.Calendar (Day, fromGregorianValid)
 import GHC.Generics (Generic)
 
 import Data.Map.Strict qualified as Map
@@ -96,7 +99,7 @@ data EffectivePeriod = EffectivePeriod
 
 
 newtype Condition = Condition Text
-    deriving stock (Data, Eq, Generic, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 newtype RuleException = RuleException Text
@@ -109,13 +112,32 @@ newtype EvaluatorVersion = EvaluatorVersion Int
 
 
 data RuleValue
-    = -- | 0 以上 1 以下の割合
+    = -- | 起算日の規則と年数（1 以上）。保存期間（FR-RET-001）
+      RetentionPeriod StartRule Int
+    | -- | 0 以上 1 以下の割合
       Percentage Rational
     | AmountCap Money
     | -- | 基準期間の売上高の上限など
       Threshold Money
     | Flag Bool
     deriving stock (Data, Eq, Generic, Show)
+
+
+{- | 保存期間の起算日の規則（設計書 6.20.5）。登録日からは数えない（FR-RET-001）。
+
+* 'DayAfterInNextYear' m d：基準日（帳簿の閉鎖の日・書類の作成又は受領の日）の属する年の翌年 m 月 d 日の翌日
+* 'MonthsAfterPeriodEnd' b n e：基準日の属する期間（b）の末日の翌日から n 月を経過した日。
+  e が真なら、確定申告書の提出期限の延長の月数を n に加える
+-}
+data StartRule
+    = DayAfterInNextYear Int Int
+    | MonthsAfterPeriodEnd PeriodBasis Int Bool
+    deriving stock (Data, Eq, Generic, Show)
+
+
+-- | 'MonthsAfterPeriodEnd' が数える期間。
+data PeriodBasis = BusinessYear | ConsumptionTaxPeriod
+    deriving stock (Bounded, Data, Enum, Eq, Generic, Show)
 
 
 {- | 出典（FR-RUL-002）。施行日・適用期間・規則の版は規則そのものが持つ。
@@ -184,10 +206,14 @@ validateRule r =
         checked = review r /= Draft
         fields = [("authority", authority), ("title", title), ("url", url), ("provision", provision)]
         validValue = \case
+            RetentionPeriod start years -> years >= 1 && validStart start
             Percentage p -> 0 <= p && p <= 1
             AmountCap m -> minor m >= 0
             Threshold m -> minor m >= 0
             Flag _ -> True
+        validStart = \case
+            DayAfterInNextYear m d -> isJust (fromGregorianValid 2001 m d)
+            MonthsAfterPeriodEnd _ n _ -> n >= 0
 
 
 {- | 一次資料（国税庁・e-Gov 法令検索・財務省）の URL か（FR-RUL-002）。解説記事だけを根拠にしない。
@@ -270,6 +296,27 @@ selectRule set i subject d = case (checked, drafts) of
         (drafts, checked) =
             partition ((== Draft) . review) . sortOn ruleVersion $
                 [ r | r <- ruleSetRules set, ruleId r == i, isEffectiveOn d r, appliesToSubject (appliesTo r) subject
+                ]
+
+
+{- | 期間と適用期間が重なる版を選ぶ（「令和 5 年 10 月 1 日から令和 8 年 9 月 30 日までの日の属する課税期間」のような規則）。
+選び方は 'selectRule' と同じ（確認済みの版を優先し、重なりや下書きだけの場合は 'RuleGap'）。
+-}
+selectRuleOverlapping :: RuleSet -> RuleId -> Subject -> Day -> Day -> Either RuleGap LegalRule
+selectRuleOverlapping set i subject from to = case (checked, drafts) of
+    ([r], _) -> Right r
+    ([], []) -> Left (NoRuleFor i from)
+    ([], r : _) -> Left (DraftOnly (ruleRef r))
+    (many, _) -> Left (AmbiguousRules i (map ruleVersion many))
+    where
+        (drafts, checked) =
+            partition ((== Draft) . review) . sortOn ruleVersion $
+                [ r
+                | r <- ruleSetRules set
+                , ruleId r == i
+                , appliesFrom (effective r) <= to
+                , maybe True (from <=) (appliesUntil (effective r))
+                , appliesToSubject (appliesTo r) subject
                 ]
 
 

@@ -1,0 +1,25 @@
+# 欠損金額が生じた事業年度の帳簿書類：10年。平成30年4月1日以後に開始する事業年度（評価日は事業年度の開始日）。
+id = "retention.corporation.loss-year"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+
+[applies-to]
+taxpayers = ["corporation"]
+
+[effective]
+enacted-on = 2018-04-01
+applies-from = 2018-04-01
+
+[value]
+kind = "retention"
+years = 10
+start = { kind = "months-after-period-end", basis = "business-year", months = 2, filing-extension = true }
+
+[source]
+authority = "国税庁"
+title = "タックスアンサー No.5930 帳簿書類等の保存期間"
+url = "https://www.nta.go.jp/taxes/shiraberu/taxanswer/hojin/5930.htm"
+published-on = 2026-04-01
+provision = "法人税法施行規則第26条の3（青色申告書を提出した事業年度で欠損金額が生じた事業年度）"
+verified-on = 2026-12-09

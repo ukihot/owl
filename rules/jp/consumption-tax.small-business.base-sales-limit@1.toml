@@ -1,0 +1,21 @@
+# 事業者免税点制度の基準期間の課税売上高（1,000万円以下）。2割特例・3割特例の判定に使う。
+id = "consumption-tax.small-business.base-sales-limit"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+
+[effective]
+enacted-on = 2023-10-01
+applies-from = 2023-10-01
+
+[value]
+kind = "threshold"
+yen = 10000000
+
+[source]
+authority = "国税庁"
+title = "タックスアンサー No.6501 納税義務の免除"
+url = "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shohi/6501.htm"
+published-on = 2026-04-01
+provision = "消費税法第9条第1項"
+verified-on = 2026-12-09

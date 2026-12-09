@@ -1,0 +1,28 @@
+# 3割特例：個人事業者の令和9年分・令和10年分。売上税額の7割を控除する。
+# 前提：インボイス発行事業者の登録又は課税事業者選択届出書の提出がなければ免税事業者となる課税期間であり、確定申告書にその旨を付記する。
+# 条項の番号は一次資料で確かめていない（値・期間・対象は国税庁の資料で確認）。
+id = "consumption-tax.special-three-tenths"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+preconditions = ["consumption-tax.special.exempt-but-for-registration", "consumption-tax.three-tenths.noted-in-return"]
+
+[applies-to]
+taxpayers = ["individual"]
+
+[effective]
+enacted-on = 2026-04-01
+applies-from = 2027-01-01
+applies-until = 2028-12-31
+
+[value]
+kind = "percentage"
+rate = "0.7"
+
+[source]
+authority = "国税庁"
+title = "令和８年度税制改正による消費税のインボイス制度に係る経過措置等の見直し（３割特例の創設）"
+url = "https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/invoice-review/pdf/0026004-099-01-1.pdf"
+published-on = 2026-04-01
+provision = "所得税法等の一部を改正する法律（令和8年法律第12号）附則（３割特例）"
+verified-on = 2026-12-09
