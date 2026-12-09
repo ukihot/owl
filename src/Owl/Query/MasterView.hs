@@ -8,6 +8,10 @@ module Owl.Query.MasterView
     , ChartRow (..)
     , ChartRowKind (..)
     , chartView
+    , suggestAccounts
+    , suggestParents
+    , suggestCounterparties
+    , suggestOffices
     , OfficeRow (..)
     , officeView
     , CounterpartyRow (..)
@@ -17,12 +21,14 @@ where
 
 import Data.Foldable (toList)
 import Data.List (sortOn)
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isNothing)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
 
+import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
+import Data.Text qualified as T
 
 import Owl.Domain.Book.Account
     ( Account
@@ -53,6 +59,8 @@ data ChartRow = ChartRow
     , chartName :: Text
     , chartKind :: ChartRowKind
     , chartActive :: Bool
+    , chartOwner :: Maybe AccountCode
+    -- ^ 補助科目の行のとき、属する勘定科目のコード
     }
     deriving stock (Eq, Show)
 
@@ -84,7 +92,9 @@ chartView chart = [ChartSection e (concatMap (tree Set.empty 0) (roots e)) | e <
             | Set.member (Account.accountId a) seen = []
             | otherwise =
                 accountRow depth a
-                    : map (subaccountRow (depth + 1)) (sortOn Account.subaccountCode (toList (Account.subaccountsOf a)))
+                    : map
+                        (subaccountRow (depth + 1) (Account.code a))
+                        (sortOn Account.subaccountCode (toList (Account.subaccountsOf a)))
                         <> concatMap
                             (tree (Set.insert (Account.accountId a) seen) (depth + 1))
                             (byCode (fromMaybe [] (Map.lookup (Account.accountId a) children)))
@@ -95,13 +105,15 @@ chartView chart = [ChartSection e (concatMap (tree Set.empty 0) (roots e)) | e <
                 (Account.name a)
                 (if Account.postable a then PostableAccount (Account.subaccountRequirement a) else SummaryAccount)
                 (Account.status a == Active)
-        subaccountRow depth sub =
+                Nothing
+        subaccountRow depth owner sub =
             ChartRow
                 depth
                 (Account.subaccountCode sub)
                 (Account.subaccountName sub)
                 SubaccountRow
                 (Account.subaccountStatus sub == Active)
+                (Just owner)
 
 
 data OfficeRow = OfficeRow
@@ -110,6 +122,9 @@ data OfficeRow = OfficeRow
     , officeOpenedOn :: Day
     , officeClosedOn :: Maybe Day
     , officePrimary :: Bool
+    , officeRowPostal :: Maybe Text
+    , officeRowAddress :: Text
+    -- ^ 所在地の最初の行
     }
     deriving stock (Eq, Show)
 
@@ -128,6 +143,8 @@ officeView =
                 (Office.openedOn (Office.officeContent o))
                 (Office.closedOn o)
                 (Office.isPrimary o)
+                (Office.postalCode (Office.officeAddress (Office.officeContent o)))
+                (NonEmpty.head (Office.addressLines (Office.officeAddress (Office.officeContent o))))
 
 
 data CounterpartyRow = CounterpartyRow
@@ -154,3 +171,48 @@ counterpartyView = map toRow . sortOn sortKey . Counterparty.findAllCounterparti
                 (Counterparty.registrationNumberText <$> Counterparty.counterpartyRegistration (content c))
                 (toList (Counterparty.counterpartyRoles (content c)))
                 (Counterparty.isActive c)
+
+
+{- | 入力欄の候補（FR-MST-007）：転記できる使用中の科目のうち、コードか名称が @typed@ で始まるもの。
+科目表と同じ順（会計要素別・親子・コード順）。@typed@ が空なら全部。補助科目と集計用の科目は出さない。
+-}
+suggestAccounts :: Text -> ChartState -> [ChartRow]
+suggestAccounts typed =
+    filter (\r -> postable r && chartActive r && startsWith typed [chartCode r, chartName r])
+        . chartRows
+    where
+        postable r = case chartKind r of
+            PostableAccount _ -> True
+            _ -> False
+
+
+-- | 親の科目の候補：使用中の集計用の科目。
+suggestParents :: Text -> ChartState -> [ChartRow]
+suggestParents typed =
+    filter
+        (\r -> chartKind r == SummaryAccount && chartActive r && startsWith typed [chartCode r, chartName r])
+        . chartRows
+
+
+-- | 取引先の候補：使用中の取引先のうち、名称か読みが @typed@ で始まるもの（読み順）。
+suggestCounterparties :: Text -> CounterpartyState -> [CounterpartyRow]
+suggestCounterparties typed =
+    filter
+        ( \c ->
+            counterpartyRowActive c && startsWith typed (counterpartyRowName c : toList (counterpartyRowKana c))
+        )
+        . counterpartyView
+
+
+-- | 部署の候補：閉鎖していない部署のうち、名称が @typed@ で始まるもの。
+suggestOffices :: Text -> OfficeState -> [OfficeRow]
+suggestOffices typed = filter (\o -> isNothing (officeClosedOn o) && startsWith typed [officeRowName o]) . officeView
+
+
+chartRows :: ChartState -> [ChartRow]
+chartRows = concatMap sectionRows . chartView
+
+
+-- | どれかが @typed@ で始まる（英字の大小は区別しない）。
+startsWith :: Text -> [Text] -> Bool
+startsWith typed = any ((T.toCaseFold typed `T.isPrefixOf`) . T.toCaseFold)

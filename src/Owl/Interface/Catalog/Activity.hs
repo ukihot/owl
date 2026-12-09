@@ -19,6 +19,7 @@ data Activity
     | RecordingTransaction
     | ReversingJournal
     | SavingSettings
+    | SavingMaster
     deriving stock (Bounded, Enum, Eq, Show)
 
 
@@ -29,11 +30,13 @@ activityText = \case
         RecordingTransaction -> "recording the transaction"
         ReversingJournal -> "reversing the journal"
         SavingSettings -> "saving settings"
+        SavingMaster -> "saving master data"
     Japanese -> \case
         CreatingBook -> "帳簿を作成中"
         RecordingTransaction -> "取引を記録中"
         ReversingJournal -> "仕訳を取消中"
         SavingSettings -> "設定を保存中"
+        SavingMaster -> "マスタを保存中"
 
 
 -- | 待った秒数（1 秒以上のときだけ添える）。

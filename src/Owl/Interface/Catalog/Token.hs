@@ -7,6 +7,8 @@ module Owl.Interface.Catalog.Token
     , factKindTokens
     , treatmentTokens
     , entityKindTokens
+    , roleTokens
+    , defaultRoles
     , defaultFactKind
     , defaultTreatment
     , defaultEntityKind
@@ -15,13 +17,18 @@ module Owl.Interface.Catalog.Token
     , defaultPost
     , defaultCancelClearings
     , tokenOf
+    , tokensOf
+    , listSeparator
     , digitSeparator
     )
 where
 
 import Data.Text (Text)
 
+import Data.Text qualified as T
+
 import Owl.Domain.Book.Settings (EntityKind (..))
+import Owl.Domain.Counterparty (CounterpartyRole (..))
 import Owl.Domain.Fact (FactKind (..))
 import Owl.Domain.Policy (Treatment (..))
 
@@ -70,6 +77,25 @@ treatmentTokens =
 
 entityKindTokens :: [(Text, EntityKind)]
 entityKindTokens = [("sole-proprietor", SoleProprietor), ("corporation", Corporation), ("individual", Individual)]
+
+
+-- | 取引先の区分（FR-MST-004。複数のときは 'listSeparator' で区切る）。
+roleTokens :: [(Text, CounterpartyRole)]
+roleTokens = [("customer", Customer), ("supplier", Supplier), ("other", Other)]
+
+
+defaultRoles :: [CounterpartyRole]
+defaultRoles = [Supplier]
+
+
+-- | 一つの欄に複数の語を書くときの区切り。
+listSeparator :: Char
+listSeparator = ','
+
+
+-- | 複数の値の語（'listSeparator' と空白で区切る）。
+tokensOf :: Eq a => [(Text, a)] -> [a] -> Text
+tokensOf table = T.intercalate (T.pack [listSeparator, ' ']) . map (tokenOf table)
 
 
 -- | 表の中の値の語。表になければ空。

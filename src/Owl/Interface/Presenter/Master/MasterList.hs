@@ -4,6 +4,7 @@
 module Owl.Interface.Presenter.Master.MasterList
     ( MasterScreen (..)
     , MasterRow (..)
+    , MasterItem (..)
     , presentMaster
     )
 where
@@ -12,6 +13,7 @@ import Data.Text (Text)
 
 import Data.Text qualified as T
 
+import Owl.Application.Port.Resolve.Reference (displayCounterpartyIn, displayOfficeIn)
 import Owl.Domain.Book (BookState, bookChart, bookCounterparties, bookOffices)
 import Owl.Domain.Book.Account (SubaccountRequirement (..))
 import Owl.Interface.Catalog.Keys (hintLine, masterKeys)
@@ -22,10 +24,18 @@ import Owl.Interface.Controller.Master.MasterList (MasterTab (..))
 import Owl.Query.MasterView
 
 
--- | 表の行：会計要素などの見出しと、項目の行（列は見出しと同じ数）。
+-- | 表の行：会計要素などの見出しと、項目の行（列は見出しと同じ数）。項目の行は、編集に使う項目を持つ。
 data MasterRow
     = SectionRow Text
-    | ItemRow [Text]
+    | ItemRow MasterItem [Text]
+    deriving stock (Eq, Show)
+
+
+-- | 行の項目。部署・取引先は短縮 ID（帳簿内で一意な表示形式）と一緒に持つ。
+data MasterItem
+    = OfficeItem Text OfficeRow
+    | AccountItem ChartRow
+    | CounterpartyItem Text CounterpartyRow
     deriving stock (Eq, Show)
 
 
@@ -49,7 +59,7 @@ presentMaster lang tab book =
         (map say header)
         rows
         (if null rows then Just (say emptyText) else Nothing)
-        (hintLine (keyHints (masterKeys lang)))
+        (hintLine (keyHints (masterKeys lang tab)))
     where
         say = masterText lang
         (header, rows, emptyText) = case tab of
@@ -74,6 +84,7 @@ presentMaster lang tab book =
         orNone = maybe (say NoValue)
         officeCells o =
             ItemRow
+                (OfficeItem (displayOfficeIn (bookOffices book) (officeRowId o)) o)
                 [ officeRowName o
                 , T.show (officeOpenedOn o)
                 , orNone T.show (officeClosedOn o)
@@ -82,6 +93,7 @@ presentMaster lang tab book =
         chartSection sec = SectionRow (say (ElementName (sectionElement sec))) : map chartCells (sectionRows sec)
         chartCells r =
             ItemRow
+                (AccountItem r)
                 [ indentBy (chartDepth r) (chartCode r)
                 , chartName r
                 , say kind
@@ -96,6 +108,7 @@ presentMaster lang tab book =
                     SubaccountRow -> (SubaccountKind, Nothing)
         counterpartyCells c =
             ItemRow
+                (CounterpartyItem (displayCounterpartyIn (bookCounterparties book) (counterpartyRowId c)) c)
                 [ counterpartyRowName c
                 , orNone id (counterpartyRowKana c)
                 , orNone id (counterpartyRowRegistration c)

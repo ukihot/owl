@@ -14,7 +14,7 @@ import Support.AppFixtures (bookCreated)
 
 cellsOf :: MasterRow -> [Text]
 cellsOf = \case
-    ItemRow cells -> cells
+    ItemRow _ cells -> cells
     SectionRow _ -> []
 
 
@@ -38,14 +38,14 @@ spec = do
                 rows = masterRows (presentMaster Japanese AccountsTab s)
             [t | SectionRow t <- rows] `shouldBe` ["資産", "負債", "資本", "収益", "費用"]
             let
-                current = [cells | ItemRow cells <- rows, any ((== "10") . T.strip) cells]
+                current = [cells | ItemRow _ cells <- rows, any ((== "10") . T.strip) cells]
             case current of
                 [cells] -> cells `shouldSatisfy` \cs -> "流動資産" `elem` cs && "集計" `elem` cs
                 other -> expectationFailure ("expected one row for 10, got " <> show other)
         it "indents a child under its parent" $ do
             s <- bookCreated
             let
-                codes = [c | ItemRow (c : _) <- masterRows (presentMaster English AccountsTab s)]
+                codes = [c | ItemRow _ (c : _) <- masterRows (presentMaster English AccountsTab s)]
                 indent c = T.length (T.takeWhile (== ' ') c)
             case (filter ((== "1") . T.strip) codes, filter ((== "10") . T.strip) codes) of
                 ([parent], [child]) -> indent child `shouldSatisfy` (> indent parent)

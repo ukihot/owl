@@ -19,6 +19,8 @@
 | FR-MST-004 | 6.23.2 MS3/MS4/MS7, 6.23.6, 6.23.7 `CounterpartyView` |
 | FR-MST-005 | 6.23.4 MS8, 6.23.6, 6.23.7 `JournalTemplateView`, 14 Phase 11（P1） |
 | FR-MST-006 | 6.23.7, 11.7, 13.15 |
+| FR-MST-007 | 6.23.7 `suggest*`, 11.7, 13.15 |
+| FR-MST-008 | 6.23.7, 10（Command/{Master,Chart}）, 11.7, 13.15 |
 | FR-EVD-001〜002 | 6.3.1, 6.3.2, 6.3.3, 9.12.2 |
 | FR-EVD-003 | 6.3.3, 6.21（検証の記録）, CHK-EVD-01 |
 | FR-EVD-004 | 6.3.4 |

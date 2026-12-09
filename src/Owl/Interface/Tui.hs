@@ -13,7 +13,7 @@ import Brick.Focus (FocusRing, focusGetCurrent, focusNext, focusPrev, focusRing,
 import Brick.Keybindings (handleKey)
 import Brick.Main (App (..), customMainWithDefaultVty, halt)
 import Brick.Types (BrickEvent (..), EventM, Widget, nestEventM')
-import Brick.Widgets.Edit (Editor, editorText, getEditContents, handleEditorEvent)
+import Brick.Widgets.Edit (Editor, applyEdit, editorText, getEditContents, handleEditorEvent)
 import Control.Concurrent (forkIO, killThread, threadDelay)
 import Control.Exception
     ( SomeAsyncException
@@ -26,7 +26,8 @@ import Control.Exception
 import Control.Monad (forever, unless, void)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.State.Strict (get, put)
-import Data.Maybe (isJust, isNothing)
+import Data.List (findIndex)
+import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
 import Data.Time.Clock (UTCTime, getCurrentTime)
@@ -37,32 +38,31 @@ import System.IO (hPutStrLn, stderr)
 
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
+import Data.Text.Zipper qualified as Zipper
 import Graphics.Vty qualified as Vty
 
-import Owl.Domain.Book (bookIdentity, bookLedger)
+import Owl.Domain.Book (BookState, bookIdentity, bookLedger)
 import Owl.Domain.Book.Settings (BookInput (..), bookContents)
 import Owl.Domain.Shared.Actor (mkUser)
 import Owl.Infrastructure.OpenBook
 import Owl.Interface.Catalog.Activity (Activity (..))
-import Owl.Interface.Catalog.Book.CreateBook (bookFieldLabel, createBookTitle)
-import Owl.Interface.Catalog.Journal.ReverseJournal (reversalFieldLabel, reverseJournalTitle)
-import Owl.Interface.Catalog.Keys (formKeys, hintLine, journalKeys, masterKeys, settingsKeys)
+import Owl.Interface.Catalog.Keys
+    ( formKeys
+    , hintLine
+    , journalKeys
+    , lookupKeys
+    , masterKeys
+    , settingsKeys
+    )
 import Owl.Interface.Catalog.Language (Language)
 import Owl.Interface.Catalog.Launch (launchErrorText, usageText)
-import Owl.Interface.Catalog.Transaction.RecordTransaction
-    ( recordTransactionTitle
-    , transactionFieldLabel
-    )
 import Owl.Interface.Cli (LaunchError)
-import Owl.Interface.Controller.Book.CreateBook (BookField, bookFields, bookUseCase)
-import Owl.Interface.Controller.Form (FieldError, Form, FormKey (..), UseCase)
+import Owl.Interface.Controller.Book.CreateBook (bookFields)
+import Owl.Interface.Controller.Form (FormKey (..))
 import Owl.Interface.Controller.Journal.JournalList (JournalKey (..))
-import Owl.Interface.Controller.Journal.ReverseJournal
-    ( ReversalField
-    , reversalFields
-    , reversalUseCase
-    )
+import Owl.Interface.Controller.Journal.ReverseJournal (reversalFields)
 import Owl.Interface.Controller.Keys (ScreenKeys, keyHints, screenDispatcher)
+import Owl.Interface.Controller.Master.Lookup (Lookup, LookupKey (..), suggestionLimit)
 import Owl.Interface.Controller.Master.MasterList
     ( MasterKey (..)
     , MasterTab (..)
@@ -77,11 +77,8 @@ import Owl.Interface.Controller.Preferences.Settings
     , adjust
     , moveRow
     )
-import Owl.Interface.Controller.Transaction.RecordTransaction
-    ( TransactionField
-    , transactionFields
-    , transactionUseCase
-    )
+import Owl.Interface.Controller.Transaction.RecordTransaction (transactionFields)
+import Owl.Interface.Forms
 import Owl.Interface.Preferences
     ( Preferences (..)
     , defaultPreferences
@@ -90,15 +87,19 @@ import Owl.Interface.Preferences
     , savePreferences
     )
 import Owl.Interface.Presenter.Activity (presentActivity)
-import Owl.Interface.Presenter.Book.CreateBook (presentCreatedBook)
-import Owl.Interface.Presenter.Failure (labelsFor, plainLabels, presentFailure, presentFieldErrors)
+import Owl.Interface.Presenter.Failure (plainLabels, presentFailure)
 import Owl.Interface.Presenter.Journal.JournalList
     ( JournalScreen (..)
     , RowView (..)
     , presentJournal
     )
-import Owl.Interface.Presenter.Journal.ReverseJournal (presentReversed)
-import Owl.Interface.Presenter.Master.MasterList (MasterScreen (..), presentMaster)
+import Owl.Interface.Presenter.Master.Lookup (LookupItem (..), LookupScreen (..), presentLookup)
+import Owl.Interface.Presenter.Master.MasterList
+    ( MasterItem
+    , MasterRow (..)
+    , MasterScreen (..)
+    , presentMaster
+    )
 import Owl.Interface.Presenter.Network.Pulse (Source (..), presentPulse)
 import Owl.Interface.Presenter.Notice (Notice (..))
 import Owl.Interface.Presenter.Preferences.Settings
@@ -106,9 +107,9 @@ import Owl.Interface.Presenter.Preferences.Settings
     , presentSaved
     , presentSettings
     )
-import Owl.Interface.Presenter.Transaction.RecordTransaction (presentRecorded)
-import Owl.Interface.View.Form (drawForm)
+import Owl.Interface.View.Form (belowField, drawForm)
 import Owl.Interface.View.Journal.JournalList (drawJournal)
+import Owl.Interface.View.Master.Lookup (drawLookup, drawSuggestions)
 import Owl.Interface.View.Master.MasterList (drawMaster)
 import Owl.Interface.View.Name (Name (..))
 import Owl.Interface.View.Network.Pulse (drawPulse)
@@ -124,63 +125,24 @@ import Owl.Query.NetworkPulse
     )
 
 
--- | 入力の画面の種類。入力欄の型 @f@ を画面ごとに決める。
-data FormKind f where
-    BookForm :: FormKind BookField
-    TransactionForm :: FormKind TransactionField
-    ReversalForm :: FormKind ReversalField
+-- | 入力欄の画面を閉じたとき（取消・送信の成功）に戻る画面。
+data Back = ToJournal | ToMaster MasterTab Int
 
 
-deriving stock instance Eq (FormKind f)
+backMode :: Back -> Mode
+backMode = \case
+    ToJournal -> Browsing
+    ToMaster tab row -> Viewing tab row
 
 
-deriving stock instance Show (FormKind f)
-
-
-formTitle :: Language -> FormKind f -> Text
-formTitle lang = \case
-    BookForm -> createBookTitle lang
-    TransactionForm -> recordTransactionTitle lang
-    ReversalForm -> reverseJournalTitle lang
-
-
--- | 送ってから結果が出るまでの処理。
-formActivity :: FormKind f -> Activity
-formActivity = \case
-    BookForm -> CreatingBook
-    TransactionForm -> RecordingTransaction
-    ReversalForm -> ReversingJournal
-
-
-fieldLabel :: Language -> FormKind f -> f -> Text
-fieldLabel lang = \case
-    BookForm -> bookFieldLabel lang
-    TransactionForm -> transactionFieldLabel lang
-    ReversalForm -> reversalFieldLabel lang
-
-
-{- | 入力欄を送る：コントローラーで詰め替え、ユースケースを実行して保存し、結果をプレゼンターで示す。
-失敗したら帳簿は変わらず、セッションも返さない。
--}
-submit :: forall f. Language -> OpenBook -> FormKind f -> Form f -> IO (Maybe OpenBook, Notice)
-submit lang openedBook kind form = case kind of
-    BookForm -> run (presentCreatedBook lang) (bookUseCase form)
-    TransactionForm -> run (presentRecorded lang) (transactionUseCase form)
-    ReversalForm -> run (presentReversed lang) (reversalUseCase form)
-    where
-        run :: (r -> Notice) -> Either [FieldError f] (UseCase r) -> IO (Maybe OpenBook, Notice)
-        run present = \case
-            Left errors -> pure (Nothing, presentFieldErrors lang (fieldLabel lang kind) errors)
-            Right useCase ->
-                either
-                    (\e -> (Nothing, presentFailure lang (labelsFor (openedState openedBook)) e))
-                    (\(next, r) -> (Just next, present r))
-                    <$> runUseCase openedBook useCase
+-- | 入力欄の画面で選んでいる一覧（FR-MST-007）：欄の下の候補か、重ねて開いたマスタ。選んでいる位置を持つ。
+data Picking = Suggesting Int | Consulting Int
 
 
 data Mode where
     Browsing :: Mode
-    Filling :: Ord f => FormKind f -> FocusRing Name -> [(f, Editor Text Name)] -> Mode
+    Filling
+        :: Ord f => FormKind f -> Back -> FocusRing Name -> [(f, Editor Text Name)] -> Maybe Picking -> Mode
     -- | 編集中の設定（画面にはその場で反映し、Esc で戻す）。
     Setting :: SettingsRow -> Preferences -> Mode
     -- | マスタ画面：選んだタブと、表の中で選んだ行。
@@ -216,12 +178,14 @@ data TuiEvent
     | Crashed SomeException
 
 
-fillOut :: Ord f => FormKind f -> [(f, Text)] -> Mode
-fillOut kind fields =
+fillOut :: Ord f => FormKind f -> Back -> [(f, Text)] -> Mode
+fillOut kind back fields =
     Filling
         kind
+        back
         (focusRing names)
         [(field, editorText n (Just 1) value) | (n, (field, value)) <- zip names fields]
+        Nothing
     where
         names = map FieldName [0 .. length fields - 1]
 
@@ -237,10 +201,14 @@ language :: Tui -> Language
 language = prefLanguage . shown
 
 
+bookState :: Tui -> BookState
+bookState = openedState . openedBook
+
+
 journal :: Tui -> JournalScreen
 journal t = presentJournal (language t) (bookName . bookContents <$> bookIdentity state) (bookLedger state)
     where
-        state = openedState (openedBook t)
+        state = bookState t
 
 
 rows :: Tui -> [RowView]
@@ -248,7 +216,7 @@ rows = screenRows . journal
 
 
 master :: Tui -> MasterTab -> MasterScreen
-master t tab = presentMaster (language t) tab (openedState (openedBook t))
+master t tab = presentMaster (language t) tab (bookState t)
 
 
 -- | マスタ画面を開く（最初は科目のタブ）。
@@ -256,8 +224,47 @@ openMaster :: Tui -> Tui
 openMaster t = t {mode = Viewing AccountsTab 0, notice = Nothing}
 
 
+-- | 表の @row@ 行目の項目（見出しの行なら 'Nothing'）。
+itemAt :: MasterScreen -> Int -> Maybe MasterItem
+itemAt screen row = case drop row (masterRows screen) of
+    ItemRow item _ : _ -> Just item
+    _ -> Nothing
+
+
 hasBook :: Tui -> Bool
-hasBook = not . isNothing . bookIdentity . openedState . openedBook
+hasBook = not . isNothing . bookIdentity . bookState
+
+
+-- | 選んでいる欄の位置・欄が受けるマスタ・打った文字（マスタを受けない欄なら 'Nothing'）。
+lookupContext
+    :: FormKind f -> FocusRing Name -> [(f, Editor Text Name)] -> Maybe (Int, Lookup, Text)
+lookupContext kind ring fields = case focusGetCurrent ring of
+    Just (FieldName i) -> case drop i fields of
+        (field, editor) : _ -> (i,,T.strip (T.concat (getEditContents editor))) <$> fieldLookup kind field
+        [] -> Nothing
+    _ -> Nothing
+
+
+-- | 欄の下に出す候補：打った文字から始まる項目（何も打っていなければ出さない）。
+suggestions :: Tui -> Lookup -> Text -> [LookupItem]
+suggestions t l typed
+    | T.null typed = []
+    | otherwise = take suggestionLimit (lookupItems (presentLookup (language t) l typed (bookState t)))
+
+
+-- | 重ねて開くマスタ（全部の項目）。
+consulted :: Tui -> Lookup -> LookupScreen
+consulted t l = presentLookup (language t) l mempty (bookState t)
+
+
+-- | 選んだ欄の値を、選んだ項目の値に置き換える（カーソルは末尾）。
+fillIn :: Int -> Text -> [(f, Editor Text Name)] -> [(f, Editor Text Name)]
+fillIn target value = zipWith put' [0 ..]
+    where
+        put' i (field, editor)
+            | i == target =
+                (field, applyEdit (const (Zipper.gotoEOL (Zipper.textZipper [value] (Just 1)))) editor)
+            | otherwise = (field, editor)
 
 
 app :: App Tui TuiEvent Name
@@ -265,7 +272,7 @@ app =
     App
         { appDraw = draw
         , appChooseCursor = \t -> case mode t of
-            Filling _ ring _ -> focusRingCursor (const ring) t
+            Filling _ _ ring _ _ -> focusRingCursor (const ring) t
             _ -> const Nothing
         , appHandleEvent = handle
         , appStartEvent = pure ()
@@ -275,25 +282,44 @@ app =
 
 draw :: Tui -> [Widget Name]
 draw t =
-    [ drawPulse
+    drawPulse
         1
         (presentActivity lang (clock t) (frame t) <$> pending t)
         (presentPulse lang (source t) lifetime (clock t) (frame t) (pulse t))
-    , case mode t of
-        Browsing -> drawJournal (journal t) (selected t) (notice t)
-        Filling kind ring fields ->
-            drawForm
-                (formTitle lang kind)
-                (hintLine (keyHints (formKeys lang)))
-                ring
-                [(fieldLabel lang kind f, e) | (f, e) <- fields]
-                (notice t)
-        Setting row draft -> drawSettings (presentSettings row draft) (notice t)
-        Viewing tab row -> drawMaster (master t tab) row (notice t)
-    ]
+        : case mode t of
+            Browsing -> [drawJournal (journal t) (selected t) (notice t)]
+            Filling kind _ ring fields picking ->
+                let
+                    context = lookupContext kind ring fields
+                    help = case picking of
+                        Just _ -> hintLine (keyHints (lookupKeys lang))
+                        Nothing -> hintLine (keyHints (formKeys lang (isJust context)))
+                    form =
+                        drawForm
+                            (formTitle lang kind)
+                            help
+                            ring
+                            [(fieldLabel lang kind f, e) | (f, e) <- fields]
+                            (notice t)
+                    overlay = case (context, picking) of
+                        (Just (_, l, _), Just (Consulting n)) -> [drawLookup (consulted t l) n]
+                        (Just (i, l, typed), _) ->
+                            [ belowField i (drawSuggestions items (suggesting picking))
+                            | let
+                                items = suggestions t l typed
+                            , not (null items)
+                            ]
+                        (Nothing, _) -> []
+                in
+                    overlay <> [form]
+            Setting row draft -> [drawSettings (presentSettings row draft) (notice t)]
+            Viewing tab row -> [drawMaster (master t tab) row (notice t)]
     where
         lang = language t
         lifetime = fromIntegral (prefPulseSeconds (shown t))
+        suggesting = \case
+            Just (Suggesting n) -> Just n
+            _ -> Nothing
 
 
 handle :: BrickEvent Name TuiEvent -> EventM Name Tui ()
@@ -312,53 +338,107 @@ handle event = do
         -- 遷移を待つ間はキーを受け付けない（同じ操作を二重に送らない）
         (_, VtyEvent _) | isJust (pending t) -> pure ()
         (Browsing, VtyEvent (Vty.EvKey key [])) -> browse t key
-        (Filling kind ring fields, VtyEvent (Vty.EvKey key [])) -> fill t kind ring fields key
+        (Filling kind back ring fields picking, VtyEvent (Vty.EvKey key mods)) -> fill t kind back ring fields picking key mods
         (Setting row draft, VtyEvent (Vty.EvKey key [])) -> setting t row draft key
         (Viewing tab row, VtyEvent (Vty.EvKey key [])) -> viewing t tab row key
         _ -> pure ()
     where
-        browse t key = void $ dispatch (journalKeys (language t)) key \case
+        browse t key = void $ dispatch (journalKeys (language t)) key [] \case
             Quit -> halt
             JournalNext -> put t {selected = min (length (rows t) - 1) (selected t + 1)}
             JournalPrevious -> put t {selected = max 0 (selected t - 1)}
-            NewTransaction -> put t {mode = fillOut TransactionForm (transactionFields (today t)), notice = Nothing}
+            NewTransaction ->
+                put t {mode = fillOut TransactionForm ToJournal (transactionFields (today t)), notice = Nothing}
             ReverseSelected -> case drop (selected t) (rows t) of
-                row : _ -> put t {mode = fillOut ReversalForm (reversalFields (rowRef row) (today t)), notice = Nothing}
+                row : _ ->
+                    put
+                        t {mode = fillOut ReversalForm ToJournal (reversalFields (rowRef row) (today t)), notice = Nothing}
                 [] -> pure ()
             OpenSettings -> put t {mode = Setting minBound (prefs t), notice = Nothing}
             OpenMasterFromJournal -> put (openMaster t)
-        viewing t tab row key = void $ dispatch (masterKeys (language t)) key \case
+        viewing t tab row key = void $ dispatch (masterKeys (language t) tab) key [] \case
             NextTab -> put t {mode = Viewing (nextTab tab) 0}
             PreviousTab -> put t {mode = Viewing (previousTab tab) 0}
             MasterNext -> put t {mode = Viewing tab (moveSelection count 1 row)}
             MasterPrevious -> put t {mode = Viewing tab (moveSelection count (-1) row)}
             CloseMaster -> put t {mode = Browsing, notice = Nothing}
             QuitFromMaster -> halt
+            -- 編集の操作：選んだ行の項目の入力欄を開き、閉じたらこの行に戻る（FR-MST-008）
+            action -> case masterForm (today t) tab (itemAt screen row) action of
+                Just (Opening kind fields) -> put t {mode = fillOut kind (ToMaster tab row) fields, notice = Nothing}
+                Nothing -> pure ()
             where
-                count = length (masterRows (master t tab))
+                screen = master t tab
+                count = length (masterRows screen)
         fill
             :: Ord f
-            => Tui -> FormKind f -> FocusRing Name -> [(f, Editor Text Name)] -> Vty.Key -> EventM Name Tui ()
-        fill t kind ring fields key = do
-            handled <- dispatch (formKeys (language t)) key \case
-                CancelForm
-                    | hasBook t -> put t {mode = Browsing, notice = Nothing}
-                    | otherwise -> halt
-                NextField -> put t {mode = Filling kind (focusNext ring) fields}
-                PreviousField -> put t {mode = Filling kind (focusPrev ring) fields}
-                SubmitForm -> transit t (formActivity kind) do
-                    let
-                        form = Map.fromList [(f, T.concat (getEditContents e)) | (f, e) <- fields]
-                    (next, said) <- submit (language t) (openedBook t) kind form
-                    pure \current -> case next of
-                        Just s -> current {openedBook = s, mode = Browsing, notice = Just said}
-                        Nothing -> current {notice = Just said}
-            -- 操作のキーでなければ、選んだ入力欄への入力
-            unless handled do
-                edited <- traverse (editFocused (focusGetCurrent ring)) (zip [0 ..] fields)
-                put t {mode = Filling kind ring edited}
+            => Tui
+            -> FormKind f
+            -> Back
+            -> FocusRing Name
+            -> [(f, Editor Text Name)]
+            -> Maybe Picking
+            -> Vty.Key
+            -> [Vty.Modifier]
+            -> EventM Name Tui ()
+        fill t kind back ring fields picking key mods = case (context, picking) of
+            -- 一覧から選んでいる：↑↓ で選び、Enter で欄に入れ、Esc で閉じる
+            (Just (i, l, typed), Just p) -> do
+                let
+                    (items, index, again) = case p of
+                        Suggesting n -> (suggestions t l typed, n, Suggesting)
+                        Consulting n -> (lookupItems (consulted t l), n, Consulting)
+                    pickAt q = put t {mode = Filling kind back ring fields q}
+                handled <- dispatch (lookupKeys (language t)) key mods \case
+                    PickPrevious -> pickAt (Just (again (moveSelection (length items) (-1) index)))
+                    PickNext -> pickAt (Just (again (moveSelection (length items) 1 index)))
+                    PickAccept -> case drop index items of
+                        item : _ -> put t {mode = Filling kind back ring (fillIn i (itemValue item) fields) Nothing}
+                        [] -> pickAt Nothing
+                    PickClose -> pickAt Nothing
+                -- 候補を選ぶ途中で文字を打てば、候補から欄に戻ってそのまま入力する（重ねたマスタでは受けない）
+                unless handled case p of
+                    Suggesting _ -> edit t kind back ring fields
+                    Consulting _ -> pure ()
+            _ -> do
+                handled <- dispatch (formKeys (language t) (isJust context)) key mods \case
+                    CancelForm
+                        | hasBook t -> put t {mode = backMode back, notice = Nothing}
+                        | otherwise -> halt
+                    NextField -> put t {mode = Filling kind back (focusNext ring) fields Nothing}
+                    PreviousField -> put t {mode = Filling kind back (focusPrev ring) fields Nothing}
+                    SubmitForm -> transit t (formActivity kind) do
+                        let
+                            form = Map.fromList [(f, T.concat (getEditContents e)) | (f, e) <- fields]
+                        (next, said) <- submit (language t) (openedBook t) kind form
+                        pure \current -> case next of
+                            Just s -> current {openedBook = s, mode = backMode back, notice = Just said}
+                            Nothing -> current {notice = Just said}
+                    ChooseSuggestion -> case context of
+                        Just (_, l, typed)
+                            | not (null (suggestions t l typed)) ->
+                                put t {mode = Filling kind back ring fields (Just (Suggesting 0))}
+                        _ -> pure ()
+                    -- 打った文字から始まる最初の項目を選んだ状態で開く
+                    BrowseMaster -> case context of
+                        Just (_, l, typed) ->
+                            let
+                                start = fromMaybe 0 (findIndex ((typed `T.isPrefixOf`) . itemValue) (lookupItems (consulted t l)))
+                            in
+                                put t {mode = Filling kind back ring fields (Just (Consulting start))}
+                        Nothing -> pure ()
+                -- 操作のキーでなければ、選んだ入力欄への入力
+                unless handled (edit t kind back ring fields)
+            where
+                context = lookupContext kind ring fields
+        edit
+            :: Ord f
+            => Tui -> FormKind f -> Back -> FocusRing Name -> [(f, Editor Text Name)] -> EventM Name Tui ()
+        edit t kind back ring fields = do
+            edited <- traverse (editFocused (focusGetCurrent ring)) (zip [0 ..] fields)
+            put t {mode = Filling kind back ring edited Nothing}
         -- 編集中の設定は保存せずに捨ててマスタ画面を開く
-        setting t row draft key = void $ dispatch (settingsKeys (language t)) key \case
+        setting t row draft key = void $ dispatch (settingsKeys (language t)) key [] \case
             CancelSettings -> put t {mode = Browsing, notice = Nothing}
             SettingsPrevious -> put t {mode = Setting (moveRow Previous row) draft}
             SettingsNext -> put t {mode = Setting (moveRow Next row) draft}
@@ -385,8 +465,8 @@ handle event = do
 -- | 画面のキーの一覧で振り分ける。受け付けたキーなら 'True'（衝突はテストで防ぎ、ここでは受け付けない）。
 dispatch
     :: (Bounded k, Enum k, Ord k, Show k)
-    => ScreenKeys k -> Vty.Key -> (k -> EventM Name Tui ()) -> EventM Name Tui Bool
-dispatch keys key act = either (const (pure False)) (\d -> handleKey d key []) (screenDispatcher keys act)
+    => ScreenKeys k -> Vty.Key -> [Vty.Modifier] -> (k -> EventM Name Tui ()) -> EventM Name Tui Bool
+dispatch keys key mods act = either (const (pure False)) (\d -> handleKey d key mods) (screenDispatcher keys act)
 
 
 {- | IO の要る画面の遷移：@work@ を別のスレッドで実行し、終わるまで右下に処理中の行を出す（設計書 11.7.1）。
@@ -447,7 +527,10 @@ runTui feed root = do
                     app
                     ( Tui
                         s
-                        (if isNothing (bookIdentity (openedState s)) then fillOut BookForm (bookFields day) else Browsing)
+                        ( if isNothing (bookIdentity (openedState s))
+                            then fillOut BookForm ToJournal (bookFields day)
+                            else Browsing
+                        )
                         0
                         warning
                         day

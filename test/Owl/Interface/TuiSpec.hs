@@ -4,19 +4,29 @@ module Owl.Interface.TuiSpec (spec) where
 import Data.Time.Calendar (Day, fromGregorian)
 import Test.Hspec
 
-import Owl.Domain.Book (bookLedger)
+import Owl.Domain.Book (bookChart, bookCounterparties, bookLedger)
 import Owl.Domain.Shared.Actor (Actor (..))
 import Owl.Infrastructure.OpenBook
 import Owl.Infrastructure.Store.Tx (txFiles)
 import Owl.Interface.Catalog.Language (Language (..))
 import Owl.Interface.Controller.Book.CreateBook (BookField (..), bookFields)
+import Owl.Interface.Controller.Chart.AddSubaccount (AddSubaccountField (..), addSubaccountFields)
 import Owl.Interface.Controller.Journal.ReverseJournal (ReversalField (..), reversalFields)
-import Owl.Interface.Controller.Transaction.RecordTransaction (transactionFields)
+import Owl.Interface.Controller.Master.RegisterCounterparty
+    ( RegisterCounterpartyField (..)
+    , registerCounterpartyFields
+    )
+import Owl.Interface.Controller.Transaction.RecordTransaction
+    ( TransactionField (..)
+    , transactionFields
+    )
 import Owl.Interface.Presenter.Notice (Notice (..), Tone (..))
 import Owl.Interface.Tui
+import Owl.Query.MasterView (counterpartyRowName, counterpartyView)
 import Support.AppFixtures (filled, mentions, purchaseTyped)
 import Support.TempDir (withTempDir)
 
+import Owl.Domain.Book.Account qualified as Account
 import Owl.Domain.Ledger.Journal qualified as Journal
 
 
@@ -88,3 +98,53 @@ spec = describe "submit" $ do
                 (filled (reversalFields "JE-00000000" today) [(ReversalReasonField, "誤り")])
         (fmap openedTips next, noticeTone shown) `shouldBe` (Nothing, Failed)
         length <$> txFiles root `shouldReturn` 1
+    it
+        "FR-MST-008 AC-099 registers a counterparty and a sub-account from the master forms, then records a transaction with them"
+        $ withTempDir \root -> do
+            s0 <- opened root
+            s1 <-
+                saved
+                    =<< submit
+                        English
+                        s0
+                        BookForm
+                        ( filled
+                            (bookFields today)
+                            [ (BookNameField, "shop")
+                            , (EntityNameField, "x")
+                            , (OfficeNameField, "store")
+                            , (OfficeAddressField, "Tokyo")
+                            ]
+                        )
+            s2 <-
+                saved
+                    =<< submit
+                        Japanese
+                        s1
+                        RegisterCounterpartyForm
+                        ( filled
+                            registerCounterpartyFields
+                            [(RegisterCounterpartyName, "機材商事"), (RegisterCounterpartyRoles, "supplier")]
+                        )
+            map counterpartyRowName (counterpartyView (bookCounterparties (openedState s2))) `shouldBe` ["機材商事"]
+            (next, shown) <-
+                submit
+                    Japanese
+                    s2
+                    AddSubaccountForm
+                    (filled (addSubaccountFields "1012") [(AddSubaccountCode, "01"), (AddSubaccountName, "みどり銀行")])
+            s3 <- saved (next, shown)
+            shown `shouldSatisfy` mentions "01"
+            fmap
+                (length . Account.subaccountsOf)
+                (Account.findAccountByCode "1012" (bookChart (openedState s3)))
+                `shouldBe` Just 1
+            s4 <-
+                saved
+                    =<< submit
+                        English
+                        s3
+                        TransactionForm
+                        (filled (transactionFields today) (purchaseTyped <> [(CounterpartyField, "機材商事")]))
+            length (Journal.findPostedEntries (bookLedger (openedState s4))) `shouldBe` 1
+            length <$> txFiles root `shouldReturn` 4

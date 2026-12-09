@@ -2,12 +2,61 @@
 module Owl.Query.MasterViewSpec (spec) where
 
 import Data.List (sort)
+import Data.List.NonEmpty (NonEmpty (..))
+import Data.Text (Text)
 import Test.Hspec
 
-import Owl.Domain.Book (bookChart, bookCounterparties, bookOffices)
+import Owl.Application.Command.Chart.AddSubaccount (addSubaccount)
+import Owl.Application.Command.Chart.DeactivateAccount (deactivateAccount)
+import Owl.Application.Command.Env (Committed (..))
+import Owl.Application.Command.Master.DeactivateCounterparty (deactivateCounterparty)
+import Owl.Application.Command.Master.RegisterCounterparty (registerCounterparty)
+import Owl.Application.Port.Chart.AddSubaccount (AddSubaccountRequest (..))
+import Owl.Application.Port.Chart.DeactivateAccount (DeactivateAccountRequest (..))
+import Owl.Application.Port.Master.DeactivateCounterparty (DeactivateCounterpartyRequest (..))
+import Owl.Application.Port.Master.RegisterCounterparty
+    ( RegisterCounterpartyRequest (..)
+    , RegisterCounterpartyResponse (..)
+    )
+import Owl.Application.Port.Resolve.Input (CounterpartyRequest (..))
+import Owl.Domain.Book (BookState, bookChart, bookCounterparties, bookOffices)
 import Owl.Domain.Book.Account (AccountType (..), code, findAllAccounts)
+import Owl.Domain.Counterparty (CounterpartyRole (..))
 import Owl.Query.MasterView
-import Support.AppFixtures (bookCreated)
+import Support.AppFixtures (bookCreated, envOn, expectCommitted)
+
+
+-- | 二つの取引先（一つは使用を停止）と、普通預金の補助科目を足し、雑費の使用を停止した帳簿。
+populated :: IO BookState
+populated = do
+    s0 <- bookCreated
+    let
+        register s seed name kana =
+            expectCommitted
+                ( registerCounterparty
+                    (envOn seed)
+                    s
+                    (RegisterCounterpartyRequest (CounterpartyRequest name kana Nothing (Supplier :| [])))
+                )
+    c1 <- register s0 2 "東京商事" (Just "トウキョウショウジ")
+    c2 <- register (committedState c1) 3 "大阪物産" Nothing
+    c3 <-
+        expectCommitted
+            ( deactivateCounterparty
+                (envOn 4)
+                (committedState c2)
+                (DeactivateCounterpartyRequest (responseCounterparty (committedResponse c2)) "取引終了")
+            )
+    c4 <-
+        expectCommitted
+            (addSubaccount (envOn 5) (committedState c3) (AddSubaccountRequest "1012" "01" "みどり銀行"))
+    committedState
+        <$> expectCommitted
+            (deactivateAccount (envOn 6) (committedState c4) (DeactivateAccountRequest "5199" "使わない"))
+
+
+codesIn :: [ChartRow] -> [Text]
+codesIn = map chartCode
 
 
 codesOf :: ChartSection -> [ChartRow]
@@ -57,3 +106,36 @@ spec = do
         it "has no counterparties in a new book" $ do
             s <- bookCreated
             counterpartyView (bookCounterparties s) `shouldBe` []
+
+    describe "FR-MST-007 AC-098 入力欄の候補" $ do
+        it "suggests postable accounts whose code starts with what was typed, in code order" $ do
+            s <- populated
+            codesIn (suggestAccounts "101" (bookChart s)) `shouldBe` ["1011", "1012"]
+        it "also matches the start of the name" $ do
+            s <- populated
+            codesIn (suggestAccounts "現" (bookChart s)) `shouldBe` ["1011"]
+        it "never suggests summary accounts, sub-accounts or accounts no longer in use" $ do
+            s <- populated
+            let
+                all' = suggestAccounts mempty (bookChart s)
+            all' `shouldSatisfy` (not . null)
+            map chartKind all' `shouldSatisfy` all (\case PostableAccount _ -> True; _ -> False)
+            codesIn all' `shouldSatisfy` notElem "5199"
+            codesIn all' `shouldSatisfy` notElem "01"
+        it "suggests only summary accounts as parents" $ do
+            s <- populated
+            codesIn (suggestParents "5" (bookChart s)) `shouldBe` ["5", "50", "51", "52", "53"]
+        it "suggests counterparties in use by the start of the name or the reading" $ do
+            s <- populated
+            map counterpartyRowName (suggestCounterparties "トウ" (bookCounterparties s)) `shouldBe` ["東京商事"]
+            map counterpartyRowName (suggestCounterparties "東" (bookCounterparties s)) `shouldBe` ["東京商事"]
+            map counterpartyRowName (suggestCounterparties "大阪" (bookCounterparties s)) `shouldBe` []
+        it "suggests open offices" $ do
+            s <- populated
+            length (suggestOffices mempty (bookOffices s)) `shouldBe` 1
+
+    describe "FR-MST-007 編集に使う項目" $
+        it "keeps the account a sub-account belongs to" $ do
+            s <- populated
+            [chartOwner r | sec <- chartView (bookChart s), r <- sectionRows sec, chartKind r == SubaccountRow]
+                `shouldBe` [Just "1012"]

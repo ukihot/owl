@@ -4,7 +4,7 @@
 
 - 状態：**完了**（設計どおりに実装し、テストがある）・**一部**（一部だけ実装、または設計と違う形で仮に実装）・**未着手**
 - 優先度は要件定義書の P0〜P3。Phase の番号と優先度は別物で、P0 はすべて Phase 2〜10 で完成させる。
-- 確かめた時点：`cabal test` 1427 件・`cargo nextest` 96 件がすべて通る。`cabal build all` は警告がない。`just lint` は通る。
+- 確かめた時点：`cabal test` 1500 件・`cargo nextest` 96 件がすべて通る。`cabal build all` は警告がない。`just lint` は通る。
 
 ## 全体の状況
 
@@ -147,13 +147,15 @@
 | T10-06 | 11.2 のコマンド（`owl init`・`taxpayer`・`status`・`account`・`period`・`policy`・`opening`・`evidence`・`import`・`match`・`add`・`event`・`decide`・`review`・`journal`・`post`・`reverse`・`amend`・`assess`・`items`・`asset`・`clear`・`reconcile`・`show`・`find`・`log`・`label`・`trace`・`graph`・`explain`・`diff`・`check`・`close`・`report`・`export`・`compliance`・`storage`・`peer`・`sync`・`backup`・`restore`・`migrate`・`cache`・`redact`・`unlock`） | 未着手 | 起動の引数（`--offline`・`--network-demo`・`--listen`・`--dial`）だけ | ユースケースは揃っているので、入口と表示を足す |
 | T10-07 | 出力の形式・エラー表示・終了コード（11.4〜11.6） | 一部 | 起動の引数の誤り（終了コード 2）。TUI の失敗の表示はコード・何が・なぜ・どう直すか（`Catalog/Failure/{Journal,Request}`：仕訳と入力の詰め替えの全規則） | 他のコンテキストの規則の文言（今は規則の名前を表示）。付録 D のコードの残り |
 | T10-08 | 出力（`owl export`、CSV・JSON） | 未着手 | — | FR-EXP-* |
-| T10-09 | 受入の筋書き（25.7）と AC-001〜AC-097 | 一部 | テストのある AC は [`test/Acceptance/Coverage.md`](../../test/Acceptance/Coverage.md) | 同表で「なし」の AC |
+| T10-09 | 受入の筋書き（25.7）と AC-001〜AC-099 | 一部 | テストのある AC は [`test/Acceptance/Coverage.md`](../../test/Acceptance/Coverage.md) | 同表で「なし」の AC |
 | T10-10 | 13.14 の 13 項目（25.13） | 未着手 | — | 初回リリースの判定 |
 | T10-11 | 性質テスト P-01〜P-24（13 章） | 一部 | P-01・P-02・P-03・P-09・P-22・P-23・P-24 | P-17〜P-21（同期・暗号）ほか |
 | T10-12 | 性能の測定（12.4） | 一部 | `bench/`（tasty-bench：実行時間と割り当て量。`just bench-save`・`just bench-compare`） | 12.4 の目標値との照合 |
 | T10-13 | 公開ドキュメント（12.7） | 未着手 | `CHANGELOG.md` は雛形のまま | — |
 | T10-14 | 処理時間の表示：全体の時間と件数（11.7.3、UX-020） | 未着手 | — | `Infrastructure/Timing.timed`（単調な時計・`evaluate . force`）、レスポンス DTO と読み取りモデルの `NFData`、完了の行 |
-| T10-16 | TUI：マスタ画面（部署・科目・取引先・仕訳辞書のタブ）、全画面共通の `m`、受理キーから生成する下部のキー案内（11.7、FR-MST-006） | 一部完了 | `Query/MasterView`（科目表・部署・取引先の一覧）・`Interface/Controller/{Keys,Journal/JournalList,Master/MasterList}`・`Interface/Catalog/{Keys,Master/MasterList}`・`Interface/Presenter/Master/MasterList`・`Interface/View/Master/MasterList`（`Brick.Widgets.Table`）・`Tui`（全画面のキーを `Brick.Keybindings` で振り分け） | 一覧の表示だけ。マスタ画面からの部署・取引先・科目の登録・変更の操作と AC-097 の受入テストは未実施 |
+| T10-16 | TUI：マスタ画面（部署・科目・取引先・仕訳辞書のタブ）、全画面共通の `m`、受理キーから生成する下部のキー案内（11.7、FR-MST-006） | 完了 | `Query/MasterView`（科目表・部署・取引先の一覧）・`Interface/Controller/{Keys,Journal/JournalList,Master/MasterList}`・`Interface/Catalog/{Keys,Master/MasterList}`・`Interface/Presenter/Master/MasterList`・`Interface/View/Master/MasterList`（`Brick.Widgets.Table`）・`Tui`（全画面のキーを `Brick.Keybindings` で振り分け）。AC-097 | 仕訳辞書のタブは P1（FR-MST-005）まで空 |
+| T10-17 | TUI：マスタの項目を受ける入力欄の候補と、`Ctrl+Space` で重ねて開くマスタ（11.7、FR-MST-007） | 完了 | `Query/MasterView`（`suggest*`）・`Interface/Controller/Master/Lookup`・`Interface/{Catalog,Presenter,View}/Master/Lookup`・`Interface/Forms`（`fieldLookup`）・`Tui`。AC-098 | 端末ごとの `Ctrl+Space` の届き方（`Ctrl+@` も受け付ける）は手元の端末で確かめる |
+| T10-18 | TUI：マスタ画面からの部署・科目・補助科目・取引先の登録・変更・使用の停止と再開（11.7、FR-MST-008） | 完了 | `Interface/{Controller,Catalog,Presenter}/{Master,Chart}/*`（ユースケースごと 18）・`Interface/Forms`（`masterForm`）・`Tui`。AC-099 | 仕訳辞書の編集は P1（FR-MST-005） |
 | T10-15 | 処理時間の表示：内訳（読込・再生・保存・照会）（11.7.3） | 未着手 | — | 基盤層が段階ごとに `TimingSink` に書く。T10-14 の後 |
 
 ## Phase 11〜15：P1（未着手）

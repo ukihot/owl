@@ -1,6 +1,6 @@
 # 受入条件とテストの対応（13.7）
 
-AC-001〜AC-097（要件定義書）と、その ID を含むテストの対応。テストの ID から作る表で、「あり」は ID を含むテストがあることだけを示し、受入条件をすべて満たしたことは示さない。範囲の表記（例：AC-008〜AC-010）は両端の ID だけを数える。テストを足したら、この表も更新する。
+AC-001〜AC-099（要件定義書）と、その ID を含むテストの対応。テストの ID から作る表で、「あり」は ID を含むテストがあることだけを示し、受入条件をすべて満たしたことは示さない。範囲の表記（例：AC-008〜AC-010）は両端の ID だけを数える。テストを足したら、この表も更新する。
 
 | 受入条件 | テスト | 状態 |
 | --- | --- | --- |
@@ -100,4 +100,6 @@ AC-001〜AC-097（要件定義書）と、その ID を含むテストの対応�
 | AC-094 | `test/Owl/Query/SubaccountBalanceViewSpec.hs` | あり |
 | AC-095 | `test/Owl/Application/Command/Master/ChangeCounterpartySpec.hs`, `test/Owl/Domain/CounterpartySpec.hs` | あり |
 | AC-096 | `test/Owl/Application/Command/Master/DeactivateCounterpartySpec.hs`, `test/Owl/Domain/CounterpartySpec.hs` | あり |
-| AC-097 | — | なし |
+| AC-097 | `Owl.Interface.Controller.Keys` | あり |
+| AC-098 | `Owl.Query.MasterView`・`Owl.Interface.Presenter.Master.Lookup` | あり |
+| AC-099 | `Owl.Interface.Tui` | あり |

@@ -9,4 +9,5 @@ data Name
     = FieldName Int
     | JournalList
     | MasterList
+    | LookupList
     deriving stock (Eq, Ord, Show)

@@ -303,6 +303,65 @@ library
         Owl.Interface.Catalog.Transaction.RecordTransaction
         Owl.Interface.Controller.Preferences.Settings
         Owl.Interface.Controller.Keys
+        Owl.Interface.Controller.Master.RegisterOffice
+        Owl.Interface.Catalog.Master.RegisterOffice
+        Owl.Interface.Presenter.Master.RegisterOffice
+        Owl.Interface.Controller.Master.ChangeOffice
+        Owl.Interface.Catalog.Master.ChangeOffice
+        Owl.Interface.Presenter.Master.ChangeOffice
+        Owl.Interface.Controller.Master.SetPrimaryOffice
+        Owl.Interface.Catalog.Master.SetPrimaryOffice
+        Owl.Interface.Presenter.Master.SetPrimaryOffice
+        Owl.Interface.Controller.Master.CloseOffice
+        Owl.Interface.Catalog.Master.CloseOffice
+        Owl.Interface.Presenter.Master.CloseOffice
+        Owl.Interface.Controller.Master.RegisterCounterparty
+        Owl.Interface.Catalog.Master.RegisterCounterparty
+        Owl.Interface.Presenter.Master.RegisterCounterparty
+        Owl.Interface.Controller.Master.ChangeCounterparty
+        Owl.Interface.Catalog.Master.ChangeCounterparty
+        Owl.Interface.Presenter.Master.ChangeCounterparty
+        Owl.Interface.Controller.Master.DeactivateCounterparty
+        Owl.Interface.Catalog.Master.DeactivateCounterparty
+        Owl.Interface.Presenter.Master.DeactivateCounterparty
+        Owl.Interface.Controller.Master.ReactivateCounterparty
+        Owl.Interface.Catalog.Master.ReactivateCounterparty
+        Owl.Interface.Presenter.Master.ReactivateCounterparty
+        Owl.Interface.Controller.Chart.AddAccount
+        Owl.Interface.Catalog.Chart.AddAccount
+        Owl.Interface.Presenter.Chart.AddAccount
+        Owl.Interface.Controller.Chart.RenameAccount
+        Owl.Interface.Catalog.Chart.RenameAccount
+        Owl.Interface.Presenter.Chart.RenameAccount
+        Owl.Interface.Controller.Chart.MoveAccount
+        Owl.Interface.Catalog.Chart.MoveAccount
+        Owl.Interface.Presenter.Chart.MoveAccount
+        Owl.Interface.Controller.Chart.DeactivateAccount
+        Owl.Interface.Catalog.Chart.DeactivateAccount
+        Owl.Interface.Presenter.Chart.DeactivateAccount
+        Owl.Interface.Controller.Chart.ReactivateAccount
+        Owl.Interface.Catalog.Chart.ReactivateAccount
+        Owl.Interface.Presenter.Chart.ReactivateAccount
+        Owl.Interface.Controller.Chart.SetSubaccountRequirement
+        Owl.Interface.Catalog.Chart.SetSubaccountRequirement
+        Owl.Interface.Presenter.Chart.SetSubaccountRequirement
+        Owl.Interface.Controller.Chart.AddSubaccount
+        Owl.Interface.Catalog.Chart.AddSubaccount
+        Owl.Interface.Presenter.Chart.AddSubaccount
+        Owl.Interface.Controller.Chart.ChangeSubaccount
+        Owl.Interface.Catalog.Chart.ChangeSubaccount
+        Owl.Interface.Presenter.Chart.ChangeSubaccount
+        Owl.Interface.Controller.Chart.DeactivateSubaccount
+        Owl.Interface.Catalog.Chart.DeactivateSubaccount
+        Owl.Interface.Presenter.Chart.DeactivateSubaccount
+        Owl.Interface.Controller.Chart.ReactivateSubaccount
+        Owl.Interface.Catalog.Chart.ReactivateSubaccount
+        Owl.Interface.Presenter.Chart.ReactivateSubaccount
+        Owl.Interface.Controller.Master.Lookup
+        Owl.Interface.Catalog.Master.Lookup
+        Owl.Interface.Presenter.Master.Lookup
+        Owl.Interface.View.Master.Lookup
+        Owl.Interface.Forms
         Owl.Interface.Controller.Journal.JournalList
         Owl.Interface.Controller.Master.MasterList
         Owl.Interface.Catalog.Keys
@@ -348,6 +407,7 @@ library
         mtl,
         process,
         text,
+        text-zipper,
         time,
         toml-parser,
         uuid-types,
@@ -536,6 +596,26 @@ test-suite owl-test
         Owl.Interface.Presenter.Journal.JournalListSpec
         Owl.Interface.Presenter.Master.MasterListSpec
         Owl.Interface.Controller.KeysSpec
+        Owl.Interface.FormsSpec
+        Owl.Interface.Controller.Master.RegisterOfficeSpec
+        Owl.Interface.Controller.Master.ChangeOfficeSpec
+        Owl.Interface.Controller.Master.SetPrimaryOfficeSpec
+        Owl.Interface.Controller.Master.CloseOfficeSpec
+        Owl.Interface.Controller.Master.RegisterCounterpartySpec
+        Owl.Interface.Controller.Master.ChangeCounterpartySpec
+        Owl.Interface.Controller.Master.DeactivateCounterpartySpec
+        Owl.Interface.Controller.Master.ReactivateCounterpartySpec
+        Owl.Interface.Controller.Chart.AddAccountSpec
+        Owl.Interface.Controller.Chart.RenameAccountSpec
+        Owl.Interface.Controller.Chart.MoveAccountSpec
+        Owl.Interface.Controller.Chart.DeactivateAccountSpec
+        Owl.Interface.Controller.Chart.ReactivateAccountSpec
+        Owl.Interface.Controller.Chart.SetSubaccountRequirementSpec
+        Owl.Interface.Controller.Chart.AddSubaccountSpec
+        Owl.Interface.Controller.Chart.ChangeSubaccountSpec
+        Owl.Interface.Controller.Chart.DeactivateSubaccountSpec
+        Owl.Interface.Controller.Chart.ReactivateSubaccountSpec
+        Owl.Interface.Presenter.Master.LookupSpec
         Owl.Interface.Presenter.LegalRule.ReviewSpec
         Owl.Interface.Presenter.ActivitySpec
         Owl.Interface.Presenter.Network.PulseSpec

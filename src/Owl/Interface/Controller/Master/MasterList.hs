@@ -21,6 +21,14 @@ data MasterKey
     | PreviousTab
     | MasterPrevious
     | MasterNext
+    | -- | 選んだタブの項目の追加・変更・使用の停止と再開（部署は閉鎖）・主たる部署・科目の移動・補助科目の追加・補助科目の指定
+      AddItem
+    | EditItem
+    | ToggleItem
+    | MakePrimary
+    | MoveItem
+    | AddSubItem
+    | RequirementItem
     | CloseMaster
     | QuitFromMaster
     deriving stock (Bounded, Enum, Eq, Ord, Show)

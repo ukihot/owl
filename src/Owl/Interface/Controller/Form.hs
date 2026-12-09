@@ -15,6 +15,7 @@ module Owl.Interface.Controller.Form
     , optional
     , required
     , choice
+    , choices
     , date
     , amount
     , yesNo
@@ -23,6 +24,7 @@ module Owl.Interface.Controller.Form
 where
 
 import Data.Char (isDigit)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import Data.Text (Text)
 import Data.Time.Calendar (Day)
@@ -36,7 +38,7 @@ import Owl.Application.Command.Env (CommandEnv, Committed)
 import Owl.Application.Command.Error (AppError)
 import Owl.Domain.Book (BookState)
 import Owl.Domain.Shared.Validation (Validation, failure, ok)
-import Owl.Interface.Catalog.Token (digitSeparator, yesNoTokens)
+import Owl.Interface.Catalog.Token (digitSeparator, listSeparator, yesNoTokens)
 
 
 {- | 入力欄の画面の操作（既定のキーと説明は 'Owl.Interface.Catalog.Keys'）。どれにも当たらないキーは入力欄が受ける。
@@ -47,6 +49,9 @@ data FormKey
     | PreviousField
     | SubmitForm
     | CancelForm
+    | -- | 候補を選ぶ・マスタを開く（科目・取引先・部署の欄だけ、FR-MST-007）
+      ChooseSuggestion
+    | BrowseMaster
     deriving stock (Bounded, Enum, Eq, Ord, Show)
 
 
@@ -93,6 +98,15 @@ required form key parse problem = case T.strip <$> Map.lookup key form of
 
 choice :: Ord f => Form f -> f -> [(Text, a)] -> Fields f a
 choice form key table = required form key (`lookup` table) (NotOneOf (map fst table))
+
+
+-- | 区切って並べた一つ以上の選択肢。空なら 'Missing'、表にない語が一つでもあれば 'NotOneOf'。
+choices :: Ord f => Form f -> f -> [(Text, a)] -> Fields f (NonEmpty a)
+choices form key table = required form key parse (NotOneOf (map fst table))
+    where
+        parse v = case traverse (`lookup` table) (filter (not . T.null) (map T.strip (T.split (== listSeparator) v))) of
+            Just (x : xs) -> Just (x :| xs)
+            _ -> Nothing
 
 
 -- | 存在しない日（2 月 30 日など）は読み取れない。

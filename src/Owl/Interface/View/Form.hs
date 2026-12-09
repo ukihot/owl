@@ -1,12 +1,13 @@
 -- | View：入力欄の並び。入力中の欄にだけカーソルを置く。
 module Owl.Interface.View.Form
     ( drawForm
+    , belowField
     )
 where
 
 import Brick.Focus (FocusRing, withFocusRing)
-import Brick.Types (Widget)
-import Brick.Widgets.Core (Padding (..), hLimit, padRight, txt, vBox, (<+>))
+import Brick.Types (Location (..), Widget)
+import Brick.Widgets.Core (Padding (..), hLimit, padRight, translateLayer, txt, vBox, (<+>))
 import Brick.Widgets.Edit (Editor, renderEditor)
 import Data.Text (Text)
 
@@ -28,5 +29,17 @@ drawForm title help ring fields notice =
         )
     where
         field (label, editor) =
-            hLimit 24 (padRight Max (txt label))
+            hLimit labelWidth (padRight Max (txt label))
                 <+> hLimit 48 (withFocusRing ring (renderEditor (txt . T.concat)) editor)
+
+
+-- | 欄の名前の幅。
+labelWidth :: Int
+labelWidth = 24
+
+
+{- | @i@ 番目の欄のすぐ下に重ねる部品（候補の一覧。FR-MST-007）。
+'drawForm' は題と空行の 2 行の後に欄を 1 行ずつ並べる。
+-}
+belowField :: Int -> Widget n -> Widget n
+belowField i = translateLayer (Location (labelWidth, 3 + i))

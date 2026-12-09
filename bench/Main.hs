@@ -58,6 +58,7 @@ import Owl.Infrastructure.Ipc.Message (ToEngine (..), encodeToEngine, parseAddre
 import Owl.Interface.Catalog.Language (Language (..))
 import Owl.Interface.Presenter.Journal.JournalList (presentJournal)
 import Owl.Interface.Presenter.LegalRule.Review (presentRuleBasis)
+import Owl.Interface.Presenter.Master.Lookup (presentLookup)
 import Owl.Interface.Presenter.Master.MasterList (presentMaster)
 import Owl.Query.History (RecordedAt (..), asRecordedAt, knowledgeAt)
 import Owl.Query.JournalView (journalView)
@@ -461,6 +462,15 @@ main = do
             , bench
                 "journal screen (300 transactions)"
                 (whnf (length . show . presentJournal Japanese (Just "bench")) (ledgerOf many))
+            , bench
+                "lookup suggestions (every master, rich history)"
+                ( whnf
+                    ( \s ->
+                        length
+                            (show [presentLookup Japanese l typed s | l <- [minBound .. maxBound], typed <- ["", "1", "5"]])
+                    )
+                    (historyState rich)
+                )
             , bench
                 "master screen (every tab, rich history)"
                 ( whnf

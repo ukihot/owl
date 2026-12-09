@@ -60,4 +60,4 @@ drawMaster screen selected notice =
         -- 表の行はどれも列の数をそろえる（見出しの行は残りの列を空にする）
         cellsOf = \case
             SectionRow title -> take columns (heading title : repeat (txt mempty))
-            ItemRow cells -> take columns (map cell cells <> repeat (txt mempty))
+            ItemRow _ cells -> take columns (map cell cells <> repeat (txt mempty))
