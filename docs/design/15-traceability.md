@@ -13,7 +13,7 @@
 | FR-ACC-003 | 6.1.2 A4/A5 |
 | FR-ACC-004 | 6.1.2 A6 |
 | FR-ACC-005 | 6.1.2 `accountSummary`, 6.8.6, 6.13.5 |
-| FR-MST-001 | 6.23.1 MS1〜MS3, 6.23.6, 6.23.7 `OfficeView`, 6.1.1 B4, 6.12.2（P1 の事業所別集計） |
+| FR-MST-001 | 6.23.1 MS1〜MS3, 6.23.6, 6.23.7 `OfficeView`, 6.1.1 B4, 6.12.2（P1 の部署別集計） |
 | FR-MST-002 | 6.1.2, 6.23.7 `AccountMasterView` |
 | FR-MST-003 | 6.1.3 A8〜A10, 6.23.3 MS5/MS6, 6.23.7 `SubaccountBalanceView` |
 | FR-MST-004 | 6.23.2 MS3/MS4/MS7, 6.23.6, 6.23.7 `CounterpartyView` |

@@ -40,7 +40,7 @@ import Owl.Domain.Taxpayer qualified as Taxpayer
 
 
 data BookCommand
-    = -- | 帳簿・初回事業所・会計年度・標準勘定科目の識別子。
+    = -- | 帳簿・初回部署・会計年度・標準勘定科目の識別子。
       CreateBook BookId BookInput Office.OfficeId Office.OfficeInput Day Day [Account.AccountId]
     | ChangeBookSetting BookSetting Reason
     | WriteFact Fact.FactCommand

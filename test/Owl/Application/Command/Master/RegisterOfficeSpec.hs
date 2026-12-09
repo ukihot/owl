@@ -1,4 +1,4 @@
--- | 事業所の登録（FR-MST-001）。
+-- | 部署の登録（FR-MST-001）。
 module Owl.Application.Command.Master.RegisterOfficeSpec (spec) where
 
 import Data.Time.Calendar (fromGregorian)

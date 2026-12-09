@@ -153,7 +153,7 @@ createRequest =
         }
 
 
--- | 主たる事業所の表示形式。主たる事業所がなければ空（どの ID にも解決しない）。
+-- | 主たる部署の表示形式。主たる部署がなければ空（どの ID にも解決しない）。
 primaryOffice :: BookState -> Text
 primaryOffice s = maybe mempty (displayOfficeIn (bookOffices s) . officeId) (findPrimaryOffice (bookOffices s))
 

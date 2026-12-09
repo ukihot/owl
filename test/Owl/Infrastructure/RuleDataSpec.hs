@@ -111,11 +111,19 @@ spec = do
             decodeRule (withTarget "acquisitions = [\"fax\"]") `shouldSatisfy` isLeft
         it "names every document kind and acquisition method except the free-text ones" $ do
             map (showConstr . toConstr . snd) documentKindNames
-                `shouldBe` [n | c <- dataTypeConstrs (dataTypeOf Invoice), let
-                                                                            n = showConstr c, n /= "OtherBusinessDocument"]
+                `shouldBe` [ n
+                           | c <- dataTypeConstrs (dataTypeOf Invoice)
+                           , let
+                                n = showConstr c
+                           , n /= "OtherBusinessDocument"
+                           ]
             map (showConstr . toConstr . snd) acquisitionMethodNames
-                `shouldBe` [n | c <- dataTypeConstrs (dataTypeOf PaperOriginal), let
-                                                                                    n = showConstr c, n /= "OtherAcquisition"]
+                `shouldBe` [ n
+                           | c <- dataTypeConstrs (dataTypeOf PaperOriginal)
+                           , let
+                                n = showConstr c
+                           , n /= "OtherAcquisition"
+                           ]
         it "loads the files of a folder in name order" $
             withTempDir \dir -> do
                 writeUtf8 (dir </> "rule-set.toml") "version = \"t-1\"\n"

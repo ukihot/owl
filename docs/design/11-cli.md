@@ -15,7 +15,7 @@
 
 | コマンド | 下位コマンド・主な引数 | 主な要件 | 優先 |
 | --- | --- | --- | --- |
-| `owl init <dir>` | `--name --entity --fy-start --chart jp-sole-proprietor --policy owl-jp-ifrs-oriented --office-name --office-address --office-opened-on`。初回事業所を主たる事業所として作成し、組織・最初の端末・鍵を作り、復旧コードを表示する | FR-BOOK-001, FR-MST-001, UC-001 | P0 |
+| `owl init <dir>` | `--name --entity --fy-start --chart jp-sole-proprietor --policy owl-jp-ifrs-oriented --office-name --office-address --office-opened-on`。初回部署を主たる部署として作成し、組織・最初の端末・鍵を作り、復旧コードを表示する | FR-BOOK-001, FR-MST-001, UC-001 | P0 |
 | `owl master office` | `add / list / show / change <OFF> --reason / set-primary <OFF> --reason / close <OFF> --date --reason` | FR-MST-001 | P0 |
 | `owl master counterparty` | `add / list / show / change <CP> --reason / deactivate <CP> --reason / reactivate <CP> --reason` | FR-MST-004 | P0 |
 | `owl master list` | `office / accounts [--element] / counterparty / template`。科目は会計要素別・親子・コード順に表示する | FR-MST-002, FR-MST-006 | P0 |
@@ -32,7 +32,7 @@
 | `owl event` | `show / edit / confirm / revise / retract / link` | FR-EVT-* | P0 |
 | `owl decide <EVT…>` | `--entry <借方科目>=<貸方科目>[:金額] | --line … | --no-entry` `--treatment --reason --estimate --manual --propose --post` | FR-DEC-* | P0 |
 | `owl review` | 未確定事項（下書き事実・提案判断・要再判断・不正な下書き仕訳）の一覧と確定 | FR-DEC-007, FR-DEC-008, 7.2 | P0 |
-| `owl journal` | `new / edit / discard / show / list`。明細は勘定科目と任意の補助科目・取引先 ID を指定。P1 の事業所付与は `new` 時に `--office <OFF>` を指定 | FR-JNL-007, FR-JNL-009, FR-MST-001, FR-MST-003〜004 | P0（事業所付与は P1） |
+| `owl journal` | `new / edit / discard / show / list`。明細は勘定科目と任意の補助科目・取引先 ID を指定。P1 の部署付与は `new` 時に `--office <OFF>` を指定 | FR-JNL-007, FR-JNL-009, FR-MST-001, FR-MST-003〜004 | P0（部署付与は P1） |
 | `owl master template` | `add / list / show / change <TPL> --reason / deactivate <TPL> --reason / apply <TPL> [入力欄で修正]` | FR-MST-005 | P1 |
 | `owl post` | `<JE…> | --all-valid [--period]` | FR-JNL-* | P0 |
 | `owl reverse <JE>` | `--date --reason [--cascade]` | FR-COR-001, FR-COR-006 | P0 |
@@ -70,7 +70,7 @@
 ## 11.3. 識別子の入力
 
 - 識別子は完全な UUID、表示形式（`JE-3f9a2c71`）、または末尾 6 桁以上の一意な省略形で指定できる（5.2）。
-- 勘定科目は科目コード、科目名、`AC-…` のいずれでも指定できる。曖昧な場合は候補を列挙してエラー。補助科目・取引先・事業所も入力時に一意な項目を選び、記録には ID を保存する。`--counterparty` は自由記述欄ではなく Counterparty ID の選択である。
+- 勘定科目は科目コード、科目名、`AC-…` のいずれでも指定できる。曖昧な場合は候補を列挙してエラー。補助科目・取引先・部署も入力時に一意な項目を選び、記録には ID を保存する。`--counterparty` は自由記述欄ではなく Counterparty ID の選択である。
 - 仕訳明細は `JE-…/<n>` で指定する。
 - 出力に表示した識別子は、そのまま他のコマンドの引数に使える（UX-014, UX-015）。
 
@@ -157,11 +157,11 @@ EVD-5b7c20d9  Invoice (electronic transaction)            NEEDS REVIEW
 | OpenBook | IO の外殻。帳簿を読み込み、時計・時間帯・UUIDv7・主体をユースケースに渡し、確定した Tx を Canonical Store に追記する。読み込んだ時点の末端と違えば追記しない（E-STO-002）。分岐した帳簿には書き込まない（E-STO-004） | `Owl.Infrastructure.OpenBook` |
 
 - 機能ごとに 1 モジュールとし、まとめファイルを作らない。テストも同じ単位で `test/Owl/Interface/...Spec.hs` に置く。
-- 帳簿がまだなければ帳簿作成画面で初回事業所（名称・所在地・開設日を含む）も入力する。仕訳の一覧（`Owl.Query.JournalView`）から、取引の記録（`n`）・選んだ仕訳の取消（`r`）・設定（`s`、11.7.2）を行う。
-- `m` はどの画面からもマスタ画面を開く共通キーとする。マスタ画面は事業所・科目（会計要素別）・取引先・仕訳辞書のタブを持ち、`Tab` / `Shift+Tab` で切り替える。仕訳辞書の機能が未実装の段階では空状態を表示し、利用できない操作を提示しない。
-- 画面下部のキー案内は、Controller が実際に受け付けるキー集合から生成する。各画面の案内が受理キーと一致することをテストし、マスタ画面への `m` は全画面で案内する（FR-MST-006）。
+- 帳簿がまだなければ帳簿作成画面で初回部署（名称・所在地・開設日を含む）も入力する。仕訳の一覧（`Owl.Query.JournalView`）から、取引の記録（`n`）・選んだ仕訳の取消（`r`）・設定（`s`、11.7.2）を行う。
+- `m` は、文字を入力する画面（入力欄）を除くすべての画面からマスタ画面を開く共通キーとする。入力欄では `m` を文字として受け取る。設定の画面から開くと、編集中の設定は保存せずに捨てる。マスタ画面は部署・科目（会計要素別）・取引先・仕訳辞書のタブを持ち、`Tab` / `Shift+Tab`（`→` / `←` も同じ）で切り替え、端では反対の端に戻る。開いたときは科目のタブを選ぶ。`Esc` / `m` で仕訳の一覧に戻る。仕訳辞書の機能が未実装の段階では空状態を表示し、利用できない操作を提示しない。
+- 画面下部のキー案内は、Controller が実際に受け付けるキー集合から生成する（`Controller.Keys.keyHints`、書式は `Catalog.Keys.hintLine`）。各画面の案内が受理キーと一致することをテストし、マスタ画面への `m` は入力欄を除く全画面で案内する（FR-MST-006）。
 - キー処理は Brick の `Brick.Keybindings` で組む。画面ごとに「操作（`KeyEvent` の型）とその処理」の一覧を一つだけ持ち、`keyDispatcher` と下部の案内の両方をその一覧から作る。既定のキーと操作の説明は Catalog に置く。キーの衝突は `keyDispatcher` が `Left` で返すので、各画面で衝突がないことをテストする。
-- 列のある一覧（科目・取引先など）は `Brick.Widgets.Table` で描き、金額の列は右寄せにする。
+- 列のある一覧（科目・取引先など）は `Brick.Widgets.Table` で描き、金額の列は右寄せにする。科目表は会計要素ごとに見出しの行を置き、親の下に子を字下げして並べ、補助科目は勘定科目の下に置く（`Query.MasterView`）。
 - 消込を一緒に取り消すのは、入力欄で `yes` と答えたときだけとする（J10）。
 - 拒否・保存の失敗では帳簿もセッションも変えず、原因と直し方を示す。
 

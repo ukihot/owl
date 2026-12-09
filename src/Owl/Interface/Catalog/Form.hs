@@ -1,7 +1,6 @@
 -- | 文言：入力欄の共通部分（読めない欄の知らせと操作の案内）。
 module Owl.Interface.Catalog.Form
     ( fieldErrorText
-    , formHelpText
     )
 where
 
@@ -26,9 +25,3 @@ fieldErrorText = \case
         NotADate -> label <> "：日付として読めません（YYYY-MM-DD）"
         NotAnAmount -> label <> "：金額として読めません（数字。カンマで区切ってもよい）"
         NotOneOf names -> label <> "：次のどれかを入力してください：" <> T.intercalate "、" names
-
-
-formHelpText :: Language -> Text
-formHelpText = \case
-    English -> "Tab/Shift+Tab move   Enter save   Esc cancel"
-    Japanese -> "Tab/Shift+Tab 移動   Enter 保存   Esc 取消"

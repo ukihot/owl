@@ -214,8 +214,9 @@ spec = do
                             candidates
                                 `shouldBe` [MatchCandidate (RefFact alternative) [AmountEqual, DateWithin 1, DescriptionSimilar ["機材の代金"]]]
         it
-            "FR-MAT-002 FR-MST-004 compares the row's counterparty with the current name of the fact's counterparty" $
-            withImport profile {profileCounterparty = Just (Named "摘要")} $ \context state hash _ ->
+            "FR-MAT-002 FR-MST-004 compares the row's counterparty with the current name of the fact's counterparty"
+            $ withImport profile {profileCounterparty = Just (Named "摘要")}
+            $ \context state hash _ ->
                 withEvents (decide context (importFile 1 hash [(obs 1, RawRow cells)]) state) $ \effects -> do
                     let
                         imported = ingestionState state effects

@@ -10,8 +10,10 @@ where
 
 import Data.Text (Text)
 
+import Owl.Interface.Catalog.Keys (hintLine, settingsKeys)
 import Owl.Interface.Catalog.Language (Language)
 import Owl.Interface.Catalog.Preferences.Settings (SettingsText (..), settingsText)
+import Owl.Interface.Controller.Keys (keyHints)
 import Owl.Interface.Controller.Preferences.Settings (SettingsRow (..))
 import Owl.Interface.Preferences (Preferences (..), PreferencesError (..))
 import Owl.Interface.Presenter.Notice (Notice (..), Tone (..))
@@ -41,7 +43,7 @@ presentSettings selected p =
         [ SettingLine (say (label row)) (say (value row)) (row == selected)
         | row <- [minBound .. maxBound]
         ]
-        (say SettingsHelp)
+        (hintLine (keyHints (settingsKeys (prefLanguage p))))
     where
         say = settingsText (prefLanguage p)
         label = \case

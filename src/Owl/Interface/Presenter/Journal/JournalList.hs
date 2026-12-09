@@ -15,7 +15,9 @@ import Data.Text qualified as T
 import Owl.Application.Port.Resolve.Reference (displayEntryIn)
 import Owl.Domain.Ledger.Journal (LedgerState, Origin (..))
 import Owl.Interface.Catalog.Journal.JournalList
+import Owl.Interface.Catalog.Keys (hintLine, journalKeys)
 import Owl.Interface.Catalog.Language (Language)
+import Owl.Interface.Controller.Keys (keyHints)
 import Owl.Query.JournalView (JournalRow (..), journalView)
 
 
@@ -45,7 +47,7 @@ presentJournal lang name ledger =
         (maybe appTitle bookTitle name)
         (say JournalLabel)
         (say NoEntriesYet)
-        (say JournalHelp)
+        (hintLine (keyHints (journalKeys lang)))
         (journalRows lang ledger)
     where
         say = journalText lang

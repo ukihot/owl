@@ -8,4 +8,5 @@ where
 data Name
     = FieldName Int
     | JournalList
+    | MasterList
     deriving stock (Eq, Ord, Show)

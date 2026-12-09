@@ -8,6 +8,8 @@ module Owl.Interface.View.Theme
     , succeededAttr
     , failedAttr
     , helpAttr
+    , sectionAttr
+    , tabAttr
     , pulseAttr
     , activityAttr
     )
@@ -23,7 +25,15 @@ import Owl.Interface.Preferences (Theme (..))
 import Owl.Interface.Presenter.Network.Pulse (Fade (..), Mood (..))
 
 
-data Style = SelectedStyle | SucceededStyle | FailedStyle | HelpStyle | PulseStyle | ActivityStyle
+data Style
+    = SelectedStyle
+    | SucceededStyle
+    | FailedStyle
+    | HelpStyle
+    | PulseStyle
+    | ActivityStyle
+    | SectionStyle
+    | TabStyle
     deriving stock Show
 
 
@@ -31,11 +41,18 @@ styleAttr :: Style -> AttrName
 styleAttr = attrName . show
 
 
-selectedAttr, succeededAttr, failedAttr, helpAttr, activityAttr :: AttrName
+selectedAttr, succeededAttr, failedAttr, helpAttr, activityAttr, sectionAttr, tabAttr :: AttrName
 selectedAttr = styleAttr SelectedStyle
 succeededAttr = styleAttr SucceededStyle
 failedAttr = styleAttr FailedStyle
 helpAttr = styleAttr HelpStyle
+
+
+-- | 表の中の見出しの行（会計要素など）と、選んでいないタブ。
+sectionAttr = styleAttr SectionStyle
+
+
+tabAttr = styleAttr TabStyle
 
 
 -- | 処理中の行：通信の行と見分けられるよう、地の色を付ける。
@@ -64,6 +81,8 @@ base = \case
         , (succeededAttr, Vty.defAttr `Vty.withStyle` Vty.bold)
         , (failedAttr, Vty.defAttr `Vty.withStyle` Vty.bold `Vty.withStyle` Vty.underline)
         , (helpAttr, Vty.defAttr `Vty.withStyle` Vty.dim)
+        , (sectionAttr, Vty.defAttr `Vty.withStyle` Vty.bold)
+        , (tabAttr, Vty.defAttr `Vty.withStyle` Vty.dim)
         , (editAttr, Vty.defAttr `Vty.withStyle` Vty.underline)
         , (editFocusedAttr, Vty.defAttr `Vty.withStyle` Vty.reverseVideo)
         , (activityAttr, Vty.defAttr `Vty.withStyle` Vty.reverseVideo `Vty.withStyle` Vty.bold)
@@ -73,6 +92,8 @@ base = \case
         , (succeededAttr, fg (bright theme Good))
         , (failedAttr, fg (bright theme Bad))
         , (helpAttr, fg Vty.brightBlack)
+        , (sectionAttr, fg accent `Vty.withStyle` Vty.bold)
+        , (tabAttr, fg Vty.brightBlack)
         , (editAttr, Vty.white `on` Vty.brightBlack)
         , (editFocusedAttr, Vty.black `on` accent)
         , (activityAttr, (Vty.black `on` accent) `Vty.withStyle` Vty.bold)

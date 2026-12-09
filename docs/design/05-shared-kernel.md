@@ -66,7 +66,7 @@ data LineRef = LineRef (Id 'KJournal) Int   -- 仕訳明細：仕訳 ID ＋ 明�
 | 評価判断 | ASM | ASM-7d20c3e1 |
 | 関連付け | LNK | LNK-1a8f62dd |
 | 経済的資源 | AST | AST-8c4b2e57 |
-| 事業所 | OFF | OFF-6d3c9a21 |
+| 部署 | OFF | OFF-6d3c9a21 |
 | 取引先 | CP | CP-9a21d3c6 |
 | 補助科目 | SUB | SUB-1f62a8c4 |
 | 仕訳辞書 | TPL | TPL-3c84b1e7 |

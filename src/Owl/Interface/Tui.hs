@@ -10,6 +10,7 @@ where
 
 import Brick.BChan (BChan, newBChan, writeBChan, writeBChanNonBlocking)
 import Brick.Focus (FocusRing, focusGetCurrent, focusNext, focusPrev, focusRing, focusRingCursor)
+import Brick.Keybindings (handleKey)
 import Brick.Main (App (..), customMainWithDefaultVty, halt)
 import Brick.Types (BrickEvent (..), EventM, Widget, nestEventM')
 import Brick.Widgets.Edit (Editor, editorText, getEditContents, handleEditorEvent)
@@ -22,7 +23,7 @@ import Control.Exception
     , throwIO
     , tryJust
     )
-import Control.Monad (forever, void)
+import Control.Monad (forever, unless, void)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.State.Strict (get, put)
 import Data.Maybe (isJust, isNothing)
@@ -44,8 +45,8 @@ import Owl.Domain.Shared.Actor (mkUser)
 import Owl.Infrastructure.OpenBook
 import Owl.Interface.Catalog.Activity (Activity (..))
 import Owl.Interface.Catalog.Book.CreateBook (bookFieldLabel, createBookTitle)
-import Owl.Interface.Catalog.Form (formHelpText)
 import Owl.Interface.Catalog.Journal.ReverseJournal (reversalFieldLabel, reverseJournalTitle)
+import Owl.Interface.Catalog.Keys (formKeys, hintLine, journalKeys, masterKeys, settingsKeys)
 import Owl.Interface.Catalog.Language (Language)
 import Owl.Interface.Catalog.Launch (launchErrorText, usageText)
 import Owl.Interface.Catalog.Transaction.RecordTransaction
@@ -54,13 +55,28 @@ import Owl.Interface.Catalog.Transaction.RecordTransaction
     )
 import Owl.Interface.Cli (LaunchError)
 import Owl.Interface.Controller.Book.CreateBook (BookField, bookFields, bookUseCase)
-import Owl.Interface.Controller.Form (FieldError, Form, UseCase)
+import Owl.Interface.Controller.Form (FieldError, Form, FormKey (..), UseCase)
+import Owl.Interface.Controller.Journal.JournalList (JournalKey (..))
 import Owl.Interface.Controller.Journal.ReverseJournal
     ( ReversalField
     , reversalFields
     , reversalUseCase
     )
-import Owl.Interface.Controller.Preferences.Settings (Direction (..), SettingsRow, adjust, moveRow)
+import Owl.Interface.Controller.Keys (ScreenKeys, keyHints, screenDispatcher)
+import Owl.Interface.Controller.Master.MasterList
+    ( MasterKey (..)
+    , MasterTab (..)
+    , moveSelection
+    , nextTab
+    , previousTab
+    )
+import Owl.Interface.Controller.Preferences.Settings
+    ( Direction (..)
+    , SettingsKey (..)
+    , SettingsRow
+    , adjust
+    , moveRow
+    )
 import Owl.Interface.Controller.Transaction.RecordTransaction
     ( TransactionField
     , transactionFields
@@ -82,6 +98,7 @@ import Owl.Interface.Presenter.Journal.JournalList
     , presentJournal
     )
 import Owl.Interface.Presenter.Journal.ReverseJournal (presentReversed)
+import Owl.Interface.Presenter.Master.MasterList (MasterScreen (..), presentMaster)
 import Owl.Interface.Presenter.Network.Pulse (Source (..), presentPulse)
 import Owl.Interface.Presenter.Notice (Notice (..))
 import Owl.Interface.Presenter.Preferences.Settings
@@ -92,6 +109,7 @@ import Owl.Interface.Presenter.Preferences.Settings
 import Owl.Interface.Presenter.Transaction.RecordTransaction (presentRecorded)
 import Owl.Interface.View.Form (drawForm)
 import Owl.Interface.View.Journal.JournalList (drawJournal)
+import Owl.Interface.View.Master.MasterList (drawMaster)
 import Owl.Interface.View.Name (Name (..))
 import Owl.Interface.View.Network.Pulse (drawPulse)
 import Owl.Interface.View.Preferences.Settings (drawSettings)
@@ -165,6 +183,8 @@ data Mode where
     Filling :: Ord f => FormKind f -> FocusRing Name -> [(f, Editor Text Name)] -> Mode
     -- | 編集中の設定（画面にはその場で反映し、Esc で戻す）。
     Setting :: SettingsRow -> Preferences -> Mode
+    -- | マスタ画面：選んだタブと、表の中で選んだ行。
+    Viewing :: MasterTab -> Int -> Mode
 
 
 data Tui = Tui
@@ -227,6 +247,15 @@ rows :: Tui -> [RowView]
 rows = screenRows . journal
 
 
+master :: Tui -> MasterTab -> MasterScreen
+master t tab = presentMaster (language t) tab (openedState (openedBook t))
+
+
+-- | マスタ画面を開く（最初は科目のタブ）。
+openMaster :: Tui -> Tui
+openMaster t = t {mode = Viewing AccountsTab 0, notice = Nothing}
+
+
 hasBook :: Tui -> Bool
 hasBook = not . isNothing . bookIdentity . openedState . openedBook
 
@@ -255,11 +284,12 @@ draw t =
         Filling kind ring fields ->
             drawForm
                 (formTitle lang kind)
-                (formHelpText lang)
+                (hintLine (keyHints (formKeys lang)))
                 ring
                 [(fieldLabel lang kind f, e) | (f, e) <- fields]
                 (notice t)
         Setting row draft -> drawSettings (presentSettings row draft) (notice t)
+        Viewing tab row -> drawMaster (master t tab) row (notice t)
     ]
     where
         lang = language t
@@ -284,45 +314,58 @@ handle event = do
         (Browsing, VtyEvent (Vty.EvKey key [])) -> browse t key
         (Filling kind ring fields, VtyEvent (Vty.EvKey key [])) -> fill t kind ring fields key
         (Setting row draft, VtyEvent (Vty.EvKey key [])) -> setting t row draft key
+        (Viewing tab row, VtyEvent (Vty.EvKey key [])) -> viewing t tab row key
         _ -> pure ()
     where
-        browse t = \case
-            Vty.KChar 'q' -> halt
-            Vty.KEsc -> halt
-            Vty.KDown -> put t {selected = min (length (rows t) - 1) (selected t + 1)}
-            Vty.KUp -> put t {selected = max 0 (selected t - 1)}
-            Vty.KChar 'n' -> put t {mode = fillOut TransactionForm (transactionFields (today t)), notice = Nothing}
-            Vty.KChar 'r' -> case drop (selected t) (rows t) of
+        browse t key = void $ dispatch (journalKeys (language t)) key \case
+            Quit -> halt
+            JournalNext -> put t {selected = min (length (rows t) - 1) (selected t + 1)}
+            JournalPrevious -> put t {selected = max 0 (selected t - 1)}
+            NewTransaction -> put t {mode = fillOut TransactionForm (transactionFields (today t)), notice = Nothing}
+            ReverseSelected -> case drop (selected t) (rows t) of
                 row : _ -> put t {mode = fillOut ReversalForm (reversalFields (rowRef row) (today t)), notice = Nothing}
                 [] -> pure ()
-            Vty.KChar 's' -> put t {mode = Setting minBound (prefs t), notice = Nothing}
-            _ -> pure ()
+            OpenSettings -> put t {mode = Setting minBound (prefs t), notice = Nothing}
+            OpenMasterFromJournal -> put (openMaster t)
+        viewing t tab row key = void $ dispatch (masterKeys (language t)) key \case
+            NextTab -> put t {mode = Viewing (nextTab tab) 0}
+            PreviousTab -> put t {mode = Viewing (previousTab tab) 0}
+            MasterNext -> put t {mode = Viewing tab (moveSelection count 1 row)}
+            MasterPrevious -> put t {mode = Viewing tab (moveSelection count (-1) row)}
+            CloseMaster -> put t {mode = Browsing, notice = Nothing}
+            QuitFromMaster -> halt
+            where
+                count = length (masterRows (master t tab))
         fill
             :: Ord f
             => Tui -> FormKind f -> FocusRing Name -> [(f, Editor Text Name)] -> Vty.Key -> EventM Name Tui ()
-        fill t kind ring fields = \case
-            Vty.KEsc
-                | hasBook t -> put t {mode = Browsing, notice = Nothing}
-                | otherwise -> halt
-            Vty.KChar '\t' -> put t {mode = Filling kind (focusNext ring) fields}
-            Vty.KBackTab -> put t {mode = Filling kind (focusPrev ring) fields}
-            Vty.KEnter -> transit t (formActivity kind) do
-                let
-                    form = Map.fromList [(f, T.concat (getEditContents e)) | (f, e) <- fields]
-                (next, said) <- submit (language t) (openedBook t) kind form
-                pure \current -> case next of
-                    Just s -> current {openedBook = s, mode = Browsing, notice = Just said}
-                    Nothing -> current {notice = Just said}
-            _ -> do
+        fill t kind ring fields key = do
+            handled <- dispatch (formKeys (language t)) key \case
+                CancelForm
+                    | hasBook t -> put t {mode = Browsing, notice = Nothing}
+                    | otherwise -> halt
+                NextField -> put t {mode = Filling kind (focusNext ring) fields}
+                PreviousField -> put t {mode = Filling kind (focusPrev ring) fields}
+                SubmitForm -> transit t (formActivity kind) do
+                    let
+                        form = Map.fromList [(f, T.concat (getEditContents e)) | (f, e) <- fields]
+                    (next, said) <- submit (language t) (openedBook t) kind form
+                    pure \current -> case next of
+                        Just s -> current {openedBook = s, mode = Browsing, notice = Just said}
+                        Nothing -> current {notice = Just said}
+            -- 操作のキーでなければ、選んだ入力欄への入力
+            unless handled do
                 edited <- traverse (editFocused (focusGetCurrent ring)) (zip [0 ..] fields)
                 put t {mode = Filling kind ring edited}
-        setting t row draft = \case
-            Vty.KEsc -> put t {mode = Browsing, notice = Nothing}
-            Vty.KUp -> put t {mode = Setting (moveRow Previous row) draft}
-            Vty.KDown -> put t {mode = Setting (moveRow Next row) draft}
-            Vty.KLeft -> put t {mode = Setting row (adjust row Previous draft)}
-            Vty.KRight -> put t {mode = Setting row (adjust row Next draft)}
-            Vty.KEnter -> transit t SavingSettings do
+        -- 編集中の設定は保存せずに捨ててマスタ画面を開く
+        setting t row draft key = void $ dispatch (settingsKeys (language t)) key \case
+            CancelSettings -> put t {mode = Browsing, notice = Nothing}
+            SettingsPrevious -> put t {mode = Setting (moveRow Previous row) draft}
+            SettingsNext -> put t {mode = Setting (moveRow Next row) draft}
+            ValuePrevious -> put t {mode = Setting row (adjust row Previous draft)}
+            ValueNext -> put t {mode = Setting row (adjust row Next draft)}
+            OpenMasterFromSettings -> put (openMaster t)
+            SaveSettings -> transit t SavingSettings do
                 saved <- savePreferences (prefsFile t) draft
                 -- 保存できなくても、終了するまでは選んだ設定を使う（そのことを知らせる）
                 pure \current ->
@@ -333,11 +376,17 @@ handle event = do
                         }
                 where
                     lang = prefLanguage draft
-            _ -> pure ()
         editFocused :: Maybe Name -> (Int, (f, Editor Text Name)) -> EventM Name Tui (f, Editor Text Name)
         editFocused current (i, (field, editor))
             | current == Just (FieldName i) = (field,) <$> nestEventM' editor (handleEditorEvent event)
             | otherwise = pure (field, editor)
+
+
+-- | 画面のキーの一覧で振り分ける。受け付けたキーなら 'True'（衝突はテストで防ぎ、ここでは受け付けない）。
+dispatch
+    :: (Bounded k, Enum k, Ord k, Show k)
+    => ScreenKeys k -> Vty.Key -> (k -> EventM Name Tui ()) -> EventM Name Tui Bool
+dispatch keys key act = either (const (pure False)) (\d -> handleKey d key []) (screenDispatcher keys act)
 
 
 {- | IO の要る画面の遷移：@work@ を別のスレッドで実行し、終わるまで右下に処理中の行を出す（設計書 11.7.1）。

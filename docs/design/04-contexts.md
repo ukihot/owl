@@ -8,7 +8,7 @@
 | --- | --- | --- | --- | --- |
 | Shared Kernel | 金額、識別子、日付、主体、参照、検証結果 | （値オブジェクトのみ） | DR-*, FR-TRC-001 | P0 |
 | Book | 帳簿、勘定科目と補助科目 | Book, Account（Subaccount は子） | FR-BOOK-*, FR-ACC-*, FR-MST-002〜003 | P0 |
-| Master | 事業所、取引先、仕訳辞書 | Office, Counterparty, JournalTemplate | FR-MST-001, FR-MST-004〜006 | P0（JournalTemplate は P1） |
+| Master | 部署、取引先、仕訳辞書 | Office, Counterparty, JournalTemplate | FR-MST-001, FR-MST-004〜006 | P0（JournalTemplate は P1） |
 | Period | 会計年度、会計期間 | FiscalYear | FR-PRD-* | P0 |
 | Evidence | 証憑（業務上の書類と原本）、関連付け、Waiver | Evidence, EvidenceLink, EvidenceWaiver | FR-EVD-* | P0 |
 | Ingestion & Matching | 取込プロファイル、取込、観測情報、同一性判定 | ImportProfile, ImportBatch, Observation | FR-IMP-*, FR-MAT-* | P0 |
@@ -122,7 +122,7 @@ data BookState = BookState
   , txLog :: Seq TxHeader }
 ```
 
-`accounts` は勘定科目と補助科目を保持する。Master は事業所・取引先・仕訳辞書を保持し、Book/Account と同じ帳簿イベント列から再生される。参照先の表示名や残高を他のコンテキストに複写しない。
+`accounts` は勘定科目と補助科目を保持する。Master は部署・取引先・仕訳辞書を保持し、Book/Account と同じ帳簿イベント列から再生される。参照先の表示名や残高を他のコンテキストに複写しない。
 
 ## 4.4. CQRS：説明可能性のための読み取りモデル
 
@@ -174,7 +174,7 @@ data BookState = BookState
 | `EvidenceSearchView` | 取引年月日・金額・取引先で探す | 確認済みの記載事項、索引の鮮度 | FR-ETX-003, NFR-PRF-008 |
 | `LocationView` | 原本はどこにあり、いつ確認したか | 所在ごとの状態と確認時刻、保管者、検証の記録 | FR-STG-* |
 | `TaxpayerView` | この課税期間の納税者の属性と計算方式は何か | 課税期間の属性・計算方式・適用可否の評価と規則 | FR-TXP-* |
-| `OfficeView` / `AccountMasterView` | 事業所と、会計要素別に並べた科目・補助科目は何か | 識別子・現在値・変更履歴。科目は表示区分・コード順 | FR-MST-001〜003 |
+| `OfficeView` / `AccountMasterView` | 部署と、会計要素別に並べた科目・補助科目は何か | 識別子・現在値・変更履歴。科目は表示区分・コード順 | FR-MST-001〜003 |
 | `CounterpartyView` | この取引先の属性と関連記録は何か | 取引先 ID・属性・変更履歴、関連する仕訳・未消込明細・証憑 | FR-MST-004 |
 | `JournalTemplateView` | どの仕訳辞書を入力欄に展開できるか | 辞書 ID・明細の型・状態 | FR-MST-005（P1） |
 | `InspectionExport` | 税務調査向けの一覧 | 一覧の行と原本の対応、ハッシュの照合結果 | FR-INS-* |

@@ -1,4 +1,4 @@
--- | 主たる事業所の切替（FR-MST-001）。旧事業所の解除と新事業所の指定を一つの Tx で記録する（MS1）。
+-- | 主たる部署の切替（FR-MST-001）。旧部署の解除と新部署の指定を一つの Tx で記録する（MS1）。
 module Owl.Application.Command.Master.SetPrimaryOffice
     ( setPrimaryOffice
     )

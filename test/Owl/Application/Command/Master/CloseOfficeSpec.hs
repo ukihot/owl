@@ -1,4 +1,4 @@
--- | 事業所の閉鎖（FR-MST-001, MS1, MS2）。
+-- | 部署の閉鎖（FR-MST-001, MS1, MS2）。
 module Owl.Application.Command.Master.CloseOfficeSpec (spec) where
 
 import Data.Time.Calendar (fromGregorian)

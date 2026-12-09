@@ -1,4 +1,4 @@
--- | 事業所の登録（FR-MST-001）。最初の事業所は帳簿の作成で登録するので、ここで登録する事業所は主たる事業所にならない。
+-- | 部署の登録（FR-MST-001）。最初の部署は帳簿の作成で登録するので、ここで登録する部署は主たる部署にならない。
 module Owl.Application.Command.Master.RegisterOffice
     ( registerOffice
     )

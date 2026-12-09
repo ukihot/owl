@@ -39,7 +39,7 @@ data BookField
     deriving stock (Bounded, Enum, Eq, Ord, Show)
 
 
--- | 入力欄と初期値。会計年度の初期値は今日を含む暦年、初回事業所の開設日の初期値はその開始日。
+-- | 入力欄と初期値。会計年度の初期値は今日を含む暦年、初回部署の開設日の初期値はその開始日。
 bookFields :: Day -> [(BookField, Text)]
 bookFields today =
     [ (BookNameField, mempty)

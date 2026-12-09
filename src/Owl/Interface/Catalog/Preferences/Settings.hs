@@ -18,7 +18,6 @@ data SettingsText
     | LanguageLabel
     | ThemeLabel
     | PulseLabel
-    | SettingsHelp
     | LanguageName Language
     | ThemeName Theme
     | Seconds Int
@@ -35,7 +34,6 @@ settingsText = \case
         LanguageLabel -> "Language"
         ThemeLabel -> "Color theme"
         PulseLabel -> "Network lines last"
-        SettingsHelp -> "↑/↓ select   ←/→ change   Enter save   Esc cancel"
         LanguageName l -> native l
         ThemeName Phosphor -> "phosphor green"
         ThemeName Amber -> "amber"
@@ -50,7 +48,6 @@ settingsText = \case
         LanguageLabel -> "言語"
         ThemeLabel -> "カラーテーマ"
         PulseLabel -> "通信の表示の秒数"
-        SettingsHelp -> "↑/↓ 選択   ←/→ 変更   Enter 保存   Esc 取消"
         LanguageName l -> native l
         ThemeName Phosphor -> "燐光グリーン"
         ThemeName Amber -> "アンバー"

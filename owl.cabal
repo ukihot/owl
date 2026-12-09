@@ -86,6 +86,7 @@ library
         Owl.Query.History
         Owl.Query.CorrectionView
         Owl.Query.JournalView
+        Owl.Query.MasterView
         Owl.Query.NetworkPulse
         Owl.Query.ReportLineageView
         Owl.Query.SubaccountBalanceView
@@ -301,6 +302,13 @@ library
         Owl.Interface.Catalog.Preferences.Settings
         Owl.Interface.Catalog.Transaction.RecordTransaction
         Owl.Interface.Controller.Preferences.Settings
+        Owl.Interface.Controller.Keys
+        Owl.Interface.Controller.Journal.JournalList
+        Owl.Interface.Controller.Master.MasterList
+        Owl.Interface.Catalog.Keys
+        Owl.Interface.Catalog.Master.MasterList
+        Owl.Interface.Presenter.Master.MasterList
+        Owl.Interface.View.Master.MasterList
         Owl.Interface.Presenter.Preferences.Settings
         Owl.Interface.View.Preferences.Settings
         Owl.Interface.Catalog.Token
@@ -511,6 +519,7 @@ test-suite owl-test
         Owl.Query.OpenItemViewSpec
         Owl.Query.SubaccountBalanceViewSpec
         Owl.Query.JournalViewSpec
+        Owl.Query.MasterViewSpec
         Owl.Query.NetworkPulseSpec
         Owl.Infrastructure.Ipc.WireSpec
         Owl.Infrastructure.Ipc.MessageSpec
@@ -525,6 +534,8 @@ test-suite owl-test
         Owl.Interface.Presenter.Transaction.RecordTransactionSpec
         Owl.Interface.Presenter.Journal.ReverseJournalSpec
         Owl.Interface.Presenter.Journal.JournalListSpec
+        Owl.Interface.Presenter.Master.MasterListSpec
+        Owl.Interface.Controller.KeysSpec
         Owl.Interface.Presenter.LegalRule.ReviewSpec
         Owl.Interface.Presenter.ActivitySpec
         Owl.Interface.Presenter.Network.PulseSpec
@@ -548,7 +559,9 @@ test-suite owl-test
         time,
         uuid-types,
         hspec,
-        QuickCheck
+        QuickCheck,
+        brick,
+        vty
     if os(windows)
         build-depends: Win32
     build-tool-depends: hspec-discover:hspec-discover

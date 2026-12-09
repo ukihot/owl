@@ -1,4 +1,4 @@
--- | 事業所の閉鎖（FR-MST-001）。主たる事業所を閉鎖するときは、後継の指定と同じ Tx で切り替える（MS1, MS2）。
+-- | 部署の閉鎖（FR-MST-001）。主たる部署を閉鎖するときは、後継の指定と同じ Tx で切り替える（MS1, MS2）。
 module Owl.Application.Command.Master.CloseOffice
     ( closeOffice
     )

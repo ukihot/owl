@@ -4,6 +4,7 @@
 -}
 module Owl.Interface.Controller.Preferences.Settings
     ( SettingsRow (..)
+    , SettingsKey (..)
     , Direction (..)
     , adjust
     , moveRow
@@ -14,6 +15,18 @@ import Owl.Interface.Preferences (Preferences (..), pulseChoices)
 
 
 data SettingsRow = LanguageRow | ThemeRow | PulseRow
+    deriving stock (Bounded, Enum, Eq, Ord, Show)
+
+
+-- | 設定の画面の操作（既定のキーと説明は 'Owl.Interface.Catalog.Keys'）。
+data SettingsKey
+    = SettingsPrevious
+    | SettingsNext
+    | ValuePrevious
+    | ValueNext
+    | SaveSettings
+    | CancelSettings
+    | OpenMasterFromSettings
     deriving stock (Bounded, Enum, Eq, Ord, Show)
 
 

@@ -106,11 +106,11 @@ spec = do
                                 `shouldBe` Left (ForeignTransaction (mkId 1000) (mkId 3000))
                             applyTransaction header (event :| events) state `shouldBe` Left (DuplicateTransaction (mkId 1001))
                 result -> expectationFailure ("missing initialization events: " <> show result)
-    describe "B4 FR-MST-001 初回事業所" $ do
-        it "B4 帳簿作成と同じ判断で初回事業所を主たる事業所として登録する" $
+    describe "B4 FR-MST-001 初回部署" $ do
+        it "B4 帳簿作成と同じ判断で初回部署を主たる部署として登録する" $
             withBook $ \state ->
                 fmap O.officeId (O.findPrimaryOffice (bookOffices state)) `shouldBe` Just (mkId 900)
-        it "B4 初回事業所の誤りで帳簿を作らない" $
+        it "B4 初回部署の誤りで帳簿を作らない" $
             decide
                 ( CreateBook
                     (mkId 1000)
@@ -123,16 +123,16 @@ spec = do
                 )
                 emptyBookState
                 `shouldRejectWith` BookOfficeError O.BlankOfficeName
-        it "MS1 事業所の操作は帳簿のコマンドとして判断する" $
+        it "MS1 部署の操作は帳簿のコマンドとして判断する" $
             withBook $ \state ->
                 withTransaction 2 (WriteOffice (O.RegisterOffice (mkId 901) office {O.officeName = "支店"})) state $ \next ->
                     decide (WriteOffice (O.CloseOffice (mkId 900) (day 2027 6 30) Nothing (reason "x"))) next
                         `shouldRejectWith` BookOfficeError (O.InvalidPrimaryOffice O.SuccessorRequired)
-        it "CHK-MST-01 正常な帳簿では事業所の検査が通る" $
+        it "CHK-MST-01 正常な帳簿では部署の検査が通る" $
             withBook $ \state ->
                 [Check.checkStatus c | c <- checkBook emptyCheckInputs state, Check.checkId c == "CHK-MST-01"]
                     `shouldBe` [Check.Passed]
-        it "CHK-MST-01 読み込んだ状態で主たる事業所が二つあれば、両方を示して Error にする" $
+        it "CHK-MST-01 読み込んだ状態で主たる部署が二つあれば、両方を示して Error にする" $
             withBook $ \state -> do
                 let
                     broken = applyEvent state (OfficeEvent (O.OfficeRegistered (mkId 901) office True))

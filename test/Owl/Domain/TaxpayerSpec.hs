@@ -209,14 +209,15 @@ spec = do
                     Left es -> OverlappingTaxPeriod (profilePeriod a) `elem` es
                     Right _ -> False
         it
-            "rejects an individual period that is not a calendar year, and a filing extension for an individual" $ do
-            set <- bundledRules
-            p <- individualProfile 2026
-            short <- rangeOf (fromGregorian 2026 1 1) (fromGregorian 2026 6 30)
-            run set [RecordPeriodProfile p {profileRange = short}] (registered set)
-                `shouldBe` Left [IndividualPeriodNotCalendarYear (profilePeriod p)]
-            run set [RecordPeriodProfile p {profileFilingExtension = 1}] (registered set)
-                `shouldBe` Left [ExtensionForIndividual (profilePeriod p)]
+            "rejects an individual period that is not a calendar year, and a filing extension for an individual"
+            $ do
+                set <- bundledRules
+                p <- individualProfile 2026
+                short <- rangeOf (fromGregorian 2026 1 1) (fromGregorian 2026 6 30)
+                run set [RecordPeriodProfile p {profileRange = short}] (registered set)
+                    `shouldBe` Left [IndividualPeriodNotCalendarYear (profilePeriod p)]
+                run set [RecordPeriodProfile p {profileFilingExtension = 1}] (registered set)
+                    `shouldBe` Left [ExtensionForIndividual (profilePeriod p)]
         it "rejects a rule set the book has not adopted (TP5)" $ do
             set <- bundledRules
             p <- individualProfile 2026

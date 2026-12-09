@@ -124,34 +124,35 @@ spec = do
             map (fmap observedAvailability . currentObservation) (findActiveLocationsOf evidence state)
                 `shouldBe` [Just Claimed, Just Claimed]
         it
-            "rejects the same storage and locator twice, an unknown storage, another artifact and a blank custodian" $ do
-            commands <- registered [ReadObject]
-            run (ctx True) (commands <> [RegisterLocation (mkId 21) locationInput' t0])
-                `shouldBe` Left [DuplicateLocation (mkId 20)]
-            run (ctx True) [RegisterLocation (mkId 20) locationInput' t0]
-                `shouldBe` Left [StorageNotFound (mkId 10)]
-            run
-                (ctx True)
-                ( commands
-                    <> [ RegisterLocation
-                            (mkId 21)
-                            locationInput' {locationArtifact = mkId 51, locationLocator = SealedLocator "x"}
-                            t0
-                       ]
-                )
-                `shouldBe` Left [ArtifactMismatch evidence (mkId 51)]
-            run
-                (ctx True)
-                ( commands
-                    <> [ RegisterLocation
-                            (mkId 21)
-                            locationInput' {locationCustodian = " ", locationLocator = SealedLocator "x"}
-                            t0
-                       ]
-                )
-                `shouldBe` Left [BlankCustodian]
-            run (ctx True) [RegisterLocation (mkId 21) locationInput' {locationEvidence = other} t0]
-                `shouldBe` Left [EvidenceNotFound other]
+            "rejects the same storage and locator twice, an unknown storage, another artifact and a blank custodian"
+            $ do
+                commands <- registered [ReadObject]
+                run (ctx True) (commands <> [RegisterLocation (mkId 21) locationInput' t0])
+                    `shouldBe` Left [DuplicateLocation (mkId 20)]
+                run (ctx True) [RegisterLocation (mkId 20) locationInput' t0]
+                    `shouldBe` Left [StorageNotFound (mkId 10)]
+                run
+                    (ctx True)
+                    ( commands
+                        <> [ RegisterLocation
+                                (mkId 21)
+                                locationInput' {locationArtifact = mkId 51, locationLocator = SealedLocator "x"}
+                                t0
+                           ]
+                    )
+                    `shouldBe` Left [ArtifactMismatch evidence (mkId 51)]
+                run
+                    (ctx True)
+                    ( commands
+                        <> [ RegisterLocation
+                                (mkId 21)
+                                locationInput' {locationCustodian = " ", locationLocator = SealedLocator "x"}
+                                t0
+                           ]
+                    )
+                    `shouldBe` Left [BlankCustodian]
+                run (ctx True) [RegisterLocation (mkId 21) locationInput' {locationEvidence = other} t0]
+                    `shouldBe` Left [EvidenceNotFound other]
         it "derives verified, corrupted and missing only from verification records" $ do
             commands <- registered [ReadObject, VerifyObject]
             run (ctx True) (commands <> [RecordAvailability (mkId 20) Verified (later 1)])
@@ -225,28 +226,29 @@ spec = do
                 )
                 `shouldSatisfy` either (const False) (const True)
         it
-            "rejects a pass with different hashes, a mismatch with equal hashes, and an unexpected expected hash" $ do
-            commands <- registered [ReadObject, VerifyObject]
-            run
-                (ctx True)
-                (commands <> [RecordVerification (verification 30 ContentHashVerified Passed (Just wrong) (later 1))])
-                `shouldBe` Left [InconsistentHashResult (mkId 30)]
-            run
-                (ctx True)
-                ( commands
-                    <> [ RecordVerification
-                            (verification 30 ContentHashVerified (Failed HashMismatch) (Just original) (later 1))
-                       ]
-                )
-                `shouldBe` Left [InconsistentHashResult (mkId 30)]
-            run
-                (ctx True)
-                ( commands
-                    <> [ RecordVerification
-                            (verification 30 ContentHashVerified Passed (Just wrong) (later 1)) {expectedHash = Just wrong}
-                       ]
-                )
-                `shouldBe` Left [UnexpectedExpectedHash (mkId 30)]
+            "rejects a pass with different hashes, a mismatch with equal hashes, and an unexpected expected hash"
+            $ do
+                commands <- registered [ReadObject, VerifyObject]
+                run
+                    (ctx True)
+                    (commands <> [RecordVerification (verification 30 ContentHashVerified Passed (Just wrong) (later 1))])
+                    `shouldBe` Left [InconsistentHashResult (mkId 30)]
+                run
+                    (ctx True)
+                    ( commands
+                        <> [ RecordVerification
+                                (verification 30 ContentHashVerified (Failed HashMismatch) (Just original) (later 1))
+                           ]
+                    )
+                    `shouldBe` Left [InconsistentHashResult (mkId 30)]
+                run
+                    (ctx True)
+                    ( commands
+                        <> [ RecordVerification
+                                (verification 30 ContentHashVerified Passed (Just wrong) (later 1)) {expectedHash = Just wrong}
+                           ]
+                    )
+                    `shouldBe` Left [UnexpectedExpectedHash (mkId 30)]
         it "rejects a duplicate verification id" $ do
             commands <- registered [ReadObject, VerifyObject]
             let

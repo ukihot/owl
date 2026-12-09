@@ -245,14 +245,15 @@ spec = do
             resultOf (Just set) ok {ciTaxProfile = Just profile {profileBaseSales = Nothing}}
                 `shouldBe` NeedsReview
         it
-            "needs review on a transaction before the first day of the 50-million exemption (only the draft 10-million rule applies)" $ do
-            limit <- bundledRule "etx.search-exemption.sales-limit" 2
-            let
-                earlier = dayBefore (firstDay limit)
-            findingsOf (Just set) ok {ciTransactionDay = earlier} `shouldSatisfy` any \case
-                Undetermined SearchRequirement (RuleProblem (DraftOnly _)) -> True
-                _ -> False
-            resultOf (Just set) ok {ciTransactionDay = earlier} `shouldBe` NeedsReview
+            "needs review on a transaction before the first day of the 50-million exemption (only the draft 10-million rule applies)"
+            $ do
+                limit <- bundledRule "etx.search-exemption.sales-limit" 2
+                let
+                    earlier = dayBefore (firstDay limit)
+                findingsOf (Just set) ok {ciTransactionDay = earlier} `shouldSatisfy` any \case
+                    Undetermined SearchRequirement (RuleProblem (DraftOnly _)) -> True
+                    _ -> False
+                resultOf (Just set) ok {ciTransactionDay = earlier} `shouldBe` NeedsReview
         it "uses a search function only when the index is built" $ do
             let
                 withIndex = PreservationRecord (mkId 22) evidence Nothing SearchIndexBuilt now (User "owner") "索引を作成" Nothing
@@ -386,36 +387,39 @@ spec = do
                 _ -> False
             decide ctx (ReleaseObligation (mkId 10) (reason "二度目") (dayAfter until')) released
                 `shouldBe` Left [ObligationAlreadyReleased (mkId 10)]
-        it "FR-RET-004 AC-077 keeps blocking deletion until the obligation is released, even after the deadline" $ do
-            state <-
-                either
-                    (fail . show)
-                    pure
-                    ( run
-                        ctx
-                        [ ClassifyEvidence evidence Nothing
-                        , EstablishObligation (mkId 10) evidence (profilePeriod profile) (obligationInputFor txDay)
-                        ]
-                    )
-            releaseBlockers ctx (day 2026 6 1) evidence state `shouldSatisfy` \case
-                [ObligationStillActive _ (Retaining _)] -> True
-                _ -> False
-            releaseBlockers ctx (day 2026 6 1) evidence emptyPreservation `shouldBe` [NotClassified]
-            unobliged <- either (fail . show) pure (run ctx [ClassifyEvidence evidence Nothing])
-            releaseBlockers ctx (day 2026 6 1) evidence unobliged `shouldBe` [NoObligationEstablished]
         it
-            "rejects a blank record, a record for another evidence's obligation or location, and an unknown regulation" $ do
-            let
-                record = (tamperRecord TimestampApplied) {recordDetail = " "}
-            run ctx [RecordPreservation record] `shouldBe` Left [BlankDetail]
-            run ctx [RecordPreservation (tamperRecord TimestampApplied) {recordLocation = Just (mkId 98)}]
-                `shouldBe` Left [LocationOfOtherEvidence (mkId 98)]
-            run ctx [RecordPreservation (tamperRecord TimestampApplied) {recordObligation = Just (mkId 97)}]
-                `shouldBe` Left [ObligationOfOtherEvidence (mkId 97)]
-            run ctx [RecordPreservation (tamperRecord (ProcessingRegulation (mkId 96)))]
-                `shouldBe` Left [RegulationEvidenceNotFound (mkId 96)]
-            run ctx [RecordPreservation (tamperRecord (ProcessingRegulation regulation))]
-                `shouldSatisfy` either (const False) (const True)
+            "FR-RET-004 AC-077 keeps blocking deletion until the obligation is released, even after the deadline"
+            $ do
+                state <-
+                    either
+                        (fail . show)
+                        pure
+                        ( run
+                            ctx
+                            [ ClassifyEvidence evidence Nothing
+                            , EstablishObligation (mkId 10) evidence (profilePeriod profile) (obligationInputFor txDay)
+                            ]
+                        )
+                releaseBlockers ctx (day 2026 6 1) evidence state `shouldSatisfy` \case
+                    [ObligationStillActive _ (Retaining _)] -> True
+                    _ -> False
+                releaseBlockers ctx (day 2026 6 1) evidence emptyPreservation `shouldBe` [NotClassified]
+                unobliged <- either (fail . show) pure (run ctx [ClassifyEvidence evidence Nothing])
+                releaseBlockers ctx (day 2026 6 1) evidence unobliged `shouldBe` [NoObligationEstablished]
+        it
+            "rejects a blank record, a record for another evidence's obligation or location, and an unknown regulation"
+            $ do
+                let
+                    record = (tamperRecord TimestampApplied) {recordDetail = " "}
+                run ctx [RecordPreservation record] `shouldBe` Left [BlankDetail]
+                run ctx [RecordPreservation (tamperRecord TimestampApplied) {recordLocation = Just (mkId 98)}]
+                    `shouldBe` Left [LocationOfOtherEvidence (mkId 98)]
+                run ctx [RecordPreservation (tamperRecord TimestampApplied) {recordObligation = Just (mkId 97)}]
+                    `shouldBe` Left [ObligationOfOtherEvidence (mkId 97)]
+                run ctx [RecordPreservation (tamperRecord (ProcessingRegulation (mkId 96)))]
+                    `shouldBe` Left [RegulationEvidenceNotFound (mkId 96)]
+                run ctx [RecordPreservation (tamperRecord (ProcessingRegulation regulation))]
+                    `shouldSatisfy` either (const False) (const True)
         it "records an assessment with its basis and supersedes only the latest one (FR-PRS-005, P-23)" $ do
             let
                 setup =

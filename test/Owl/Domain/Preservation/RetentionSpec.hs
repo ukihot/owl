@@ -57,12 +57,13 @@ spec = do
             spans (calculateRetention set (individual y2026 OtherDocuments (day 2026 5 10)))
                 `shouldBe` [(day 2027 3 16, day 2032 3 15)]
         it
-            "keeps white-return statutory books for 7 years and other books and documents for 5 years (102 条)" $ do
-            let
-                white c = (individual y2026 c (day 2026 5 10)) {retentionFiling = WhiteReturn}
-            untilOf (calculateRetention set (white StatutoryBooks)) `shouldBe` Just (day 2034 3 15)
-            untilOf (calculateRetention set (white OtherBooks)) `shouldBe` Just (day 2032 3 15)
-            untilOf (calculateRetention set (white OtherDocuments)) `shouldBe` Just (day 2032 3 15)
+            "keeps white-return statutory books for 7 years and other books and documents for 5 years (102 条)"
+            $ do
+                let
+                    white c = (individual y2026 c (day 2026 5 10)) {retentionFiling = WhiteReturn}
+                untilOf (calculateRetention set (white StatutoryBooks)) `shouldBe` Just (day 2034 3 15)
+                untilOf (calculateRetention set (white OtherBooks)) `shouldBe` Just (day 2032 3 15)
+                untilOf (calculateRetention set (white OtherDocuments)) `shouldBe` Just (day 2032 3 15)
         it "P-24 does not depend on the day within the year (no registration date is an input)" $
             checkCoverage $
                 forAll (choose (0, 364)) \offset ->

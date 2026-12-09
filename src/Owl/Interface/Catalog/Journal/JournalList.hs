@@ -20,7 +20,6 @@ import Owl.Interface.Catalog.Token (digitSeparator)
 data JournalText
     = JournalLabel
     | NoEntriesYet
-    | JournalHelp
     | StatusText EntryStatus
     | ReversedBy Text
     | Reverses Text
@@ -34,7 +33,6 @@ journalText = \case
     English -> \case
         JournalLabel -> " Journal "
         NoEntriesYet -> "No journal entries yet. Press n to record a transaction."
-        JournalHelp -> "↑/↓ select   n new transaction   r reverse selected   s settings   q quit"
         StatusText Posted -> "posted"
         StatusText Draft -> "draft"
         ReversedBy e -> "reversed by " <> e
@@ -44,7 +42,6 @@ journalText = \case
     Japanese -> \case
         JournalLabel -> " 仕訳帳 "
         NoEntriesYet -> "仕訳はまだありません。n で取引を記録します。"
-        JournalHelp -> "↑/↓ 選択   n 取引の記録   r 選んだ仕訳の取消   s 設定   q 終了"
         StatusText Posted -> "確定"
         StatusText Draft -> "下書き"
         ReversedBy e -> e <> " で取消"

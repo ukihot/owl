@@ -1,4 +1,4 @@
--- | 主たる事業所の切替（FR-MST-001, MS1）：リクエストとレスポンス（Port）。
+-- | 主たる部署の切替（FR-MST-001, MS1）：リクエストとレスポンス（Port）。
 module Owl.Application.Port.Master.SetPrimaryOffice
     ( SetPrimaryOfficeRequest (..)
     , SetPrimaryOfficeResponse (..)

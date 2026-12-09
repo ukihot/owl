@@ -6,6 +6,7 @@
 -}
 module Owl.Interface.Controller.Form
     ( Form
+    , FormKey (..)
     , UseCase
     , FieldError (..)
     , FieldProblem (..)
@@ -36,6 +37,17 @@ import Owl.Application.Command.Error (AppError)
 import Owl.Domain.Book (BookState)
 import Owl.Domain.Shared.Validation (Validation, failure, ok)
 import Owl.Interface.Catalog.Token (digitSeparator, yesNoTokens)
+
+
+{- | 入力欄の画面の操作（既定のキーと説明は 'Owl.Interface.Catalog.Keys'）。どれにも当たらないキーは入力欄が受ける。
+文字のキー（@m@ など）は入力に使うので、ここには割り当てない。
+-}
+data FormKey
+    = NextField
+    | PreviousField
+    | SubmitForm
+    | CancelForm
+    deriving stock (Bounded, Enum, Eq, Ord, Show)
 
 
 -- | 入力欄とその値。

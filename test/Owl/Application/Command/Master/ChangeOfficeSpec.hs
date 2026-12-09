@@ -1,4 +1,4 @@
--- | 事業所の変更（FR-MST-001, MS3）。
+-- | 部署の変更（FR-MST-001, MS3）。
 module Owl.Application.Command.Master.ChangeOfficeSpec (spec) where
 
 import Data.Time.Calendar (fromGregorian)
