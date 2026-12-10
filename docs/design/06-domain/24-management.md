@@ -175,7 +175,7 @@ data BasisValue = BasisValue { target :: LineTags, value :: Rational, source :: 
 
 ## 6.24.7. 確率的資金繰り予測（CashFlowForecast）
 
-予測は `Owl.Query.Forecast.*` の純粋関数で計算する。入力は基準の Tx（`--at`）まで再生した状態と `ForecastSpec`、出力は `CashFlowForecastView`。帳簿に記録しない（DEC-035）。
+予測は `Query.Forecast.*` の純粋関数で計算する。入力は基準の Tx（`--at`）まで再生した状態と `ForecastSpec`、出力は `CashFlowForecastView`。帳簿に記録しない（DEC-035）。
 
 ```haskell
 data ForecastSpec = ForecastSpec
@@ -337,7 +337,7 @@ data SandboxBook = SandboxBook
 
 - 状態は「起点の祖先だけの再生」＋「仮想帳簿の Tx の再生」で得る。仮想帳簿の Tx も、正本と同じ `decide`・`post` で検証する（同じユースケースのハンドラを、仮想帳簿の状態に対して呼ぶ）。
 - 保存は端末ローカル領域の `.owl/sandbox/<sandbox-id>/` に、正本と同じ形式の保存オブジェクトとして置く（暗号化は 9.8 の後）。`store/` と Manifest に入れず、Gossip・同期・バックアップの対象にしない。
-- 仮想帳簿の Tx は `Owl.Infrastructure.Store.Tx.appendTx` を通らない。`OpenBook` は正本と仮想帳簿を型で区別し（`Canonical | Sandbox SandboxId`）、締め・報告版の承認と交付・Membership・同期のユースケースは `Canonical` でだけ受け付ける。
+- 仮想帳簿の Tx は `Infrastructure.Store.Tx.appendTx` を通らない。`OpenBook` は正本と仮想帳簿を型で区別し（`Canonical | Sandbox SandboxId`）、締め・報告版の承認と交付・Membership・同期のユースケースは `Canonical` でだけ受け付ける。
 - 仮想帳簿から出す財務情報・差分には、`Sandbox`・起点・正本との差分（6.14.4 の意味的差分）を必ず付ける。起点の後に正本が進んでいれば `Stale (末端の Tx)` を示す。
 - 正本への反映は、仮想帳簿の Tx を取り込まず、利用者が正本に対して同じ操作をやり直す（現在の状態で検証し直す）。破棄は `.owl/sandbox/<id>/` を消すだけで、正本は変わらない。
 

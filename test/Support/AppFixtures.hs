@@ -17,53 +17,53 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
 
-import Owl.Application.Command.Assessment.ConfirmAssessment (confirmAssessment)
-import Owl.Application.Command.Assessment.ProposeAssessment (proposeAssessment)
-import Owl.Application.Command.Asset.EstablishValuation (establishValuation)
-import Owl.Application.Command.Asset.RegisterResource (registerResource)
-import Owl.Application.Command.Book.CreateBook (createBook)
-import Owl.Application.Command.Chart.AddSubaccount (addSubaccount)
-import Owl.Application.Command.Clearing.RecordClearing (recordClearing)
-import Owl.Application.Command.Decision.ProposeDecision (proposeDecision)
-import Owl.Application.Command.Decision.RecordDecision (recordDecision)
-import Owl.Application.Command.Env
-import Owl.Application.Command.Error (AppError (..))
-import Owl.Application.Command.Fact.RecordFact (recordFact)
-import Owl.Application.Command.Ingestion.DefineImportProfile (defineImportProfile)
-import Owl.Application.Command.Ingestion.ImportStatement (importStatement)
-import Owl.Application.Command.Journal.CreateDraftJournal (createDraftJournal)
-import Owl.Application.Command.Master.RegisterCounterparty (registerCounterparty)
-import Owl.Application.Command.Master.RegisterOffice (registerOffice)
-import Owl.Application.Command.Transaction.RecordTransaction (recordTransaction)
-import Owl.Application.Port.Assessment.ConfirmAssessment (ConfirmAssessmentRequest (..))
-import Owl.Application.Port.Assessment.ProposeAssessment
+import Application.Command.Assessment.ConfirmAssessment (confirmAssessment)
+import Application.Command.Assessment.ProposeAssessment (proposeAssessment)
+import Application.Command.Asset.EstablishValuation (establishValuation)
+import Application.Command.Asset.RegisterResource (registerResource)
+import Application.Command.Book.CreateBook (createBook)
+import Application.Command.Chart.AddSubaccount (addSubaccount)
+import Application.Command.Clearing.RecordClearing (recordClearing)
+import Application.Command.Decision.ProposeDecision (proposeDecision)
+import Application.Command.Decision.RecordDecision (recordDecision)
+import Application.Command.Env
+import Application.Command.Error (AppError (..))
+import Application.Command.Fact.RecordFact (recordFact)
+import Application.Command.Ingestion.DefineImportProfile (defineImportProfile)
+import Application.Command.Ingestion.ImportStatement (importStatement)
+import Application.Command.Journal.CreateDraftJournal (createDraftJournal)
+import Application.Command.Master.RegisterCounterparty (registerCounterparty)
+import Application.Command.Master.RegisterOffice (registerOffice)
+import Application.Command.Transaction.RecordTransaction (recordTransaction)
+import Application.Port.Assessment.ConfirmAssessment (ConfirmAssessmentRequest (..))
+import Application.Port.Assessment.ProposeAssessment
     ( ProposeAssessmentRequest (..)
     , ProposeAssessmentResponse (..)
     )
-import Owl.Application.Port.Asset.EstablishValuation
-import Owl.Application.Port.Asset.RegisterResource
-import Owl.Application.Port.Book.CreateBook
-import Owl.Application.Port.Chart.AddSubaccount (AddSubaccountRequest (..))
-import Owl.Application.Port.Clearing.RecordClearing
-import Owl.Application.Port.Decision.ProposeDecision
-import Owl.Application.Port.Decision.RecordDecision
-import Owl.Application.Port.Evidence.RegisterEvidence
-import Owl.Application.Port.Fact.RecordFact
-import Owl.Application.Port.Ingestion.DefineImportProfile
-import Owl.Application.Port.Ingestion.ImportStatement
-import Owl.Application.Port.Journal.CreateDraftJournal
-import Owl.Application.Port.Master.RegisterCounterparty
-import Owl.Application.Port.Master.RegisterOffice
+import Application.Port.Asset.EstablishValuation
+import Application.Port.Asset.RegisterResource
+import Application.Port.Book.CreateBook
+import Application.Port.Chart.AddSubaccount (AddSubaccountRequest (..))
+import Application.Port.Clearing.RecordClearing
+import Application.Port.Decision.ProposeDecision
+import Application.Port.Decision.RecordDecision
+import Application.Port.Evidence.RegisterEvidence
+import Application.Port.Fact.RecordFact
+import Application.Port.Ingestion.DefineImportProfile
+import Application.Port.Ingestion.ImportStatement
+import Application.Port.Journal.CreateDraftJournal
+import Application.Port.Master.RegisterCounterparty
+import Application.Port.Master.RegisterOffice
     ( RegisterOfficeRequest (..)
     , RegisterOfficeResponse (..)
     )
-import Owl.Application.Port.Resolve.Error (RequestError)
-import Owl.Application.Port.Resolve.Input
-import Owl.Application.Port.Resolve.Reference
-import Owl.Application.Port.Transaction.RecordTransaction
-import Owl.Domain.Assessment (AssessmentId, ErrorConclusion (..))
-import Owl.Domain.Asset (ResourceId)
-import Owl.Domain.Book
+import Application.Port.Resolve.Error (RequestError)
+import Application.Port.Resolve.Input
+import Application.Port.Resolve.Reference
+import Application.Port.Transaction.RecordTransaction
+import Domain.Assessment (AssessmentId, ErrorConclusion (..))
+import Domain.Asset (ResourceId)
+import Domain.Book
     ( BookError (..)
     , BookState
     , bookAssessments
@@ -75,13 +75,13 @@ import Owl.Domain.Book
     , bookOffices
     , emptyBookState
     )
-import Owl.Domain.Book.Account (Side (..))
-import Owl.Domain.Book.Settings (EntityKind (..))
-import Owl.Domain.Closing (ClosingError (..))
-import Owl.Domain.Decision (DecisionId, DecisionKind (..))
-import Owl.Domain.Evidence (AcquisitionMethod (..), DocumentKind (..))
-import Owl.Domain.Fact (FactDates (..), FactId, FactKind (..), InitialFactStatus (..))
-import Owl.Domain.Ingestion
+import Domain.Book.Account (Side (..))
+import Domain.Book.Settings (EntityKind (..))
+import Domain.Closing (ClosingError (..))
+import Domain.Decision (DecisionId, DecisionKind (..))
+import Domain.Evidence (AcquisitionMethod (..), DocumentKind (..))
+import Domain.Fact (FactDates (..), FactId, FactKind (..), InitialFactStatus (..))
+import Domain.Ingestion
     ( AmountColumns (..)
     , AmountFormat (..)
     , Column (..)
@@ -92,8 +92,8 @@ import Owl.Domain.Ingestion
     , ProfileInput (..)
     , RawRow (..)
     )
-import Owl.Domain.Ledger.Journal (EntryId, EntryKind (..))
-import Owl.Domain.LegalRule
+import Domain.Ledger.Journal (EntryId, EntryKind (..))
+import Domain.LegalRule
     ( EffectivePeriod (..)
     , EvaluatorVersion (..)
     , LegalRule (..)
@@ -107,15 +107,15 @@ import Owl.Domain.LegalRule
     , mkRuleSetVersion
     , mkRuleVersion
     )
-import Owl.Domain.Office (findPrimaryOffice, officeId)
-import Owl.Domain.Policy (StandardRef (IAS8), Treatment (..))
-import Owl.Domain.Shared.Actor (Actor (..))
-import Owl.Domain.Shared.Check (checkId)
-import Owl.Interface.Controller.Form (Form)
-import Owl.Interface.Controller.Transaction.RecordTransaction (TransactionField (..))
-import Owl.Interface.Presenter.Notice (Notice (..))
+import Domain.Office (findPrimaryOffice, officeId)
+import Domain.Policy (StandardRef (IAS8), Treatment (..))
+import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.Check (checkId)
+import Interface.Controller.Form (Form)
+import Interface.Controller.Transaction.RecordTransaction (TransactionField (..))
+import Interface.Presenter.Notice (Notice (..))
 
-import Owl.Domain.Counterparty qualified as Counterparty
+import Domain.Counterparty qualified as Counterparty
 
 
 -- | 区別できる UUID を返す識別子の供給。@seed@ ごとに上位だけが異なる。

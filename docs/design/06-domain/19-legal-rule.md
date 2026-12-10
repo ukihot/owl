@@ -40,7 +40,7 @@ data LegalRuleRef = LegalRuleRef RuleId RuleVersion ReviewStatus   -- 判定に�
 - `RuleId` は小文字の英数字・`-`・`.` だけで、`.` で始まらず終わらず、`..` を含まない。
 
 - 規則は帳簿の外の版付きのデータ（`rules/<jurisdiction>/<rule-id>@<version>.toml`）として OWL に同梱し、採用した規則の内容の写しを `RuleSetAdopted` イベントで正本に記録する。同梱のデータが更新されても、正本に記録した版で過去の判定を再現できる（FR-RUL-005）。同梱するデータは、それを使う判定（6.18・6.20）と一緒に一次資料で確かめて登録する。
-- 同梱のデータの読込は `Owl.Infrastructure.RuleData.loadRuleSet`（ディレクトリの `rule-set.toml` が組の版、その他の `*.toml` が 1 ファイル 1 規則）。ファイル名は `<id>@<version>.toml` と内容の一致を検査し、知らないキー・型の違い・解析の警告は読込の失敗（`RuleDataError`）とする。最後に `mkRuleSet` の検査を通す。日付は TOML の日付で、割合は 10 進の文字列（`"0.8"`）で書き、浮動小数を経ずに `Rational` にする。
+- 同梱のデータの読込は `Infrastructure.RuleData.loadRuleSet`（ディレクトリの `rule-set.toml` が組の版、その他の `*.toml` が 1 ファイル 1 規則）。ファイル名は `<id>@<version>.toml` と内容の一致を検査し、知らないキー・型の違い・解析の警告は読込の失敗（`RuleDataError`）とする。最後に `mkRuleSet` の検査を通す。日付は TOML の日付で、割合は 10 進の文字列（`"0.8"`）で書き、浮動小数を経ずに `Rational` にする。
 
 ```toml
 id = "retention.corporation.books-documents"
@@ -93,7 +93,7 @@ verified-on = 2026-12-09
 
 - 2026 年の改正で同梱のデータに関わるもの：個人事業者の 3 割特例の創設（上表）。令和 7 年度改正の特定電磁的記録は保存措置（`SpecifiedRecordSystem`、6.20.3）として記録でき、過少申告加算税・青色申告特別控除への効果は P1 で扱う。法人の関連者間取引の特定事項記載書類（2026-04-01 以後に開始する事業年度、7 年）は、書類の区分を足すときに規則として登録する。
 
-- 採用は帳簿全体の集約（`LegalRuleState`：採用した組と、`(RuleId, RuleVersion)` から規則を引く索引）への `AdoptRuleSet` で行う。同じ組の版の二度目の採用（`RuleSetAlreadyAdopted`）と、採用済みの規則の版を別の内容で含む組（`RuleVersionChanged`。改正は新しい版にする）を拒否する。採用済みの組は変わらない。ユースケースは `Owl.Application.Command.LegalRule.AdoptRuleSet`。
+- 採用は帳簿全体の集約（`LegalRuleState`：採用した組と、`(RuleId, RuleVersion)` から規則を引く索引）への `AdoptRuleSet` で行う。同じ組の版の二度目の採用（`RuleSetAlreadyAdopted`）と、採用済みの規則の版を別の内容で含む組（`RuleVersionChanged`。改正は新しい版にする）を拒否する。採用済みの組は変わらない。ユースケースは `Application.Command.LegalRule.AdoptRuleSet`。
 - 規則の値は一次資料で確認したものだけを `PrimarySourceChecked` で登録する。解説記事だけを根拠にしない（FR-RUL-002）。
 - OWL は専門家のいない利用者が自分で申告の準備まで進めることを前提とする。専門家の確認を記録する状態や、専門家の確認を条件とする操作を作らない（FR-RUL-003）。
 
@@ -123,7 +123,7 @@ data RuleGap = NoRuleFor RuleId Day | AmbiguousRules RuleId [RuleVersion] | Draf
 
 適合（`Compliant`）の判定でも根拠を省略しない。判定を専門家の保証や税務当局の認定のように表現しない。
 
-判定を表示する画面は、`Owl.Interface.Presenter.LegalRule.Review` の `presentRuleBasis`（規則・出典・確認の行）を通して規則を示し、根拠を省略できないようにする。文言は `Owl.Interface.Catalog.LegalRule.Review`。
+判定を表示する画面は、`Interface.Presenter.LegalRule.Review` の `presentRuleBasis`（規則・出典・確認の行）を通して規則を示し、根拠を省略できないようにする。文言は `Interface.Catalog.LegalRule.Review`。
 
 ## 6.19.4. 規則の改正と再評価
 
@@ -147,6 +147,6 @@ OWL は、専門家のいない利用者が自分で記帳し、申告の準備�
 | 個人事業者 | 所得税の青色申告決算書（または収支内訳書）、消費税及び地方消費税の確定申告書と付表 |
 | 法人 | 決算書（貸借対照表・損益計算書・株主資本等変動計算書）、勘定科目内訳明細書、法人事業概況説明書、消費税及び地方消費税の確定申告書と付表 |
 
-- 資料は読み取りモデル（`Owl.Query.*`）から作る。各数字に、構成要素・用いた規則の版と出典（6.19.3）・方針・会計判断を添え、要確認（`NeedsReview`）のまま残っている項目を先頭に並べる。どの書類を対象にするかは、課税期間の属性（6.18：申告の種類・消費税の計算方式）から決める。
+- 資料は読み取りモデル（`Query.*`）から作る。各数字に、構成要素・用いた規則の版と出典（6.19.3）・方針・会計判断を添え、要確認（`NeedsReview`）のまま残っている項目を先頭に並べる。どの書類を対象にするかは、課税期間の属性（6.18：申告の種類・消費税の計算方式）から決める。
 - 出力は記録を変えない。出力したこと・専門家が確認したことを、どの操作の条件にもしない。専門家が確認したかどうかを入力させる欄を作らない。
 - 書類の様式そのもの（申告書の作成）は作らない。資料は、利用者または専門家が書類を作るときの根拠の一覧である。

@@ -25,9 +25,9 @@ import Data.ByteString.Lazy qualified as LBS
 import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
 
-import Owl.Application.Command.Book.CreateBook (createBook)
-import Owl.Application.Command.Transaction.RecordTransaction (recordTransaction)
-import Owl.Domain.Book
+import Application.Command.Book.CreateBook (createBook)
+import Application.Command.Transaction.RecordTransaction (recordTransaction)
+import Domain.Book
     ( TxHeader (..)
     , bookChart
     , bookHead
@@ -36,50 +36,50 @@ import Owl.Domain.Book
     , checkBook
     , emptyCheckInputs
     )
-import Owl.Domain.Book.Account (AccountType (..))
-import Owl.Domain.Book.Transaction (linearize)
-import Owl.Domain.Counterparty (emptyCounterparties)
-import Owl.Domain.Decision (PeriodEffect (..))
-import Owl.Domain.Event (DomainEvent)
-import Owl.Domain.Evidence (hashContent)
-import Owl.Domain.Ledger.JournalEntry (LedgerState, findPostedEntries, lineIds)
-import Owl.Domain.LegalRule
-import Owl.Domain.Preservation.Retention
+import Domain.Book.Account (AccountType (..))
+import Domain.Book.Transaction (linearize)
+import Domain.Counterparty (emptyCounterparties)
+import Domain.Decision (PeriodEffect (..))
+import Domain.Event (DomainEvent)
+import Domain.Evidence (hashContent)
+import Domain.Ledger.JournalEntry (LedgerState, findPostedEntries, lineIds)
+import Domain.LegalRule
+import Domain.Preservation.Retention
     ( DocumentCategory (..)
     , RetentionInput (..)
     , RetentionResult (..)
     , calculateRetention
     )
-import Owl.Domain.Shared.Actor (Actor (..))
-import Owl.Domain.Shared.DateRange (DateRange)
-import Owl.Domain.Shared.Digest (sha256Text)
-import Owl.Domain.Shared.Id (Id (..))
-import Owl.Domain.Shared.Money (Currency (JPY), Money (..))
-import Owl.Domain.Shared.Reason (mkReason)
-import Owl.Domain.Taxpayer (Filing (..))
-import Owl.Infrastructure.Codec (TxBody (..), canonicalJson, decodeTxBody, encodeTxBody)
-import Owl.Infrastructure.Crypto (open, seal)
-import Owl.Infrastructure.Ipc.Message (ToEngine (..), encodeToEngine, parseAddress, renderAddress)
-import Owl.Interface.Catalog.Language (Language (..))
-import Owl.Interface.Presenter.Journal.JournalList (presentJournal)
-import Owl.Interface.Presenter.LegalRule.Review (presentRuleBasis)
-import Owl.Interface.Presenter.Master.Lookup (presentLookup)
-import Owl.Interface.Presenter.Master.MasterList (presentMaster)
-import Owl.Query.History (RecordedAt (..), asRecordedAt, knowledgeAt)
-import Owl.Query.JournalView (journalView)
-import Owl.Query.OpenItemView (emptyOpenItemProjection)
-import Owl.Query.SubaccountBalanceView (subaccountBalanceView)
+import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.DateRange (DateRange)
+import Domain.Shared.Digest (sha256Text)
+import Domain.Shared.Id (Id (..))
+import Domain.Shared.Money (Currency (JPY), Money (..))
+import Domain.Shared.Reason (mkReason)
+import Domain.Taxpayer (Filing (..))
+import Infrastructure.Codec (TxBody (..), canonicalJson, decodeTxBody, encodeTxBody)
+import Infrastructure.Crypto (open, seal)
+import Infrastructure.Ipc.Message (ToEngine (..), encodeToEngine, parseAddress, renderAddress)
+import Interface.Catalog.Language (Language (..))
+import Interface.Presenter.Journal.JournalList (presentJournal)
+import Interface.Presenter.LegalRule.Review (presentRuleBasis)
+import Interface.Presenter.Master.Lookup (presentLookup)
+import Interface.Presenter.Master.MasterList (presentMaster)
+import Query.History (RecordedAt (..), asRecordedAt, knowledgeAt)
+import Query.JournalView (journalView)
+import Query.OpenItemView (emptyOpenItemProjection)
+import Query.SubaccountBalanceView (subaccountBalanceView)
 import Support.AppFixtures (createRequest, purchase)
 import Support.History
 import Support.Rules (bundledRules)
 import Support.TaxpayerFixtures (calendarYear)
 
-import Owl.Domain.Book.Account qualified as Account
-import Owl.Domain.Evidence qualified as Evidence
-import Owl.Domain.Office qualified as Office
-import Owl.Domain.Period.FiscalYear qualified as Year
-import Owl.Domain.Reporting qualified as Report
-import Owl.Query.OpenItemView qualified as OpenItems
+import Domain.Book.Account qualified as Account
+import Domain.Evidence qualified as Evidence
+import Domain.Office qualified as Office
+import Domain.Period.FiscalYear qualified as Year
+import Domain.Reporting qualified as Report
+import Query.OpenItemView qualified as OpenItems
 
 
 -- | 結果を最後まで評価する。帳簿の型はどれも 'Data' を導出しているので、'NFData' を足さずに済む。

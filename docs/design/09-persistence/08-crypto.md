@@ -30,7 +30,7 @@
 | TLS 鍵 | 使い捨て | hushway のメモリだけ。起動ごとに生成し、保存も再利用もしない | QUIC の通信路の暗号化（9.10） |
 
 - 署名の鍵と暗号化の鍵を分ける。一つの鍵を別の用途に使わない（NFR-SEC-010）。
-- OS の資格情報ストアは、Windows の資格情報マネージャー、macOS のキーチェーン、Linux の Secret Service を使う（OS の API を Haskell の FFI で呼ぶ。`Owl.Infrastructure.Crypto.KeyStore`）。使えない環境では `E-CRY-001 KeyStoreUnavailable` で拒否し、平文の鍵ファイルに切り替えない。
+- OS の資格情報ストアは、Windows の資格情報マネージャー、macOS のキーチェーン、Linux の Secret Service を使う（OS の API を Haskell の FFI で呼ぶ。`Infrastructure.Crypto.KeyStore`）。使えない環境では `E-CRY-001 KeyStoreUnavailable` で拒否し、平文の鍵ファイルに切り替えない。
 - 秘密鍵と認証情報を、Tx・Manifest・Git・ログ・IPC・平文の設定ファイルに書かない（NFR-SEC-010）。
 
 ## 9.8.3. 鍵の配布

@@ -15,12 +15,12 @@ import Data.Time.Calendar (Day, fromGregorian)
 
 import Data.Text qualified as T
 
-import Owl.Domain.Counterparty (mkInvoiceRegistrationNumber)
-import Owl.Domain.LegalRule (RuleSetVersion, TaxpayerType (..), mkRuleSetVersion)
-import Owl.Domain.Period.FiscalYear (FiscalYearId (..))
-import Owl.Domain.Shared.DateRange (DateRange, mkDateRange)
-import Owl.Domain.Shared.Money (Currency (..), Money (..))
-import Owl.Domain.Taxpayer
+import Domain.Counterparty (mkInvoiceRegistrationNumber)
+import Domain.LegalRule (RuleSetVersion, TaxpayerType (..), mkRuleSetVersion)
+import Domain.Period.FiscalYear (FiscalYearId (..))
+import Domain.Shared.DateRange (DateRange, mkDateRange)
+import Domain.Shared.Money (Currency (..), Money (..))
+import Domain.Taxpayer
 
 
 rangeOf :: MonadFail m => Day -> Day -> m DateRange

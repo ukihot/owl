@@ -11,7 +11,7 @@ hushway（Rust）       常駐する owl の子プロセス。QUIC・mDNS・Goss
 ```
 
 - 利用者には単一の製品として見せる。`owl sync start` が `owl serve` を起動し、`owl serve` が hushway を子プロセスとして起動する。`owl sync stop` で両方を止める。TUI（引数なしの `owl`）は、画面を開いている間 hushway を子プロセスとして起動・監督し、画面を閉じると止める（`--offline` で起動しない。11.7.1）。
-- hushway の起動・監督・IPC は基盤層（`Owl.Infrastructure.Engine`・`Owl.Infrastructure.Ipc.*`）が担う。画面（プレゼンテーション層）は hushway を知らず、起動の組み立て（`app/Main.hs`）が渡す通信の出来事（`Telemetry`）と停止の理由を表示するだけ。
+- hushway の起動・監督・IPC は基盤層（`Infrastructure.Engine`・`Infrastructure.Ipc.*`）が担う。画面（プレゼンテーション層）は hushway を知らず、起動の組み立て（`app/Main.hs`）が渡す通信の出来事（`Telemetry`）と停止の理由を表示するだけ。
 - 端末の Peer ID は端末ごとに一度だけ作る UUIDv7 で、利用者のデータのフォルダ（`owl/device-id`）に置く。秘密ではない。読めなければ作り直さず、hushway を起動しない（他の端末から別の端末に見えるため）。
 - **記帳は同期のプロセスに依存しない。** CLI は `owl serve` や hushway が動いていなくても、正本に直接書く（FR-DST-002、AC-090）。`owl serve` は自端末の Manifest の更新を検知して（ファイルの変更通知と定期的な確認）、新しい末端を他の端末に知らせる。
 - 自端末の帳簿の更新の告知：hushway を監督している間、owl は帳簿を 2 秒ごとに確かめ、Tx が増えたら `Announce` を送る。Manifest（9.4）ができるまでは、告知の番号を Tx の数、`ObjectHash` を Tx の ID の集合の SHA-256 とする（追記だけなので番号は増える一方で、置き場所や保存の順によらない）。hushway は告知を覚えていないので、owl は最後の告知を覚えておき、hushway を起動し直したら送り直す。後から認証された端末には、hushway が知っている告知を送る。
@@ -37,7 +37,7 @@ hushway（Rust）       常駐する owl の子プロセス。QUIC・mDNS・Goss
 
 - 形式：Protocol Buffers。パッケージに版を付ける（`owl.ipc.v1`）。メッセージは 4 バイトの長さ（ビッグエンディアン）を前置して送る。最大長を決め（オブジェクトは 16 MiB、原本は 1 MiB の区切り）、超えたら本体を読まずに接続を切る。
 - 経路：Unix では Unix Domain Socket、Windows では向きごとに 1 本、計 2 本の Named Pipe（`<名前>-up`：hushway → owl、`<名前>-down`：owl → hushway）。同期の入出力では 1 本の口の読み書きが互いを待つため、向きを分ける。
-- 定義：`proto/owl/ipc/v1/ipc.proto`。ビルドに protoc とコード生成を入れない。Rust は prost の derive で `.proto` と同じ構造体を書き、Haskell は符号化を手で書く（`Owl.Infrastructure.Ipc.Wire`・`Message`）。両者が定義どおりに符号化・読取りすることを、共通の符号化の例（`proto/owl/ipc/v1/vectors.txt`）で双方のテストが確かめる。
+- 定義：`proto/owl/ipc/v1/ipc.proto`。ビルドに protoc とコード生成を入れない。Rust は prost の derive で `.proto` と同じ構造体を書き、Haskell は符号化を手で書く（`Infrastructure.Ipc.Wire`・`Message`）。両者が定義どおりに符号化・読取りすることを、共通の符号化の例（`proto/owl/ipc/v1/vectors.txt`）で双方のテストが確かめる。
 - 読取りは厳格にする：最短でない varint、未定義・未指定の列挙値、長さの合わない識別子（Peer ID は 16 バイト、Exporter の値とトークンは 32 バイト、証明は 1024 バイト以下、`ObjectHash` は 1〜64 バイト）、種類に必要な欄のない `Telemetry` を拒否する。黙って既定値で補わない。
 
 **接続の保護（NFR-SEC-012）**

@@ -40,7 +40,7 @@
 - 層と配置（Haskell）：
 
   ```
-  src/Owl/
+  src/
     Interface/          プレゼンテーション（CLI・Brick の TUI）
       Controller/       入力欄 → リクエスト DTO → ユースケース（業務規則を持たない）
       Presenter/        レスポンス DTO・読み取りモデル → 表示用の値
@@ -56,14 +56,14 @@
   crates/               Rust の Cargo workspace（hushway：QUIC の専用通信路）
   ```
 
-- アプリケーション層は**ユースケースごとに 1 モジュール**とし、まとめファイル（`Handlers.hs`・`Request.hs` など）を作らない。ユースケースを足すときは `Port/<コンテキスト>/<ユースケース>.hs`（リクエスト・レスポンス DTO）と `Command/<コンテキスト>/<ユースケース>.hs`（ハンドラ）を 1 つずつ足し、テストも同じ単位で `test/Owl/Application/Command/<コンテキスト>/<ユースケース>Spec.hs` に置く。共通部分だけを `Command/{Env,Error,Run}`・`Port/Resolve/{Error,Value,Reference,Input}` に置く（`Input` は複数のユースケースが共有する入力：事実の内容・仕訳明細・会計判断）。
-- プレゼンテーション層も**機能ごとに 1 モジュール**とし、1 ファイルにまとめない：`Controller/<コンテキスト>/<ユースケース>.hs`・`Presenter/<コンテキスト>/<ユースケース>.hs`・`View/<コンテキスト>/<画面>.hs`。共通部分だけを `Controller/Form`・`Presenter/{Notice,Failure}`・`View/{Name,Theme,Notice,Form}` に置き、テストも同じ単位で `test/Owl/Interface/...Spec.hs` に置く。
-- **プレゼンテーション層（Controller・Presenter・View）に文字列・文字のリテラルを書かない**（`Owl.Interface.LiteralSpec` で検査）。画面の文言は `Owl.Interface.Catalog.<コンテキスト>.<機能>` に言語ごとの全域関数で置き、訳し漏れを `-Wall` の網羅性の検査で防ぐ（i18n の外部ライブラリは使わない。設計書 11.7.2）。入力する語と入力欄は言語に依存させない（`Catalog.Token`・機能ごとの入力欄の型）。
-- 利用者設定（言語・カラーテーマ・通信の表示の秒数）は端末ごとの値で、帳簿に記録せず同期もしない（`Owl.Interface.Preferences`）。読めなければ知らせてから既定値を使う。
-- **hushway との連携は基盤層の責務**：起動・監督・IPC は `Owl.Infrastructure.Engine`・`Owl.Infrastructure.Ipc.*` が担い、起動の組み立て（`app/Main.hs`）が画面に `NetworkFeed`（通信の出来事と停止の理由）として渡す。プレゼンテーション層は hushway・IPC を import しない。IPC の符号化は `.proto` からコードを生成せず、Rust（prost の derive）と Haskell（手書き）の両方を `proto/owl/ipc/v1/vectors.txt` の例で検証する。
+- アプリケーション層は**ユースケースごとに 1 モジュール**とし、まとめファイル（`Handlers.hs`・`Request.hs` など）を作らない。ユースケースを足すときは `Port/<コンテキスト>/<ユースケース>.hs`（リクエスト・レスポンス DTO）と `Command/<コンテキスト>/<ユースケース>.hs`（ハンドラ）を 1 つずつ足し、テストも同じ単位で `test/Application/Command/<コンテキスト>/<ユースケース>Spec.hs` に置く。共通部分だけを `Command/{Env,Error,Run}`・`Port/Resolve/{Error,Value,Reference,Input}` に置く（`Input` は複数のユースケースが共有する入力：事実の内容・仕訳明細・会計判断）。
+- プレゼンテーション層も**機能ごとに 1 モジュール**とし、1 ファイルにまとめない：`Controller/<コンテキスト>/<ユースケース>.hs`・`Presenter/<コンテキスト>/<ユースケース>.hs`・`View/<コンテキスト>/<画面>.hs`。共通部分だけを `Controller/Form`・`Presenter/{Notice,Failure}`・`View/{Name,Theme,Notice,Form}` に置き、テストも同じ単位で `test/Interface/...Spec.hs` に置く。
+- **プレゼンテーション層（Controller・Presenter・View）に文字列・文字のリテラルを書かない**（`Interface.LiteralSpec` で検査）。画面の文言は `Interface.Catalog.<コンテキスト>.<機能>` に言語ごとの全域関数で置き、訳し漏れを `-Wall` の網羅性の検査で防ぐ（i18n の外部ライブラリは使わない。設計書 11.7.2）。入力する語と入力欄は言語に依存させない（`Catalog.Token`・機能ごとの入力欄の型）。
+- 利用者設定（言語・カラーテーマ・通信の表示の秒数）は端末ごとの値で、帳簿に記録せず同期もしない（`Interface.Preferences`）。読めなければ知らせてから既定値を使う。
+- **hushway との連携は基盤層の責務**：起動・監督・IPC は `Infrastructure.Engine`・`Infrastructure.Ipc.*` が担い、起動の組み立て（`app/Main.hs`）が画面に `NetworkFeed`（通信の出来事と停止の理由）として渡す。プレゼンテーション層は hushway・IPC を import しない。IPC の符号化は `.proto` からコードを生成せず、Rust（prost の derive）と Haskell（手書き）の両方を `proto/owl/ipc/v1/vectors.txt` の例で検証する。
 - 応答に含める短縮 ID は、確定後の帳簿内で一意になる表示形式（`display*In`）で返す。
 - Command も Query も入口（ハンドラ）は Domain の外にある。ただし **Command 側の業務判断はドメイン層だけが担う**。ハンドラは受け取った状態でリクエストを解決し、ドメインの判断を一つの Tx にまとめて返すだけで、業務規則も IO も持たない。
-- **永続化は Functional Core, Imperative Shell で分ける。** Domain・Application・Query は永続化を知らず、状態を引数で受け取って結果を値で返す。リポジトリ・DAO にあたる型クラスや関数のレコードを内側の層に置かない（実装が一つのものに抽象を作らない。設計書 3.2）。読込と追記は外殻 `Owl.Infrastructure.OpenBook` が一度ずつ行い、保存データへのアクセスは `Owl.Infrastructure.Store.*` だけが行う。プレゼンテーション層が使ってよい Infrastructure は `OpenBook` だけで、`Store.*` を直接 import しない。実装が複数あるもの（Storage Provider のアダプタ）だけを関数のレコードにする。
+- **永続化は Functional Core, Imperative Shell で分ける。** Domain・Application・Query は永続化を知らず、状態を引数で受け取って結果を値で返す。リポジトリ・DAO にあたる型クラスや関数のレコードを内側の層に置かない（実装が一つのものに抽象を作らない。設計書 3.2）。読込と追記は外殻 `Infrastructure.OpenBook` が一度ずつ行い、保存データへのアクセスは `Infrastructure.Store.*` だけが行う。プレゼンテーション層が使ってよい Infrastructure は `OpenBook` だけで、`Store.*` を直接 import しない。実装が複数あるもの（Storage Provider のアダプタ）だけを関数のレコードにする。
 - Domain は IO・例外・ファイル・ネットワーク・プロセス・時計・乱数・SQLite・Git を持たない。必要な値は引数で受け取る。Domain は Application・Query・Interface・Infrastructure を import しない。
 - 正本は追記のみのドメインイベント列（Event Sourcing）。`decide :: … -> Command -> State -> Either [Error] [Event]` で検証し、`applyEvent` は検証せず状態に反映するだけ（全域関数）。
 - 残高・未消込残高・会計グラフは保存せず導出する。
@@ -94,7 +94,7 @@
 - 読み取りモデルの結果は、答え（金額・状態）だけでなく**根拠**を必ず含む：構成要素と寄与額、由来となった記録の識別子、適用した規則・方針・計算過程（法令の規則なら版と確認状態）、取消・訂正された記録とその理由、記録した Tx。根拠を辿れない場合は不足として明示する。
 - 過去の時点の問いに答えられるようにする（会計日軸と記録軸、設計書 6.14.3）。現在の関係を過去にもあったかのように見せない。過去の検証の成功を、現在アクセスできることとして見せない（検証した時刻を必ず示す）。
 - 書き込み側は読み取りモデルに依存しない（検証に読み取りモデルを使わない）。読み取りモデルは書き込み側のイベントにだけ依存する。
-- モジュール：書き込み側の判断は `Owl.Domain.<コンテキスト>`、その入口は `Owl.Application.Command.*`、読み取り側は `Owl.Query.*`。判断と射影は純粋関数でテストする。
+- モジュール：書き込み側の判断は `Domain.<コンテキスト>`、その入口は `Application.Command.*`、読み取り側は `Query.*`。判断と射影は純粋関数でテストする。
 
 ## 4. DDD の責務配置
 
@@ -168,17 +168,17 @@
 
 | 役割 | 命名規則 | 例 |
 | --- | --- | --- |
-| 保存データへのアクセス（DAO に相当。IO） | `Owl.Infrastructure.Store.<保存するもの>` | `Store.Tx`（今後 `Store.Manifest`・`Store.Object`） |
+| 保存データへのアクセス（DAO に相当。IO） | `Infrastructure.Store.<保存するもの>` | `Store.Tx`（今後 `Store.Manifest`・`Store.Object`） |
 | その失敗 | `StoreError`（`InfrastructureError` の一種） | `Stale`・`Corrupt` |
 | 読込（復号・検証まで含む） | `load*` | `loadBook`, `loadPeerId` |
 | 正本への追記（上書き・削除しない） | `append*` | `appendTx` |
 | 端末ごとのファイルの書込（上書き） | `save*` | `savePreferences` |
-| 符号化・復号（純粋） | `encode*` / `decode*`（`Owl.Infrastructure.Codec`） | `encodeTx` |
-| IO の外殻 | `Owl.Infrastructure.OpenBook`（`openBook`・`runUseCase`） | |
+| 符号化・復号（純粋） | `encode*` / `decode*`（`Infrastructure.Codec`） | `encodeTx` |
+| IO の外殻 | `Infrastructure.OpenBook`（`openBook`・`runUseCase`） | |
 
 - `load*`・`append*`・`save*` は IO の関数だけに使う。Domain・Application・Query の `find*` は、受け取った状態の中の検索であり、永続化ではない。
 - **`*Repository` を型・モジュールの名前に使わない。** OWL で Repository は同期の単位（帳簿）を指す（下の用語の対応）。保存データへのアクセスは `Store`、証憑の原本の保存先は `Storage`（Storage Provider）と呼び分け、`*Store` を保存先の名前に使わない。
-- 端末ごとの利用者設定（`Owl.Interface.Preferences`）は帳簿の外のファイルで、プレゼンテーション層が `load*`・`save*` で直接読み書きする唯一の例外とする。
+- 端末ごとの利用者設定（`Interface.Preferences`）は帳簿の外のファイルで、プレゼンテーション層が `load*`・`save*` で直接読み書きする唯一の例外とする。
 
 ### 原則と補足
 

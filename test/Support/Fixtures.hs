@@ -9,12 +9,12 @@ import Test.Hspec
 
 import Data.UUID.Types qualified as UUID
 
-import Owl.Domain.Book.Account
-import Owl.Domain.Shared.Id
-import Owl.Domain.Shared.Money
-import Owl.Domain.Shared.Reason
+import Domain.Book.Account
+import Domain.Shared.Id
+import Domain.Shared.Money
+import Domain.Shared.Reason
 
-import Owl.Domain.Counterparty qualified as Counterparty
+import Domain.Counterparty qualified as Counterparty
 
 
 mkId :: Int -> Id k

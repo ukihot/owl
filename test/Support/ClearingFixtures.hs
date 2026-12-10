@@ -7,20 +7,20 @@ import Data.Time.Calendar (Day)
 
 import Data.Set qualified as Set
 
-import Owl.Domain.Book.Account hiding (applyEvent, decide)
-import Owl.Domain.Clearing
-import Owl.Domain.Correction (CorrectionContext (..))
-import Owl.Domain.Counterparty (emptyCounterparties)
-import Owl.Domain.Event
-import Owl.Domain.Ledger.Journal hiding (applyEvent, decide)
-import Owl.Query.OpenItemView (OpenItemProjection, emptyOpenItemProjection)
+import Domain.Book.Account hiding (applyEvent, decide)
+import Domain.Clearing
+import Domain.Correction (CorrectionContext (..))
+import Domain.Counterparty (emptyCounterparties)
+import Domain.Event
+import Domain.Ledger.Journal hiding (applyEvent, decide)
+import Query.OpenItemView (OpenItemProjection, emptyOpenItemProjection)
 import Support.Fixtures
 import Support.LedgerFixtures
 
-import Owl.Domain.Book.Account qualified as A
-import Owl.Domain.Ledger.Journal qualified as J
-import Owl.Domain.Period.FiscalYear qualified as P
-import Owl.Query.OpenItemView qualified as V
+import Domain.Book.Account qualified as A
+import Domain.Ledger.Journal qualified as J
+import Domain.Period.FiscalYear qualified as P
+import Query.OpenItemView qualified as V
 
 
 cid :: Int -> ClearingId

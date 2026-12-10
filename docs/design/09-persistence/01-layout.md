@@ -18,7 +18,7 @@
     state/manifest-seen.toml             # 各端末について最後に受け入れた Manifest の番号（9.4.3）
 ```
 
-端末の Peer ID は帳簿によらず端末に一つで、利用者のデータフォルダの `owl/device-id` に置く（`Owl.Infrastructure.Device`）。帳簿のフォルダを複製しても Peer ID は複製されない。公開鍵と秘密鍵の置き場は 9.8 で決める。
+端末の Peer ID は帳簿によらず端末に一つで、利用者のデータフォルダの `owl/device-id` に置く（`Infrastructure.Device`）。帳簿のフォルダを複製しても Peer ID は複製されない。公開鍵と秘密鍵の置き場は 9.8 で決める。
 
 ```toml
 # owl.toml

@@ -1,4 +1,4 @@
-# ipc.proto の符号化の例。Rust（crates/hushway/tests/ipc_vectors.rs）と Haskell（test/Owl/Infrastructure/Ipc/MessageSpec.hs）が
+# ipc.proto の符号化の例。Rust（crates/hushway/tests/ipc_vectors.rs）と Haskell（test/Infrastructure/Ipc/MessageSpec.hs）が
 # 同じ例で、互いの実装が定義どおりに符号化・読み取りすることを確かめる。
 # 書式：<向き> <名前> <ToEngine または FromEngine の 16 進>（長さの前置は含まない）
 # 値：Peer ID 01..10、Exporter ee×32、Peer a1×16 / b0×16、トークン 00..1f

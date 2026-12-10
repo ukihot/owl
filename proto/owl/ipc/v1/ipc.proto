@@ -1,7 +1,7 @@
 // owl（Haskell）と hushway（Rust）の IPC（設計書 9.9.3・9.9.4）。
 //
 // メッセージは 4 バイト（ビッグエンディアン）の長さを前置して送る。最大長は 16 MiB。
-// 両方の実装（Rust：crates/hushway/src/ipc.rs、Haskell：src/Owl/Infrastructure/Ipc/Message.hs）は
+// 両方の実装（Rust：crates/hushway/src/ipc.rs、Haskell：src/Infrastructure/Ipc/Message.hs）は
 // この定義に従い、vectors.txt の符号化の例で互いの一致を確かめる。
 // 秘密鍵・包装を解いた鍵・平文の会計データは流さない。Exporter の値は認証の署名のためだけに渡し、
 // どちらのプロセスもログに出さず保存しない。

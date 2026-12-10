@@ -101,7 +101,7 @@
 | 対策 | 要件 |
 | --- | --- |
 | コンテキストごとのモジュール分割と依存方向（4.2） | NFR-MNT-001 |
-| Domain 配下のモジュールが `Owl.Infrastructure`・`Owl.Application`・`Owl.Query`・`Owl.Interface`・`System.IO`・`Control.Exception` 等を import しないこと、`Double`/`Float`・`error`・`undefined`・`throw`・部分関数を使用しないことをテストで静的に確認する（ソースの走査） | NFR-MNT-002, DR-001, 3.6 |
+| Domain 配下のモジュールが `Infrastructure`・`Application`・`Query`・`Interface`・`System.IO`・`Control.Exception` 等を import しないこと、`Double`/`Float`・`error`・`undefined`・`throw`・部分関数を使用しないことをテストで静的に確認する（ソースの走査） | NFR-MNT-002, DR-001, 3.6 |
 | 会計基準・方針は Policy のデータ、法令の値は LegalRule のデータであり、コードに固定値として書かない | NFR-MNT-003, DEC-017 |
 | 税務・法定保存を財務会計に混在させない（6.16, 6.20） | NFR-MNT-004 |
 | 不変条件のテスト（第 13 章） | NFR-MNT-005 |

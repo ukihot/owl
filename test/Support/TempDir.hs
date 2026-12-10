@@ -11,8 +11,8 @@ import System.FilePath ((</>))
 
 import Data.UUID.Types qualified as UUID
 
-import Owl.Domain.Shared.Id (Id (..))
-import Owl.Infrastructure.IdGen (generateId)
+import Domain.Shared.Id (Id (..))
+import Infrastructure.IdGen (generateId)
 
 
 withTempDir :: (FilePath -> IO a) -> IO a

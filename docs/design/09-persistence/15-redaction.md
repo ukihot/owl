@@ -28,7 +28,7 @@ RedactableValue        { ソルト, 値 }（データ暗号化鍵で暗号化。
 5. 値のオブジェクトを削除する。原本なら所在の保存先から削除し、LocationRemoved を記録する
 ```
 
-- ドメインの判断は `Owl.Domain.Redaction`（`RedactOriginal 証憑 理由 評価する日` → `OriginalRedacted 証憑 原本 理由 評価した日 削除した所在`）。保存義務の評価（`releaseBlockers`）が空でなければ `ObligationActive` で拒否し、削除した原本の証憑は `Redacted` の状態になる。同じ証憑の二度目の削除は `AlreadyRedacted` で拒否する。
+- ドメインの判断は `Domain.Redaction`（`RedactOriginal 証憑 理由 評価する日` → `OriginalRedacted 証憑 原本 理由 評価した日 削除した所在`）。保存義務の評価（`releaseBlockers`）が空でなければ `ObligationActive` で拒否し、削除した原本の証憑は `Redacted` の状態になる。同じ証憑の二度目の削除は `AlreadyRedacted` で拒否する。
 - 署名済みの Tx は変わらないので、署名と Tx DAG の検証は抹消の後も通る。
 - 値のオブジェクトの欠落は、`Redacted` で宣言したものなら正常、宣言していないものなら Error（CHK-INT-04）とする。
 - 表示：抹消した値は `REDACTED`、原本は `Redacted`（紛失と区別する）と示す。

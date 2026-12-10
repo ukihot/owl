@@ -1,7 +1,7 @@
 {- | 起動の組み立て（composition root）：引数を読み、この端末の Peer ID を読み、画面を開くか、
 画面を開かないサブコマンド（検査・ロックの解除・バックアップ・復元）を実行する。画面を開くときは通信の表示に何を流すかを決める。
 
-hushway の起動・監督は基盤層（'Owl.Infrastructure.Engine'）が担い、画面は届いた出来事を表示するだけ。
+hushway の起動・監督は基盤層（'Infrastructure.Engine'）が担い、画面は届いた出来事を表示するだけ。
 Organization・Membership（Phase 6・8）までは、どの端末にも証明を出さない（'unregistered'）。
 -}
 module Main (main) where
@@ -13,27 +13,28 @@ import System.Environment (getArgs, getExecutablePath, lookupEnv)
 import System.Exit (exitWith)
 import System.FilePath (replaceFileName, (<.>))
 
-import Owl.Infrastructure.Device (DeviceError (..), deviceFile, loadPeerId)
-import Owl.Infrastructure.Engine
+import Infrastructure.Crypto.KeyStore (osKeyStore)
+import Infrastructure.Device (DeviceError (..), deviceFile, loadPeerId)
+import Infrastructure.Engine
     ( EngineConfig (..)
     , EngineEvents (..)
     , unregistered
     , watchBook
     , withEngine
     )
-import Owl.Infrastructure.Ipc.Message (Address, parseAddress)
-import Owl.Infrastructure.NetworkDemo (runNetworkDemo)
-import Owl.Interface.Cli
+import Infrastructure.Ipc.Message (Address, parseAddress)
+import Infrastructure.NetworkDemo (runNetworkDemo)
+import Interface.Cli
     ( Invocation (..)
     , Launch (..)
     , LaunchError (..)
     , NetworkChoice (..)
     , parseInvocation
     )
-import Owl.Interface.Maintenance (runMaintenance)
-import Owl.Interface.Presenter.Network.Pulse (Source (..))
-import Owl.Interface.Tui (NetworkFeed (..), failDevice, failLaunch, runTui)
-import Owl.Query.NetworkPulse (EngineStop, Telemetry)
+import Interface.Maintenance (runMaintenance)
+import Interface.Presenter.Network.Pulse (Source (..))
+import Interface.Tui (NetworkFeed (..), failDevice, failLaunch, runTui)
+import Query.NetworkPulse (EngineStop, Telemetry)
 
 
 main :: IO ()
@@ -46,7 +47,7 @@ main = do
             Left (DeviceIdNotSaved path) -> failDevice path
     case invocation of
         OpenTui launch -> openTui peer launch
-        other -> runMaintenance peer other >>= exitWith
+        other -> runMaintenance osKeyStore peer other >>= exitWith
 
 
 openTui :: UUID -> Launch -> IO ()
@@ -58,7 +59,7 @@ openTui peer launch = do
             listenAt <- address listen
             dialAt <- traverse address dial
             pure (NetworkFeed Live (live peer (launchBook launch) listenAt dialAt))
-    runTui feed peer (launchBook launch)
+    runTui feed osKeyStore peer (launchBook launch)
 
 
 address :: Text -> IO Address
@@ -73,7 +74,7 @@ live peer book listen dial heard lost = do
     withEngine
         (EngineConfig exe peer listen dial unregistered)
         (EngineEvents heard lost)
-        (watchBook 2000000 book peer)
+        (watchBook osKeyStore 2000000 book peer)
 
 
 -- | 環境変数 @OWL_HUSHWAY@、なければ owl と同じフォルダの hushway。

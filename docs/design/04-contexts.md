@@ -137,7 +137,7 @@ data BookState = BookState
  │ Either [Error] [Event]        ├───────►│ View / Explanation                    │
  │ 検証に必要な最小限の状態だけ   │        │ 会計日軸・記録軸の時点指定             │
  └───────────────────────────────┘        └──────────────────────────────────────┘
-        Owl.Domain.<コンテキスト>                     Owl.Query.<読み取りモデル>
+        Domain.<コンテキスト>                     Query.<読み取りモデル>
 ```
 
 | 観点 | 書き込み側（Command） | 読み取り側（Query） |

@@ -1,0 +1,38 @@
+-- | 文言：拠点の追加（FR-MST-001）。
+module Interface.Catalog.Master.RegisterOffice
+    ( registerOfficeTitle
+    , registerOfficeFieldLabel
+    , registerOfficeDoneText
+    )
+where
+
+import Data.Text (Text)
+
+import Interface.Catalog.Language (Language (..))
+import Interface.Controller.Master.RegisterOffice (RegisterOfficeField (..))
+
+
+registerOfficeTitle :: Language -> Text
+registerOfficeTitle = \case
+    English -> "Add an office"
+    Japanese -> "拠点の追加"
+
+
+registerOfficeFieldLabel :: Language -> RegisterOfficeField -> Text
+registerOfficeFieldLabel = \case
+    English -> \case
+        RegisterOfficeName -> "Name"
+        RegisterOfficePostalCode -> "Postal code (optional)"
+        RegisterOfficeAddress -> "Address"
+        RegisterOfficeOpenedOn -> "Opened on"
+    Japanese -> \case
+        RegisterOfficeName -> "名称"
+        RegisterOfficePostalCode -> "郵便番号（任意）"
+        RegisterOfficeAddress -> "所在地"
+        RegisterOfficeOpenedOn -> "開設日"
+
+
+registerOfficeDoneText :: Language -> Text -> Text
+registerOfficeDoneText = \case
+    English -> \x -> "Added office " <> x <> "."
+    Japanese -> \x -> "拠点 " <> x <> " を追加しました。"

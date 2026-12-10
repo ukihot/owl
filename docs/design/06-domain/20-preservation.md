@@ -49,7 +49,7 @@ data ComplianceAssessment = ComplianceAssessment   -- 評価の記録（追記�
 data ComplianceResult = Compliant | PartiallyCompliant | NonCompliant | NotApplicable | NeedsReview | NotEvaluated
 ```
 
-一つの証憑に複数の保存義務を関連付けられる。保存期間は義務ごとに持ち、証憑には最も長いものを導出して示す（FR-RET-003）。モジュールは `Owl.Domain.Preservation` に集約と `decide` を置き、値と子を `Preservation.{Classification,Retention,Obligation,Measure,Practice,Compliance}` に分ける。
+一つの証憑に複数の保存義務を関連付けられる。保存期間は義務ごとに持ち、証憑には最も長いものを導出して示す（FR-RET-003）。モジュールは `Domain.Preservation` に集約と `decide` を置き、値と子を `Preservation.{Classification,Retention,Obligation,Measure,Practice,Compliance}` に分ける。
 
 ## 6.20.2. 保存区分の判定
 

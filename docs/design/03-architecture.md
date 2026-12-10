@@ -19,19 +19,19 @@ hushway（Rust）     QUIC（quiche・ALPN owl/1）・mDNS・Gossip・Anti-Entro
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ Interface (CLI・TUI)     引数解析・入力欄・表示・終了コード         │
-│   Owl.Interface.*                                              │
+│   Interface.*                                              │
 └──────────┬──────────────────────────────────┬────────────────┘
            │                                  │
 ┌──────────▼───────────────────┐ ┌────────────▼───────────────┐
 │ Application（書き込み側の入口） │ │ Query（読み取り側の入口と      │
-│   Owl.Application.Command.*   │ │ 読み取りモデル）               │
-│   Owl.Application.Port.*      │ │   Owl.Query.*               │
+│   Application.Command.*   │ │ 読み取りモデル）               │
+│   Application.Port.*      │ │   Query.*               │
 │ 状態 → 解決 → decide → Tx    │ │ 射影・検索・集計・説明          │
 └──────┬───────────────┬───────┘ └──────┬──────────────────────┘
        │               │                │
 ┌──────▼───────────────┴────┐  ┌────────▼─────────────────────────┐
 │ Domain（純粋）              │◄─┤ Infrastructure（IO）                │
-│   Owl.Domain.*             │  │   Owl.Infrastructure.*            │
+│   Domain.*             │  │   Infrastructure.*            │
 │ 集約・decide・applyEvent・  │  │ Canonical Store・暗号と鍵・         │
 │ ドメインサービス・規則の評価  │  │ Storage Provider・IPC・索引・       │
 │                            │  │ 乱数・時計                           │
@@ -44,9 +44,9 @@ hushway（Rust）     QUIC（quiche・ALPN owl/1）・mDNS・Gossip・Anti-Entro
 - Domain は他のどの層も import しない。IO・例外・ファイル・ネットワーク・プロセス・時計・乱数・SQLite・Git を持たない。必要な値（現在時刻、生成した ID、法令の規則、保存先の確認結果）は引数で受け取る。
 - 書き込み側は読み取りモデルに依存しない。読み取りモデルは書き込み側のイベントにだけ依存する。
 - Infrastructure は Domain の型（イベント・識別子）を符号化・復号するために Domain を参照する。
-- Interface は Application と Query を呼び、結果を表示に変換する。Infrastructure のうち Interface が使うのは IO の外殻 `Owl.Infrastructure.OpenBook` だけで、保存データへのアクセス（`Store.*`）を直接使わない。
+- Interface は Application と Query を呼び、結果を表示に変換する。Infrastructure のうち Interface が使うのは IO の外殻 `Infrastructure.OpenBook` だけで、保存データへのアクセス（`Store.*`）を直接使わない。
 
-永続化について（Functional Core, Imperative Shell）：Domain・Application・Query は永続化を知らない。状態を引数で受け取り、結果（イベント列と新しい状態、読み取りモデル）を値で返す。読込と追記は外殻 `Owl.Infrastructure.OpenBook` が一度ずつ行い、保存データへのアクセスは `Owl.Infrastructure.Store.*`（DAO に相当）だけが行う。
+永続化について（Functional Core, Imperative Shell）：Domain・Application・Query は永続化を知らない。状態を引数で受け取り、結果（イベント列と新しい状態、読み取りモデル）を値で返す。読込と追記は外殻 `Infrastructure.OpenBook` が一度ずつ行い、保存データへのアクセスは `Infrastructure.Store.*`（DAO に相当）だけが行う。
 
 ```
 Interface ──▶ OpenBook（IO の外殻）
@@ -97,7 +97,7 @@ justfile                          -- Phase 7 から
 proto/owl/ipc/v1/*.proto          -- IPC の定義（Haskell と Rust で共有）
 rules/jp/*.toml                   -- 法令の規則のデータ（6.19）
 app/Main.hs
-src/Owl/
+src/
   Interface/                      -- CLI：引数解析・表示・文言（en, ja）・終了コード・実行時例外の最上位捕捉
     Controller/<コンテキスト>/<ユースケース>.hs  -- TUI の入力欄 → リクエスト DTO → ユースケース（11.7）
     Controller/Form.hs                          -- 入力欄の読み取りの共通部分
@@ -214,7 +214,7 @@ data InfrastructureError
 2. **一度に全部を示す検証には `Validation` を使う**（UX-012, FR-CLS-002）。
 3. **Infrastructure は IO 例外を外に漏らさない。** 同期例外だけを捕まえて `InfrastructureError` に変換し、操作対象（パス・保存先の ID・端末の ID）を構成子に持たせる。秘密・平文の会計データを持たせない。
 4. **Application は `ExceptT AppError IO` で書く。** 書込は `bracket` でロックの解放を保証する。
-5. **実行時例外は最上位（`Owl.Interface`）でだけ捕まえる。** 終了コード 70 で「内部エラー（不具合）」とし、例外の要約と再現情報（コマンド、OWL の版）を表示する。会計データの内容・秘密は表示しない（NFR-SEC-007, NFR-SEC-013）。
+5. **実行時例外は最上位（`Interface`）でだけ捕まえる。** 終了コード 70 で「内部エラー（不具合）」とし、例外の要約と再現情報（コマンド、OWL の版）を表示する。会計データの内容・秘密は表示しない（NFR-SEC-007, NFR-SEC-013）。
 6. **非同期例外は握り潰さない。** `bracket` によるロック解放と一時ファイルの破棄だけを行い、再送出する。
 7. **セキュリティ上の失敗を弱い方式で回避しない。** 復号・署名の検証・鍵の保管に失敗したら、平文の保存や検証の省略に切り替えず、失敗として示す（NFR-SEC-016）。
 8. **表示は Interface 層だけが行う**（11.5）。

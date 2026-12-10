@@ -32,188 +32,188 @@ import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
 
-import Owl.Application.Command.Assessment.ConfirmAssessment (confirmAssessment)
-import Owl.Application.Command.Assessment.ProposeAssessment (proposeAssessment)
-import Owl.Application.Command.Assessment.SupersedeAssessment (supersedeAssessment)
-import Owl.Application.Command.Assessment.WithdrawAssessment (withdrawAssessment)
-import Owl.Application.Command.Asset.DisposeAsset (disposeAsset)
-import Owl.Application.Command.Asset.EstablishValuation (establishValuation)
-import Owl.Application.Command.Asset.MarkAvailable (markAvailable)
-import Owl.Application.Command.Asset.RegisterResource (registerResource)
-import Owl.Application.Command.Asset.ReviseEstimate (reviseEstimate)
-import Owl.Application.Command.Asset.RunDepreciation (runDepreciation)
-import Owl.Application.Command.Book.ChangeBookSetting (changeBookSetting)
-import Owl.Application.Command.Book.CreateBook (createBook)
-import Owl.Application.Command.Chart.AddAccount (addAccount)
-import Owl.Application.Command.Chart.AddSubaccount (addSubaccount)
-import Owl.Application.Command.Chart.ChangeSubaccount (changeSubaccount)
-import Owl.Application.Command.Chart.DeactivateAccount (deactivateAccount)
-import Owl.Application.Command.Chart.DeactivateSubaccount (deactivateSubaccount)
-import Owl.Application.Command.Chart.MoveAccount (moveAccount)
-import Owl.Application.Command.Chart.ReactivateAccount (reactivateAccount)
-import Owl.Application.Command.Chart.ReactivateSubaccount (reactivateSubaccount)
-import Owl.Application.Command.Chart.RenameAccount (renameAccount)
-import Owl.Application.Command.Chart.SetSubaccountRequirement (setSubaccountRequirement)
-import Owl.Application.Command.Clearing.CancelClearing (cancelClearing)
-import Owl.Application.Command.Clearing.CorrectClearing (correctClearing)
-import Owl.Application.Command.Clearing.RecordClearing (recordClearing)
-import Owl.Application.Command.Closing.ClosePeriod (closePeriod)
-import Owl.Application.Command.Closing.CloseYear (closeYear)
-import Owl.Application.Command.Closing.ReopenClose (reopenClose)
-import Owl.Application.Command.Decision.ConfirmDecision (confirmDecision)
-import Owl.Application.Command.Decision.ProposeDecision (proposeDecision)
-import Owl.Application.Command.Decision.RecordDecision (recordDecision)
-import Owl.Application.Command.Decision.SupersedeDecision (supersedeDecision)
-import Owl.Application.Command.Decision.WithdrawProposal (withdrawProposal)
-import Owl.Application.Command.Env
-import Owl.Application.Command.Error (AppError (..), requested)
-import Owl.Application.Command.Evidence.ChangeEvidenceCounterparty (changeEvidenceCounterparty)
-import Owl.Application.Command.Evidence.ConfirmDocumentFields (confirmDocumentFields)
-import Owl.Application.Command.Evidence.LinkEvidence (linkEvidence)
-import Owl.Application.Command.Evidence.RegisterEvidence (registerEvidence)
-import Owl.Application.Command.Evidence.RevokeWaiver (revokeWaiver)
-import Owl.Application.Command.Evidence.SupersedeEvidence (supersedeEvidence)
-import Owl.Application.Command.Evidence.UnlinkEvidence (unlinkEvidence)
-import Owl.Application.Command.Evidence.WaiveEvidence (waiveEvidence)
-import Owl.Application.Command.Evidence.WithdrawEvidence (withdrawEvidence)
-import Owl.Application.Command.Fact.ConfirmFact (confirmFact)
-import Owl.Application.Command.Fact.DiscardDraftFact (discardDraftFact)
-import Owl.Application.Command.Fact.EditDraftFact (editDraftFact)
-import Owl.Application.Command.Fact.LinkFacts (linkFacts)
-import Owl.Application.Command.Fact.RecordFact (recordFact)
-import Owl.Application.Command.Fact.RecordObservedFact (recordObservedFact)
-import Owl.Application.Command.Fact.RetractFact (retractFact)
-import Owl.Application.Command.Fact.ReviseFact (reviseFact)
-import Owl.Application.Command.Fact.RevokeFactLink (revokeFactLink)
-import Owl.Application.Command.Ingestion.DefineImportProfile (defineImportProfile)
-import Owl.Application.Command.Ingestion.IdentifyObservation (identifyObservation)
-import Owl.Application.Command.Ingestion.IgnoreObservation (ignoreObservation)
-import Owl.Application.Command.Ingestion.ImportStatement (importStatement)
-import Owl.Application.Command.Ingestion.MarkDuplicate (markDuplicate)
-import Owl.Application.Command.Ingestion.RejectCandidate (rejectCandidate)
-import Owl.Application.Command.Ingestion.UnresolveObservation (unresolveObservation)
-import Owl.Application.Command.Journal.AddJournalLine (addJournalLine)
-import Owl.Application.Command.Journal.CreateDraftJournal (createDraftJournal)
-import Owl.Application.Command.Journal.DiscardDraftJournal (discardDraftJournal)
-import Owl.Application.Command.Journal.EditJournalHeader (editJournalHeader)
-import Owl.Application.Command.Journal.EditJournalLine (editJournalLine)
-import Owl.Application.Command.Journal.PostJournal (postJournal)
-import Owl.Application.Command.Journal.RemoveJournalLine (removeJournalLine)
-import Owl.Application.Command.Journal.ReverseJournal (reverseJournal)
-import Owl.Application.Command.LegalRule.AdoptRuleSet (adoptRuleSet)
-import Owl.Application.Command.Master.ChangeCounterparty (changeCounterparty)
-import Owl.Application.Command.Master.ChangeOffice (changeOffice)
-import Owl.Application.Command.Master.CloseOffice (closeOffice)
-import Owl.Application.Command.Master.DeactivateCounterparty (deactivateCounterparty)
-import Owl.Application.Command.Master.ReactivateCounterparty (reactivateCounterparty)
-import Owl.Application.Command.Master.RegisterCounterparty (registerCounterparty)
-import Owl.Application.Command.Master.RegisterOffice (registerOffice)
-import Owl.Application.Command.Period.AddFiscalYear (addFiscalYear)
-import Owl.Application.Command.Policy.AdoptPolicyVersion (adoptPolicyVersion)
-import Owl.Application.Command.Reconciliation.ConfirmReconciliation (confirmReconciliation)
-import Owl.Application.Command.Reconciliation.JustifyDifference (justifyDifference)
-import Owl.Application.Command.Reconciliation.PairItems (pairItems)
-import Owl.Application.Command.Reconciliation.StartReconciliation (startReconciliation)
-import Owl.Application.Command.Reconciliation.UnpairItems (unpairItems)
-import Owl.Application.Command.Reporting.ApproveReport (approveReport)
-import Owl.Application.Command.Reporting.FinalizeReport (finalizeReport)
-import Owl.Application.Command.Reporting.IssueReport (issueReport)
-import Owl.Application.Command.Run (commitCommands)
-import Owl.Application.Command.Transaction.RecordTransaction (recordTransaction)
-import Owl.Application.Port.Assessment.ConfirmAssessment
-import Owl.Application.Port.Assessment.ProposeAssessment
-import Owl.Application.Port.Assessment.SupersedeAssessment
-import Owl.Application.Port.Assessment.WithdrawAssessment
-import Owl.Application.Port.Asset.DisposeAsset
-import Owl.Application.Port.Asset.MarkAvailable
-import Owl.Application.Port.Asset.RegisterResource
-import Owl.Application.Port.Asset.ReviseEstimate
-import Owl.Application.Port.Asset.RunDepreciation
-import Owl.Application.Port.Book.ChangeBookSetting
-import Owl.Application.Port.Chart.AddAccount
-import Owl.Application.Port.Chart.AddSubaccount
-import Owl.Application.Port.Chart.ChangeSubaccount
-import Owl.Application.Port.Chart.DeactivateAccount
-import Owl.Application.Port.Chart.DeactivateSubaccount
-import Owl.Application.Port.Chart.MoveAccount
-import Owl.Application.Port.Chart.ReactivateAccount
-import Owl.Application.Port.Chart.ReactivateSubaccount
-import Owl.Application.Port.Chart.RenameAccount
-import Owl.Application.Port.Chart.SetSubaccountRequirement
-import Owl.Application.Port.Clearing.CancelClearing
-import Owl.Application.Port.Clearing.CorrectClearing
-import Owl.Application.Port.Clearing.RecordClearing (RecordClearingResponse (..))
-import Owl.Application.Port.Closing.ClosePeriod
-import Owl.Application.Port.Closing.CloseYear
-import Owl.Application.Port.Closing.ReopenClose
-import Owl.Application.Port.Decision.ConfirmDecision
-import Owl.Application.Port.Decision.ProposeDecision
-import Owl.Application.Port.Decision.RecordDecision
-import Owl.Application.Port.Decision.SupersedeDecision
-import Owl.Application.Port.Decision.WithdrawProposal
-import Owl.Application.Port.Evidence.ChangeEvidenceCounterparty
-import Owl.Application.Port.Evidence.ConfirmDocumentFields
-import Owl.Application.Port.Evidence.LinkEvidence
-import Owl.Application.Port.Evidence.RegisterEvidence
-import Owl.Application.Port.Evidence.RevokeWaiver
-import Owl.Application.Port.Evidence.SupersedeEvidence
-import Owl.Application.Port.Evidence.UnlinkEvidence
-import Owl.Application.Port.Evidence.WaiveEvidence
-import Owl.Application.Port.Evidence.WithdrawEvidence
-import Owl.Application.Port.Fact.ConfirmFact
-import Owl.Application.Port.Fact.DiscardDraftFact
-import Owl.Application.Port.Fact.EditDraftFact
-import Owl.Application.Port.Fact.LinkFacts
-import Owl.Application.Port.Fact.RecordFact
-import Owl.Application.Port.Fact.RecordObservedFact
-import Owl.Application.Port.Fact.RetractFact
-import Owl.Application.Port.Fact.ReviseFact
-import Owl.Application.Port.Fact.RevokeFactLink
-import Owl.Application.Port.Ingestion.DefineImportProfile
-import Owl.Application.Port.Ingestion.IdentifyObservation
-import Owl.Application.Port.Ingestion.IgnoreObservation
-import Owl.Application.Port.Ingestion.ImportStatement
-import Owl.Application.Port.Ingestion.MarkDuplicate
-import Owl.Application.Port.Ingestion.RejectCandidate
-import Owl.Application.Port.Ingestion.UnresolveObservation
-import Owl.Application.Port.Journal.AddJournalLine
-import Owl.Application.Port.Journal.CreateDraftJournal
-import Owl.Application.Port.Journal.DiscardDraftJournal
-import Owl.Application.Port.Journal.EditJournalHeader
-import Owl.Application.Port.Journal.EditJournalLine
-import Owl.Application.Port.Journal.PostJournal
-import Owl.Application.Port.Journal.RemoveJournalLine
-import Owl.Application.Port.Journal.ReverseJournal
-import Owl.Application.Port.LegalRule.AdoptRuleSet (AdoptRuleSetRequest (..))
-import Owl.Application.Port.Master.ChangeCounterparty
-import Owl.Application.Port.Master.ChangeOffice
-import Owl.Application.Port.Master.CloseOffice
-import Owl.Application.Port.Master.DeactivateCounterparty
-import Owl.Application.Port.Master.ReactivateCounterparty
-import Owl.Application.Port.Master.RegisterCounterparty
-import Owl.Application.Port.Master.RegisterOffice
-import Owl.Application.Port.Period.AddFiscalYear
-import Owl.Application.Port.Policy.AdoptPolicyVersion
-import Owl.Application.Port.Reconciliation.ConfirmReconciliation
-import Owl.Application.Port.Reconciliation.JustifyDifference
-import Owl.Application.Port.Reconciliation.PairItems
-import Owl.Application.Port.Reconciliation.StartReconciliation
-import Owl.Application.Port.Reconciliation.UnpairItems
-import Owl.Application.Port.Reporting.ApproveReport (ApproveReportRequest (..))
-import Owl.Application.Port.Reporting.FinalizeReport
-import Owl.Application.Port.Reporting.IssueReport (IssueReportRequest (..))
-import Owl.Application.Port.Resolve.Error (RequestError, resolved)
-import Owl.Application.Port.Resolve.Input
-import Owl.Application.Port.Resolve.Reference
+import Application.Command.Assessment.ConfirmAssessment (confirmAssessment)
+import Application.Command.Assessment.ProposeAssessment (proposeAssessment)
+import Application.Command.Assessment.SupersedeAssessment (supersedeAssessment)
+import Application.Command.Assessment.WithdrawAssessment (withdrawAssessment)
+import Application.Command.Asset.DisposeAsset (disposeAsset)
+import Application.Command.Asset.EstablishValuation (establishValuation)
+import Application.Command.Asset.MarkAvailable (markAvailable)
+import Application.Command.Asset.RegisterResource (registerResource)
+import Application.Command.Asset.ReviseEstimate (reviseEstimate)
+import Application.Command.Asset.RunDepreciation (runDepreciation)
+import Application.Command.Book.ChangeBookSetting (changeBookSetting)
+import Application.Command.Book.CreateBook (createBook)
+import Application.Command.Chart.AddAccount (addAccount)
+import Application.Command.Chart.AddSubaccount (addSubaccount)
+import Application.Command.Chart.ChangeSubaccount (changeSubaccount)
+import Application.Command.Chart.DeactivateAccount (deactivateAccount)
+import Application.Command.Chart.DeactivateSubaccount (deactivateSubaccount)
+import Application.Command.Chart.MoveAccount (moveAccount)
+import Application.Command.Chart.ReactivateAccount (reactivateAccount)
+import Application.Command.Chart.ReactivateSubaccount (reactivateSubaccount)
+import Application.Command.Chart.RenameAccount (renameAccount)
+import Application.Command.Chart.SetSubaccountRequirement (setSubaccountRequirement)
+import Application.Command.Clearing.CancelClearing (cancelClearing)
+import Application.Command.Clearing.CorrectClearing (correctClearing)
+import Application.Command.Clearing.RecordClearing (recordClearing)
+import Application.Command.Closing.ClosePeriod (closePeriod)
+import Application.Command.Closing.CloseYear (closeYear)
+import Application.Command.Closing.ReopenClose (reopenClose)
+import Application.Command.Decision.ConfirmDecision (confirmDecision)
+import Application.Command.Decision.ProposeDecision (proposeDecision)
+import Application.Command.Decision.RecordDecision (recordDecision)
+import Application.Command.Decision.SupersedeDecision (supersedeDecision)
+import Application.Command.Decision.WithdrawProposal (withdrawProposal)
+import Application.Command.Env
+import Application.Command.Error (AppError (..), requested)
+import Application.Command.Evidence.ChangeEvidenceCounterparty (changeEvidenceCounterparty)
+import Application.Command.Evidence.ConfirmDocumentFields (confirmDocumentFields)
+import Application.Command.Evidence.LinkEvidence (linkEvidence)
+import Application.Command.Evidence.RegisterEvidence (registerEvidence)
+import Application.Command.Evidence.RevokeWaiver (revokeWaiver)
+import Application.Command.Evidence.SupersedeEvidence (supersedeEvidence)
+import Application.Command.Evidence.UnlinkEvidence (unlinkEvidence)
+import Application.Command.Evidence.WaiveEvidence (waiveEvidence)
+import Application.Command.Evidence.WithdrawEvidence (withdrawEvidence)
+import Application.Command.Fact.ConfirmFact (confirmFact)
+import Application.Command.Fact.DiscardDraftFact (discardDraftFact)
+import Application.Command.Fact.EditDraftFact (editDraftFact)
+import Application.Command.Fact.LinkFacts (linkFacts)
+import Application.Command.Fact.RecordFact (recordFact)
+import Application.Command.Fact.RecordObservedFact (recordObservedFact)
+import Application.Command.Fact.RetractFact (retractFact)
+import Application.Command.Fact.ReviseFact (reviseFact)
+import Application.Command.Fact.RevokeFactLink (revokeFactLink)
+import Application.Command.Ingestion.DefineImportProfile (defineImportProfile)
+import Application.Command.Ingestion.IdentifyObservation (identifyObservation)
+import Application.Command.Ingestion.IgnoreObservation (ignoreObservation)
+import Application.Command.Ingestion.ImportStatement (importStatement)
+import Application.Command.Ingestion.MarkDuplicate (markDuplicate)
+import Application.Command.Ingestion.RejectCandidate (rejectCandidate)
+import Application.Command.Ingestion.UnresolveObservation (unresolveObservation)
+import Application.Command.Journal.AddJournalLine (addJournalLine)
+import Application.Command.Journal.CreateDraftJournal (createDraftJournal)
+import Application.Command.Journal.DiscardDraftJournal (discardDraftJournal)
+import Application.Command.Journal.EditJournalHeader (editJournalHeader)
+import Application.Command.Journal.EditJournalLine (editJournalLine)
+import Application.Command.Journal.PostJournal (postJournal)
+import Application.Command.Journal.RemoveJournalLine (removeJournalLine)
+import Application.Command.Journal.ReverseJournal (reverseJournal)
+import Application.Command.LegalRule.AdoptRuleSet (adoptRuleSet)
+import Application.Command.Master.ChangeCounterparty (changeCounterparty)
+import Application.Command.Master.ChangeOffice (changeOffice)
+import Application.Command.Master.CloseOffice (closeOffice)
+import Application.Command.Master.DeactivateCounterparty (deactivateCounterparty)
+import Application.Command.Master.ReactivateCounterparty (reactivateCounterparty)
+import Application.Command.Master.RegisterCounterparty (registerCounterparty)
+import Application.Command.Master.RegisterOffice (registerOffice)
+import Application.Command.Period.AddFiscalYear (addFiscalYear)
+import Application.Command.Policy.AdoptPolicyVersion (adoptPolicyVersion)
+import Application.Command.Reconciliation.ConfirmReconciliation (confirmReconciliation)
+import Application.Command.Reconciliation.JustifyDifference (justifyDifference)
+import Application.Command.Reconciliation.PairItems (pairItems)
+import Application.Command.Reconciliation.StartReconciliation (startReconciliation)
+import Application.Command.Reconciliation.UnpairItems (unpairItems)
+import Application.Command.Reporting.ApproveReport (approveReport)
+import Application.Command.Reporting.FinalizeReport (finalizeReport)
+import Application.Command.Reporting.IssueReport (issueReport)
+import Application.Command.Run (commitCommands)
+import Application.Command.Transaction.RecordTransaction (recordTransaction)
+import Application.Port.Assessment.ConfirmAssessment
+import Application.Port.Assessment.ProposeAssessment
+import Application.Port.Assessment.SupersedeAssessment
+import Application.Port.Assessment.WithdrawAssessment
+import Application.Port.Asset.DisposeAsset
+import Application.Port.Asset.MarkAvailable
+import Application.Port.Asset.RegisterResource
+import Application.Port.Asset.ReviseEstimate
+import Application.Port.Asset.RunDepreciation
+import Application.Port.Book.ChangeBookSetting
+import Application.Port.Chart.AddAccount
+import Application.Port.Chart.AddSubaccount
+import Application.Port.Chart.ChangeSubaccount
+import Application.Port.Chart.DeactivateAccount
+import Application.Port.Chart.DeactivateSubaccount
+import Application.Port.Chart.MoveAccount
+import Application.Port.Chart.ReactivateAccount
+import Application.Port.Chart.ReactivateSubaccount
+import Application.Port.Chart.RenameAccount
+import Application.Port.Chart.SetSubaccountRequirement
+import Application.Port.Clearing.CancelClearing
+import Application.Port.Clearing.CorrectClearing
+import Application.Port.Clearing.RecordClearing (RecordClearingResponse (..))
+import Application.Port.Closing.ClosePeriod
+import Application.Port.Closing.CloseYear
+import Application.Port.Closing.ReopenClose
+import Application.Port.Decision.ConfirmDecision
+import Application.Port.Decision.ProposeDecision
+import Application.Port.Decision.RecordDecision
+import Application.Port.Decision.SupersedeDecision
+import Application.Port.Decision.WithdrawProposal
+import Application.Port.Evidence.ChangeEvidenceCounterparty
+import Application.Port.Evidence.ConfirmDocumentFields
+import Application.Port.Evidence.LinkEvidence
+import Application.Port.Evidence.RegisterEvidence
+import Application.Port.Evidence.RevokeWaiver
+import Application.Port.Evidence.SupersedeEvidence
+import Application.Port.Evidence.UnlinkEvidence
+import Application.Port.Evidence.WaiveEvidence
+import Application.Port.Evidence.WithdrawEvidence
+import Application.Port.Fact.ConfirmFact
+import Application.Port.Fact.DiscardDraftFact
+import Application.Port.Fact.EditDraftFact
+import Application.Port.Fact.LinkFacts
+import Application.Port.Fact.RecordFact
+import Application.Port.Fact.RecordObservedFact
+import Application.Port.Fact.RetractFact
+import Application.Port.Fact.ReviseFact
+import Application.Port.Fact.RevokeFactLink
+import Application.Port.Ingestion.DefineImportProfile
+import Application.Port.Ingestion.IdentifyObservation
+import Application.Port.Ingestion.IgnoreObservation
+import Application.Port.Ingestion.ImportStatement
+import Application.Port.Ingestion.MarkDuplicate
+import Application.Port.Ingestion.RejectCandidate
+import Application.Port.Ingestion.UnresolveObservation
+import Application.Port.Journal.AddJournalLine
+import Application.Port.Journal.CreateDraftJournal
+import Application.Port.Journal.DiscardDraftJournal
+import Application.Port.Journal.EditJournalHeader
+import Application.Port.Journal.EditJournalLine
+import Application.Port.Journal.PostJournal
+import Application.Port.Journal.RemoveJournalLine
+import Application.Port.Journal.ReverseJournal
+import Application.Port.LegalRule.AdoptRuleSet (AdoptRuleSetRequest (..))
+import Application.Port.Master.ChangeCounterparty
+import Application.Port.Master.ChangeOffice
+import Application.Port.Master.CloseOffice
+import Application.Port.Master.DeactivateCounterparty
+import Application.Port.Master.ReactivateCounterparty
+import Application.Port.Master.RegisterCounterparty
+import Application.Port.Master.RegisterOffice
+import Application.Port.Period.AddFiscalYear
+import Application.Port.Policy.AdoptPolicyVersion
+import Application.Port.Reconciliation.ConfirmReconciliation
+import Application.Port.Reconciliation.JustifyDifference
+import Application.Port.Reconciliation.PairItems
+import Application.Port.Reconciliation.StartReconciliation
+import Application.Port.Reconciliation.UnpairItems
+import Application.Port.Reporting.ApproveReport (ApproveReportRequest (..))
+import Application.Port.Reporting.FinalizeReport
+import Application.Port.Reporting.IssueReport (IssueReportRequest (..))
+import Application.Port.Resolve.Error (RequestError, resolved)
+import Application.Port.Resolve.Input
+import Application.Port.Resolve.Reference
     ( displayAssessmentIn
     , displayEntryIn
     , resolveAssessment
     , resolveEntry
     , resolveEvidence
     )
-import Owl.Application.Port.Transaction.RecordTransaction
-import Owl.Domain.Assessment (FactorKind (..), Materiality (..), QualitativeFactor (..))
-import Owl.Domain.Book
+import Application.Port.Transaction.RecordTransaction
+import Domain.Assessment (FactorKind (..), Materiality (..), QualitativeFactor (..))
+import Domain.Book
     ( BookCommand
         ( Redact
         , WriteEvidence
@@ -232,29 +232,29 @@ import Owl.Domain.Book
     , emptyBookState
     , emptyCheckInputs
     )
-import Owl.Domain.Book.Account (Side (..))
-import Owl.Domain.Closing (ClosingError (..))
-import Owl.Domain.Event (DomainEvent)
-import Owl.Domain.Evidence
+import Domain.Book.Account (Side (..))
+import Domain.Closing (ClosingError (..))
+import Domain.Event (DomainEvent)
+import Domain.Evidence
     ( DocumentFields (..)
     , DocumentKind (BankStatement)
     , EvidenceCommand (RecordDocumentFields)
     , WaiverKind (..)
     , noDocumentFields
     )
-import Owl.Domain.Fact (FactKind (..), FactRelationKind (..), InitialFactStatus (..))
-import Owl.Domain.Ingestion (RawRow (..))
-import Owl.Domain.LegalRule (LegalRule (..), LegalRuleCommand (..))
-import Owl.Domain.Policy (StandardRef (IAS1), Treatment (..))
-import Owl.Domain.Reconciliation (DifferenceKind (..))
-import Owl.Domain.Reporting (Issuance (..), IssueChannel (..), ReportBasis (..), ReportKind (..))
-import Owl.Domain.Shared.Actor (Actor (..))
-import Owl.Domain.Shared.Check (checkId)
-import Owl.Domain.Shared.Id (Id (..))
-import Owl.Domain.Shared.Money (Currency (JPY), Money (..))
-import Owl.Domain.Shared.Reason (mkReason)
-import Owl.Domain.Shared.Ref (EntityRef (..))
-import Owl.Domain.Taxpayer (PeriodProfile (..))
+import Domain.Fact (FactKind (..), FactRelationKind (..), InitialFactStatus (..))
+import Domain.Ingestion (RawRow (..))
+import Domain.LegalRule (LegalRule (..), LegalRuleCommand (..))
+import Domain.Policy (StandardRef (IAS1), Treatment (..))
+import Domain.Reconciliation (DifferenceKind (..))
+import Domain.Reporting (Issuance (..), IssueChannel (..), ReportBasis (..), ReportKind (..))
+import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.Check (checkId)
+import Domain.Shared.Id (Id (..))
+import Domain.Shared.Money (Currency (JPY), Money (..))
+import Domain.Shared.Reason (mkReason)
+import Domain.Shared.Ref (EntityRef (..))
+import Domain.Taxpayer (PeriodProfile (..))
 import Support.AppFixtures
     ( bankProfile
     , capitalize
@@ -276,12 +276,12 @@ import Support.AppFixtures
 import Support.Rules (bundledRule, bundledRules)
 import Support.TaxpayerFixtures (individualProfile)
 
-import Owl.Domain.Evidence qualified as Evidence
-import Owl.Domain.Preservation qualified as Preservation
-import Owl.Domain.Redaction qualified as Redaction
-import Owl.Domain.Storage qualified as Storage
-import Owl.Domain.Tax qualified as Tax
-import Owl.Domain.Taxpayer qualified as Taxpayer
+import Domain.Evidence qualified as Evidence
+import Domain.Preservation qualified as Preservation
+import Domain.Redaction qualified as Redaction
+import Domain.Storage qualified as Storage
+import Domain.Tax qualified as Tax
+import Domain.Taxpayer qualified as Taxpayer
 
 
 -- | 一つの Tx：ヘッダとイベント。

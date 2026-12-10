@@ -67,7 +67,7 @@
 | ⑤ 期間・報告上の状態 | 影響する期間はどんな状態か | `AffectedPeriod`、報告版の段階 | 導出（誤謬の評価では凍結） | 導出のみ |
 
 ```haskell
--- Owl.Domain.Shared.Change
+-- Domain.Shared.Change
 data ChangeCategory
     = PolicyChange PolicyRef                   -- 会計方針の変更（新しい版）
     | EstimateChange                           -- 会計上の見積りの変更

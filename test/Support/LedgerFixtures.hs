@@ -6,13 +6,13 @@ import Data.Time.Calendar (Day)
 
 import Data.Set qualified as Set
 
-import Owl.Domain.Book.Account hiding (applyEvent, decide)
-import Owl.Domain.Counterparty (emptyCounterparties)
-import Owl.Domain.Ledger.Journal
-import Owl.Domain.Shared.Id
+import Domain.Book.Account hiding (applyEvent, decide)
+import Domain.Counterparty (emptyCounterparties)
+import Domain.Ledger.Journal
+import Domain.Shared.Id
 import Support.Fixtures
 
-import Owl.Domain.Period.FiscalYear qualified as P
+import Domain.Period.FiscalYear qualified as P
 
 
 eid :: Int -> EntryId

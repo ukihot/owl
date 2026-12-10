@@ -14,8 +14,8 @@ import Data.Time.Calendar (Day, addDays)
 
 import Data.Text qualified as T
 
-import Owl.Domain.LegalRule
-import Owl.Infrastructure.RuleData (loadRuleSet)
+import Domain.LegalRule
+import Infrastructure.RuleData (loadRuleSet)
 
 
 bundledRules :: IO RuleSet

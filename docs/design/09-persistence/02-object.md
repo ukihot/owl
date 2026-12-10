@@ -44,7 +44,7 @@ Envelope
 - RFC 8785（JSON Canonicalization Scheme）に従う。キーは辞書順、空白なし、UTF-8。
 - JSON の数値は ±(2^53−1) の範囲の整数（版・Epoch・件数）だけに使う。**金額は最小通貨単位の 10 進の文字列**とする（`Int64` を超える金額も正確に表す）。
 - 日付は `YYYY-MM-DD`、日時は UTC の ISO 8601（末尾 `Z`）とする。
-- 構成子の表現は `Owl.Infrastructure.Codec` だけが決める。ドメインの型は `Generic` を導出するだけで、符号化のライブラリに依存しない。
+- 構成子の表現は `Infrastructure.Codec` だけが決める。ドメインの型は `Generic` を導出するだけで、符号化のライブラリに依存しない。
   - 引数のない構成子は文字列、レコードは `{"tag", フィールド…}`、位置引数は `{"tag", "contents"}` とする。
   - スマートコンストラクタを持つ値オブジェクト（`Positive`・`Reason`・`ContentHash`・`DateRange`・`PolicyId` 等）は、復号でも同じ検証を通す。
 - 復号した値を再び正規化して、元のバイト列と一致することを確かめる（一致しなければ不正な表現として拒否する）。
