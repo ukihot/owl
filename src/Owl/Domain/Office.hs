@@ -1,6 +1,6 @@
-{- | 部署（Master、設計書 6.23.1）。
+{- | 拠点（Master、設計書 6.23.1）。
 
-'Office' と 'OfficeState' の構成子は公開しない。部署の状態を変えられるのは
+'Office' と 'OfficeState' の構成子は公開しない。拠点の状態を変えられるのは
 'decide' が検証して返した 'OfficeEvent' を 'applyEvent' することだけである。
 -}
 module Owl.Domain.Office
@@ -53,7 +53,7 @@ data OfficeAddress = OfficeAddress {postalCode :: Maybe Text, addressLines :: No
     deriving stock (Data, Eq, Generic, Show)
 
 
--- | 利用者が入力する部署の内容。
+-- | 利用者が入力する拠点の内容。
 data OfficeInput = OfficeInput {officeName :: Text, officeAddress :: OfficeAddress, openedOn :: Day}
     deriving stock (Data, Eq, Generic, Show)
 
@@ -75,16 +75,16 @@ data OfficeCommand
     = RegisterOffice OfficeId OfficeInput
     | ChangeOffice OfficeId OfficeInput Reason
     | SetPrimaryOffice OfficeId Reason
-    | -- | 閉鎖日と、閉鎖するのが主たる部署のときの後継。
+    | -- | 閉鎖日と、閉鎖するのが主たる拠点のときの後継。
       CloseOffice OfficeId Day (Maybe OfficeId) Reason
     deriving stock (Data, Eq, Generic, Show)
 
 
 data OfficeEvent
-    = -- | 登録した部署と、主たる部署として登録したか。
+    = -- | 登録した拠点と、主たる拠点として登録したか。
       OfficeRegistered OfficeId OfficeInput Bool
     | OfficeChanged OfficeId OfficeInput Reason
-    | -- | 旧部署の解除と新部署の指定。
+    | -- | 旧拠点の解除と新拠点の指定。
       PrimaryOfficeChanged OfficeId OfficeId Reason
     | OfficeClosed OfficeId Day Reason
     deriving stock (Data, Eq, Generic, Show)
@@ -96,7 +96,7 @@ data PrimaryProblem
     | SuccessorRequired
     | SuccessorNotNeeded
     | SuccessorIsSelf
-    | -- | 読み込んだ状態に主たる部署がない（CHK-MST-01 の不整合）。
+    | -- | 読み込んだ状態に主たる拠点がない（CHK-MST-01 の不整合）。
       NoCurrentPrimary
     deriving stock (Data, Eq, Generic, Show)
 
@@ -141,7 +141,7 @@ hasOffices :: OfficeState -> Bool
 hasOffices (OfficeState m) = not (Map.null m)
 
 
--- | 開設中の主たる部署（MS1 が成り立つ状態ではちょうど一つ）。
+-- | 開設中の主たる拠点（MS1 が成り立つ状態ではちょうど一つ）。
 findPrimaryOffice :: OfficeState -> Maybe Office
 findPrimaryOffice = find (\o -> isPrimary o && isOpen o) . findAllOffices
 
@@ -160,7 +160,7 @@ datesConsistent :: Day -> Maybe Day -> Bool
 datesConsistent opened = maybe True (opened <=)
 
 
--- | 主たる部署に指定できるか（MS1, MS2）。
+-- | 主たる拠点に指定できるか（MS1, MS2）。
 validatePrimaryCandidate :: Office -> Validation [OfficeError] ()
 validatePrimaryCandidate o = check (isOpen o) (InvalidPrimaryOffice ClosedOfficeAsPrimary)
 
@@ -172,8 +172,8 @@ validateClosing day o =
         *> check (datesConsistent (openedOn (officeContent o)) (Just day)) InvalidOfficeDates
 
 
-{- | 部署群をまたぐ主たる部署の一意性（MS1）はここで判断する。
-主たる部署の切替と閉鎖は、旧部署の解除と新部署の指定を一つの判断で返す。
+{- | 拠点群をまたぐ主たる拠点の一意性（MS1）はここで判断する。
+主たる拠点の切替と閉鎖は、旧拠点の解除と新拠点の指定を一つの判断で返す。
 -}
 decide :: OfficeCommand -> OfficeState -> Either [OfficeError] [OfficeEvent]
 decide command state = case command of

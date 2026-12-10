@@ -1,4 +1,4 @@
--- | コントローラー：主たる部署の切替（FR-MST-001）。入力欄を 'SetPrimaryOfficeRequest' に詰め替える。
+-- | コントローラー：主たる拠点の切替（FR-MST-001）。入力欄を 'SetPrimaryOfficeRequest' に詰め替える。
 module Owl.Interface.Controller.Master.SetPrimaryOffice
     ( SetPrimaryOfficeField (..)
     , setPrimaryOfficeFields

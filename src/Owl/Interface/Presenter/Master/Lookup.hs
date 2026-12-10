@@ -23,7 +23,7 @@ import Owl.Interface.Controller.Master.Lookup (Lookup (..))
 import Owl.Query.MasterView
 
 
--- | 欄に入れる値（科目のコード・取引先の名称・部署の短縮 ID）と、表の行。
+-- | 欄に入れる値（科目のコード・取引先の名称・拠点の短縮 ID）と、表の行。
 data LookupItem = LookupItem
     { itemValue :: Text
     , itemCells :: [Text]

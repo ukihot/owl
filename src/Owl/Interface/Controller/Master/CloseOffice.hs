@@ -1,4 +1,4 @@
--- | コントローラー：部署の閉鎖（FR-MST-001）。入力欄を 'CloseOfficeRequest' に詰め替える。
+-- | コントローラー：拠点の閉鎖（FR-MST-001）。入力欄を 'CloseOfficeRequest' に詰め替える。
 module Owl.Interface.Controller.Master.CloseOffice
     ( CloseOfficeField (..)
     , closeOfficeFields

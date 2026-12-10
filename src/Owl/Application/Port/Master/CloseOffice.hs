@@ -1,4 +1,4 @@
--- | 部署の閉鎖（FR-MST-001, MS1, MS2）：リクエストとレスポンス（Port）。
+-- | 拠点の閉鎖（FR-MST-001, MS1, MS2）：リクエストとレスポンス（Port）。
 module Owl.Application.Port.Master.CloseOffice
     ( CloseOfficeRequest (..)
     , CloseOfficeResponse (..)
@@ -13,7 +13,7 @@ data CloseOfficeRequest = CloseOfficeRequest
     { clOffice :: Text
     , clClosedOn :: Day
     , clSuccessor :: Maybe Text
-    -- ^ 閉鎖するのが主たる部署のときの後継。
+    -- ^ 閉鎖するのが主たる拠点のときの後継。
     , clReason :: Text
     }
     deriving stock (Eq, Show)

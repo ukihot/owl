@@ -49,7 +49,7 @@ data FormKey
     | PreviousField
     | SubmitForm
     | CancelForm
-    | -- | 候補を選ぶ・マスタを開く（科目・取引先・部署の欄だけ、FR-MST-007）
+    | -- | 候補を選ぶ・マスタを開く（科目・取引先・拠点の欄だけ、FR-MST-007）
       ChooseSuggestion
     | BrowseMaster
     deriving stock (Bounded, Enum, Eq, Ord, Show)

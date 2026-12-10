@@ -1,4 +1,4 @@
--- | プレゼンター：部署の変更（FR-MST-001）の応答。
+-- | プレゼンター：拠点の変更（FR-MST-001）の応答。
 module Owl.Interface.Presenter.Master.ChangeOffice
     ( presentChangeOffice
     )

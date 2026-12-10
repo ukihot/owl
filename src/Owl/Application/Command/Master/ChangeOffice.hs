@@ -1,4 +1,4 @@
--- | 部署の名称・所在地・開設日の変更（FR-MST-001）。識別子は変わらず、変更前の値はイベントの履歴に残る（MS3）。
+-- | 拠点の名称・所在地・開設日の変更（FR-MST-001）。識別子は変わらず、変更前の値はイベントの履歴に残る（MS3）。
 module Owl.Application.Command.Master.ChangeOffice
     ( changeOffice
     )

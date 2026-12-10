@@ -1,4 +1,4 @@
--- | 読み取りモデル：マスタの一覧（科目表・部署・取引先。11.7、FR-MST-002、FR-MST-006）。
+-- | 読み取りモデル：マスタの一覧（科目表・拠点・取引先。11.7、FR-MST-002、FR-MST-006）。
 module Owl.Query.MasterViewSpec (spec) where
 
 import Data.List (sort)

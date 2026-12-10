@@ -10,7 +10,7 @@ import Brick.Widgets.Core (Padding (..), hLimit, padRight, txt, vBox, withAttr, 
 import Owl.Interface.Presenter.Notice (Notice)
 import Owl.Interface.Presenter.Preferences.Settings (SettingLine (..), SettingsScreen (..))
 import Owl.Interface.View.Name (Name)
-import Owl.Interface.View.Notice (blankLine, drawHelp, drawNotice)
+import Owl.Interface.View.Notice (blankLine, drawNotice)
 import Owl.Interface.View.Theme (selectedAttr)
 
 
@@ -19,7 +19,7 @@ drawSettings screen notice =
     vBox
         ( [txt (settingsTitle screen), blankLine]
             <> map line (settingsLines screen)
-            <> [blankLine, drawNotice notice, drawHelp (settingsHelp screen)]
+            <> [blankLine, drawNotice notice]
         )
     where
         line l =

@@ -1,4 +1,4 @@
--- | 文言：部署の追加（FR-MST-001）。
+-- | 文言：拠点の追加（FR-MST-001）。
 module Owl.Interface.Catalog.Master.RegisterOffice
     ( registerOfficeTitle
     , registerOfficeFieldLabel
@@ -15,7 +15,7 @@ import Owl.Interface.Controller.Master.RegisterOffice (RegisterOfficeField (..))
 registerOfficeTitle :: Language -> Text
 registerOfficeTitle = \case
     English -> "Add an office"
-    Japanese -> "部署の追加"
+    Japanese -> "拠点の追加"
 
 
 registerOfficeFieldLabel :: Language -> RegisterOfficeField -> Text
@@ -35,4 +35,4 @@ registerOfficeFieldLabel = \case
 registerOfficeDoneText :: Language -> Text -> Text
 registerOfficeDoneText = \case
     English -> \x -> "Added office " <> x <> "."
-    Japanese -> \x -> "部署 " <> x <> " を追加しました。"
+    Japanese -> \x -> "拠点 " <> x <> " を追加しました。"

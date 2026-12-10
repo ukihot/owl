@@ -1,4 +1,4 @@
--- | 帳簿の作成（UC-001）。帳簿・初回部署・会計年度・標準勘定科目・既定方針を一つの Tx で作る。
+-- | 帳簿の作成（UC-001）。帳簿・初回拠点・会計年度・標準勘定科目・既定方針を一つの Tx で作る。
 module Owl.Application.Command.Book.CreateBook
     ( createBook
     )

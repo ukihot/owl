@@ -1,4 +1,4 @@
--- | コントローラー：部署の変更の入力欄からリクエストへの詰め替え（FR-MST-001）。
+-- | コントローラー：拠点の変更の入力欄からリクエストへの詰め替え（FR-MST-001）。
 module Owl.Interface.Controller.Master.ChangeOfficeSpec (spec) where
 
 import Data.Time.Calendar (Day, fromGregorian)

@@ -305,17 +305,19 @@ spec = do
         it "reads the hash of its own purpose and algorithm" $
             (digestHex <$> parseStored @ContentHash (stored "sha256/evidence/1")) `shouldBe` Right hex
         it
-            "E8 CR5 rejects a hash of another purpose, an unknown algorithm or version, and a malformed value" $ do
-            parseStored @ContentHash (stored "sha256/tx/1") `shouldSatisfy` rejected
-            parseStored @TxDigest (stored "sha256/evidence/1") `shouldSatisfy` rejected
-            parseStored @ContentHash (stored "sha512/evidence/1") `shouldSatisfy` rejected
-            parseStored @ContentHash (stored "sha256/evidence/2") `shouldSatisfy` rejected
-            parseStored @ContentHash (object ["alg" .= String "sha256/evidence/1", "value" .= String "abc"])
-                `shouldSatisfy` rejected
-            parseStored @ContentHash (String hex) `shouldSatisfy` rejected
+            "E8 CR5 rejects a hash of another purpose, an unknown algorithm or version, and a malformed value"
+            $ do
+                parseStored @ContentHash (stored "sha256/tx/1") `shouldSatisfy` rejected
+                parseStored @TxDigest (stored "sha256/evidence/1") `shouldSatisfy` rejected
+                parseStored @ContentHash (stored "sha512/evidence/1") `shouldSatisfy` rejected
+                parseStored @ContentHash (stored "sha256/evidence/2") `shouldSatisfy` rejected
+                parseStored @ContentHash (object ["alg" .= String "sha256/evidence/1", "value" .= String "abc"])
+                    `shouldSatisfy` rejected
+                parseStored @ContentHash (String hex) `shouldSatisfy` rejected
         it
-            "E8 never equates hashes of the same value under different purposes (a different type) nor different values" $ do
-            (parseSha256 hex :: Maybe ContentHash) `shouldBe` parseSha256 (T.toUpper hex)
-            (parseSha256 hex :: Maybe ContentHash) `shouldNotBe` parseSha256 (T.replicate 64 "b")
-            fmap digestHex (parseSha256 hex :: Maybe TxDigest)
-                `shouldBe` fmap digestHex (parseSha256 hex :: Maybe ContentHash)
+            "E8 never equates hashes of the same value under different purposes (a different type) nor different values"
+            $ do
+                (parseSha256 hex :: Maybe ContentHash) `shouldBe` parseSha256 (T.toUpper hex)
+                (parseSha256 hex :: Maybe ContentHash) `shouldNotBe` parseSha256 (T.replicate 64 "b")
+                fmap digestHex (parseSha256 hex :: Maybe TxDigest)
+                    `shouldBe` fmap digestHex (parseSha256 hex :: Maybe ContentHash)

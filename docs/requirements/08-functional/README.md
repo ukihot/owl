@@ -22,3 +22,5 @@
 - [8.20. 保存期間管理](20-retention.md)
 - [8.21. 税務調査向けの出力](21-inspection-export.md)
 - [8.22. スキャナ保存](22-scanner.md)
+- [8.23. マスタ管理](23-masters.md)
+- [8.24. 管理会計](24-management.md)

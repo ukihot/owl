@@ -31,7 +31,7 @@ data MasterRow
     deriving stock (Eq, Show)
 
 
--- | 行の項目。部署・取引先は短縮 ID（帳簿内で一意な表示形式）と一緒に持つ。
+-- | 行の項目。拠点・取引先は短縮 ID（帳簿内で一意な表示形式）と一緒に持つ。
 data MasterItem
     = OfficeItem Text OfficeRow
     | AccountItem ChartRow

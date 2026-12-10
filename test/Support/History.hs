@@ -395,7 +395,7 @@ richHistory = recording \r -> do
     _ <- commit r "relax subaccount requirement" \e s ->
         setSubaccountRequirement e s (SetSubaccountRequirementRequest "1012" False "全体で管理")
 
-    -- 部署（主たる部署の閉鎖は後継への切替と同じ Tx）
+    -- 拠点（主たる拠点の閉鎖は後継への切替と同じ Tx）
     branch <-
         responseOffice <$> commit r "register office" \e s ->
             registerOffice

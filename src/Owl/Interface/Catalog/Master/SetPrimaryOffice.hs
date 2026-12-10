@@ -1,4 +1,4 @@
--- | 文言：主たる部署の切替（FR-MST-001）。
+-- | 文言：主たる拠点の切替（FR-MST-001）。
 module Owl.Interface.Catalog.Master.SetPrimaryOffice
     ( setPrimaryOfficeTitle
     , setPrimaryOfficeFieldLabel
@@ -15,7 +15,7 @@ import Owl.Interface.Controller.Master.SetPrimaryOffice (SetPrimaryOfficeField (
 setPrimaryOfficeTitle :: Language -> Text
 setPrimaryOfficeTitle = \case
     English -> "Make the primary office"
-    Japanese -> "主たる部署の切替"
+    Japanese -> "主たる拠点の切替"
 
 
 setPrimaryOfficeFieldLabel :: Language -> SetPrimaryOfficeField -> Text
@@ -24,11 +24,11 @@ setPrimaryOfficeFieldLabel = \case
         SetPrimaryOfficeOffice -> "Office"
         SetPrimaryOfficeReason -> "Reason"
     Japanese -> \case
-        SetPrimaryOfficeOffice -> "部署"
+        SetPrimaryOfficeOffice -> "拠点"
         SetPrimaryOfficeReason -> "理由"
 
 
 setPrimaryOfficeDoneText :: Language -> Text -> Text
 setPrimaryOfficeDoneText = \case
     English -> \x -> "Office " <> x <> " is now the primary office."
-    Japanese -> \x -> "部署 " <> x <> " を主たる部署にしました。"
+    Japanese -> \x -> "拠点 " <> x <> " を主たる拠点にしました。"

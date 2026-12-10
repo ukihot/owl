@@ -445,7 +445,7 @@ openItemChecks range state =
                 ]
 
 
--- | 部署の整合（CHK-MST-01、MS1・MS2）。帳簿全体の状態を対象にし、受信・復元したデータの不整合も検出する。
+-- | 拠点の整合（CHK-MST-01、MS1・MS2）。帳簿全体の状態を対象にし、受信・復元したデータの不整合も検出する。
 officeCheck :: ReadinessState -> CheckResult
 officeCheck state =
     mkCheckResult

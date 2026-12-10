@@ -22,7 +22,7 @@ lookupTitle = \case
         PostableAccounts -> " 科目 "
         SummaryAccounts -> " 集計用の科目 "
         Counterparties -> " 取引先 "
-        Offices -> " 部署 "
+        Offices -> " 拠点 "
 
 
 noMatchText :: Language -> Text

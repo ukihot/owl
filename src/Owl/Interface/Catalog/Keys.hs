@@ -140,7 +140,7 @@ masterKeys lang tab = ScreenKeys keys (say lang)
                 ToggleItem
                     | tab == OfficesTab -> "閉鎖"
                     | otherwise -> "使用の停止・再開"
-                MakePrimary -> "主たる部署にする"
+                MakePrimary -> "主たる拠点にする"
                 MoveItem -> "移動"
                 AddSubItem -> "補助科目の追加"
                 RequirementItem -> "補助科目の指定"
@@ -148,7 +148,7 @@ masterKeys lang tab = ScreenKeys keys (say lang)
                 QuitFromMaster -> "終了"
 
 
-{- | 入力欄の画面のキー。@withLookup@ は選んだ欄がマスタの項目（科目・取引先・部署）を受けるか。
+{- | 入力欄の画面のキー。@withLookup@ は選んだ欄がマスタの項目（科目・取引先・拠点）を受けるか。
 そのときだけ、候補を選ぶ @↓@ とマスタを開く @Ctrl+Space@ を受け付ける（FR-MST-007）。
 -}
 formKeys :: Language -> Bool -> ScreenKeys FormKey

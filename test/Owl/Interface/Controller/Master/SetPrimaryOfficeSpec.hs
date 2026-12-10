@@ -1,4 +1,4 @@
--- | コントローラー：主たる部署の切替の入力欄からリクエストへの詰め替え（FR-MST-001）。
+-- | コントローラー：主たる拠点の切替の入力欄からリクエストへの詰め替え（FR-MST-001）。
 module Owl.Interface.Controller.Master.SetPrimaryOfficeSpec (spec) where
 
 import Test.Hspec

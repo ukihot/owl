@@ -1,4 +1,4 @@
--- | コントローラー：部署の追加（FR-MST-001）。入力欄を 'RegisterOfficeRequest' に詰め替える。
+-- | コントローラー：拠点の追加（FR-MST-001）。入力欄を 'RegisterOfficeRequest' に詰め替える。
 module Owl.Interface.Controller.Master.RegisterOffice
     ( RegisterOfficeField (..)
     , registerOfficeFields

@@ -1,4 +1,4 @@
--- | 部署の名称・所在地・開設日の変更（FR-MST-001）：リクエストとレスポンス（Port）。
+-- | 拠点の名称・所在地・開設日の変更（FR-MST-001）：リクエストとレスポンス（Port）。
 module Owl.Application.Port.Master.ChangeOffice
     ( ChangeOfficeRequest (..)
     , ChangeOfficeResponse (..)

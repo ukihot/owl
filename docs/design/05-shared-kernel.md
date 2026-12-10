@@ -36,6 +36,8 @@ data Kind = KEvidence | KArtifact | KImport | KObservation | KFact | KPolicy | K
           | KJournal | KClearing | KReconciliation | KClose | KReport
           | KAccount | KResource | KTx | KBook | KLink
           | KOffice | KCounterparty | KSubaccount | KJournalTemplate
+          | KDimension | KDimensionValue | KDepartment       -- 6.24（P1）
+          | KRecurring | KBudget | KAllocation | KSandbox     -- 6.24（P1・P2）
           | KAssessment                                  -- 評価判断（6.17）
           | KTaxpayer | KTaxAssessment                   -- 6.18, 6.16
           | KObligation | KPreservationRecord | KCompliance   -- 6.20
@@ -66,7 +68,14 @@ data LineRef = LineRef (Id 'KJournal) Int   -- 仕訳明細：仕訳 ID ＋ 明�
 | 評価判断 | ASM | ASM-7d20c3e1 |
 | 関連付け | LNK | LNK-1a8f62dd |
 | 経済的資源 | AST | AST-8c4b2e57 |
-| 部署 | OFF | OFF-6d3c9a21 |
+| 拠点 | OFF | OFF-6d3c9a21 |
+| 分析軸 | DIM | DIM-2b7e40c5 |
+| 分析軸の値 | DVL | DVL-8f13a6d2 |
+| 部門 | DPT | DPT-4c91e7b0 |
+| 定期取引 | RCR | RCR-a03f5d18 |
+| 予算（P2） | BUD | BUD-71c2e9a4 |
+| 配賦規則（P2） | ALC | ALC-5e8b0f37 |
+| 仮想帳簿 | SBX | SBX-c6d40a92 |
 | 取引先 | CP | CP-9a21d3c6 |
 | 補助科目 | SUB | SUB-1f62a8c4 |
 | 仕訳辞書 | TPL | TPL-3c84b1e7 |

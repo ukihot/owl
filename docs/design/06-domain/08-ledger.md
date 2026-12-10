@@ -9,15 +9,16 @@ data JournalEntry = JournalEntry
   , accountingDate :: Day                        -- 会計日
   , description :: Text
   , lines :: NonEmpty JournalLine
-  , office :: Maybe (Id 'KOffice)                -- 部署別集計は P1（6.23.1）
   , origin :: Origin
   , postingKey :: Maybe PostingKey
+  , reversal :: Maybe ReversalPlan               -- 翌期首の自動逆仕訳の予定（P1、6.24.4）
   , status :: Draft | Posted }                   -- 転記日時・主体は転記 Tx のヘッダから（FR-JNL-014）
 
 data JournalLine = JournalLine
   { lineNo :: Int, account :: Id 'KAccount, subaccount :: Maybe (Id 'KSubaccount)
   , side :: Debit | Credit
   , amount :: Positive
+  , tags :: LineTags                             -- 拠点・部門・分析軸（P1、6.24.1）。既定は未割当
   , counterparty :: Maybe (Id 'KCounterparty), dueDate :: Maybe Day, memo :: Maybe Text
   , resource :: Maybe (Id 'KResource) }          -- 固定資産台帳との結び付き（6.15）
 
@@ -49,12 +50,12 @@ post :: Period.State -> Account.State -> Ledger.State -> JournalEntry
 | J6 | 確定仕訳を変更・削除するコマンドは存在しない。 | FR-JNL-011, INV-004, AC-031 |
 | J7 | 転記キーは、取消されていない確定仕訳の間で一意。 | FR-JNL-013, INV-008 |
 | J8 | 取消の対象は確定済みかつ未取消の通常仕訳。取消仕訳そのものは取消できない（再計上は新しい仕訳で行う）。 | FR-COR-006, INV-007 |
-| J9 | 取消仕訳は対象仕訳の全明細の貸借を反転したものと完全に一致する（金額・科目・補助科目・取引先・期日）。仕訳に部署があれば同じ部署 ID を引き継ぐ。 | FR-COR-001 |
+| J9 | 取消仕訳は対象仕訳の全明細の貸借を反転したものと完全に一致する（金額・科目・補助科目・取引先・期日）。各明細の分類（`LineTags`：拠点・部門・分析軸）は、取消の時点の割当を引き継ぐ。 | FR-COR-001 |
 | J10 | 有効な消込を持つ明細を含む仕訳は取消できない。同じコマンドで消込も取り消す場合（`--cascade`）のみ許可し、影響確認を必須とする。 | FR-CLR-014 |
 | J11 | 期首残高仕訳は帳簿の最初の会計年度の初日付で、有効なものは高々一つ。 | FR-BOOK-004 |
 | J12 | 下書きは自由に編集・破棄できる。下書きは残高・報告に含めない（`--include-drafts` の試算を除く）。 | 3.5, FR-RPT-012 |
 | J13 | 通常の新規転記では、明細の補助科目は明細の勘定科目に属して有効であり、補助科目必須の科目では指定を要する。指定取引先 ID も有効でなければならない。取消・訂正が元明細を再現する場合は、閉鎖・無効化後の ID を置き換えず引き継ぐ。 | FR-MST-003, FR-MST-004 |
-| J14 | P1 の部署指定では、Office ID が存在し、会計日が開設日以降かつ閉鎖日以前であること。取消・訂正は元仕訳の Office ID を引き継ぐ。 | FR-MST-001 |
+| J14 | P1 の明細の分類では、拠点は Office ID が存在し、会計日が開設日以降かつ閉鎖日以前であること。部門・分析軸の値は MG3・MG7（6.24）を満たすこと。取消・訂正は元の明細の分類を引き継ぐ。 | FR-MST-001, FR-MGT-001, FR-MGT-002 |
 
 ## 6.8.3. 転記キーと重複転記の防止
 

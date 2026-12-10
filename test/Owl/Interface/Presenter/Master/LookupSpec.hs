@@ -48,7 +48,7 @@ spec = do
             values (presentLookup English SummaryAccounts "1" s)
                 `shouldBe` ["1", "10", "101", "102", "103", "11", "111"]
 
-    describe "FR-MST-007 AC-098 取引先・部署の候補" $ do
+    describe "FR-MST-007 AC-098 取引先・拠点の候補" $ do
         it "fills in the counterparty name (the field takes a name)" $ do
             s0 <- bookCreated
             c <-

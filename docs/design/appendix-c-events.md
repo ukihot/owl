@@ -4,6 +4,7 @@
 | --- | --- |
 | Book | BookCreated, BookSettingChanged, AccountAdded, AccountRenamed, AccountMoved, AccountDeactivated, AccountReactivated, SubaccountAdded, SubaccountChanged, SubaccountDeactivated, SubaccountReactivated, SubaccountRequirementChanged, RuleSetAdopted（法令の規則の写し、6.19）, LabelAttached（6.14.1） |
 | Master | OfficeRegistered, OfficeChanged, PrimaryOfficeChanged, OfficeClosed, CounterpartyRegistered, CounterpartyChanged, CounterpartyDeactivated, CounterpartyReactivated, JournalTemplateRegistered, JournalTemplateChanged, JournalTemplateDeactivated（仕訳辞書は P1、6.23） |
+| Management | DimensionRegistered, DimensionValueAdded, DimensionValueChanged, DimensionDeactivated, AxisRequirementSet, LineTagsReassigned, DepartmentRegistered, DepartmentClosed, HierarchyVersionAdopted, RecurringRegistered, RecurringAmountChanged, RecurringStopped, ReversalWithdrawn, BudgetEditionRecorded, AllocationVersionAdopted（予算・配賦は P2。発生回・取崩し・配賦の下書きは Ledger の `JournalDrafted`。6.24） |
 | Period | FiscalYearAdded |
 | Evidence | EvidenceAcquired, DocumentFieldsExtracted, DocumentFieldsConfirmed, EvidenceCounterpartyChanged, EvidenceSuperseded, EvidenceWithdrawn, EvidenceLinked, EvidenceUnlinked, EvidenceWaived, WaiverRevoked |
 | Ingestion | StatementImported（取込結果・観測情報・プロファイルの写しを含む）, ObservationIdentified, MatchCandidateRejected, ObservationMarkedDuplicate, ObservationIgnored, ObservationUnresolved |

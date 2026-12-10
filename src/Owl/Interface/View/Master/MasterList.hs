@@ -26,7 +26,7 @@ import Brick.Widgets.Table (renderTable, rowBorders, surroundingBorder, table)
 import Owl.Interface.Presenter.Master.MasterList (MasterRow (..), MasterScreen (..))
 import Owl.Interface.Presenter.Notice (Notice)
 import Owl.Interface.View.Name (Name (..))
-import Owl.Interface.View.Notice (drawHelp, drawNotice)
+import Owl.Interface.View.Notice (blankLine, drawNotice)
 import Owl.Interface.View.Theme (sectionAttr, selectedAttr, tabAttr)
 
 
@@ -37,7 +37,8 @@ drawMaster screen selected notice =
         [ hBox (map tab (masterTabs screen))
         , borderWithLabel (txt (masterTitle screen)) body
         , drawNotice notice
-        , drawHelp (masterHelp screen)
+        , -- 最下行は操作の案内と通信の状態に空けておく
+          blankLine
         ]
     where
         tab (name, chosen) = withAttr (if chosen then selectedAttr else tabAttr) (padLeftRight 1 (txt name))

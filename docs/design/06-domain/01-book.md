@@ -16,9 +16,9 @@ data Book = Book
 | B1 | 帳簿 ID は作成時に決まり、すべての Tx ファイルに記録される。他の帳簿 ID を持つ Tx は読込時に拒否する。 | FR-BOOK-002, INV-016 |
 | B2 | 機能通貨は最初の転記以降に変更できない。 | FR-BOOK-003 |
 | B3 | 会計処理に影響する設定の変更は理由を必須とし、変更前後の値と記録日時をイベントとして残す。過去の確定記録・確定報告は再計算しない。 | FR-BOOK-003 |
-| B4 | 帳簿作成時に初回部署を主たる部署として同じ Tx に記録する。 | FR-MST-001, DEC-033 |
+| B4 | 帳簿作成時に初回拠点を主たる拠点として同じ Tx に記録する。 | FR-MST-001, DEC-033 |
 
-コマンド：`CreateBook`（帳簿、初回部署、会計年度、月次期間、標準勘定科目、既定方針を一つの Tx で作成）、`ChangeBookSetting { key, value, reason }`。
+コマンド：`CreateBook`（帳簿、初回拠点、会計年度、月次期間、標準勘定科目、既定方針を一つの Tx で作成）、`ChangeBookSetting { key, value, reason }`。
 
 ## 6.1.2. Account 集約
 
@@ -73,7 +73,8 @@ data Account = Account
   , postable :: Bool, contra :: Bool, openItem :: Bool, reconcilable :: Bool
   , status :: Active | Inactive Reason
   , subaccounts :: Map (Id 'KSubaccount) Subaccount
-  , subaccountRequirement :: SubaccountRequirement }
+  , subaccountRequirement :: SubaccountRequirement
+  , axisRequirements :: Map Axis AxisRequirement }   -- 分析軸ごとの割当の要否（P1、6.24.1）。既定は Optional
 ```
 
 `Subaccount` は識別子・親科目・親の中で一意なコード・名称・任意の取引先 ID・状態を持つ。補助科目 ID は帳簿内で不変であり、名称・コードの変更は既存明細の参照を変えない。記録から参照された補助科目も削除せず無効化する。

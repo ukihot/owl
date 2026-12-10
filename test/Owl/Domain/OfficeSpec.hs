@@ -27,7 +27,7 @@ after :: [OfficeCommand] -> OfficeCommand -> Either [OfficeError] [OfficeEvent]
 after setup command = officesFrom setup >>= decide command
 
 
--- | 本店（主たる部署）と支店の二つを持つ状態。
+-- | 本店（主たる拠点）と支店の二つを持つ状態。
 twoOffices :: [OfficeCommand]
 twoOffices = [RegisterOffice (oid 1) input, RegisterOffice (oid 2) input {officeName = "支店"}]
 
@@ -39,11 +39,11 @@ primaryOf commands = fmap officeId . findPrimaryOffice <$> officesFrom commands
 spec :: Spec
 spec = do
     describe "RegisterOffice（FR-MST-001）" $ do
-        it "MS1 最初の部署は主たる部署になる" $
+        it "MS1 最初の拠点は主たる拠点になる" $
             primaryOf [RegisterOffice (oid 1) input] `shouldBe` Right (Just (oid 1))
-        it "MS1 二つ目以降は主たる部署にならない" $
+        it "MS1 二つ目以降は主たる拠点にならない" $
             primaryOf twoOffices `shouldBe` Right (Just (oid 1))
-        it "登録した部署は開設中で、名称と住所を保持する" $ do
+        it "登録した拠点は開設中で、名称と住所を保持する" $ do
             let
                 found = findOffice (oid 2) <$> officesFrom twoOffices
             fmap (fmap officeContent) found `shouldBe` Right (Just input {officeName = "支店"})
@@ -63,7 +63,7 @@ spec = do
         it "名称・住所の変更は ID を変えず理由を記録する" $
             after twoOffices (ChangeOffice (oid 2) input {officeName = "大阪支店"} (reason "移転"))
                 `shouldBe` Right [OfficeChanged (oid 2) input {officeName = "大阪支店"} (reason "移転")]
-        it "未登録の部署の変更を拒否する" $
+        it "未登録の拠点の変更を拒否する" $
             after twoOffices (ChangeOffice (oid 9) input (reason "x")) `shouldRejectWith` OfficeNotFound (oid 9)
         it "MS2 閉鎖日より後の開設日への変更を拒否する" $
             after
@@ -80,49 +80,49 @@ spec = do
                 `shouldRejectWith` BlankOfficeName
 
     describe "SetPrimaryOffice（MS1）" $ do
-        it "旧部署の解除と新部署の指定を一つのイベントで行う" $
+        it "旧拠点の解除と新拠点の指定を一つのイベントで行う" $
             after twoOffices (SetPrimaryOffice (oid 2) (reason "本店移転"))
                 `shouldBe` Right [PrimaryOfficeChanged (oid 1) (oid 2) (reason "本店移転")]
-        it "切替後の主たる部署はちょうど一つ" $ do
+        it "切替後の主たる拠点はちょうど一つ" $ do
             let
                 commands = twoOffices <> [SetPrimaryOffice (oid 2) (reason "本店移転")]
             primaryOf commands `shouldBe` Right (Just (oid 2))
             fmap (length . filter isPrimary . findAllOffices) (officesFrom commands) `shouldBe` Right 1
-        it "すでに主たる部署なら拒否する" $
+        it "すでに主たる拠点なら拒否する" $
             after twoOffices (SetPrimaryOffice (oid 1) (reason "x"))
                 `shouldRejectWith` InvalidPrimaryOffice AlreadyPrimary
-        it "MS2 閉鎖済みの部署は主たる部署にできない" $
+        it "MS2 閉鎖済みの拠点は主たる拠点にできない" $
             after
                 (twoOffices <> [CloseOffice (oid 2) (day 2026 6 30) Nothing (reason "閉鎖")])
                 (SetPrimaryOffice (oid 2) (reason "x"))
                 `shouldRejectWith` InvalidPrimaryOffice ClosedOfficeAsPrimary
-        it "未登録の部署を拒否する" $
+        it "未登録の拠点を拒否する" $
             after twoOffices (SetPrimaryOffice (oid 9) (reason "x")) `shouldRejectWith` OfficeNotFound (oid 9)
 
     describe "CloseOffice（MS1, MS2）" $ do
-        it "主たる部署でない部署を閉鎖する" $
+        it "主たる拠点でない拠点を閉鎖する" $
             after twoOffices (CloseOffice (oid 2) (day 2026 6 30) Nothing (reason "閉鎖"))
                 `shouldBe` Right [OfficeClosed (oid 2) (day 2026 6 30) (reason "閉鎖")]
-        it "閉鎖した部署は開設中でなく、閉鎖日を保持する" $ do
+        it "閉鎖した拠点は開設中でなく、閉鎖日を保持する" $ do
             let
                 found =
                     findOffice (oid 2)
                         <$> officesFrom (twoOffices <> [CloseOffice (oid 2) (day 2026 6 30) Nothing (reason "閉鎖")])
             fmap (fmap isOpen) found `shouldBe` Right (Just False)
             fmap (fmap closedOn) found `shouldBe` Right (Just (Just (day 2026 6 30)))
-        it "主たる部署の閉鎖は、後継の指定と同じ判断で切り替える" $
+        it "主たる拠点の閉鎖は、後継の指定と同じ判断で切り替える" $
             after twoOffices (CloseOffice (oid 1) (day 2026 6 30) (Just (oid 2)) (reason "移転"))
                 `shouldBe` Right
                     [ PrimaryOfficeChanged (oid 1) (oid 2) (reason "移転")
                     , OfficeClosed (oid 1) (day 2026 6 30) (reason "移転")
                     ]
-        it "主たる部署の閉鎖後は後継が主たる部署になる" $
+        it "主たる拠点の閉鎖後は後継が主たる拠点になる" $
             primaryOf (twoOffices <> [CloseOffice (oid 1) (day 2026 6 30) (Just (oid 2)) (reason "移転")])
                 `shouldBe` Right (Just (oid 2))
-        it "MS1 後継のない主たる部署の閉鎖を拒否する" $
+        it "MS1 後継のない主たる拠点の閉鎖を拒否する" $
             after twoOffices (CloseOffice (oid 1) (day 2026 6 30) Nothing (reason "x"))
                 `shouldRejectWith` InvalidPrimaryOffice SuccessorRequired
-        it "MS1 最後の開設中の部署の閉鎖を拒否する" $
+        it "MS1 最後の開設中の拠点の閉鎖を拒否する" $
             after [RegisterOffice (oid 1) input] (CloseOffice (oid 1) (day 2026 6 30) Nothing (reason "x"))
                 `shouldRejectWith` InvalidPrimaryOffice SuccessorRequired
         it "自分自身を後継にできない" $
@@ -140,7 +140,7 @@ spec = do
         it "未登録の後継を拒否する" $
             after twoOffices (CloseOffice (oid 1) (day 2026 6 30) (Just (oid 9)) (reason "x"))
                 `shouldRejectWith` OfficeNotFound (oid 9)
-        it "主たる部署でない部署の閉鎖に後継を付けたら拒否する" $
+        it "主たる拠点でない拠点の閉鎖に後継を付けたら拒否する" $
             after twoOffices (CloseOffice (oid 2) (day 2026 6 30) (Just (oid 1)) (reason "x"))
                 `shouldRejectWith` InvalidPrimaryOffice SuccessorNotNeeded
         it "MS2 開設日より前の閉鎖日を拒否する" $
@@ -148,21 +148,21 @@ spec = do
                 `shouldRejectWith` InvalidOfficeDates
         it "MS2 開設日と同じ閉鎖日は受理する" $
             shouldAccept (after twoOffices (CloseOffice (oid 2) (day 2026 1 1) Nothing (reason "x")))
-        it "閉鎖済みの部署の再閉鎖を拒否する" $
+        it "閉鎖済みの拠点の再閉鎖を拒否する" $
             after
                 (twoOffices <> [CloseOffice (oid 2) (day 2026 6 30) Nothing (reason "閉鎖")])
                 (CloseOffice (oid 2) (day 2026 7 31) Nothing (reason "x"))
                 `shouldRejectWith` OfficeAlreadyClosed (oid 2)
-        it "未登録の部署を拒否する" $
+        it "未登録の拠点を拒否する" $
             after twoOffices (CloseOffice (oid 9) (day 2026 6 30) Nothing (reason "x"))
                 `shouldRejectWith` OfficeNotFound (oid 9)
 
-    describe "CHK-MST-01 部署の整合" $ do
+    describe "CHK-MST-01 拠点の整合" $ do
         it "正常な状態では問題がない" $
             fmap validateOffices (officesFrom twoOffices) `shouldBe` Right []
-        it "部署がない状態は主たる部署がないとする" $
+        it "拠点がない状態は主たる拠点がないとする" $
             validateOffices emptyOffices `shouldBe` [NoPrimaryOffice]
-        it "主たる部署が二つになる状態を検出する" $
+        it "主たる拠点が二つになる状態を検出する" $
             validateOffices
                 ( foldl'
                     applyEvent
@@ -172,7 +172,7 @@ spec = do
                     ]
                 )
                 `shouldBe` [ManyPrimaryOffices [oid 1, oid 2]]
-        it "閉鎖済みの主たる部署を検出する" $
+        it "閉鎖済みの主たる拠点を検出する" $
             validateOffices
                 ( foldl'
                     applyEvent

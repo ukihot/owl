@@ -94,7 +94,7 @@ masterText = \case
         TemplatesUnavailable -> "Journal templates are not available yet."
     Japanese -> \case
         MasterTitle -> " マスタ "
-        TabName OfficesTab -> "部署"
+        TabName OfficesTab -> "拠点"
         TabName AccountsTab -> "科目"
         TabName CounterpartiesTab -> "取引先"
         TabName TemplatesTab -> "仕訳辞書"
@@ -110,7 +110,7 @@ masterText = \case
         StatusColumn -> "状態"
         OpenedColumn -> "開設日"
         ClosedColumn -> "閉鎖日"
-        PrimaryColumn -> "主たる部署"
+        PrimaryColumn -> "主たる拠点"
         KanaColumn -> "読み"
         RegistrationColumn -> "登録番号"
         RolesColumn -> "取引の区分"
@@ -127,7 +127,7 @@ masterText = \case
         RoleName Other -> "その他"
         NoValue -> "—"
         NoCounterpartiesYet -> "取引先はまだありません。"
-        NoOfficesYet -> "部署はまだありません。"
+        NoOfficesYet -> "拠点はまだありません。"
         NoAccountsYet -> "科目はまだありません。"
         TemplatesUnavailable -> "仕訳辞書はまだ使えません。"
 

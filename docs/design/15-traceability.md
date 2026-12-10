@@ -13,7 +13,7 @@
 | FR-ACC-003 | 6.1.2 A4/A5 |
 | FR-ACC-004 | 6.1.2 A6 |
 | FR-ACC-005 | 6.1.2 `accountSummary`, 6.8.6, 6.13.5 |
-| FR-MST-001 | 6.23.1 MS1〜MS3, 6.23.6, 6.23.7 `OfficeView`, 6.1.1 B4, 6.12.2（P1 の部署別集計） |
+| FR-MST-001 | 6.23.1 MS1〜MS3, 6.23.6, 6.23.7 `OfficeView`, 6.1.1 B4, 6.12.2・6.24.1（P1 の拠点別集計） |
 | FR-MST-002 | 6.1.2, 6.23.7 `AccountMasterView` |
 | FR-MST-003 | 6.1.3 A8〜A10, 6.23.3 MS5/MS6, 6.23.7 `SubaccountBalanceView` |
 | FR-MST-004 | 6.23.2 MS3/MS4/MS7, 6.23.6, 6.23.7 `CounterpartyView` |
@@ -21,6 +21,20 @@
 | FR-MST-006 | 6.23.7, 11.7, 13.15 |
 | FR-MST-007 | 6.23.7 `suggest*`, 11.7, 13.15 |
 | FR-MST-008 | 6.23.7, 10（Command/{Master,Chart}）, 11.7, 13.15 |
+| FR-MGT-001 | 6.24.1 MG1〜MG5, 6.8.2 J14, 6.1 `axisRequirements`, 6.12.2, `DimensionView` |
+| FR-MGT-002 | 6.24.2 MG6〜MG8, `DimensionView` |
+| FR-MGT-003 | 6.24.3 MG9・MG10, `RecurringView` |
+| FR-MGT-004 | 6.24.4 MG11〜MG13, 6.8.1 `reversal`, `ReversalView` |
+| FR-MGT-005 | 6.24.5, `BudgetVarianceView` |
+| FR-MGT-006 | 6.24.6 MG14・MG15, `AllocationView` |
+| FR-MGT-007 | 6.24.7, 6.24.7.1, 6.24.7.4, `CashFlowForecastView` |
+| FR-MGT-008 | 6.24.8 MG16・MG17, 9.1, `SandboxView` |
+| FR-MGT-009 | 6.24.7.2, `SettlementTimeView` |
+| FR-MGT-010 | 6.24.7.3 |
+| FR-MGT-011 | 6.24.7.5 |
+| FR-MGT-012 | 6.24.7.4（初到達時刻・CFaR・ES・必要な流動性） |
+| FR-MGT-013 | 6.24.7.6, `ForecastValidationView` |
+| FR-MGT-014 | 6.24.7.7（`ForecastSpec`・乱数の種） |
 | FR-EVD-001〜002 | 6.3.1, 6.3.2, 6.3.3, 9.12.2 |
 | FR-EVD-003 | 6.3.3, 6.21（検証の記録）, CHK-EVD-01 |
 | FR-EVD-004 | 6.3.4 |

@@ -29,7 +29,7 @@ spec = do
             [i | (i, (_, True)) <- zip [0 :: Int ..] (masterTabs screen)] `shouldBe` [1]
         it "names the tabs in Japanese" $ do
             s <- bookCreated
-            map fst (masterTabs (presentMaster Japanese OfficesTab s)) `shouldBe` ["部署", "科目", "取引先", "仕訳辞書"]
+            map fst (masterTabs (presentMaster Japanese OfficesTab s)) `shouldBe` ["拠点", "科目", "取引先", "仕訳辞書"]
 
     describe "FR-MST-002 科目表：会計要素別・親子・コード順" $ do
         it "heads each element and lists its accounts with their kind" $ do
@@ -51,7 +51,7 @@ spec = do
                 ([parent], [child]) -> indent child `shouldSatisfy` (> indent parent)
                 other -> expectationFailure ("expected 1 and 10, got " <> show other)
 
-    describe "部署・取引先・仕訳辞書" $ do
+    describe "拠点・取引先・仕訳辞書" $ do
         it "marks the primary office" $ do
             s <- bookCreated
             case masterRows (presentMaster English OfficesTab s) of

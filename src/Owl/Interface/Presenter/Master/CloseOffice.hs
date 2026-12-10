@@ -1,4 +1,4 @@
--- | プレゼンター：部署の閉鎖（FR-MST-001）の応答。
+-- | プレゼンター：拠点の閉鎖（FR-MST-001）の応答。
 module Owl.Interface.Presenter.Master.CloseOffice
     ( presentCloseOffice
     )

@@ -15,7 +15,7 @@
 
 | コマンド | 下位コマンド・主な引数 | 主な要件 | 優先 |
 | --- | --- | --- | --- |
-| `owl init <dir>` | `--name --entity --fy-start --chart jp-sole-proprietor --policy owl-jp-ifrs-oriented --office-name --office-address --office-opened-on`。初回部署を主たる部署として作成し、組織・最初の端末・鍵を作り、復旧コードを表示する | FR-BOOK-001, FR-MST-001, UC-001 | P0 |
+| `owl init <dir>` | `--name --entity --fy-start --chart jp-sole-proprietor --policy owl-jp-ifrs-oriented --office-name --office-address --office-opened-on`。初回拠点を主たる拠点として作成し、組織・最初の端末・鍵を作り、復旧コードを表示する | FR-BOOK-001, FR-MST-001, UC-001 | P0 |
 | `owl master office` | `add / list / show / change <OFF> --reason / set-primary <OFF> --reason / close <OFF> --date --reason` | FR-MST-001 | P0 |
 | `owl master counterparty` | `add / list / show / change <CP> --reason / deactivate <CP> --reason / reactivate <CP> --reason` | FR-MST-004 | P0 |
 | `owl master list` | `office / accounts [--element] / counterparty / template`。科目は会計要素別・親子・コード順に表示する | FR-MST-002, FR-MST-006 | P0 |
@@ -32,7 +32,7 @@
 | `owl event` | `show / edit / confirm / revise / retract / link` | FR-EVT-* | P0 |
 | `owl decide <EVT…>` | `--entry <借方科目>=<貸方科目>[:金額] | --line … | --no-entry` `--treatment --reason --estimate --manual --propose --post` | FR-DEC-* | P0 |
 | `owl review` | 未確定事項（下書き事実・提案判断・要再判断・不正な下書き仕訳）の一覧と確定 | FR-DEC-007, FR-DEC-008, 7.2 | P0 |
-| `owl journal` | `new / edit / discard / show / list`。明細は勘定科目と任意の補助科目・取引先 ID を指定。P1 の部署付与は `new` 時に `--office <OFF>` を指定 | FR-JNL-007, FR-JNL-009, FR-MST-001, FR-MST-003〜004 | P0（部署付与は P1） |
+| `owl journal` | `new / edit / discard / show / list`。明細は勘定科目と任意の補助科目・取引先 ID を指定。P1 の拠点付与は `new` 時に `--office <OFF>` を指定 | FR-JNL-007, FR-JNL-009, FR-MST-001, FR-MST-003〜004 | P0（拠点付与は P1） |
 | `owl master template` | `add / list / show / change <TPL> --reason / deactivate <TPL> --reason / apply <TPL> [入力欄で修正]` | FR-MST-005 | P1 |
 | `owl post` | `<JE…> | --all-valid [--period]` | FR-JNL-* | P0 |
 | `owl reverse <JE>` | `--date --reason [--cascade]` | FR-COR-001, FR-COR-006 | P0 |
@@ -52,7 +52,15 @@
 | `owl diff <A> [<B>]` | `[--period]`（B の既定は現在の状態） | FR-DIF-*, 17.6 | P0 |
 | `owl check` | `[--fast]`（原本のハッシュの照合を省略し、その項目を NOT CHECKED と表示）`[--adopt]`（9.4.2） | 21.3 | P0 |
 | `owl close` | `<period> | --year <FY>` `[--dry-run] [--ack <CHK>=<理由> …]` | FR-CLS-* | P0 |
-| `owl report` | `tb | bs | pl | journal | ledger <科目>` `[--period --as-of --at --known-at --include-drafts --compare --finalize --office <OFF>]` `/ show <RPT> [--verify] / approve <RPT> / issue <RPT> --channel --to / restate|retro|reclassify <RPT> …` | FR-RPT-*, FR-HIS-014, FR-MST-001 | P0（restate・retro・reclassify・`--office` は P1） |
+| `owl report` | `tb | bs | pl | journal | ledger <科目>` `[--period --as-of --at --known-at --include-drafts --compare --finalize --office <OFF> --dept <DPT> --dim <DIM>=<値>]` `/ show <RPT> [--verify] / approve <RPT> / issue <RPT> --channel --to / restate|retro|reclassify <RPT> …` | FR-RPT-*, FR-HIS-014, FR-MST-001, FR-MGT-001, FR-MGT-002 | P0（restate・retro・reclassify・`--office`・`--dept`・`--dim` は P1） |
+| `owl dim` | `add <名前> / value add|change <DIM> / require <科目> <軸> required|optional|unused / retag <JE>:<明細> --office --dept --dim --reason / show <DIM> [--as-of --at]` | FR-MGT-001 | P1 |
+| `owl dept` | `add / close <DPT> / tree [--as-of] / hierarchy adopt --effective-from --parent <DPT>=<DPT> … --reason` | FR-MGT-002 | P1 |
+| `owl recur` | `add --template <TPL> --every month|week|year --from [--to] / list / due [--until] / draft <RCR> [--until] / change <RCR> --amount --from / stop <RCR> --reason` | FR-MGT-003 | P1 |
+| `owl reversal` | `list [--period] / draft [--period]`（仕訳の予定は `owl journal --reverse-on <日>`） | FR-MGT-004 | P1 |
+| `owl budget` | `add <期間> --edition <名前> --line <科目>[:<軸>]=<金額> … / variance [--edition --period --dim]` | FR-MGT-005 | P2 |
+| `owl alloc` | `rule add|adopt / preview <ALC> --period / draft <ALC> --period` | FR-MGT-006 | P2 |
+| `owl forecast` | `run [--horizon --trials --seed --model km|survival --as-of --at --scenario <名前>] / validate [--origins --horizon] / settlement [--counterparty <CP>]` | FR-MGT-007, FR-MGT-009〜014 | P1（多状態・BSTS・階層ベイズは P2） |
+| `owl sandbox` | `new [--from <TX>] / list / switch <SBX> / diff <SBX> / discard <SBX>` | FR-MGT-008 | P1 |
 | `owl export` | `journal | report | trace | all` `--format csv|json --out` | FR-EXP-* | P0 |
 | `owl compliance` | `status [--evidence EVD | --period] / retention [EVD] / rules [--show <rule>] / reassess [--scope] / export --from --to --out [--format csv|text]` | FR-PRS-*, FR-ETX-*, FR-RET-*, FR-RUL-*, FR-INS-* | P0（完全な出力は P1） |
 | `owl storage` | `add <種類> <場所> [--encrypt] / list / show / verify [--evidence --storage] / locate <EVD> / retire` | FR-STG-* | P0（ローカル）、P1（NAS・S3） |
@@ -70,7 +78,7 @@
 ## 11.3. 識別子の入力
 
 - 識別子は完全な UUID、表示形式（`JE-3f9a2c71`）、または末尾 6 桁以上の一意な省略形で指定できる（5.2）。
-- 勘定科目は科目コード、科目名、`AC-…` のいずれでも指定できる。曖昧な場合は候補を列挙してエラー。補助科目・取引先・部署も入力時に一意な項目を選び、記録には ID を保存する。`--counterparty` は自由記述欄ではなく Counterparty ID の選択である。
+- 勘定科目は科目コード、科目名、`AC-…` のいずれでも指定できる。曖昧な場合は候補を列挙してエラー。補助科目・取引先・拠点も入力時に一意な項目を選び、記録には ID を保存する。`--counterparty` は自由記述欄ではなく Counterparty ID の選択である。
 - 仕訳明細は `JE-…/<n>` で指定する。
 - 出力に表示した識別子は、そのまま他のコマンドの引数に使える（UX-014, UX-015）。
 
@@ -157,12 +165,12 @@ EVD-5b7c20d9  Invoice (electronic transaction)            NEEDS REVIEW
 | OpenBook | IO の外殻。帳簿を読み込み、時計・時間帯・UUIDv7・主体をユースケースに渡し、確定した Tx を Canonical Store に追記する。読み込んだ時点の末端と違えば追記しない（E-STO-002）。分岐した帳簿には書き込まない（E-STO-004） | `Owl.Infrastructure.OpenBook` |
 
 - 機能ごとに 1 モジュールとし、まとめファイルを作らない。テストも同じ単位で `test/Owl/Interface/...Spec.hs` に置く。
-- 帳簿がまだなければ帳簿作成画面で初回部署（名称・所在地・開設日を含む）も入力する。仕訳の一覧（`Owl.Query.JournalView`）から、取引の記録（`n`）・選んだ仕訳の取消（`r`）・設定（`s`、11.7.2）を行う。
-- `m` は、文字を入力する画面（入力欄）を除くすべての画面からマスタ画面を開く共通キーとする。入力欄では `m` を文字として受け取る。設定の画面から開くと、編集中の設定は保存せずに捨てる。マスタ画面は部署・科目（会計要素別）・取引先・仕訳辞書のタブを持ち、`Tab` / `Shift+Tab`（`→` / `←` も同じ）で切り替え、端では反対の端に戻る。開いたときは科目のタブを選ぶ。`Esc` / `m` で仕訳の一覧に戻る。仕訳辞書の機能が未実装の段階では空状態を表示し、利用できない操作を提示しない。
+- 帳簿がまだなければ帳簿作成画面で初回拠点（名称・所在地・開設日を含む）も入力する。仕訳の一覧（`Owl.Query.JournalView`）から、取引の記録（`n`）・選んだ仕訳の取消（`r`）・設定（`s`、11.7.2）を行う。
+- `m` は、文字を入力する画面（入力欄）を除くすべての画面からマスタ画面を開く共通キーとする。入力欄では `m` を文字として受け取る。設定の画面から開くと、編集中の設定は保存せずに捨てる。マスタ画面は拠点・科目（会計要素別）・取引先・仕訳辞書のタブを持ち、`Tab` / `Shift+Tab`（`→` / `←` も同じ）で切り替え、端では反対の端に戻る。開いたときは科目のタブを選ぶ。`Esc` / `m` で仕訳の一覧に戻る。仕訳辞書の機能が未実装の段階では空状態を表示し、利用できない操作を提示しない。
 - 画面下部のキー案内は、Controller が実際に受け付けるキー集合から生成する（`Controller.Keys.keyHints`、書式は `Catalog.Keys.hintLine`）。各画面の案内が受理キーと一致することをテストし、マスタ画面への `m` は入力欄を除く全画面で案内する（FR-MST-006）。
 - キー処理は Brick の `Brick.Keybindings` で組む。画面ごとに「操作（`KeyEvent` の型）とその処理」の一覧を一つだけ持ち、`keyDispatcher` と下部の案内の両方をその一覧から作る。既定のキーと操作の説明は Catalog に置く。キーの衝突は `keyDispatcher` が `Left` で返すので、各画面で衝突がないことをテストする。
-- マスタ画面では、選んだタブの項目を編集する（FR-MST-008）：`n` 追加・`e` 変更・`d` 使用の停止と再開（部署は閉鎖）、部署は `p` 主たる部署にする、科目は `v` 移動・`b` 補助科目の追加・`o` 補助科目の指定。補助科目の行を選べば、変更・使用の停止は補助科目に対して行う。使える操作はタブごとに決め、使えない操作は受け付けず案内にも出さない。操作は選んだ項目の今の値を初期値にした入力欄（`Owl.Interface.Forms.masterForm`）を開き、閉じると同じ行を選んだマスタ画面に戻る。
-- マスタの項目を受ける入力欄（取引の記録の借方・貸方の科目と取引先、科目の追加・移動の親の科目、補助科目の追加の科目、部署の閉鎖の後継）では、打った文字から始まる項目を欄のすぐ下に重ねて候補として示す（FR-MST-007、`Controller.Master.Lookup`・`Presenter.Master.Lookup`・`View.Master.Lookup`）。`↓` で候補に移り、`↑`/`↓` で選んで `Enter` で欄に入れ、`Esc` で欄に戻る。候補を選ぶ途中で文字を打てば欄の入力に戻る。`Ctrl+Space`（端末によっては `Ctrl+@` として届くので両方を受け付ける）で、そのマスタの全部の項目を画面の中央に重ねて開く（画面は移らず、入力中の値は保つ）。開いたときは打った文字から始まる最初の項目を選ぶ。どちらのキーも、マスタを受けない欄では受け付けず案内にも出さない。
+- マスタ画面では、選んだタブの項目を編集する（FR-MST-008）：`n` 追加・`e` 変更・`d` 使用の停止と再開（拠点は閉鎖）、拠点は `p` 主たる拠点にする、科目は `v` 移動・`b` 補助科目の追加・`o` 補助科目の指定。補助科目の行を選べば、変更・使用の停止は補助科目に対して行う。使える操作はタブごとに決め、使えない操作は受け付けず案内にも出さない。操作は選んだ項目の今の値を初期値にした入力欄（`Owl.Interface.Forms.masterForm`）を開き、閉じると同じ行を選んだマスタ画面に戻る。
+- マスタの項目を受ける入力欄（取引の記録の借方・貸方の科目と取引先、科目の追加・移動の親の科目、補助科目の追加の科目、拠点の閉鎖の後継）では、打った文字から始まる項目を欄のすぐ下に重ねて候補として示す（FR-MST-007、`Controller.Master.Lookup`・`Presenter.Master.Lookup`・`View.Master.Lookup`）。`↓` で候補に移り、`↑`/`↓` で選んで `Enter` で欄に入れ、`Esc` で欄に戻る。候補を選ぶ途中で文字を打てば欄の入力に戻る。`Ctrl+Space`（端末によっては `Ctrl+@` として届くので両方を受け付ける）で、そのマスタの全部の項目を画面の中央に重ねて開く（画面は移らず、入力中の値は保つ）。開いたときは打った文字から始まる最初の項目を選ぶ。どちらのキーも、マスタを受けない欄では受け付けず案内にも出さない。
 - 列のある一覧（科目・取引先など）は `Brick.Widgets.Table` で描き、金額の列は右寄せにする。科目表は会計要素ごとに見出しの行を置き、親の下に子を字下げして並べ、補助科目は勘定科目の下に置く（`Query.MasterView`）。
 - 消込を一緒に取り消すのは、入力欄で `yes` と答えたときだけとする（J10）。
 - 拒否・保存の失敗では帳簿もセッションも変えず、原因と直し方を示す。

@@ -15,7 +15,6 @@ import Brick.Widgets.Core
     , hLimitPercent
     , padRight
     , txt
-    , vBox
     , vLimitPercent
     , viewport
     , visible
@@ -26,7 +25,6 @@ import Data.Text (Text)
 
 import Owl.Interface.Presenter.Master.Lookup (LookupItem (..), LookupScreen (..))
 import Owl.Interface.View.Name (Name (..))
-import Owl.Interface.View.Notice (drawHelp)
 import Owl.Interface.View.Theme (sectionAttr, selectedAttr)
 
 
@@ -39,7 +37,7 @@ drawSuggestions items selected = border (grid (zipWith (row selected) [0 ..] ite
 drawLookup :: LookupScreen -> Int -> Widget Name
 drawLookup screen selected =
     centerLayer . borderWithLabel (txt (lookupTitleText screen)) . hLimitPercent 80 . vLimitPercent 70 $
-        vBox [body, drawHelp (lookupHelp screen)]
+        body
     where
         items = lookupItems screen
         body

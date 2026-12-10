@@ -1,4 +1,4 @@
--- | 文言：部署の変更（FR-MST-001）。
+-- | 文言：拠点の変更（FR-MST-001）。
 module Owl.Interface.Catalog.Master.ChangeOffice
     ( changeOfficeTitle
     , changeOfficeFieldLabel
@@ -15,7 +15,7 @@ import Owl.Interface.Controller.Master.ChangeOffice (ChangeOfficeField (..))
 changeOfficeTitle :: Language -> Text
 changeOfficeTitle = \case
     English -> "Change an office"
-    Japanese -> "部署の変更"
+    Japanese -> "拠点の変更"
 
 
 changeOfficeFieldLabel :: Language -> ChangeOfficeField -> Text
@@ -28,7 +28,7 @@ changeOfficeFieldLabel = \case
         ChangeOfficeOpenedOn -> "Opened on"
         ChangeOfficeReason -> "Reason"
     Japanese -> \case
-        ChangeOfficeOffice -> "部署"
+        ChangeOfficeOffice -> "拠点"
         ChangeOfficeName -> "名称"
         ChangeOfficePostalCode -> "郵便番号（任意）"
         ChangeOfficeAddress -> "所在地"
@@ -39,4 +39,4 @@ changeOfficeFieldLabel = \case
 changeOfficeDoneText :: Language -> Text -> Text
 changeOfficeDoneText = \case
     English -> \x -> "Changed office " <> x <> "."
-    Japanese -> \x -> "部署 " <> x <> " を変更しました。"
+    Japanese -> \x -> "拠点 " <> x <> " を変更しました。"

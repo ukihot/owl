@@ -14,6 +14,7 @@ import Brick.Focus (FocusRing, focusGetCurrent, focusNext, focusPrev, focusRing,
 import Brick.Keybindings (handleKey)
 import Brick.Main (App (..), customMainWithDefaultVty, halt)
 import Brick.Types (BrickEvent (..), EventM, Widget, nestEventM')
+import Brick.Widgets.Core (vBox)
 import Brick.Widgets.Edit (Editor, applyEdit, editorText, getEditContents, handleEditorEvent)
 import Control.Concurrent (forkIO, killThread, threadDelay)
 import Control.Exception
@@ -34,6 +35,7 @@ import Data.Time.Calendar (Day)
 import Data.Time.Clock (UTCTime, getCurrentTime)
 import Data.Time.LocalTime (getZonedTime, localDay, zonedTimeToLocalTime)
 import Data.UUID.Types (UUID)
+import Data.Version (showVersion)
 import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..), exitFailure, exitWith)
 import System.IO (hPutStrLn, stderr)
@@ -48,6 +50,7 @@ import Owl.Domain.Book.Settings (BookInput (..), bookContents)
 import Owl.Domain.Shared.Actor (mkUser)
 import Owl.Infrastructure.OpenBook
 import Owl.Interface.Catalog.Activity (Activity (..))
+import Owl.Interface.Catalog.Header (crumbSeparator, versionLabel)
 import Owl.Interface.Catalog.Keys
     ( formKeys
     , hintLine
@@ -105,16 +108,19 @@ import Owl.Interface.Presenter.Master.MasterList
 import Owl.Interface.Presenter.Network.Pulse (Source (..), presentPulse)
 import Owl.Interface.Presenter.Notice (Notice (..))
 import Owl.Interface.Presenter.Preferences.Settings
-    ( presentPreferencesError
+    ( SettingsScreen (..)
+    , presentPreferencesError
     , presentSaved
     , presentSettings
     )
 import Owl.Interface.View.Form (belowField, drawForm)
+import Owl.Interface.View.Header (belowHeader, drawHeader)
 import Owl.Interface.View.Journal.JournalList (drawJournal)
 import Owl.Interface.View.Master.Lookup (drawLookup, drawSuggestions)
 import Owl.Interface.View.Master.MasterList (drawMaster)
 import Owl.Interface.View.Name (Name (..))
 import Owl.Interface.View.Network.Pulse (drawPulse)
+import Owl.Interface.View.Notice (drawFooter)
 import Owl.Interface.View.Preferences.Settings (drawSettings)
 import Owl.Interface.View.Theme (attributes)
 import Owl.Query.NetworkPulse
@@ -125,6 +131,7 @@ import Owl.Query.NetworkPulse
     , loseEngine
     , observe
     )
+import Paths_owl (version)
 
 
 -- | 入力欄の画面を閉じたとき（取消・送信の成功）に戻る画面。
@@ -285,21 +292,18 @@ app =
 draw :: Tui -> [Widget Name]
 draw t =
     drawPulse
-        1
+        0
         (presentActivity lang (clock t) (frame t) <$> pending t)
         (presentPulse lang (source t) lifetime (clock t) (frame t) (pulse t))
-        : case mode t of
+        : drawFooter footer
+        : underHeader case mode t of
             Browsing -> [drawJournal (journal t) (selected t) (notice t)]
             Filling kind _ ring fields picking ->
                 let
                     context = lookupContext kind ring fields
-                    help = case picking of
-                        Just _ -> hintLine (keyHints (lookupKeys lang))
-                        Nothing -> hintLine (keyHints (formKeys lang (isJust context)))
                     form =
                         drawForm
                             (formTitle lang kind)
-                            help
                             ring
                             [(fieldLabel lang kind f, e) | (f, e) <- fields]
                             (notice t)
@@ -319,6 +323,43 @@ draw t =
     where
         lang = language t
         lifetime = fromIntegral (prefPulseSeconds (shown t))
+        -- 重ねる一覧は最上行の下へずらし、画面そのもの（最後のレイヤー）は最上行の下に並べる
+        underHeader layers = case reverse layers of
+            screen : overlays ->
+                reverse (map belowHeader overlays)
+                    <> [ vBox
+                            [ drawHeader
+                                crumbSeparator
+                                (screenTitle (journal t) : crumbs (mode t))
+                                (versionLabel (T.pack (showVersion version)))
+                            , screen
+                            ]
+                       ]
+            [] -> []
+        -- 今いる画面までの道筋
+        crumbs = \case
+            Browsing -> [screenLabel (journal t)]
+            Viewing tab _ ->
+                let
+                    m = master t tab
+                in
+                    masterTitle m : [name | (name, True) <- masterTabs m]
+            Setting row draft -> [settingsTitle (presentSettings row draft)]
+            Filling kind back ring fields picking ->
+                crumbs (backMode back)
+                    <> [formTitle lang kind]
+                    <> [ lookupTitleText (consulted t l)
+                       | Just (Consulting _) <- [picking]
+                       , Just (_, l, _) <- [lookupContext kind ring fields]
+                       ]
+        -- 操作の案内（最下行の左）
+        footer = case mode t of
+            Browsing -> screenHelp (journal t)
+            Filling kind _ ring fields picking -> case picking of
+                Just _ -> hintLine (keyHints (lookupKeys lang))
+                Nothing -> hintLine (keyHints (formKeys lang (isJust (lookupContext kind ring fields))))
+            Setting row draft -> settingsHelp (presentSettings row draft)
+            Viewing tab _ -> masterHelp (master t tab)
         suggesting = \case
             Just (Suggesting n) -> Just n
             _ -> Nothing

@@ -1,4 +1,4 @@
--- | 主たる部署の切替（FR-MST-001）。旧部署の解除と新部署の指定を一つの Tx で記録する（MS1）。
+-- | 主たる拠点の切替（FR-MST-001）。旧拠点の解除と新拠点の指定を一つの Tx で記録する（MS1）。
 module Owl.Application.Command.Master.SetPrimaryOffice
     ( setPrimaryOffice
     )

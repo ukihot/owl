@@ -1,4 +1,4 @@
--- | 主たる部署の切替（FR-MST-001, MS1）。
+-- | 主たる拠点の切替（FR-MST-001, MS1）。
 module Owl.Application.Command.Master.SetPrimaryOfficeSpec (spec) where
 
 import Test.Hspec

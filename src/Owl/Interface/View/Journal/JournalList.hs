@@ -24,7 +24,7 @@ import Brick.Widgets.Core
 import Owl.Interface.Presenter.Journal.JournalList (JournalScreen (..), RowView (..))
 import Owl.Interface.Presenter.Notice (Notice)
 import Owl.Interface.View.Name (Name (..))
-import Owl.Interface.View.Notice (drawHelp, drawNotice)
+import Owl.Interface.View.Notice (blankLine, drawNotice)
 import Owl.Interface.View.Theme (selectedAttr)
 
 
@@ -34,7 +34,8 @@ drawJournal screen selected notice =
         [ txt (screenTitle screen)
         , borderWithLabel (txt (screenLabel screen)) body
         , drawNotice notice
-        , drawHelp (screenHelp screen)
+        , -- 最下行は操作の案内と通信の状態に空けておく
+          blankLine
         ]
     where
         rows = screenRows screen

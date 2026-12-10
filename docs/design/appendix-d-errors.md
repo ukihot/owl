@@ -26,6 +26,16 @@
 | E-MST-004 | InactiveMasterReference | MS4 |
 | E-MST-005 | InvalidRegistrationNumber | MS7 |
 | E-MST-006 | AmbiguousCounterpartyName（同名の有効な取引先が複数） | MS4 |
+| E-MGT-001 | RequiredAxisMissing | MG2 |
+| E-MGT-002 | DimensionValueNotEffective（会計日に有効でない・使用停止） | MG3 |
+| E-MGT-003 | DepartmentNotLeaf / DepartmentClosed | MG7 |
+| E-MGT-004 | HierarchyCycle | MG6 |
+| E-MGT-005 | OccurrenceAlreadyPosted | MG9 |
+| E-MGT-006 | ReversalAlreadyPosted | MG11 |
+| E-MGT-007 | AllocationAlreadyPosted（P2） | MG15 |
+| E-MGT-008 | InvalidAllocationBasis（基準の合計が 0・負の基準） | MG14 |
+| E-MGT-009 | SandboxNotIssuable（仮想帳簿の報告の承認・交付） | MG17 |
+| E-MGT-010 | InvalidForecastSpec（試行回数・期間・乱数の種の欠落） | 6.24.7.7 |
 | E-PRD-001 | OverlappingFiscalYear | PR1 |
 | E-PRD-002 | DateOutsideFiscalYears | PR3 |
 | E-EVD-001 | DuplicateEvidence | E1 |

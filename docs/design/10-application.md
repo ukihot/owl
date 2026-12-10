@@ -5,11 +5,16 @@
 | ユースケース | CLI | 処理 | 要件 |
 | --- | --- | --- | --- |
 | 帳簿の作成 | `owl init` | `CreateBook` ＋ `CreateOrganization`（最初の端末を Owner）＋鍵の生成・復旧コードの表示（9.8.5）＋既定の保存先の登録 | UC-001, FR-BOOK-001, UX-003 |
-| マスタ管理 | `owl master office / counterparty` | 部署・取引先の登録、変更、状態管理。初回部署は `CreateBook` と同じ Tx で登録 | FR-MST-001, FR-MST-004 |
+| マスタ管理 | `owl master office / counterparty` | 拠点・取引先の登録、変更、状態管理。初回拠点は `CreateBook` と同じ Tx で登録 | FR-MST-001, FR-MST-004 |
 | 科目マスタ | `owl account subaccount` | Account 集約経由で補助科目と指定必須設定を管理。残高は Ledger から導出 | FR-MST-002〜003 |
 | 証憑の取引先 | `owl evidence add / counterparty` | 取引先 ID を割り当てる。書類に記載された相手方の抽出値は別に保持 | FR-MST-004 |
 | 仕訳辞書（P1） | `owl master template` | 辞書の登録・選択・編集可能な下書きへの展開。確定は `owl post` の明示操作 | FR-MST-005 |
-| 部署別の財務報告（P1） | `owl report --office <OFF>` | 対象部署の仕訳を集計し、未指定分は `NoOffice` として全体との差を説明 | FR-MST-001 |
+| 拠点・部門・分析軸別の報告（P1） | `owl report --office <OFF> --dept <DPT> --dim <DIM>=<値>` | 明細の分類で集計し、未割当は `Unassigned` として全体との差を説明（MG1） | FR-MST-001, FR-MGT-001, FR-MGT-002 |
+| 分析軸・部門（P1） | `owl dim` / `owl dept` | `RegisterDimension`・`SetAxisRequirement`・`ReassignLineTags`・`RegisterDepartment`・`AdoptHierarchyVersion` | FR-MGT-001, FR-MGT-002 |
+| 定期取引・逆仕訳（P1） | `owl recur` / `owl reversal` | 発生回・取崩しの下書きを作る。確定は `owl post` の明示操作 | FR-MGT-003, FR-MGT-004 |
+| 予算・配賦（P2） | `owl budget` / `owl alloc` | 予算の版と予実差異、配賦の下書き | FR-MGT-005, FR-MGT-006 |
+| 資金繰り予測（P1） | `owl forecast` | `ForecastSpec` から `CashFlowForecastView`。帳簿に記録しない | FR-MGT-007, FR-MGT-009〜014 |
+| 仮想帳簿（P1） | `owl sandbox` | `.owl/sandbox/<id>/` に正本を写して操作し、正本との差分を示す | FR-MGT-008 |
 | 納税者の登録 | `owl taxpayer register / profile / method` | `RegisterTaxpayer`・`RecordPeriodProfile`・`SelectConsumptionTaxMethod` | FR-TXP-* |
 | 期首残高 | `owl opening` | 期首残高仕訳の作成・転記、証憑関連付け | FR-BOOK-004 |
 | 証憑の取得 | `owl evidence add` | 原本の保存（9.12.2）→ `AcquireEvidence`・`LocationRegistered`・`EvidenceVerified`・保存区分の判定（一つの Tx） | FR-EVD-*, FR-STG-* |

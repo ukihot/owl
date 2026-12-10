@@ -1,13 +1,13 @@
--- | View の共通部分：操作の結果の知らせと、操作の案内。
+-- | View の共通部分：操作の結果の知らせと、最下行の操作の案内。
 module Owl.Interface.View.Notice
     ( drawNotice
-    , drawHelp
+    , drawFooter
     , blankLine
     )
 where
 
-import Brick.Types (Widget)
-import Brick.Widgets.Core (Padding (..), emptyWidget, padTop, txt, vBox, withAttr)
+import Brick.Types (Location (..), Size (..), Widget (..), availHeight, getContext, render)
+import Brick.Widgets.Core (Padding (..), emptyWidget, padTop, translateLayer, txt, vBox, withAttr)
 import Data.Text (Text)
 
 import Owl.Interface.Presenter.Notice (Notice (..), Tone (..))
@@ -25,8 +25,13 @@ drawNotice = \case
             Failed -> failedAttr
 
 
-drawHelp :: Text -> Widget Name
-drawHelp = withAttr helpAttr . txt
+-- | 操作の案内を、画面の最下行の左端に置くレイヤー（右下の通信の状態と同じ行）。
+drawFooter :: Text -> Widget Name
+drawFooter help =
+    Widget Greedy Greedy $ do
+        c <- getContext
+        line <- render (withAttr helpAttr (txt help))
+        render (translateLayer (Location (0, max 0 (availHeight c - 1))) (Widget Fixed Fixed (pure line)))
 
 
 -- | 文字のない 1 行。

@@ -76,8 +76,8 @@ spec = do
                 doesDirectoryExist (backup </> ".owl") `shouldReturn` False
                 (length <$> objectFiles backup) `shouldReturn` length (historyTxs h)
         it
-            "NFR-BKP-002 writes a plaintext catalog with ids and hashes only, and counts the originals left out" $
-            withTempDir \book -> withTempDir \dest -> do
+            "NFR-BKP-002 writes a plaintext catalog with ids and hashes only, and counts the originals left out"
+            $ withTempDir \book -> withTempDir \dest -> do
                 h <- richHistory
                 saved book h
                 report <- backupBook book testPeer False dest now >>= either (fail . show) pure

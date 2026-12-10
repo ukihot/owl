@@ -47,6 +47,7 @@
   - [8.21. 税務調査向けの出力](08-functional/21-inspection-export.md)
   - [8.22. スキャナ保存](08-functional/22-scanner.md)
   - [8.23. マスタ管理](08-functional/23-masters.md)
+  - [8.24. 管理会計](08-functional/24-management.md)
 - [9. 追跡可能性に関する要件](09-traceability.md)
 - [10. 訂正および取消に関する要件](10-correction.md)
 - [11. 会計期間および締め管理](11-closing.md)

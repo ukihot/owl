@@ -1,4 +1,4 @@
--- | コントローラー：部署の変更（FR-MST-001）。入力欄を 'ChangeOfficeRequest' に詰め替える。
+-- | コントローラー：拠点の変更（FR-MST-001）。入力欄を 'ChangeOfficeRequest' に詰め替える。
 module Owl.Interface.Controller.Master.ChangeOffice
     ( ChangeOfficeField (..)
     , changeOfficeFields

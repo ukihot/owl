@@ -1,4 +1,4 @@
--- | 部署の登録（FR-MST-001）：リクエストとレスポンス（Port）。
+-- | 拠点の登録（FR-MST-001）：リクエストとレスポンス（Port）。
 module Owl.Application.Port.Master.RegisterOffice
     ( RegisterOfficeRequest (..)
     , RegisterOfficeResponse (..)

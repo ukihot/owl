@@ -1,4 +1,4 @@
-{- | 複数のユースケースが共有する入力の詰め替え：経済的事実の内容・仕訳明細・会計判断・消込の内容・証憑のファイル・耐用年数の見積り・締めの承認・部署の内容（Port）。
+{- | 複数のユースケースが共有する入力の詰め替え：経済的事実の内容・仕訳明細・会計判断・消込の内容・証憑のファイル・耐用年数の見積り・締めの承認・拠点の内容（Port）。
 
 利用者が入力する形（科目コード・短縮 ID・整数の金額）を、ドメインの入力に詰め替える。
 問題は集めて返し、ドメインの検証（判断の可否・仕訳の貸借など）は行わない。
@@ -487,7 +487,7 @@ resolveAck :: AckRequest -> Resolving Ack
 resolveAck request = Ack (akCheck request) <$> resolved (resolveReason "reason" (akReason request))
 
 
--- | 部署の内容（帳簿の作成・部署の登録と変更）。名称・住所の妥当性はドメインが判断する。
+-- | 拠点の内容（帳簿の作成・拠点の登録と変更）。名称・住所の妥当性はドメインが判断する。
 data OfficeRequest = OfficeRequest
     { orName :: Text
     , orPostalCode :: Maybe Text

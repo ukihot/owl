@@ -367,7 +367,7 @@ data Opening where
 
 {- | マスタ画面の操作で開く入力欄（FR-MST-008）。編集の操作は選んだ行の項目に対して行い、
 項目がない（見出しの行・空の一覧）か、その項目に使えない操作なら 'Nothing'。
-使用の停止と再開は、項目の今の状態で切り替える。部署は閉鎖する（使用の再開はない）。
+使用の停止と再開は、項目の今の状態で切り替える。拠点は閉鎖する（使用の再開はない）。
 -}
 masterForm :: Day -> MasterTab -> Maybe MasterItem -> MasterKey -> Maybe Opening
 masterForm today tab item key = case (key, item) of

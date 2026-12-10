@@ -13,15 +13,16 @@
 | 0 | — | 会計の中核 | 完了 |
 | 1 | — | 文書の整備 | 完了（実装に合わせて更新を続ける） |
 | 2 | P0 | 会計上の変更の管理 | 完了 |
-| 3 | P0 | 証憑と法定保存のドメイン | 完了（部署・取引先の View と画面は Phase 10） |
+| 3 | P0 | 証憑と法定保存のドメイン | 完了（拠点・取引先の View と画面は Phase 10） |
 | 4 | P0 | Storage Provider・検索・税務調査向けの出力 | 未着手 |
-| 5 | P0 | Canonical Store・バックアップと復元 | 一部（平文の Tx の保存のみ） |
+| 5 | P0 | Canonical Store・バックアップと復元 | 完了 |
 | 6 | P0 | 暗号・鍵・データ移行 | 未着手 |
 | 7 | P0 | Rust の workspace・IPC・プロセスの監督・justfile・CI | 一部 |
 | 8 | P0 | Exporter の確認・2 台の接続・Peer の認証・ペアリング・Membership | 一部 |
 | 9 | P0 | 2 台の同期 | 一部（Gossip・再送・送信の待ち行列） |
 | 10 | P0 | CLI の全コマンド・受入・性能・公開ドキュメント | 一部（TUI の一部のみ） |
-| 11〜15 | P1 | 仕訳辞書・Full Mesh・探索エンジン・NAS/S3・スキャナ保存・インボイス・完全な税務調査向けの出力 | 未着手 |
+| 11〜16 | P1 | 仕訳辞書・Full Mesh・探索エンジン・NAS/S3・スキャナ保存・インボイス・完全な税務調査向けの出力・管理会計 | 未着手 |
+| 17 | P2 | 予算・費用配賦・資金繰り予測の高度なモデル | 未着手 |
 
 ## Phase 0：会計の中核（完了）
 
@@ -62,7 +63,7 @@
 | T3-05 | Storage：保存先・所在・検証・可用性の観測・所在の削除（6.21） | 完了 | `Domain/Storage`・`Storage/{Provider,Location}` | ST1〜ST6・AC-072・AC-074。実際の読み書きは T4 |
 | T3-06 | Tax の P0 部分：TaxAssessment 集約（6.16.1・6.16.4） | 完了 | `Domain/Tax` | 判定は規則の根拠か `RuleGap` を持ち、再評価は置き換えの記録。登録状況・仕入税額控除は P1（T14-02・T14-03） |
 | T3-07 | 例外的な削除（redaction、9.15・DEC-022・DEC-031）のドメイン：原本の削除と保存義務の評価 | 完了 | `Domain/Redaction`・`Evidence` の `Redacted` | 値の抹消（`RedactionHash`・値のオブジェクト）と `owl redact` は Canonical Store（T5）の後 |
-| T3-08 | 部署（Office、6.23.1）：帳簿作成時の初回部署、主たる部署の切替・閉鎖（MS1・MS2）、CHK-MST-01 | 完了 | `Domain/Office`・`Application/Command/Master/{RegisterOffice,ChangeOffice,SetPrimaryOffice,CloseOffice}`・帳簿作成画面の部署の入力欄 | `OfficeView`・`owl master office` は T10-06・T10-16 |
+| T3-08 | 拠点（Office、6.23.1）：帳簿作成時の初回拠点、主たる拠点の切替・閉鎖（MS1・MS2）、CHK-MST-01 | 完了 | `Domain/Office`・`Application/Command/Master/{RegisterOffice,ChangeOffice,SetPrimaryOffice,CloseOffice}`・帳簿作成画面の拠点の入力欄 | `OfficeView`・`owl master office` は T10-06・T10-16 |
 | T3-09 | 補助科目（6.1.3・6.23.3）：Account 集約の子エンティティ、指定必須、明細の補助科目の検証（MS5・J13）、`SubaccountBalanceView`（MS6） | 完了 | `Domain/Book/Account`・`Domain/Ledger/PostingService`・`Application/Command/Chart/{Add,Change,Deactivate,Reactivate}Subaccount`・`SetSubaccountRequirement`・`Query/SubaccountBalanceView`・`Domain/Book/Readiness`（CHK-MST-03） | — |
 | T3-10 | 取引先（Counterparty、6.23.2）：登録・変更・無効化、登録番号の形式（MS7）、Fact・JournalLine・Evidence の取引先を自由文字列から `CounterpartyId` へ（保存形式の変更は初回リリース前） | 完了 | `Domain/Counterparty`・`Domain/{Fact,Evidence,Ledger/PostingService}`（参照の検証。取消・訂正は元の参照を引き継ぐ）・`Domain/Book/Readiness`（CHK-MST-02）・`Application/Command/Master/{Register,Change,Deactivate,Reactivate}Counterparty`・`Application/Command/Evidence/ChangeEvidenceCounterparty`。取引の一括記録は取引先を名称で受け取り、同じ名称の有効な取引先がなければ同じ Tx で登録する | `CounterpartyView` と TUI のマスタ画面は T10-06・T10-16。設計書 3.4 の `Domain/Master/` への移動（Office・Counterparty）は未実施 |
 
@@ -152,16 +153,16 @@
 | T10-12 | 性能の測定（12.4） | 一部 | `bench/`（tasty-bench：実行時間と割り当て量。`just bench-save`・`just bench-compare`） | 12.4 の目標値との照合 |
 | T10-13 | 公開ドキュメント（12.7） | 未着手 | `CHANGELOG.md` は雛形のまま | — |
 | T10-14 | 処理時間の表示：全体の時間と件数（11.7.3、UX-020） | 未着手 | — | `Infrastructure/Timing.timed`（単調な時計・`evaluate . force`）、レスポンス DTO と読み取りモデルの `NFData`、完了の行 |
-| T10-16 | TUI：マスタ画面（部署・科目・取引先・仕訳辞書のタブ）、全画面共通の `m`、受理キーから生成する下部のキー案内（11.7、FR-MST-006） | 完了 | `Query/MasterView`（科目表・部署・取引先の一覧）・`Interface/Controller/{Keys,Journal/JournalList,Master/MasterList}`・`Interface/Catalog/{Keys,Master/MasterList}`・`Interface/Presenter/Master/MasterList`・`Interface/View/Master/MasterList`（`Brick.Widgets.Table`）・`Tui`（全画面のキーを `Brick.Keybindings` で振り分け）。AC-097 | 仕訳辞書のタブは P1（FR-MST-005）まで空 |
+| T10-16 | TUI：マスタ画面（拠点・科目・取引先・仕訳辞書のタブ）、全画面共通の `m`、受理キーから生成する下部のキー案内（11.7、FR-MST-006） | 完了 | `Query/MasterView`（科目表・拠点・取引先の一覧）・`Interface/Controller/{Keys,Journal/JournalList,Master/MasterList}`・`Interface/Catalog/{Keys,Master/MasterList}`・`Interface/Presenter/Master/MasterList`・`Interface/View/Master/MasterList`（`Brick.Widgets.Table`）・`Tui`（全画面のキーを `Brick.Keybindings` で振り分け）。AC-097 | 仕訳辞書のタブは P1（FR-MST-005）まで空 |
 | T10-17 | TUI：マスタの項目を受ける入力欄の候補と、`Ctrl+Space` で重ねて開くマスタ（11.7、FR-MST-007） | 完了 | `Query/MasterView`（`suggest*`）・`Interface/Controller/Master/Lookup`・`Interface/{Catalog,Presenter,View}/Master/Lookup`・`Interface/Forms`（`fieldLookup`）・`Tui`。AC-098 | 端末ごとの `Ctrl+Space` の届き方（`Ctrl+@` も受け付ける）は手元の端末で確かめる |
-| T10-18 | TUI：マスタ画面からの部署・科目・補助科目・取引先の登録・変更・使用の停止と再開（11.7、FR-MST-008） | 完了 | `Interface/{Controller,Catalog,Presenter}/{Master,Chart}/*`（ユースケースごと 18）・`Interface/Forms`（`masterForm`）・`Tui`。AC-099 | 仕訳辞書の編集は P1（FR-MST-005） |
+| T10-18 | TUI：マスタ画面からの拠点・科目・補助科目・取引先の登録・変更・使用の停止と再開（11.7、FR-MST-008） | 完了 | `Interface/{Controller,Catalog,Presenter}/{Master,Chart}/*`（ユースケースごと 18）・`Interface/Forms`（`masterForm`）・`Tui`。AC-099 | 仕訳辞書の編集は P1（FR-MST-005） |
 | T10-15 | 処理時間の表示：内訳（読込・再生・保存・照会）（11.7.3） | 未着手 | — | 基盤層が段階ごとに `TimingSink` に書く。T10-14 の後 |
 
-## Phase 11〜15：P1（未着手）
+## Phase 11〜17：P1・P2（未着手）
 
 | ID | Phase | 項目 | 状態 |
 | --- | --- | --- | --- |
-| T11-01 | 11 | 仕訳辞書（JournalTemplate、6.23.4。MS8）と仕訳への部署の付与・部署別の集計 | 未着手 |
+| T11-01 | 11 | 仕訳辞書（JournalTemplate、6.23.4。MS8） | 未着手 |
 | T12-01 | 12 | 10 台規模の Full Mesh | 未着手 |
 | T12-02 | 12 | 所在の共有と Discovery Lease（6.21.5） | 未着手 |
 | T13-01 | 13 | Rust の探索エンジン | 未着手 |
@@ -174,6 +175,15 @@
 | T15-01 | 15 | 完全な税務調査向けの出力（会計記録・判定・訂正の履歴・監査の証跡） | 未着手 |
 | T15-02 | 15 | hledger 形式の出力 | 未着手 |
 | T15-03 | 15 | 専門家に見せる資料（6.19.6、FR-RUL-007：青色申告決算書・消費税申告・法人の決算書と内訳明細書などに対応する数字と根拠。任意の出力で、どの操作の条件にもしない） | 未着手 |
+| T16-01 | 16 | 明細の分類 `LineTags`（拠点・部門・分析軸）、勘定科目ごとの要否、割当の変更、`DimensionView`（6.24.1。MG1〜MG5） | 未着手 |
+| T16-02 | 16 | 部門と部門階層の版（6.24.2。MG6〜MG8） | 未着手 |
+| T16-03 | 16 | 定期取引と発生回の下書き（6.24.3。MG9・MG10） | 未着手 |
+| T16-04 | 16 | 逆仕訳の予定と期首の取崩しの下書き（6.24.4。MG11〜MG13） | 未着手 |
+| T16-05 | 16 | 確率的資金繰り予測：Kaplan–Meier・離散時間生存モデル・モンテカルロ法・初到達時刻・CFaR・バックテストと評価指標・`ForecastSpec`（6.24.7） | 未着手 |
+| T16-06 | 16 | 仮想帳簿（6.24.8。MG16・MG17） | 未着手 |
+| T17-01 | 17 | 予算と予実差異（6.24.5） | 未着手 |
+| T17-02 | 17 | 費用配賦（6.24.6。MG14・MG15） | 未着手 |
+| T17-03 | 17 | 多状態モデル・BSTS・階層ベイズ（6.24.7.3・6.24.7.5） | 未着手 |
 
 ## 次に取り組む順
 
@@ -182,4 +192,4 @@
 1. **Phase 5・6**（T5-01〜T5-07・T6-01〜T6-03）：Canonical Store と暗号。Manifest（T5-03）と鍵（T6-02）が、Phase 8・9 の残りの前提になる。
 2. **Phase 4**（T4-01〜T4-05）：Storage Provider と検索。Phase 3 と Canonical Store に依存する。
 3. **Phase 8・9 の残り**（T8-03〜T8-05・T9-03〜T9-09）、`owl serve`（T7-08）、Unix Domain Socket（T7-05）、CI（T7-07）。
-4. **Phase 10**（T10-04〜T10-16。部署・取引先の View と TUI のマスタ画面（T3-08・T3-10 の残り）を含む）：コマンドの入口・説明系・受入・性能・公開ドキュメント。ここで初回リリースを判定する。
+4. **Phase 10**（T10-04〜T10-16。拠点・取引先の View と TUI のマスタ画面（T3-08・T3-10 の残り）を含む）：コマンドの入口・説明系・受入・性能・公開ドキュメント。ここで初回リリースを判定する。

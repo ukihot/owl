@@ -1,4 +1,4 @@
--- | プレゼンター：主たる部署の切替（FR-MST-001）の応答。
+-- | プレゼンター：主たる拠点の切替（FR-MST-001）の応答。
 module Owl.Interface.Presenter.Master.SetPrimaryOffice
     ( presentSetPrimaryOffice
     )

@@ -1,7 +1,7 @@
 {- | 読み取りモデル：マスタの一覧（設計書 11.7・6.23、FR-MST-002、FR-MST-006）。
 
 科目表は会計要素別に、親の下に子を一段深くしてコード順に並べ、補助科目は勘定科目の下に置く。
-部署は開設日順、取引先は読み（なければ名称）順。今の状態の一覧で、過去の時点の問いには答えない。
+拠点は開設日順、取引先は読み（なければ名称）順。今の状態の一覧で、過去の時点の問いには答えない。
 -}
 module Owl.Query.MasterView
     ( ChartSection (..)
@@ -204,7 +204,7 @@ suggestCounterparties typed =
         . counterpartyView
 
 
--- | 部署の候補：閉鎖していない部署のうち、名称が @typed@ で始まるもの。
+-- | 拠点の候補：閉鎖していない拠点のうち、名称が @typed@ で始まるもの。
 suggestOffices :: Text -> OfficeState -> [OfficeRow]
 suggestOffices typed = filter (\o -> isNothing (officeClosedOn o) && startsWith typed [officeRowName o]) . officeView
 

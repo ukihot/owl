@@ -391,6 +391,8 @@ library
         Owl.Interface.View.Name
         Owl.Interface.View.Theme
         Owl.Interface.View.Notice
+        Owl.Interface.View.Header
+        Owl.Interface.Catalog.Header
         Owl.Interface.View.Form
         Owl.Interface.View.Journal.JournalList
         Owl.Interface.View.Network.Pulse
@@ -402,6 +404,9 @@ library
     other-modules:
         Owl.Domain.Book.StandardChart
         Owl.Domain.Book.Readiness
+        Paths_owl
+    autogen-modules:
+        Paths_owl
     build-depends:
         aeson,
         brick,
