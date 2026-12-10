@@ -13,8 +13,8 @@ description:
 category:      Security
 license:       Apache-2.0
 license-file:  LICENSE
-author:        ukihot
-maintainer:    OWL maintainers
+author:        tokunaga
+maintainer:    tokunaga@jocarium.productions
 build-type:    Custom
 tested-with:   GHC ==9.14.1
 extra-doc-files:

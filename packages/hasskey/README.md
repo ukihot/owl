@@ -1,261 +1,23 @@
-# hasskey 要件定義書
+# hasskey
 
-Version 1.0.0
+**Phone passkeys for native Haskell programs — no browser, no web server, no domain.**
 
-> **Version 1.0 の研究目標:** Windows 11 の Haskell CLI が iOS のパスキー 1 件で認証し、ブラウザやアプリ固有の Web サーバーを要求しない。1.0.0 で iPhone により達成した（下記）。Haskell ライブラリの不在を不可能性の根拠にしない。詳細は [`docs/`](./docs/README.md) を参照。
+![version](https://img.shields.io/badge/version-1.0.0-blue)
+![GHC](https://img.shields.io/badge/GHC-9.14-5e5086)
+![license](https://img.shields.io/badge/license-Apache--2.0-green)
 
-## 実装状況
+hasskey lets a command-line program register and verify passkeys stored on the user's phone. The program shows a QR code in the terminal. The user scans it with the stock camera and confirms with Face ID, a fingerprint or a PIN. The program then verifies the signed result itself.
 
-1.0.0 で、Windows 11 の Haskell CLI から iPhone のパスキーを登録し、そのパスキーで認証して、署名を Haskell で検証できた（2026-12-10、RP ID `hasskey.test`）。ブラウザ、アプリ固有の Web サーバー、ドメインはいずれも使っていない。
+## Features
 
-- 公開 API：`Hasskey.register` / `Hasskey.authenticate`。成功を表す `VerifiedAssertion` は検証を経ずに作れない。
-- 経路：QR（PXP）→ BLE 広告による近接性の確認 → 標準 tunnel service（WebSocket・`fido.cable`）→ Noise KNpsk0 → CTAP2 → WebAuthn の検証。
-- RP ID：既定はドメイン不要の `<application>.<uuid>.hasskey.invalid`（UUID は初期化時に一度だけ作って保存する）。
-- 動作確認用 CLI：`cabal run hasskey-demo -- register [--rp=test]` / `cabal run hasskey-demo -- authenticate [--rp=test]`。プログラムは `-threaded` でビルドする。
-- 依存：`tls` が使う `serialise` / `cborg` の上限が GHC 9.14 より前で止まっているため、`cabal.project` の `allow-newer` で外している。利用側のプロジェクトにも同じ指定が必要（Hackage で上限が改訂されるまで）。
+- **Works with the passkeys people already have.** iCloud Keychain and Google Password Manager, through the standard FIDO hybrid flow (PXP). No companion app.
+- **No infrastructure to run.** No authentication server, no local web server, no domain to buy. RP IDs like `myapp.<uuid>.hasskey.invalid` are unique without DNS.
+- **Verified in Haskell.** RP ID hash, user presence, user verification, credential ID and the ES256 signature are checked by the library. A success value cannot be built without passing them.
+- **End-to-end encrypted.** BLE proximity proof, then `Noise_KNpsk0_P256_AESGCM_SHA256` over the standard tunnel service, which only relays ciphertext.
+- **Fails closed.** Every failure is a typed error; nothing is skipped on timeouts, network errors or odd responses.
+- **Protocol logic in Haskell.** Native code is limited to reading BLE advertisements from the OS. Cryptography comes from `crypton`.
 
-未完了：realm 形式の RP ID と Android の実機試験、BLE の data channel（L2CAP）、Windows 以外の BLE 受信、受入基準の残り（下表）、独立したセキュリティレビュー。詳細は [`docs/research.md`](./docs/research.md)。
-
-## 1. 目的
-
-Haskellで開発されたコマンドラインアプリケーションに、スマートフォンを認証器とするパスワードレス認証機能を提供する。
-
-利用者はターミナルに表示されたQRコードをスマートフォンで読み取り、本人確認を行う。アプリケーションは認証結果を暗号学的に検証する。
-
-認証に必要な通信、プロトコル処理及び署名検証をライブラリに集約し、利用側のアプリケーションがOS固有の認証機構やFIDOの内部仕様を意識せずに利用できるようにする。
-
-## 2. 基本要件
-
-- Haskell向けの独立したライブラリとする。
-- FIDO2の公開鍵認証を採用する。
-- Windows、macOS、Linux、FreeBSDを対応対象とする。
-- iOS及びAndroidの標準パスキー機能を利用する。
-- ブラウザ及びGUIを必要としない。
-- スマートフォンへの専用アプリの導入を必要としない。
-- 専用の認証サーバー及びローカルWebサーバーを必要としない。
-- 利用者のパスワード、生体情報及びパスキーの秘密鍵を取得・保管しない。
-- 商用・非商用を問わず、任意のHaskellアプリケーションから利用できるものとする。
-
-## 3. システム構成
-
-次の三者で認証を成立させる。
-
-| 構成要素 | 責務 |
-|---|---|
-| 利用アプリケーション | 利用者管理、認証情報の永続化、アクセス制御 |
-| hasskey | 認証要求、端末間通信、認証結果の検証 |
-| スマートフォン | 秘密鍵の管理、本人確認、暗号学的署名 |
-
-初版の端末間通信方式は未確定とする。CTAP、PXP、OS の native WebAuthn API を規格と実機で比較する。標準仕様が定めるトンネルサービスは候補として許容するが、アプリケーション固有の Web サーバーや認証判断サービスは必須にしない。通信サービスに利用者管理及び認証結果の判定を委ねない。
-
-### 3.1. 想定する利用形態
-
-```
-┌──────────────────────────────────────────────┐
-│ 利用アプリケーション                         │
-│ Owl / CLIツール / ローカル業務アプリ         │
-└──────────────────────┬───────────────────────┘
-                       ↓
-┌──────────────────────────────────────────────┐
-│ hasskey                                      │
-│  登録・認証        │ 署名検証                │
-│  QRコード描画      │ CTAP 2                  │
-│  PXP / native API  │ OS別transport adapter   │
-└──────────────────────┬───────────────────────┘
-                       ↕
-┌─────────────────────┐ ┌──────────────────────┐
-│ iOS                 │ │ Android              │
-│ Apple Passwords     │ │ Credential Manager   │
-└─────────────────────┘ └──────────────────────┘
-```
-
-利用者管理やデータベースをライブラリの外に置く。
-
-## 4. 機能要件
-
-### FR-01 パスキー登録
-
-指定された利用者について、新規のパスキーを登録する。
-
-1. 登録要求と一時的な認証セッションを生成する。
-2. ターミナルにQRコードを表示する。
-3. スマートフォンとの安全な通信を確立する。
-4. スマートフォンに本人確認及び鍵の生成を要求する。
-5. 登録応答を検証する。
-6. 検証済みの認証情報を利用アプリケーションに返す。
-
-登録済みの認証情報を暗黙的に上書きしてはならない。
-
-### FR-02 パスキー認証
-
-登録済みの認証情報を用いて利用者を認証する。
-
-1. 一度限りのチャレンジを生成する。
-2. ターミナルにQRコードを表示する。
-3. スマートフォンとの安全な通信を確立する。
-4. スマートフォンに本人確認及び署名を要求する。
-5. 登録済みの公開鍵で署名を検証する。
-6. 検証結果を利用アプリケーションに返す。
-
-スマートフォンから応答を受信しただけでは、認証成功としてはならない。
-
-### FR-03 本人確認
-
-スマートフォン側でのUser Verificationを必須とする。
-
-本人確認には、端末が提供する生体認証、PIN、その他の正規の端末認証方式を利用する。
-
-認証方法の選択及び生体情報の管理はスマートフォンに委ねる。ライブラリは本人確認の成立を検証する。
-
-### FR-04 複数パスキー
-
-同一利用者に対する複数のパスキー登録を可能とする。
-
-特定のスマートフォンや認証器に利用者の識別情報を固定してはならない。
-
-端末の変更、紛失及び故障に備え、利用アプリケーションが予備のパスキーを登録できるようにする。
-
-### FR-05 認証情報の可搬性
-
-登録済みの認証情報を永続化及び復元できる形式で提供する。
-
-認証情報には、検証に必要な次の情報を保持する。
-
-- Credential ID
-- 公開鍵及び署名アルゴリズム
-- RP ID
-- 利用者識別子
-- 署名カウンター
-- バックアップ適格性及びバックアップ状態
-
-同一の認証情報を異なるOS上で利用できるものとする。
-
-PCの変更によってパスキーの再登録を要求してはならない。ただし、利用可能なパスキー及び信頼できる登録情報が維持されていることを条件とする。
-
-### FR-06 ターミナルインターフェース
-
-QRコードをターミナル上に描画する。
-
-登録中、認証待機中、成功、失敗及び中断の状態を利用者に通知する。
-
-Windowsのコマンドプロンプト及びPowerShellを含む一般的なターミナルに対応する。
-
-ターミナルの表示能力に応じた描画を行う。表示領域が不足する場合は、読み取り不能なQRコードを表示せず、利用者に必要な操作を通知する。
-
-TUIフレームワークへの依存を必須としない。
-
-### FR-07 中断及び障害処理
-
-利用者は任意の時点で認証処理を中断できる。
-
-次の状態を識別可能なエラーとして返す。
-
-- 本人確認の拒否又は中断
-- 認証情報の不一致
-- 署名検証の失敗
-- タイムアウト
-- Bluetoothの利用不可又は権限不足
-- ネットワーク障害
-- 未対応の認証器及びプロトコル
-- 不正な応答又は通信内容
-
-失敗及び中断時には通信接続と一時的な認証情報を破棄する。再試行時には新しい認証セッションを生成する。
-
-## 5. セキュリティ要件
-
-### SR-01 標準規格への準拠
-
-FIDO AllianceのCTAP 2.3 Proposed Standard及び対応するWebAuthn仕様を基準とする。PXP 1.0は2026-07-17版のWorking Draftであるため、採用する場合は仕様版を固定し、実機相互運用性を別途確認する。
-
-QR起動、近接性確認、鍵交換及び通信暗号化は、採用する標準プロトコルの規定に従う。Working Draftの手順を確定済みの標準要件として扱わない。
-
-独自の暗号方式及び認証プロトコルを導入しない。
-
-### SR-02 認証結果の検証
-
-認証時には少なくとも次の事項を検証する。
-
-- チャレンジの一致
-- 認証要求の有効性及び未使用性
-- Credential IDと登録情報の一致
-- RP IDのハッシュ値
-- クライアントデータと認証要求の整合性
-- User Presence及びUser Verification
-- 公開鍵による署名
-- 署名カウンター及びバックアップ状態の整合性
-
-署名カウンターを持たない認証器及び同期型パスキーを考慮する。カウンター値のみを根拠として不正利用と断定してはならない。
-
-### SR-03 認証スコープ
-
-パスキーの利用範囲をRelying Party単位で分離する。
-
-RP IDは利用アプリケーションごとに明示的に設定し、そのアプリケーションが管理する専用の識別範囲を使用する。
-
-第三者のサービスに登録されたパスキーを取得する汎用認証クライアントとして設計してはならない。
-
-ブラウザによるOriginの保証が存在しないことを前提に、ネイティブクライアントの識別及び信頼境界を定義する。Web上のOriginを任意に名乗ることを安全性の根拠としてはならない。
-
-### SR-04 通信の安全性
-
-通信相手との近接性を標準規格に従って確認する。
-
-暗号化通信、通信相手の検証及びメッセージの完全性検証を必須とする。
-
-QRコードに含まれる一時的な秘密情報は、認証セッションを越えて再利用しない。
-
-### SR-05 秘密情報の保護
-
-パスキーの秘密鍵及び生体情報を取得しない。
-
-セッション鍵、一時的な秘密情報及びQRコードの内容をログや永続ストレージに出力しない。
-
-暗号学的乱数生成器を使用する。暗号処理には既存の信頼できる実装を利用する。
-
-### SR-06 フェイルクローズ
-
-認証結果の正当性を確認できない場合は、必ず認証失敗として扱う。
-
-通信障害、検証エラー及び未対応環境を理由として、本人確認や署名検証を省略してはならない。
-
-### SR-07 信頼境界
-
-ライブラリは登録済みの公開鍵に対応する秘密鍵の使用と、認証器側での本人確認を検証する。
-
-初回登録者の身元、登録情報の正当性及び利用者に与える権限は、利用アプリケーションが保証する。
-
-OS、実行ファイル及び認証情報の永続ストレージが攻撃者によって支配されている状況における認証回避は、ライブラリ単体の防御範囲外とする。
-
-## 6. 非機能要件
-
-| ID | 項目 | 要件 |
-|---|---|---|
-| NFR-01 | 移植性 | OS固有の処理をBluetooth及び端末制御等の必要最小限に限定する |
-| NFR-02 | 操作性 | 原則としてQRコードの読み取りと端末側の本人確認のみで認証を完了できる |
-| NFR-03 | 可用性 | 外部通信の障害時に処理が無期限に停止しない |
-| NFR-04 | 保守性 | 暗号、プロトコル、通信及び表示処理の変更が公開APIに波及しない |
-| NFR-05 | プライバシー | テレメトリ及び利用者情報の独自収集を行わない |
-| NFR-06 | 独立性 | 特定のアプリケーション、クラウド認証事業者及びデータベースに依存しない |
-| NFR-07 | 互換性 | 永続化形式及び公開APIの破壊的変更を管理する |
-| NFR-08 | 配布性 | Hackageから通常のCabalパッケージとして導入できる |
-| NFR-09 | 開発環境 | GHC 9.14.2及びCabalを初期の開発基準とする |
-
-## 7. 公開インターフェース
-
-公開APIの主要機能を次の二つとする。
-
-| 機能 | 入力 | 出力 |
-|---|---|---|
-| register | RP情報、利用者情報、既存の認証情報 | 検証済みの登録情報又はエラー |
-| authenticate | RP情報、登録済みの認証情報 | 検証済みの認証結果又はエラー |
-
-利用アプリケーションは認証プロトコルの各段階を個別に制御する必要がない。
-
-タイムアウト及び状態通知を設定できるものとする。QRコードの表示処理は差し替え可能とし、既存のCLIやTUIへの組み込みを妨げない。
-
-認証成功を表す型は、正規の検証処理を経ずに生成できない設計とする。
-
-利用側のコードは、最終的にこの程度の記述で済むことを目指す。型名と関数名は現時点での設計案である。
+## Quick start
 
 ```haskell
 import Hasskey
@@ -264,99 +26,115 @@ main :: IO ()
 main = do
     realm <- either (fail . show) pure =<< loadOrCreateRealm "realm" "myapp"
     let rp = realmRPId realm
-    credentials <- loadCredentials -- 利用アプリケーションが保存した StoredCredential
-    result <- authenticate defaultOptions rp credentials
-    case result of
-        Right verified -> startSession verified
-        Left err -> print err
+
+    -- Once per device: create a passkey and keep its public part.
+    Right credential <- register defaultOptions rp "My App" User
+        { userId = "…random 16–64 bytes…"
+        , userName = "alice"
+        , userDisplayName = "Alice"
+        }
+    saveCredential credential
+
+    -- Every login: verify a fresh signature.
+    credentials <- loadCredentials
+    authenticate defaultOptions rp credentials >>= \case
+        Right verified -> startSession (verifiedCredential verified)
+        Left failure -> print failure
 ```
 
-QR の表示（`optionShowQR`）と状態通知（`optionProgress`）、近接性確認の待ち時間（`optionProximityTimeout`）は `Options` で差し替える。
+Build with `-threaded`. Storing credentials is up to your application. They contain only public data: the RP ID, the credential ID and the public key.
 
-## 8. 責務の範囲
+### Options
 
-次の機能は利用アプリケーションの責務とし、本ライブラリでは実装しない。
+```haskell
+defaultOptions
+    { optionShowQR = myRenderer           -- draw the QR yourself (TUI, file, …)
+    , optionProgress = print              -- WaitingForPhone | PhoneNearby | ChannelEstablished
+    , optionProximityTimeout = 60_000     -- ms to wait for the phone's BLE advertisement
+    }
+```
 
-- 利用者アカウントの管理
-- 初回登録及び追加登録の承認
-- 認証情報の保存、失効及び削除
-- 端末紛失時のアカウント復旧
-- ログインセッションの維持
-- 権限及びロールの管理
-- 業務データの暗号化及びアクセス制御
-- 業務記録の電子署名
+### Errors
 
-認証と認可を混同しない。また、パスキー認証を任意の業務文書への電子署名の代替として扱わない。
+```haskell
+data HasskeyError
+    = QRConfigurationFailed QRPayloadError
+    | QRDisplayFailed QRRenderError        -- e.g. the console cannot show the symbol
+    | ProximityFailed BLEScanError         -- Bluetooth off, timeout, …
+    | ChannelFailed TunnelError            -- network, TLS, Noise
+    | AuthenticatorFailed CTAPError        -- user cancelled, malformed response, …
+    | VerificationFailed VerifyError       -- wrong RP, no UV, bad signature, …
+```
 
-## 9. 実装及び配布方針
+## RP IDs without a domain
 
-プロトコル処理は原則としてHaskellで実装する。
-
-OS固有のAPIへのアクセスには必要に応じてFFIを使用する。
-
-既存の暗号処理、CBOR、QRコード、TLS、WebSocket及びWebAuthn検証ライブラリを活用する。これらの機能を独自に再実装しない。
-
-Owlとは独立したCabalパッケージとして管理する。
-
-初期開発時の配置は `packages/hasskey/` とする。単独でのビルド、テスト及びソース配布を可能とする。
-
-動作確認用の最小限のCLIを用意する。ただし、独立した認証製品としての実行ファイル開発は目的としない。
-
-### 9.1. 参照する技術仕様
-
-| 仕様 | 用途 |
+| RP ID | When |
 |---|---|
-| CTAP 2.3 Proposed Standard | 認証器との通信、メッセージ形式、transport binding |
-| WebAuthn Level 3 | 登録情報・署名・認証結果の検証 |
-| Proximity Exchange Protocol 1.0 Working Draft | QR 起動、近接性確認、暗号化 channel、tunnel / local transport の候補 |
-| webauthn-authenticator-rs | 既存のRust実装との比較・相互運用性の調査 |
+| `<app>.<uuid>.hasskey.invalid` | Default. The UUID is generated once and persisted by `loadOrCreateRealm`. Creation is atomic and safe against concurrent processes and crashes. |
+| `hasskey.test` | Tests and demos. |
+| `thirdPartyRPId "example.com"` | Explicit opt-in, for credentials you are entitled to use. |
 
-## 10. 検証及び受入基準
+`.invalid` and `.test` are reserved names (RFC 2606) that nobody can own. To share a realm between machines, copy the realm file or call `parseRealmRPId`. See [docs/relying-party-ids.md](docs/relying-party-ids.md).
 
-次の項目を満たした環境を正式な対応環境とする。
+## Try it
 
-| ID | 検証項目 | 1.0.0 の状況 |
-|---|---|---|
-| AC-01 | 標準カメラでQRコードを読み取れる | iPhone で確認 |
-| AC-02 | スマートフォンで新規パスキーを登録できる | iPhone で確認（`hasskey.test`） |
-| AC-03 | 登録したパスキーで本人確認及び認証ができる | iPhone で確認（`hasskey.test`） |
-| AC-04 | 別の認証情報による応答を拒否する | 単体テスト |
-| AC-05 | 過去の認証応答の再利用を拒否する | 単体テスト（challenge は取引ごとに新しく作り、別の challenge では署名が通らない） |
-| AC-06 | 改変された署名及びチャレンジを拒否する | 単体テスト |
-| AC-07 | 本人確認を伴わない応答を拒否する | 単体テスト |
-| AC-08 | 近接性確認を欠く接続を拒否する | 構造上（routing ID と PSK は BLE 広告からしか得られない）。実機での拒否試験は未実施 |
-| AC-09 | 中断及びタイムアウト後に再試行できる | 未試験 |
-| AC-10 | 異なるOSで同一の登録情報を使って認証できる | 未試験 |
-| AC-11 | 複数の登録済みパスキーを利用できる | 実装済み（allow list）、実機は未試験 |
-| AC-12 | 通信障害時に安全に認証を終了できる | 失敗はすべてエラーで終了（fail closed）。実機の障害試験は未実施 |
+```sh
+cabal run hasskey-demo -- register --rp=test
+cabal run hasskey-demo -- authenticate --rp=test
+```
 
-規格のテストベクトル、単体テスト、プロパティテスト及び実機による相互運用性試験を実施する。
+Drop `--rp=test` to use a local realm instead of `hasskey.test`.
 
-正式な安定版の公開前に、独立したセキュリティレビューを実施する。
+## Platform support
 
-## 11. 初版の対象範囲
+| | Status |
+|---|---|
+| Windows 11 → iPhone | Registration and authentication verified on a device |
+| Windows 11 → Android | Implemented, not yet tested on a device |
+| macOS, Linux, FreeBSD | Portable core; BLE scanner not yet implemented |
+| PXP BLE data channel (L2CAP) | Not yet implemented; the WebSocket tunnel is used |
 
-初版はWindows 11 CLI から iOS パスキーで認証し、Haskell 側で公開鍵を検証する一つの経路を対象とする。browser とアプリケーション固有 Web サーバーは要求しない。端末間通信方式は CTAP / PXP / OS native API の規格調査と実機試験で決定する。PXP 標準 tunnel service は許容するが、独自の認証サーバーは導入しない。
+## Installation notes
 
-次の機能は初版の対象外とする。
+`tls` pulls in `serialise` and `cborg`, whose upper bounds predate GHC 9.14. Until Hackage revisions lift them, add this to your `cabal.project`:
 
-- USB及びNFC認証器への対応
-- OS内蔵認証器による直接認証
-- QRコードを省略する永続的な端末ペアリング
-- スマートフォン側の認証器実装
-- 独自トンネルサーバーの提供
-- WebAuthnの全機能及び拡張仕様への対応
+```cabal
+allow-newer: serialise:base, cborg:base, serialise:ghc-prim, cborg:ghc-prim, serialise:time
+```
 
-ローカル通信だけでの認証は後続の検証対象とする。PXP の BLE / UWB など local channel と標準 tunnel service の両方を比較し、iOS が専用アプリなしで認証器として応答するかを実機で確認する。CTAP BLE が iCloud Keychain に直接接続できるとは仮定しない。
+On Windows, building needs the Windows 10/11 SDK (C++/WinRT headers). `Setup.hs` finds it through `WindowsSdkDir` or under `Program Files (x86)\Windows Kits\10`.
 
-## 12. 先行検証事項
+## How it works
 
-本実装に着手する前に、次の技術的成立性を確認する。
+```
+terminal ── QR (identity key + secret) ──────────────▶ phone camera
+terminal ◀── BLE advertisement (proves proximity) ──── phone
+terminal ◀══ Noise KNpsk0 over wss:// tunnel ════════▶ phone
+          CTAP2 makeCredential / getAssertion
+terminal: verify RP ID hash, UP, UV, credential, ES256 signature
+```
 
-1. Windows 11 WebAuthn API が iOS passkey を cross-device で呼び出せるかを実機で確認する。
-2. CTAP 2.3 / PXP 1.0 Working Draft の native client と iOS credential manager の適合可能性を検証する。
-3. iOS 専用アプリ・browser・アプリ固有 Web サーバーなしで、iOS 標準 passkey を利用できるか確認する。
-4. Haskell で challenge、CTAP/PXP message processing、client/authenticator data、署名と RP binding を独立に検証できることを再現可能なテストで示す。
-5. 標準 tunnel service を使う場合は、その仕様・データ可視性・障害時の挙動を調べ、自前の認証判断やアカウント管理が不要なことを確認する。
+Details are in [docs/protocol.md](docs/protocol.md).
 
-Haskellライブラリの不在を理由に実現不可と判断しない。実現不可とする場合は、規格上の制約または再現可能な実験結果と、試した代替経路を記録する。設計だけで終了せず、動作するソースコード、再現可能な試験、技術根拠文書、Hackage公開可能な独立パッケージまで完成させる。
+## Security
+
+A successful `authenticate` proves that the private key behind a stored public key signed this login's fresh challenge, for this RP ID, after user verification on the phone. Who may register, and what a user may do, are your application's decisions. See [docs/security.md](docs/security.md) for the threat model.
+
+hasskey has not had an independent security review yet.
+
+## Documentation
+
+- [Requirements](docs/requirements.md)
+- [Architecture](docs/architecture.md)
+- [Protocol reference](docs/protocol.md)
+- [RP IDs without a domain](docs/relying-party-ids.md)
+- [Security](docs/security.md)
+- [Testing](docs/testing.md)
+
+## Standards
+
+FIDO CTAP 2.3 · FIDO Proximity Exchange Protocol 1.0 (Working Draft, 2026-07-17) · W3C WebAuthn Level 3
+
+## License
+
+[Apache-2.0](LICENSE)

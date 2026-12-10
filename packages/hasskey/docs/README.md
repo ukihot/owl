@@ -1,13 +1,20 @@
-# hasskey 設計文書
+# hasskey documentation
 
-| 文書 | 内容 |
+| Document | Contents |
 |---|---|
-| [design.md](./design.md) | 1.0 の研究目標、候補構成、阻止条件、成果物 |
-| [research.md](./research.md) | 規格・公式 API の調査結果、未解決の技術仮説、再現実験 |
-| [design-web-relay-superseded.md](./design-web-relay-superseded.md) | 廃止したブラウザ／Web 中継案の記録。現行設計として使用しない |
+| [requirements.md](./requirements.md) | Goals, scope, functional, security and non-functional requirements, acceptance criteria |
+| [architecture.md](./architecture.md) | Components, module map, ceremony flow, platform boundary, build |
+| [protocol.md](./protocol.md) | Wire-level reference: QR payload, BLE advertisement, tunnel, Noise, CTAP2, WebAuthn checks |
+| [relying-party-ids.md](./relying-party-ids.md) | RP IDs that need no domain: the local realm, its persistence, and authenticator acceptance |
+| [security.md](./security.md) | Threat model, trust boundaries, secret handling, fail-closed rules |
+| [testing.md](./testing.md) | Test vectors, negative tests, mutation testing, device test matrix |
 
-## 文書の位置付け
+Specification versions referenced throughout:
 
-1.0 の対象は [design.md](./design.md) を参照してください。実現可能性を断定する前に、規格を読み、仮説を試作・実験・検証します。既存 Haskell ライブラリの不在を技術的な不可能性の根拠にしません。独自の認証規格・暗号方式は導入せず、確立済みの暗号プリミティブを再利用しながら、必要なプロトコルと検証基盤を Haskell で実装します。
+| Specification | Version |
+|---|---|
+| FIDO CTAP | 2.3 Proposed Standard (2026-02-26) |
+| FIDO Proximity Exchange Protocol (PXP) | 1.0 Working Draft (2026-07-17) |
+| W3C Web Authentication | Level 3 |
 
-仕様の適用範囲やプラットフォーム対応状況は変わり得ます。参照元の版・状態を記録し、実装時にも最新版と実機の動作を再確認してください。設計・調査文書だけで完了とはせず、動作するソース、再現可能なテスト、Hackage 公開可能な独立 Cabal パッケージまでを成果とします。
+PXP is a Working Draft. Where it leaves details to reference code, hasskey follows Chromium's `device/fido/cable/` implementation; [protocol.md](./protocol.md) marks each such point.
