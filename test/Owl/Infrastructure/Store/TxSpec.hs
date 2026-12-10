@@ -36,14 +36,31 @@ import Owl.Infrastructure.Store.Identity (identityFile, loadIdentity)
 import Owl.Infrastructure.Store.Layout (lockDir, manifestsDir, objectsDir)
 import Owl.Infrastructure.Store.Manifest
 import Owl.Infrastructure.Store.Object (encodeObject, objectFiles, objectPath)
-import Owl.Infrastructure.Store.Tx
+import Owl.Infrastructure.Store.Tx hiding (appendTx)
 import Support.Fixtures (mkId)
 import Support.History
-import Support.Store (otherPeer, storedTxCount, testPeer)
+import Support.Store (otherPeer, registerTestKeys, storedTxCount, testPeer)
 import Support.TempDir (withTempDir)
+
+import Owl.Infrastructure.Store.Tx qualified as Tx
 
 
 type Saved = (TxHeader, [DomainEvent])
+
+
+appendTx
+    :: FilePath
+    -> UUID
+    -> [Id 'KTx]
+    -> TxHeader
+    -> [DomainEvent]
+    -> IO (Either StoreError (Word64, TxDigest))
+appendTx root peer tips header events = do
+    whenGenesis (txLink header)
+    Tx.appendTx root peer tips header events
+    where
+        whenGenesis Genesis = registerTestKeys (txBook header)
+        whenGenesis _ = pure ()
 
 
 recordedTxs :: History -> [Saved]
@@ -99,12 +116,14 @@ objectOf root t = do
 -- | 保存の手順を経ずに、端末 @peer@ が作った Tx を保存オブジェクトとして直接置く（他の端末の Tx・差し替え・複製の模擬）。
 placeRaw :: FilePath -> UUID -> (Id 'KTx -> Maybe TxDigest) -> Saved -> IO TxDigest
 placeRaw root peer digestOf (h, es) = do
+    registerTestKeys (txBook h)
     Id objectId <- generateId
     case encodeTxBody digestOf peer h es of
         Left missing -> fail ("no digest for " <> show missing)
         Right body -> do
             createDirectoryIfMissing True (takeDirectory (objectPath root objectId))
-            LBS.writeFile (objectPath root objectId) (encodeObject objectId (txBook h) "Tx" body)
+            bytes <- encodeObject peer objectId (txBook h) 1 "Tx" body >>= either fail pure
+            LBS.writeFile (objectPath root objectId) bytes
             pure (sha256 (LBS.toStrict (canonicalJson body)))
 
 
@@ -173,7 +192,7 @@ spec = around withTempDir do
                 files <- map snd <$> objectFiles root
                 for_ files \f ->
                     BS.readFile f `returnsSatisfying` \bytes ->
-                        "OWLOBJ\n" `BS.isPrefixOf` bytes && "\"aead\":\"none/0\"" `BS.isInfixOf` bytes
+                        "OWLOBJ\n" `BS.isPrefixOf` bytes && "\"aead\":\"xchacha20poly1305/1\"" `BS.isInfixOf` bytes
                 listDirectory (manifestsDir root) `shouldReturn` [UUID.toString testPeer <> ".owl"]
                 doesDirectoryExist (root </> "tx") `shouldReturn` False
         it "DR-053 names objects by an opaque id that is neither the Tx id nor a hash" \root -> do
@@ -535,15 +554,15 @@ spec = around withTempDir do
             BS.writeFile (objectPath root other) bytes
             removeFile path
             loadBook root testPeer `returnsSatisfying` unreadable (objectPath root other)
-        it "9.2.3 rejects a payload that is not in canonical form" $ withStored \root path -> do
+        it "9.2.3 rejects an Envelope header that is not in canonical form" $ withStored \root path -> do
             bytes <- BS.readFile path
-            BS.writeFile path (replaceOnce "{\"body\":" "{ \"body\":" bytes)
+            BS.writeFile path (replaceOnce "{\"aead\":" "{ \"aead\":" bytes)
             loadBook root testPeer `returnsSatisfying` unreadable path
         it "CR5 DR-043 rejects an unknown cipher and a newer envelope format" $ withStored \root path -> do
             bytes <- BS.readFile path
-            BS.writeFile path (replaceOnce "\"aead\":\"none/0\"" "\"aead\":\"rot13/1\"" bytes)
+            BS.writeFile path (replaceOnce "\"aead\":\"xchacha20poly1305/1\"" "\"aead\":\"rot13/1\"" bytes)
             loadBook root testPeer `returnsSatisfying` unreadable path
-            BS.writeFile path (replaceOnce "\"format\":1" "\"format\":2" bytes)
+            BS.writeFile path (replaceOnce "\"format\":2" "\"format\":3" bytes)
             loadBook root testPeer `returnsSatisfying` unreadable path
             BS.writeFile path bytes
             loadBook root testPeer `returnsSatisfying` either (const False) (const True)

@@ -1,60 +1,33 @@
-{- | 保存オブジェクトと Envelope（設計書 9.2）。
-
-@
-OWLOBJ\\n
-{"aead":…,"format":1,"objectId":…,"repository":…}\\n      Envelope の見出し（正規化 JSON）
-{"body":…,"kind":"Tx"}                                   中身（正規化 JSON）
-@
-
-* オブジェクトの ID は UUIDv7 で、内容から導かない（DR-053）。ファイル名は ID で、見出しの ID と一致しなければ拒否する。
-* 見出しの帳簿 ID が @owl.toml@ と違うオブジェクト（他の帳簿からの差し替え）は拒否する。
-* 中身は正規化した表現でなければ拒否する（9.2.3）。
-
-ponytail: 暗号と署名は Phase 6（T6-01）。今は中身を暗号化せず、方式を @aead = "none/0"@ と明示する。
-Phase 6 で XChaCha20-Poly1305（@xchacha20poly1305/1@）と Ed25519 の署名に置き換え、@none/0@ は読まない。
--}
+-- | オブジェクトの配置と署名・暗号化した Envelope（9.2）。
 module Owl.Infrastructure.Store.Object
-    ( envelopeFormat
-    , unencrypted
-    , objectPath
+    ( objectPath
     , objectFiles
     , encodeObject
     , decodeObject
     )
 where
 
-import Control.Monad (filterM, unless, when)
-import Data.Aeson (Value (..), object, (.:), (.=))
+import Control.Monad (filterM)
+import Crypto.Error (CryptoFailable (..))
+import Data.Aeson (Value)
+import Data.ByteArray (ScrubbedBytes)
 import Data.ByteString (ByteString)
 import Data.Text (Text)
 import Data.UUID.Types (UUID)
+import Data.Word (Word32)
 import System.Directory (doesDirectoryExist, doesFileExist, listDirectory)
 import System.FilePath (dropExtension, takeExtension, takeFileName, (</>))
 
-import Data.Aeson qualified as Aeson
-import Data.Aeson.Types qualified as Aeson
-import Data.ByteString.Char8 qualified as BC
+import Crypto.PubKey.Ed25519 qualified as Ed
 import Data.ByteString.Lazy qualified as LBS
-import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
 
 import Owl.Domain.Book (BookId)
 import Owl.Domain.Shared.Id (Id (..))
-import Owl.Infrastructure.Codec (canonicalJson, version)
+import Owl.Infrastructure.Crypto.KeyStore
 import Owl.Infrastructure.Store.Layout (objectsDir)
 
-
-envelopeFormat :: Int
-envelopeFormat = 1
-
-
--- | 暗号化していないことを表す方式の ID（Phase 6 で廃止する）。
-unencrypted :: Text
-unencrypted = "none/0"
-
-
-magic :: ByteString
-magic = "OWLOBJ"
+import Owl.Infrastructure.Crypto.Envelope qualified as Envelope
 
 
 -- | @store/objects/<先頭2文字>/<object-id>.owl@
@@ -80,39 +53,48 @@ objectFiles root = do
             pure [(UUID.fromString (dropExtension (takeFileName f)), f) | f <- owl]
 
 
-encodeObject :: UUID -> BookId -> Text -> Value -> LBS.ByteString
-encodeObject objectId (Id repository) kind body =
-    LBS.fromStrict magic
-        <> "\n"
-        <> canonicalJson
-            ( object
-                [ "format" .= envelopeFormat
-                , "objectId" .= objectId
-                , "repository" .= repository
-                , "aead" .= unencrypted
-                ]
-            )
-        <> "\n"
-        <> canonicalJson (object ["kind" .= kind, "body" .= body])
+-- | 鍵の不足や認証の失敗を保存前に返す。
+encodeObject
+    :: UUID -> UUID -> BookId -> Word32 -> Text -> Value -> IO (Either String LBS.ByteString)
+encodeObject peer objectId (Id repository) version kind body = do
+    dek <- required repository peer (DataKey version)
+    signing <- required repository peer SigningKey
+    case (,) <$> dek <*> signing of
+        Left e -> pure (Left e)
+        Right (key, seed) -> case Ed.secretKey seed of
+            CryptoFailed _ -> pure (Left "署名鍵が不正")
+            CryptoPassed secret ->
+                fmap LBS.fromStrict
+                    <$> Envelope.encryptObject
+                        (Envelope.Header objectId repository version)
+                        key
+                        secret
+                        kind
+                        body
 
 
-{- | Envelope を開き、種類と body を返す。@expected@ はファイル名から分かるオブジェクトの ID（Manifest は 'Nothing'）。
-帳簿・ID の違い、未知の方式・版、正規化されていない表現は拒否する。
--}
-decodeObject :: BookId -> Maybe UUID -> ByteString -> Either String (Text, Value)
-decodeObject (Id repository) expected bytes = case BC.split '\n' bytes of
-    [m, header, payload] | m == magic -> do
-        (objectId, owner) <- parse headerParser header
-        when (any (/= objectId) expected) (Left "ファイル名とオブジェクトの ID が違う")
-        unless (owner == repository) (Left "他の帳簿のオブジェクト")
-        value <- Aeson.eitherDecodeStrict payload
-        unless (LBS.toStrict (canonicalJson value) == payload) (Left "正規化されていない表現")
-        Aeson.parseEither (Aeson.withObject "object" \o -> (,) <$> o .: "kind" <*> o .: "body") value
-    _ -> Left "保存オブジェクトの形でない"
-    where
-        parse p raw = Aeson.eitherDecodeStrict raw >>= Aeson.parseEither p
-        headerParser = Aeson.withObject "envelope" \o -> do
-            version "Envelope の形式" envelopeFormat =<< o .: "format"
-            aead <- o .: "aead"
-            unless (aead == unencrypted) (fail ("読めない暗号の方式：" <> T.unpack aead))
-            (,) <$> o .: "objectId" <*> o .: "repository"
+decodeObject :: UUID -> BookId -> Maybe UUID -> ByteString -> IO (Either String (Text, Value))
+decodeObject peer (Id repository) expected bytes = case Envelope.inspectHeader bytes of
+    Left e -> pure (Left e)
+    Right (header, _)
+        | Envelope.repository header /= repository || any (/= Envelope.objectId header) expected ->
+            pure (Left "帳簿またはオブジェクトの ID が違う")
+        | otherwise -> do
+            dek <- required repository peer (DataKey (Envelope.keyVersion header))
+            case dek >>= (\k -> Envelope.authenticateObject repository expected k bytes) of
+                Left e -> pure (Left e)
+                Right (author, epoch, verify) -> do
+                    pinned <- required repository peer (TrustedSigner author epoch)
+                    pure do
+                        key <- pinned
+                        case Ed.publicKey key of
+                            CryptoFailed _ -> Left "登録された公開鍵が不正"
+                            CryptoPassed public -> verify public
+
+
+required :: UUID -> UUID -> KeySlot -> IO (Either String ScrubbedBytes)
+required repository peer slot =
+    readKey repository peer slot >>= \case
+        Left _ -> pure (Left "E-CRY-001 KeyStoreUnavailable")
+        Right Nothing -> pure (Left "帳簿の鍵がこの端末に登録されていない")
+        Right (Just key) -> pure (Right key)

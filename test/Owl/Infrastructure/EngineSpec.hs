@@ -33,6 +33,7 @@ import Owl.Infrastructure.Ipc.Message
 import Owl.Infrastructure.OpenBook (Failure, OpenBook, openBook, runUseCase)
 import Owl.Query.NetworkPulse
 import Support.AppFixtures (createRequest, purchase)
+import Support.Store (initializeTestBook)
 import Support.TempDir (withTempDir)
 
 
@@ -284,7 +285,9 @@ runUseCase'
     :: FilePath
     -> (CommandEnv -> BookState -> Either AppError (Committed r))
     -> IO (Either Failure (OpenBook, r))
-runUseCase' book useCase = openBook peerA (User "owner") book >>= either (fail . show) (`runUseCase` useCase)
+runUseCase' book useCase = do
+    initializeTestBook peerA book
+    openBook peerA (User "owner") book >>= either (fail . show) (`runUseCase` useCase)
 
 
 recorded :: Either Failure (OpenBook, r) -> IO OpenBook

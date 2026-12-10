@@ -15,6 +15,8 @@ module Owl.Infrastructure.Store.Manifest
     , encodeManifest
     , loadManifest
     , saveManifest
+    , sealManifest
+    , hashOf
     , loadSeen
     , saveSeen
     , manifestAnnouncement
@@ -32,9 +34,10 @@ import Data.Word (Word64)
 import System.Directory (doesFileExist)
 import System.FilePath ((</>))
 
-import Crypto.Hash.SHA256 qualified as SHA256
+import Crypto.Hash qualified as Hash
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Types qualified as Aeson
+import Data.ByteArray qualified as BA
 import Data.ByteString.Lazy qualified as LBS
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
@@ -91,6 +94,7 @@ encodeManifest book m =
         [ "format" .= manifestFormat
         , "repository" .= toStored book
         , "peer" .= toStored (manifestPeer m)
+        , "epoch" .= (1 :: Int)
         , "seq" .= manifestSeq m
         , "previous" .= maybe Aeson.Null toStored (manifestPrevious m)
         , "tips"
@@ -132,7 +136,8 @@ loadManifest root book peer = do
         then pure (Right Nothing)
         else do
             bytes <- readStrict file
-            pure case decodeObject book Nothing bytes of
+            decoded <- decodeObject peer book Nothing bytes
+            pure case decoded of
                 Left reason -> Left (Unreadable file reason)
                 Right ("Manifest", body) -> case decodeManifest book body of
                     Left reason -> Left (Unreadable file reason)
@@ -147,12 +152,17 @@ loadManifest root book peer = do
 -- | 置き換える（一時ファイル・ディスクへの同期・名前の変更）。@objectId@ は新しい UUIDv7。
 saveManifest :: FilePath -> BookId -> UUID -> Manifest -> IO ManifestHash
 saveManifest root book objectId m = do
+    bytes <- sealManifest book objectId m >>= either fail pure
     writeDurably
         root
         True
         (manifestPath root (manifestPeer m))
-        (encodeObject objectId book "Manifest" (encodeManifest book m))
+        bytes
     pure (hashOf book m)
+
+
+sealManifest :: BookId -> UUID -> Manifest -> IO (Either String LBS.ByteString)
+sealManifest book objectId m = encodeObject (manifestPeer m) objectId book 1 "Manifest" (encodeManifest book m)
 
 
 hashOf :: BookId -> Manifest -> ManifestHash
@@ -190,6 +200,8 @@ manifestAnnouncement root peer =
     loadIdentity root >>= \case
         Right (Just book) ->
             loadManifest root book peer >>= \case
-                Right (Just (m, _)) -> Just . (manifestSeq m,) . SHA256.hash <$> readStrict (manifestPath root peer)
+                Right (Just (m, _)) ->
+                    Just . (manifestSeq m,) . BA.convert . Hash.hashWith Hash.SHA256
+                        <$> readStrict (manifestPath root peer)
                 _ -> pure Nothing
         _ -> pure Nothing

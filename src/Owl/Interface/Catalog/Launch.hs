@@ -58,3 +58,7 @@ commandUsage = \case
     Unlock -> "owl unlock --force [--book DIR]"
     Backup -> "owl backup DEST [--book DIR] [--with-originals] | owl backup verify PATH"
     Restore -> "owl restore BACKUP DIR"
+    Init ->
+        "owl init DIR --name NAME --entity ENTITY --fy-start DATE --office-name NAME --office-address ADDRESS --office-opened-on DATE"
+    Migrate -> "owl migrate --to 2 [--dry-run] [--book DIR]"
+    Recover -> "owl peer recover [--book DIR]"

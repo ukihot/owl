@@ -7,6 +7,7 @@ ponytail: 組織 ID（@book.organization@）は Organization（Phase 6・8）を
 module Owl.Infrastructure.Store.Identity
     ( bookFormat
     , identityFile
+    , loadBookFormat
     , loadIdentity
     , saveIdentity
     )
@@ -35,6 +36,19 @@ bookFormat = 2
 
 identityFile :: FilePath -> FilePath
 identityFile root = root </> "owl.toml"
+
+
+loadBookFormat :: FilePath -> IO (Either StoreError (Maybe Int))
+loadBookFormat root = do
+    let file = identityFile root
+    exists <- doesFileExist file
+    if not exists then pure (Right Nothing) else do
+        bytes <- readStrict file
+        pure case TE.decodeUtf8' bytes of
+            Left _ -> Left (Unreadable file "UTF-8 でない")
+            Right t -> case Toml.decode t of
+                Toml.Success _ (FormatOnly format) -> Right (Just format)
+                Toml.Failure es -> Left (Unreadable file (unwords es))
 
 
 -- | まだなければ 'Nothing'。新しすぎる形式は 'UnsupportedFormat'、読めなければ 'Unreadable'。

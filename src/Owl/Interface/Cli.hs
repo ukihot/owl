@@ -29,6 +29,9 @@ import Data.Text qualified as T
 
 data Invocation
     = OpenTui Launch
+    | InitBook FilePath [(String, String)]
+    | MigrateBook FilePath Bool
+    | RecoverBook FilePath
     | CheckBook FilePath
     | UnlockBook FilePath
     | -- | 帳簿・書き先（この下に @.owlbak@ を作る）・原本を含めるか
@@ -40,7 +43,7 @@ data Invocation
 
 
 -- | 使い方を示すサブコマンド。
-data Command = Check | Unlock | Backup | Restore
+data Command = Check | Unlock | Backup | Restore | Init | Migrate | Recover
     deriving stock (Bounded, Enum, Eq, Show)
 
 
@@ -72,6 +75,13 @@ data LaunchError
 
 parseInvocation :: [String] -> Either LaunchError Invocation
 parseInvocation = \case
+    "init" : dir : rest | not ("--" `isPrefixOf` dir) -> InitBook dir <$> initOptions rest
+    "init" : _ -> Left (CommandUsage Init)
+    "migrate" : "--to" : "2" : rest -> case partition (== "--dry-run") rest of
+        (dry, flags) | length dry <= 1 -> flip MigrateBook (not (null dry)) <$> bookOnly Migrate flags
+        _ -> Left (CommandUsage Migrate)
+    "migrate" : _ -> Left (CommandUsage Migrate)
+    "peer" : "recover" : rest -> RecoverBook <$> bookOnly Recover rest
     "check" : rest -> CheckBook <$> bookOnly Check rest
     "unlock" : rest -> case partition (== "--force") rest of
         ([_], others) -> UnlockBook <$> bookOnly Unlock others
@@ -82,6 +92,22 @@ parseInvocation = \case
     "restore" : _ -> Left (CommandUsage Restore)
     args -> OpenTui <$> parseLaunch args
     where
+        initOptions [] = Right []
+        initOptions (option : value : rest)
+            | option
+                `elem` [ "--name"
+                       , "--entity"
+                       , "--fy-start"
+                       , "--chart"
+                       , "--policy"
+                       , "--office-name"
+                       , "--office-address"
+                       , "--office-opened-on"
+                       ]
+            , not ("--" `isPrefixOf` value) = do
+                more <- initOptions rest
+                if option `elem` map fst more then Left (CommandUsage Init) else Right ((option, value) : more)
+        initOptions _ = Left (CommandUsage Init)
         bookOnly command = \case
             [] -> Right "."
             ["--book", dir] -> Right dir

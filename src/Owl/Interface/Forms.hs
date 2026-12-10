@@ -7,6 +7,7 @@ module Owl.Interface.Forms
     , formActivity
     , fieldLabel
     , fieldLookup
+    , formPreface
     , submit
     , Opening (..)
     , masterForm
@@ -20,6 +21,12 @@ import Owl.Domain.Book.Account (SubaccountRequirement (..))
 import Owl.Infrastructure.OpenBook
 import Owl.Interface.Catalog.Activity (Activity (..))
 import Owl.Interface.Catalog.Book.CreateBook (bookFieldLabel, createBookTitle)
+import Owl.Interface.Catalog.Book.Recovery
+    ( recoveryFieldLabel
+    , recoveryMismatchText
+    , recoveryPreface
+    , recoveryTitle
+    )
 import Owl.Interface.Catalog.Chart.AddAccount (addAccountFieldLabel, addAccountTitle)
 import Owl.Interface.Catalog.Chart.AddSubaccount (addSubaccountFieldLabel, addSubaccountTitle)
 import Owl.Interface.Catalog.Chart.ChangeSubaccount
@@ -78,6 +85,7 @@ import Owl.Interface.Catalog.Transaction.RecordTransaction
     , transactionFieldLabel
     )
 import Owl.Interface.Controller.Book.CreateBook (BookField, bookUseCase)
+import Owl.Interface.Controller.Book.Recovery (RecoveryField, recoveryConfirmed)
 import Owl.Interface.Controller.Chart.AddAccount
     ( AddAccountField (..)
     , addAccountFields
@@ -198,7 +206,7 @@ import Owl.Interface.Presenter.Master.ReactivateCounterparty (presentReactivateC
 import Owl.Interface.Presenter.Master.RegisterCounterparty (presentRegisterCounterparty)
 import Owl.Interface.Presenter.Master.RegisterOffice (presentRegisterOffice)
 import Owl.Interface.Presenter.Master.SetPrimaryOffice (presentSetPrimaryOffice)
-import Owl.Interface.Presenter.Notice (Notice)
+import Owl.Interface.Presenter.Notice (Notice (..), Tone (..))
 import Owl.Interface.Presenter.Transaction.RecordTransaction (presentRecorded)
 import Owl.Query.MasterView (ChartRow (..), ChartRowKind (..), CounterpartyRow (..), OfficeRow (..))
 
@@ -206,6 +214,8 @@ import Owl.Query.MasterView (ChartRow (..), ChartRowKind (..), CounterpartyRow (
 -- | 入力の画面の種類。入力欄の型 @f@ を画面ごとに決める。
 data FormKind f where
     BookForm :: FormKind BookField
+    -- | 鍵のない帳簿のフォルダで帳簿の作成を送ったとき：示した復旧コードと、確かめた後に送る帳簿の作成の入力
+    RecoveryForm :: RecoveryCode -> Form BookField -> FormKind RecoveryField
     TransactionForm :: FormKind TransactionField
     ReversalForm :: FormKind ReversalField
     RegisterOfficeForm :: FormKind RegisterOfficeField
@@ -237,6 +247,7 @@ deriving stock instance Show (FormKind f)
 formTitle :: Language -> FormKind f -> Text
 formTitle lang = \case
     BookForm -> createBookTitle lang
+    RecoveryForm _ _ -> recoveryTitle lang
     TransactionForm -> recordTransactionTitle lang
     ReversalForm -> reverseJournalTitle lang
     RegisterOfficeForm -> registerOfficeTitle lang
@@ -259,10 +270,18 @@ formTitle lang = \case
     ReactivateSubaccountForm -> reactivateSubaccountTitle lang
 
 
+-- | 入力欄の上に示す文（復旧コードの確認だけ）。
+formPreface :: Language -> FormKind f -> [Text]
+formPreface lang = \case
+    RecoveryForm code _ -> recoveryPreface lang (recoveryWords code)
+    _ -> []
+
+
 -- | 送ってから結果が出るまでの処理。
 formActivity :: FormKind f -> Activity
 formActivity = \case
     BookForm -> CreatingBook
+    RecoveryForm _ _ -> CreatingBook
     TransactionForm -> RecordingTransaction
     ReversalForm -> ReversingJournal
     RegisterOfficeForm -> SavingMaster
@@ -288,6 +307,7 @@ formActivity = \case
 fieldLabel :: Language -> FormKind f -> f -> Text
 fieldLabel lang = \case
     BookForm -> bookFieldLabel lang
+    RecoveryForm _ _ -> recoveryFieldLabel lang
     TransactionForm -> transactionFieldLabel lang
     ReversalForm -> reversalFieldLabel lang
     RegisterOfficeForm -> registerOfficeFieldLabel lang
@@ -329,6 +349,12 @@ fieldLookup kind field = case (kind, field) of
 submit :: forall f. Language -> OpenBook -> FormKind f -> Form f -> IO (Maybe OpenBook, Notice)
 submit lang openedBook kind form = case kind of
     BookForm -> run (presentCreatedBook lang) (bookUseCase form)
+    RecoveryForm code book
+        | not (recoveryConfirmed code form) -> pure (Nothing, Notice Failed [recoveryMismatchText lang])
+        | otherwise ->
+            prepareBook openedBook code >>= \case
+                Left e -> pure (Nothing, presentFailure lang (labelsFor (openedState openedBook)) (NotSaved e))
+                Right prepared -> submit lang prepared BookForm book
     TransactionForm -> run (presentRecorded lang) (transactionUseCase form)
     ReversalForm -> run (presentReversed lang) (reversalUseCase form)
     RegisterOfficeForm -> run (presentRegisterOffice lang) (registerOfficeUseCase form)

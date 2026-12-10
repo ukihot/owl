@@ -8,6 +8,7 @@ build-type:    Simple
 tested-with:   GHC == 9.14.1
 
 extra-doc-files: CHANGELOG.md
+data-files: data/bip39-english.txt
 
 common shared
     default-language: GHC2024
@@ -275,6 +276,12 @@ library
         Owl.Application.Port.Evidence.LinkEvidence
         Owl.Application.Port.Evidence.WaiveEvidence
         Owl.Infrastructure.Codec
+        Owl.Infrastructure.Crypto
+        Owl.Infrastructure.Crypto.KeyStore
+        Owl.Infrastructure.Crypto.Envelope
+        Owl.Infrastructure.Crypto.Recovery
+        Owl.Infrastructure.Store.Initialize
+        Owl.Infrastructure.Store.Migration
         Owl.Infrastructure.Backup
         Owl.Infrastructure.IdGen
         Owl.Infrastructure.Store.Layout
@@ -295,6 +302,7 @@ library
         Owl.Interface.Catalog.Language
         Owl.Interface.Catalog.Launch
         Owl.Interface.Catalog.Book.CreateBook
+        Owl.Interface.Catalog.Book.Recovery
         Owl.Interface.Catalog.Failure
         Owl.Interface.Catalog.Failure.Journal
         Owl.Interface.Catalog.Failure.Request
@@ -377,6 +385,7 @@ library
         Owl.Interface.Catalog.Token
         Owl.Interface.Controller.Form
         Owl.Interface.Controller.Book.CreateBook
+        Owl.Interface.Controller.Book.Recovery
         Owl.Interface.Controller.Transaction.RecordTransaction
         Owl.Interface.Controller.Journal.ReverseJournal
         Owl.Interface.Presenter.Notice
@@ -412,7 +421,8 @@ library
         brick,
         containers,
         bytestring,
-        cryptohash-sha256,
+        crypton ==2.3.0,
+        ram,
         directory,
         entropy,
         filepath,
@@ -424,6 +434,11 @@ library
         toml-parser,
         uuid-types,
         vty
+    c-sources: cbits/keystore.c
+    if os(osx)
+        frameworks: Security, CoreFoundation
+    if os(linux)
+        pkgconfig-depends: libsecret-1
     if os(windows)
         build-depends: Win32
         extra-libraries: advapi32
@@ -555,6 +570,7 @@ test-suite owl-test
         Owl.Domain.Shared.IdSpec
         Owl.Domain.Shared.IdResolutionSpec
         Owl.Infrastructure.CodecSpec
+        Owl.Infrastructure.CryptoSpec
         Owl.Infrastructure.BackupSpec
         Owl.Infrastructure.IdGenSpec
         Owl.Infrastructure.Store.TxSpec
@@ -644,6 +660,8 @@ test-suite owl-test
         owl,
         aeson,
         bytestring,
+        crypton,
+        ram,
         directory,
         filepath,
         process,
@@ -678,6 +696,7 @@ benchmark owl-bench
         bytestring,
         containers,
         tasty-bench,
+        ram,
         text,
         time,
         uuid-types

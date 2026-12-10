@@ -18,6 +18,7 @@ import Data.Time.Clock (UTCTime (..))
 import Data.UUID.Types (UUID, fromWords)
 import Test.Tasty.Bench
 
+import Data.ByteArray qualified as BA
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as LBS
@@ -57,6 +58,7 @@ import Owl.Domain.Shared.Money (Currency (JPY), Money (..))
 import Owl.Domain.Shared.Reason (mkReason)
 import Owl.Domain.Taxpayer (Filing (..))
 import Owl.Infrastructure.Codec (TxBody (..), canonicalJson, decodeTxBody, encodeTxBody)
+import Owl.Infrastructure.Crypto (open, seal)
 import Owl.Infrastructure.Ipc.Message (ToEngine (..), encodeToEngine, parseAddress, renderAddress)
 import Owl.Interface.Catalog.Language (Language (..))
 import Owl.Interface.Presenter.Journal.JournalList (presentJournal)
@@ -318,6 +320,11 @@ decodeTx bytes = bodyEvents <$> (eitherDecode bytes >>= decodeTxBody)
 
 main :: IO ()
 main = do
+    let
+        cryptoKey = BA.convert (BS.replicate 32 7)
+        plaintext = BS.replicate 4096 42
+        aad = "owl/benchmark"
+    (nonce, ciphertext) <- seal cryptoKey aad plaintext >>= either fail pure
     rich <- richHistory
     closing <- closingHistory
     many <- transactions 300
@@ -331,6 +338,11 @@ main = do
         evidenceSizes = [100, 400]
     defaultMain
         [ bgroup
+            "crypto"
+            [ bench "seal 4 KiB" (whnfIO (either (const 0) (BS.length . snd) <$> seal cryptoKey aad plaintext))
+            , bench "open 4 KiB" (whnf (either (const 0) BS.length . open cryptoKey nonce aad) ciphertext)
+            ]
+        , bgroup
             "application"
             [ bench "rich history (every use case)" (whnfIO (deepForce . historyState <$> richHistory))
             , bench "closing history (12 months)" (whnfIO (deepForce . historyState <$> closingHistory))

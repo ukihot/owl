@@ -1,6 +1,7 @@
 -- | View：入力欄の並び。入力中の欄にだけカーソルを置く。
 module Owl.Interface.View.Form
     ( drawForm
+    , withPreface
     , belowField
     )
 where
@@ -31,6 +32,14 @@ drawForm title ring fields notice =
         field (label, editor) =
             hLimit labelWidth (padRight Max (txt label))
                 <+> hLimit 48 (withFocusRing ring (renderEditor (txt . T.concat)) editor)
+
+
+{- | 入力欄の上に文を置く（復旧コードの確認）。文がなければそのまま。
+文を置いた画面では 'belowField' の位置がずれるので、候補を出す画面には使わない。
+-}
+withPreface :: [Text] -> Widget n -> Widget n
+withPreface [] w = w
+withPreface ls w = vBox (map txt ls <> [blankLine, w])
 
 
 -- | 欄の名前の幅。

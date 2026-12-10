@@ -34,10 +34,12 @@ where
 
 import Control.Exception (IOException, try)
 import Control.Monad (filterM, forM, unless, when)
-import Data.Aeson (Value, object, (.:), (.=))
+import Data.Aeson (Value, object, (.:), (.:?), (.=))
 import Data.Bifunctor (first)
+import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
 import Data.Foldable (for_, toList)
 import Data.Map.Strict (Map)
+import Data.Text (Text)
 import Data.Time.Clock (UTCTime)
 import Data.Time.Format (defaultTimeLocale, formatTime)
 import Data.UUID.Types (UUID)
@@ -59,16 +61,20 @@ import System.FilePath (dropTrailingPathSeparator, makeRelative, takeDirectory, 
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Types qualified as Aeson
 import Data.ByteString qualified as BS
+import Data.ByteString.Lazy qualified as LBS
 import Data.Map.Strict qualified as Map
+import Data.Text.Encoding qualified as TE
 import Data.UUID.Types qualified as UUID
 
 import Owl.Domain.Book (BookId, bookEvidence, lineageTips)
 import Owl.Domain.Shared.Digest (ObjectHash, TxDigest, sha256)
 import Owl.Domain.Shared.Id (Id, Kind (KTx))
 import Owl.Infrastructure.Codec (Stored (..), canonicalJson, parseStored, version)
+import Owl.Infrastructure.IdGen (newIdSupply)
 import Owl.Infrastructure.Store.Identity (identityFile, loadIdentity)
+import Owl.Infrastructure.Store.Initialize (recoveryFile)
 import Owl.Infrastructure.Store.Layout (StoreError, manifestsDir, readStrict, storeDir)
-import Owl.Infrastructure.Store.Object (objectFiles, objectPath)
+import Owl.Infrastructure.Store.Object (decodeObject, encodeObject, objectFiles, objectPath)
 import Owl.Infrastructure.Store.Tx (LoadReport, StoredBook (..), StoredTx (..), loadBook)
 
 import Owl.Domain.Evidence qualified as Evidence
@@ -128,7 +134,7 @@ data RestoreReport = RestoreReport
 
 
 backupFormat :: Int
-backupFormat = 1
+backupFormat = 2
 
 
 backupManifestFile :: FilePath -> FilePath
@@ -140,6 +146,7 @@ data Catalog = Catalog
     { catalogRepository :: BookId
     , catalogObjects :: Map UUID (ObjectHash, Int)
     , catalogManifests :: Map UUID (ObjectHash, Int)
+    , catalogRecovery :: Maybe (ObjectHash, Int)
     , catalogTips :: Map (Id 'KTx) TxDigest
     , catalogTxCount :: Int
     }
@@ -171,9 +178,20 @@ backupBook book peer withOriginals dest now
                     | staging -> pure (Left (TargetExists temporary))
                     | otherwise -> do
                         catalog <- copyBook book temporary repository stored
+                        objectId <- ($ 0) <$> newIdSupply
+                        let
+                            publicCatalog = encodeCatalog peer now catalog
+                            signedSummary = encodeSummary peer publicCatalog catalog
+                        sealed <- encodeObject peer objectId repository 1 "BackupSummary" signedSummary >>= either fail pure
                         BS.writeFile
                             (backupManifestFile temporary)
-                            (BS.toStrict (canonicalJson (encodeCatalog peer now catalog)))
+                            ( LBS.toStrict
+                                ( canonicalJson
+                                    ( object
+                                        ["catalog" .= publicCatalog, "sealed" .= TE.decodeUtf8 (convertToBase Base16 (LBS.toStrict sealed))]
+                                    )
+                                )
+                            )
                         checked <- verifyBackup temporary
                         case checked of
                             Left e -> pure (Left e)
@@ -194,21 +212,23 @@ backupBook book peer withOriginals dest now
 verifyBackup :: FilePath -> IO (Either BackupError Int)
 verifyBackup dir = guardedIO do
     raw <- try @IOException (readStrict (backupManifestFile dir))
-    case first show raw >>= Aeson.eitherDecodeStrict >>= Aeson.parseEither decodeCatalog of
+    case first show raw >>= Aeson.eitherDecodeStrict >>= Aeson.parseEither decodeBackup of
         Left reason -> pure (Left (NotABackup dir reason))
-        Right catalog -> do
+        Right (_, catalog, _) -> do
             identity <- loadIdentity dir
             objects <- forM (Map.toList (catalogObjects catalog)) \(o, expected) -> check (objectPath dir o) expected
             manifests <- forM (Map.toList (catalogManifests catalog)) \(p, expected) -> check (manifestFile dir p) expected
+            recovery <- maybe (pure []) (check (recoveryFile dir)) (catalogRecovery catalog)
             present <- filesBelow (storeDir dir)
             linked <- filterM isLink (identityFile dir : backupManifestFile dir : present)
             let
                 listed =
                     map (objectPath dir) (Map.keys (catalogObjects catalog))
                         <> map (manifestFile dir) (Map.keys (catalogManifests catalog))
+                        <> [recoveryFile dir | Just _ <- [catalogRecovery catalog]]
                 unlisted = [UnlistedFile f | f <- present, f `notElem` listed]
                 stranger = [ForeignIdentity | identity /= Right (Just (catalogRepository catalog))]
-                damage = map LinkedFile linked <> concat objects <> concat manifests <> unlisted <> stranger
+                damage = map LinkedFile linked <> concat objects <> concat manifests <> recovery <> unlisted <> stranger
             pure if null damage then Right (Map.size (catalogObjects catalog)) else Left (BackupDamaged damage)
     where
         check file (hash, size) = do
@@ -241,26 +261,31 @@ restoreBook backup dir peer = guardedIO do
             -- 照合の後に差し替えられないよう、複製したものをもう一度照合する
             recopied <- verifyBackup temporary
             raw <- readStrict (backupManifestFile temporary)
-            case (recopied, Aeson.eitherDecodeStrict raw >>= Aeson.parseEither decodeCatalog) of
+            case (recopied, Aeson.eitherDecodeStrict raw >>= Aeson.parseEither decodeBackup) of
                 (Left e, _) -> Left e <$ removeDirectoryRecursive temporary
                 (_, Left reason) -> Left (NotABackup backup reason) <$ removeDirectoryRecursive temporary
-                (Right _, Right catalog) -> do
-                    removeFile (backupManifestFile temporary)
-                    when exists (removeDirectory dir)
-                    renameDirectory temporary dir
-                    loaded <- loadBook dir peer
-                    pure case loaded of
-                        Left e -> Left (RestoredUnreadable e)
-                        Right stored ->
-                            Right
-                                RestoreReport
-                                    { restoredPath = dir
-                                    , restoredTxCount = Map.size (storedTxs stored)
-                                    , restoredMatches =
-                                        tipsOf stored == catalogTips catalog
-                                            && Map.size (storedTxs stored) == catalogTxCount catalog
-                                    , restoredReport = storedReport stored
-                                    }
+                (Right _, Right (catalogBody, catalog, sealed)) -> do
+                    loaded <- loadBook temporary peer
+                    summary <- decodeObject peer (catalogRepository catalog) Nothing sealed
+                    case loaded of
+                        Left e -> Left (RestoredUnreadable e) <$ removeDirectoryRecursive temporary
+                        Right stored -> case summary >>= validateSummary catalogBody of
+                            Left e -> Left (NotABackup backup e) <$ removeDirectoryRecursive temporary
+                            Right (tips, count) -> do
+                                removeFile (backupManifestFile temporary)
+                                when exists (removeDirectory dir)
+                                renameDirectory temporary dir
+                                pure
+                                    ( Right
+                                        RestoreReport
+                                            { restoredPath = dir
+                                            , restoredTxCount = Map.size (storedTxs stored)
+                                            , restoredMatches =
+                                                tipsOf stored == tips
+                                                    && Map.size (storedTxs stored) == count
+                                            , restoredReport = storedReport stored
+                                            }
+                                    )
     where
         -- 帳簿の識別・正本・目録だけを複製する（それ以外のファイルは持ち込まない）
         copyTree from to = do
@@ -295,11 +320,17 @@ copyBook book target repository stored = do
     copiedObjects <- forM [(o, f) | (Just o, f) <- objects] \(o, f) -> (o,) <$> copied False f (objectPath target o)
     peers <- manifestPeers book
     copiedManifests <- forM peers \p -> (p,) <$> copied True (manifestFile book p) (manifestFile target p)
+    recoveryExists <- doesFileExist (recoveryFile book)
+    recovery <-
+        if recoveryExists
+            then Just <$> copied True (recoveryFile book) (recoveryFile target)
+            else pure Nothing
     pure
         Catalog
             { catalogRepository = repository
             , catalogObjects = Map.fromList copiedObjects
             , catalogManifests = Map.fromList copiedManifests
+            , catalogRecovery = recovery
             , catalogTips = tipsOf stored
             , catalogTxCount = Map.size (storedTxs stored)
             }
@@ -358,7 +389,7 @@ isLink path = either (const False) id <$> try @IOException (pathIsSymbolicLink p
 
 encodeCatalog :: UUID -> UTCTime -> Catalog -> Value
 encodeCatalog peer now c =
-    object
+    object $
         [ "format" .= backupFormat
         , "repository" .= toStored (catalogRepository c)
         , "createdAt" .= toStored now
@@ -366,13 +397,8 @@ encodeCatalog peer now c =
         , "objects" .= [entry ["id" .= toStored o] h | (o, h) <- Map.toAscList (catalogObjects c)]
         , "manifests" .= [entry ["peer" .= toStored p] h | (p, h) <- Map.toAscList (catalogManifests c)]
         , "originals" .= ([] :: [Value])
-        , "book"
-            .= object
-                [ "tips"
-                    .= [object ["tx" .= toStored t, "digest" .= toStored d] | (t, d) <- Map.toAscList (catalogTips c)]
-                , "txCount" .= catalogTxCount c
-                ]
         ]
+            <> ["recovery" .= entry [] recovery | Just recovery <- [catalogRecovery c]]
     where
         entry key (hash, size) = object (key <> ["hash" .= toStored hash, "size" .= size])
 
@@ -380,17 +406,58 @@ encodeCatalog peer now c =
 decodeCatalog :: Value -> Aeson.Parser Catalog
 decodeCatalog = Aeson.withObject "backup-manifest" \o -> do
     version "バックアップの形式" backupFormat =<< o .: "format"
-    bookSummary <- o .: "book"
     Catalog
         <$> field o "repository"
         <*> (Map.fromList <$> (o .: "objects" >>= traverse (entry "id")))
         <*> (Map.fromList <$> (o .: "manifests" >>= traverse (entry "peer")))
-        <*> (Map.fromList <$> (bookSummary .: "tips" >>= traverse tipOf))
-        <*> bookSummary .: "txCount"
+        <*> (o .:? "recovery" >>= traverse (Aeson.withObject "recovery" payload))
+        <*> pure Map.empty
+        <*> pure 0
     where
         field o k = o .: k >>= either fail pure . parseStored
-        entry key = Aeson.withObject "entry" \o -> (,) <$> field o key <*> ((,) <$> field o "hash" <*> o .: "size")
-        tipOf = Aeson.withObject "tip" \o -> (,) <$> field o "tx" <*> field o "digest"
+        payload o = (,) <$> field o "hash" <*> o .: "size"
+        entry key = Aeson.withObject "entry" \o -> (,) <$> field o key <*> payload o
+
+
+decodeBackup :: Value -> Aeson.Parser (Value, Catalog, BS.ByteString)
+decodeBackup = Aeson.withObject "backup" \o -> do
+    body <- o .: "catalog"
+    sealed <- o .: "sealed" >>= either fail pure . convertFromBase Base16 . TE.encodeUtf8
+    catalog <- decodeCatalog body
+    pure (body, catalog, sealed)
+
+
+catalogHash :: Value -> ObjectHash
+catalogHash = sha256 . LBS.toStrict . canonicalJson
+
+
+encodeSummary :: UUID -> Value -> Catalog -> Value
+encodeSummary peer catalog c =
+    object
+        [ "peer" .= peer
+        , "epoch" .= (1 :: Int)
+        , "catalogHash" .= toStored (catalogHash catalog)
+        , "tips"
+            .= [object ["tx" .= toStored t, "digest" .= toStored d] | (t, d) <- Map.toAscList (catalogTips c)]
+        , "txCount" .= catalogTxCount c
+        ]
+
+
+validateSummary :: Value -> (Text, Value) -> Either String (Map (Id 'KTx) TxDigest, Int)
+validateSummary catalog (kind, summary) = do
+    unless (kind == "BackupSummary") (Left "バックアップの暗号化区画が不正")
+    Aeson.parseEither
+        ( Aeson.withObject "summary" \o -> do
+            digest <- field o "catalogHash"
+            unless (digest == catalogHash catalog) (fail "バックアップ目録の署名が一致しません")
+            tips <-
+                o .: "tips" >>= traverse (Aeson.withObject "tip" \v -> (,) <$> field v "tx" <*> field v "digest")
+            count <- o .: "txCount"
+            pure (Map.fromList tips, count)
+        )
+        summary
+    where
+        field o k = o .: k >>= either fail pure . parseStored
 
 
 guardedIO :: IO (Either BackupError a) -> IO (Either BackupError a)

@@ -1,6 +1,9 @@
 -- | 入力欄の送信：コントローラー → ユースケース → 保存 → プレゼンター（UC-001, 要件 7.1）。
 module Owl.Interface.TuiSpec (spec) where
 
+import Data.Foldable (traverse_)
+import Data.Maybe (isJust)
+import Data.Text (Text)
 import Data.Time.Calendar (Day, fromGregorian)
 import Test.Hspec
 
@@ -9,6 +12,7 @@ import Owl.Domain.Shared.Actor (Actor (..))
 import Owl.Infrastructure.OpenBook
 import Owl.Interface.Catalog.Language (Language (..))
 import Owl.Interface.Controller.Book.CreateBook (BookField (..), bookFields)
+import Owl.Interface.Controller.Book.Recovery (RecoveryField (..), recoveryFields)
 import Owl.Interface.Controller.Chart.AddSubaccount (AddSubaccountField (..), addSubaccountFields)
 import Owl.Interface.Controller.Journal.ReverseJournal (ReversalField (..), reversalFields)
 import Owl.Interface.Controller.Master.RegisterCounterparty
@@ -23,7 +27,7 @@ import Owl.Interface.Presenter.Notice (Notice (..), Tone (..))
 import Owl.Interface.Tui
 import Owl.Query.MasterView (counterpartyRowName, counterpartyView)
 import Support.AppFixtures (filled, mentions, purchaseTyped)
-import Support.Store (storedTxCount, testPeer)
+import Support.Store (initializeTestBook, storedTxCount, testPeer)
 import Support.TempDir (withTempDir)
 
 import Owl.Domain.Book.Account qualified as Account
@@ -35,7 +39,9 @@ today = fromGregorian 2027 3 1
 
 
 opened :: FilePath -> IO OpenBook
-opened root = openBook testPeer (User "owner") root >>= either (fail . show) pure
+opened root = do
+    initializeTestBook testPeer root
+    openBook testPeer (User "owner") root >>= either (fail . show) pure
 
 
 saved :: (Maybe OpenBook, Notice) -> IO OpenBook
@@ -44,8 +50,67 @@ saved = \case
     (_, n) -> fail ("expected a saved form, got " <> show n)
 
 
+shopForm :: [(BookField, Text)]
+shopForm =
+    [ (BookNameField, "shop")
+    , (EntityNameField, "x")
+    , (OfficeNameField, "store")
+    , (OfficeAddressField, "Tokyo")
+    ]
+
+
+-- | 鍵のまだない、空の帳簿のフォルダを開く。
+unprepared :: FilePath -> IO OpenBook
+unprepared root = openBook testPeer (User "owner") root >>= either (fail . show) pure
+
+
+-- | 復旧コードの @n@ 番目（1 から）の語。
+wordAt :: Int -> RecoveryCode -> Text
+wordAt n code = mconcat (take 1 (drop (n - 1) (recoveryWords code)))
+
+
 spec :: Spec
 spec = describe "submit" $ do
+    describe "9.8.5 FR-BOOK-001 the recovery code before the first book in a folder without keys" $ do
+        it "shows 24 words once and creates the keys and the book only after words 6 and 19 match" $ withTempDir \root -> do
+            s0 <- unprepared root
+            openedRepository s0 `shouldBe` Nothing
+            code <- newRecoveryCode
+            length (recoveryWords code) `shouldBe` 24
+            s1 <-
+                saved
+                    =<< submit
+                        English
+                        s0
+                        (RecoveryForm code (filled (bookFields today) shopForm))
+                        (filled recoveryFields [(SixthWord, wordAt 6 code), (NineteenthWord, " " <> wordAt 19 code)])
+            openedRepository s1 `shouldSatisfy` isJust
+            storedTxCount root `shouldReturn` 1
+        it "refuses other words and creates neither keys nor a book" $ withTempDir \root -> do
+            s0 <- unprepared root
+            code <- newRecoveryCode
+            let
+                book = filled (bookFields today) shopForm
+                attempt sixth nineteenth =
+                    submit
+                        English
+                        s0
+                        (RecoveryForm code book)
+                        (filled recoveryFields [(SixthWord, sixth), (NineteenthWord, nineteenth)])
+            -- 入れ替え・片方だけ・空・同じ語の 2 回
+            traverse_
+                ( \(a, b) -> do
+                    (next, shown) <- attempt a b
+                    (isJust next, noticeTone shown) `shouldBe` (False, Failed)
+                )
+                [ (wordAt 19 code, wordAt 6 code)
+                , (wordAt 6 code, mempty)
+                , (mempty, wordAt 19 code)
+                , (mempty, mempty)
+                , ("zzzz", wordAt 19 code)
+                ]
+            storedTxCount root `shouldReturn` 0
+            fmap openedRepository <$> openBook testPeer (User "owner") root `shouldReturn` Right Nothing
     it "UC-001 7.1 creates a book and records a transaction from the forms, saving each" $ withTempDir \root -> do
         s0 <- opened root
         s1 <-

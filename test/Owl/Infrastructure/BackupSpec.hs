@@ -26,7 +26,7 @@ import Owl.Infrastructure.Backup
 import Owl.Infrastructure.Store.Object (objectFiles)
 import Owl.Infrastructure.Store.Tx (LoadReport (..), StoredBook (..), appendTx, loadBook)
 import Support.History
-import Support.Store (otherPeer, testPeer)
+import Support.Store (otherPeer, registerTestKeys, testPeer)
 import Support.TempDir (withTempDir)
 
 
@@ -39,7 +39,9 @@ saved book h = do
     let
         txs = map (fmap toList) (historyTxs h)
     for_ (zip ([] : map (pure . txId . fst) txs) txs) \(tips, (x, es)) ->
-        appendTx book testPeer tips x es >>= either (fail . show) (const (pure ()))
+        do
+            if null tips then registerTestKeys (txBook x) else pure ()
+            appendTx book testPeer tips x es >>= either (fail . show) (const (pure ()))
 
 
 -- | 帳簿・バックアップの置き場所・復元先の親を用意し、バックアップを作る。
@@ -87,7 +89,7 @@ spec = do
                 case catalog of
                     Just (Aeson.Object o) ->
                         KeyMap.keys o
-                            `shouldMatchList` ["format", "repository", "createdAt", "createdBy", "objects", "manifests", "originals", "book"]
+                            `shouldMatchList` ["catalog", "sealed"]
                     _ -> expectationFailure "no catalog"
         it "refuses --with-originals until a storage provider exists, writing nothing" $
             withTempDir \book -> withTempDir \dest -> do

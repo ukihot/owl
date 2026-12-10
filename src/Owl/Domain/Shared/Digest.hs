@@ -29,10 +29,8 @@ import Data.ByteString (ByteString)
 import Data.Data (Data, Proxy (..))
 import Data.Text (Text)
 import GHC.Generics (Generic)
-import Numeric (showHex)
 
-import Crypto.Hash.SHA256 qualified as SHA256
-import Data.ByteString qualified as BS
+import Crypto.Hash qualified as Hash
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as Text
 
@@ -116,9 +114,7 @@ sha256Algorithm p = "sha256/" <> purposeLabel p <> "/1"
 
 
 sha256 :: ByteString -> Digest p
-sha256 = Digest Sha256 . T.concat . map toHex . BS.unpack . SHA256.hash
-    where
-        toHex byte = T.justifyRight 2 '0' (T.pack (showHex byte ""))
+sha256 = Digest Sha256 . T.pack . show . Hash.hashWith Hash.SHA256
 
 
 sha256Text :: Text -> Digest p

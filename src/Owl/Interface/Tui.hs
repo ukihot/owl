@@ -62,7 +62,8 @@ import Owl.Interface.Catalog.Keys
 import Owl.Interface.Catalog.Language (Language)
 import Owl.Interface.Catalog.Launch (deviceUnusableText, launchErrorText, usageText)
 import Owl.Interface.Cli (LaunchError)
-import Owl.Interface.Controller.Book.CreateBook (bookFields)
+import Owl.Interface.Controller.Book.CreateBook (bookFields, bookUseCase)
+import Owl.Interface.Controller.Book.Recovery (recoveryFields)
 import Owl.Interface.Controller.Form (FormKey (..))
 import Owl.Interface.Controller.Journal.JournalList (JournalKey (..))
 import Owl.Interface.Controller.Journal.ReverseJournal (reversalFields)
@@ -113,7 +114,7 @@ import Owl.Interface.Presenter.Preferences.Settings
     , presentSaved
     , presentSettings
     )
-import Owl.Interface.View.Form (belowField, drawForm)
+import Owl.Interface.View.Form (belowField, drawForm, withPreface)
 import Owl.Interface.View.Header (belowHeader, drawHeader)
 import Owl.Interface.View.Journal.JournalList (drawJournal)
 import Owl.Interface.View.Master.Lookup (drawLookup, drawSuggestions)
@@ -302,11 +303,12 @@ draw t =
                 let
                     context = lookupContext kind ring fields
                     form =
-                        drawForm
-                            (formTitle lang kind)
-                            ring
-                            [(fieldLabel lang kind f, e) | (f, e) <- fields]
-                            (notice t)
+                        withPreface (formPreface lang kind) $
+                            drawForm
+                                (formTitle lang kind)
+                                ring
+                                [(fieldLabel lang kind f, e) | (f, e) <- fields]
+                                (notice t)
                     overlay = case (context, picking) of
                         (Just (_, l, _), Just (Consulting n)) -> [drawLookup (consulted t l) n]
                         (Just (i, l, typed), _) ->
@@ -450,19 +452,24 @@ handle event = do
                         | otherwise -> halt
                     NextField -> put t {mode = Filling kind back (focusNext ring) fields Nothing}
                     PreviousField -> put t {mode = Filling kind back (focusPrev ring) fields Nothing}
-                    SubmitForm -> transit t (formActivity kind) do
-                        let
-                            form = Map.fromList [(f, T.concat (getEditContents e)) | (f, e) <- fields]
-                        (next, said) <- submit (language t) (openedBook t) kind form
-                        pure \current -> case next of
-                            Just s ->
-                                current
-                                    { openedBook = s
-                                    , mode = backMode back
-                                    , notice = Just said
-                                    , pulse = checked (clock current) s (pulse current)
-                                    }
-                            Nothing -> current {notice = Just said}
+                    -- 鍵のない帳簿のフォルダなら、先に復旧コードを示して確かめる（9.8.5）
+                    SubmitForm
+                        | BookForm <- kind
+                        , isNothing (openedRepository (openedBook t))
+                        , Right _ <- bookUseCase form -> do
+                            code <- liftIO newRecoveryCode
+                            put t {mode = fillOut (RecoveryForm code form) back recoveryFields, notice = Nothing}
+                        | otherwise -> transit t (formActivity kind) do
+                            (next, said) <- submit (language t) (openedBook t) kind form
+                            pure \current -> case next of
+                                Just s ->
+                                    current
+                                        { openedBook = s
+                                        , mode = backMode back
+                                        , notice = Just said
+                                        , pulse = checked (clock current) s (pulse current)
+                                        }
+                                Nothing -> current {notice = Just said}
                     ChooseSuggestion -> case context of
                         Just (_, l, typed)
                             | not (null (suggestions t l typed)) ->
@@ -480,6 +487,7 @@ handle event = do
                 unless handled (edit t kind back ring fields)
             where
                 context = lookupContext kind ring fields
+                form = Map.fromList [(f, T.concat (getEditContents e)) | (f, e) <- fields]
         edit
             :: Ord f
             => Tui -> FormKind f -> Back -> FocusRing Name -> [(f, Editor Text Name)] -> EventM Name Tui ()

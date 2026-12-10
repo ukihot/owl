@@ -23,6 +23,7 @@ module Owl.Infrastructure.Store.Tx
     , StoredTx (..)
     , LoadReport (..)
     , appendTx
+    , appendMigratedTx
     , loadBook
     , storedTips
     , storedHistory
@@ -49,7 +50,13 @@ import Owl.Domain.Book
 import Owl.Domain.Event (DomainEvent)
 import Owl.Domain.Shared.Digest (ManifestHash, TxDigest, sha256)
 import Owl.Domain.Shared.Id (Id, Kind (KTx))
-import Owl.Infrastructure.Codec (TxBody (..), canonicalJson, decodeTxBody, encodeTxBody)
+import Owl.Infrastructure.Codec
+    ( TxBody (..)
+    , canonicalJson
+    , decodeTxBody
+    , encodeTxBody
+    , recordMigration
+    )
 import Owl.Infrastructure.IdGen (newIdSupply)
 import Owl.Infrastructure.Store.Identity (loadIdentity, saveIdentity)
 import Owl.Infrastructure.Store.Layout
@@ -143,10 +150,11 @@ loadBook root peer = guarded do
                 (LoadReport [] [] [] Nothing left False)
         readTx book (named, file) = do
             bytes <- readStrict file
+            decoded <- decodeObject peer book named bytes
             pure case named of
                 Nothing -> Left (Unreadable file "ファイル名がオブジェクトの ID でない")
                 Just objectId -> first (Unreadable file) do
-                    (kind, body) <- decodeObject book (Just objectId) bytes
+                    (kind, body) <- decoded
                     when (kind /= "Tx") (Left ("Tx でない：" <> T.unpack kind))
                     tx <- decodeTxBody body
                     let
@@ -157,7 +165,7 @@ loadBook root peer = guarded do
                         first
                             (const "親の参照が欠けている")
                             (encodeTxBody (`Map.lookup` bodyParents tx) (bodyPeer tx) header (bodyEvents tx))
-                    when (encoded /= body) (Left "正規化されていない表現")
+                    when (recordMigration (bodyMigratedFrom tx) encoded /= body) (Left "正規化されていない表現")
                     pure (StoredTx tx (sha256 (LBS.toStrict (canonicalJson body))) objectId)
         -- 同じ Tx ID：内容が同じなら重複として一つに、違えば Equivocation（9.3.4）
         collect table tx = case Map.lookup key table of
@@ -284,11 +292,25 @@ appendTx
     -> TxHeader
     -> [DomainEvent]
     -> IO (Either StoreError (Word64, TxDigest))
-appendTx root peer expected header events = guarded $ withLock root peer do
+appendTx = appendMigratedTx Nothing
+
+
+appendMigratedTx
+    :: Maybe TxDigest
+    -> FilePath
+    -> UUID
+    -> [Id 'KTx]
+    -> TxHeader
+    -> [DomainEvent]
+    -> IO (Either StoreError (Word64, TxDigest))
+appendMigratedTx origin root peer expected header events = guarded $ withLock root peer do
     loaded <- loadBook root peer
     case loaded of
         Left e -> pure (Left e)
         Right current
+            | Just repository <- storedBookId current
+            , repository /= txBook header ->
+                pure (Left (StoreFailed "初期化した帳簿と Tx の Repository ID が違う"))
             | not (null (reportProblems (storedReport current))) ->
                 pure (Left (Unhealthy (reportProblems (storedReport current))))
             | storedTips current /= sort expected -> pure (Left (Stale (sort expected) (storedTips current)))
@@ -298,9 +320,10 @@ appendTx root peer expected header events = guarded $ withLock root peer do
                     digestOf t = stxDigest <$> Map.lookup t (storedTxs current)
                 case encodeTxBody digestOf peer header events of
                     Left missing -> pure (Left (Stale (sort expected) [missing]))
-                    Right body -> do
+                    Right originalBody -> do
                         ids <- newIdSupply
                         let
+                            body = recordMigration origin originalBody
                             book = txBook header
                             objectId = ids 0
                             final = objectPath root objectId
@@ -324,10 +347,11 @@ appendTx root peer expected header events = guarded $ withLock root peer do
                                     tips
                                     (Map.size (storedTxs current) + 1)
                                     (txRecordedAt header)
-                        -- 帳簿の識別は最初の Tx の前に書く（Tx がまだ一つもなければ、中断で残った識別を書き直す）
+                        sealed <- encodeObject peer objectId book 1 "Tx" body >>= either fail pure
+                        sealedManifest <- sealManifest book (ids 1) manifest >>= either fail pure
                         when (Map.null (storedTxs current) && null (reportUnreachable (storedReport current))) $
                             saveIdentity root book
-                        writeDurably root False final (encodeObject objectId book "Tx" body)
-                        _ <- saveManifest root book (ids 1) manifest
+                        writeDurably root False final sealed
+                        writeDurably root True (manifestPath root peer) sealedManifest
                         saveSeen root (Map.insert peer next (storedSeen current))
                         pure (Right (next, digest))

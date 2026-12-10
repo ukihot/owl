@@ -8,6 +8,14 @@ import Owl.Interface.Cli
 
 spec :: Spec
 spec = describe "parseLaunch" $ do
+    it "T6-02 treats an incomplete init as a command usage error" $
+        parseInvocation ["init"] `shouldSatisfy` \case
+            Left (CommandUsage _) -> True
+            _ -> False
+    it "T6-03 rejects unsupported migration targets before opening a book" $
+        parseInvocation ["migrate", "--to", "3"] `shouldSatisfy` \case
+            Left (CommandUsage _) -> True
+            _ -> False
     it "opens the working folder and starts hushway by default" $
         parseLaunch [] `shouldBe` Right (Launch "." (NetworkLive "0.0.0.0:4433" []))
     it "takes the book folder, where to listen and whom to dial" $

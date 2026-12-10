@@ -19,14 +19,16 @@ import Owl.Infrastructure.Store.Manifest (saveSeen, seenFile)
 import Owl.Infrastructure.Store.Object (objectFiles)
 import Owl.Query.NetworkPulse (TrustCheck (..))
 import Support.AppFixtures (createRequest, purchase)
-import Support.Store (storedTxCount, testPeer)
+import Support.Store (initializeTestBook, storedTxCount, testPeer)
 import Support.TempDir (withTempDir)
 
 import Owl.Domain.Ledger.Journal qualified as Journal
 
 
 opened :: FilePath -> IO OpenBook
-opened root = openBook testPeer (User "owner") root >>= either (fail . show) pure
+opened root = do
+    initializeTestBook testPeer root
+    openBook testPeer (User "owner") root >>= either (fail . show) pure
 
 
 ran :: IO (Either Failure (OpenBook, r)) -> IO OpenBook
@@ -68,10 +70,10 @@ spec = describe "OpenBook" $ do
                 ran (runUseCase created \env st -> recordTransaction env st purchase)
         it "a book without transactions reports no checks" $ withTempDir \root ->
             openedChecks <$> opened root `shouldReturn` []
-        it "reports what was verified on opening, and that nothing is signed yet" $ withTempDir \root -> do
+        it "reports what was verified on opening" $ withTempDir \root -> do
             _ <- twoTxs root
             openedChecks <$> opened root
-                `shouldReturn` [ChainVerified 2, ManifestMatched 2 1, NoRollback, NotSignedYet]
+                `shouldReturn` [ChainVerified 2, ManifestMatched 2 1, NoRollback]
         it "reports each save with the new manifest number and the start of its TxDigest" $ withTempDir \root -> do
             recorded <- twoTxs root
             case openedChecks recorded of
@@ -81,7 +83,7 @@ spec = describe "OpenBook" $ do
             _ <- twoTxs root
             saveSeen root (Map.fromList [(testPeer, 9)])
             openedChecks <$> opened root
-                `shouldReturn` [ChainVerified 2, ManifestMatched 2 1, RollbackSuspected 2 9, NotSignedYet]
+                `shouldReturn` [ChainVerified 2, ManifestMatched 2 1, RollbackSuspected 2 9]
         it "FR-SYN-007 does not claim no rollback when the record of seen manifests is unreadable" $ withTempDir \root -> do
             _ <- twoTxs root
             BS.writeFile (seenFile root) "broken = ["

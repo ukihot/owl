@@ -20,6 +20,8 @@ module Owl.Infrastructure.Codec
     , TxBody (..)
     , encodeTxBody
     , decodeTxBody
+    , decodeDevelopmentTx
+    , recordMigration
     , version
     , canonicalJson
     , txFormat
@@ -29,6 +31,7 @@ where
 
 import Control.Monad (unless, when)
 import Data.Aeson (Value (..), object, (.:), (.=))
+import Data.Aeson.RFC8785 (encodeCanonical)
 import Data.Aeson.Types (JSONPathElement (Key), Parser, parseEither, (<?>))
 import Data.Foldable (toList)
 import Data.Kind (Type)
@@ -131,6 +134,7 @@ data TxBody = TxBody
     , bodyPeer :: UUID
     , bodyParents :: Map (Id 'KTx) TxDigest
     , bodyEvents :: [DomainEvent]
+    , bodyMigratedFrom :: Maybe TxDigest
     }
     deriving stock (Eq, Show)
 
@@ -147,6 +151,7 @@ encodeTxBody digestOf peer header events = do
             , "tx" .= toStored (txId header)
             , "link" .= link
             , "peer" .= toStored peer
+            , "epoch" .= (1 :: Int)
             , "actor" .= toStored (txActor header)
             , "recordedAt" .= toStored (txRecordedAt header)
             , "events" .= map versioned events
@@ -176,9 +181,14 @@ decodeTxBody = parseEither $ Aeson.withObject "Tx" \o -> do
             <*> field o "actor"
             <*> field o "recordedAt"
     peer <- field o "peer"
+    version "Membership Epoch" 1 =<< o .: "epoch"
     events <- o .: "events" >>= traverse eventOf
-    pure (TxBody header peer (Map.fromList parents) events)
+    origin <- traverse parseOrigin (KeyMap.lookup "migratedFrom" o)
+    pure (TxBody header peer (Map.fromList parents) events origin)
     where
+        parseOrigin = Aeson.withObject "MigratedFrom" \o -> do
+            version "移行元の形式" 1 =<< o .: "format"
+            field o "digest"
         field o k = o .: k >>= fromStored
         refOf = Aeson.withObject "parent" \o -> (,) <$> field o "tx" <*> field o "digest"
         linkOf = Aeson.withObject "link" \o ->
@@ -197,6 +207,50 @@ decodeTxBody = parseEither $ Aeson.withObject "Tx" \o -> do
             fromStored (Object (KeyMap.delete "v" o))
 
 
+-- | 移行専用。開発形式の親参照と数値の金額を読み取る。
+decodeDevelopmentTx :: LBS.ByteString -> Either String (TxHeader, [DomainEvent])
+decodeDevelopmentTx bytes = Aeson.eitherDecode bytes >>= parseEither (Aeson.withObject "Tx" parse)
+    where
+        parse o = do
+            version "Tx の形式" 1 =<< o .: "format"
+            header <-
+                TxHeader
+                    <$> field o "book"
+                    <*> field o "tx"
+                    <*> (o .: "link" >>= link)
+                    <*> field o "actor"
+                    <*> field o "recordedAt"
+            events <- o .: "events" >>= traverse event
+            pure (header, events)
+        field o key = o .: key >>= fromStored
+        link = Aeson.withObject "link" \o ->
+            case (KeyMap.lookup "genesis" o, KeyMap.lookup "follows" o, KeyMap.lookup "merges" o) of
+                (Just (Bool True), Nothing, Nothing) -> pure Genesis
+                (Nothing, Just p, Nothing) -> Follows <$> fromStored p
+                (Nothing, Nothing, Just ps) -> Merges <$> fromStored ps <*> field o "order"
+                _ -> fail "移行元の親参照が不正"
+        event = Aeson.withObject "event" \o -> do
+            version "イベントの版" eventVersion =<< o .: "v"
+            fromStored (convertMoney (Object (KeyMap.delete "v" o)))
+        convertMoney = \case
+            Object o
+                | Just (String "Money") <- KeyMap.lookup "tag" o ->
+                    Object (KeyMap.mapWithKey (\key value -> if key == "minor" then convertMinor value else value) o)
+            Object o -> Object (fmap convertMoney o)
+            Array xs -> Array (fmap convertMoney xs)
+            v -> v
+        convertMinor v = case Aeson.fromJSON v of
+            Aeson.Success (n :: Integer) -> String (T.show n)
+            Aeson.Error _ -> v
+
+
+recordMigration :: Maybe TxDigest -> Value -> Value
+recordMigration (Just digest) (Object o) =
+    Object
+        (KeyMap.insert "migratedFrom" (object ["format" .= (1 :: Int), "digest" .= toStored digest]) o)
+recordMigration _ body = body
+
+
 -- | 版の確認：新しすぎれば OWL の更新を案内し、それ以外の違う版は拒否する（DR-043）。
 version :: String -> Int -> Int -> Parser ()
 version what supported v = do
@@ -204,11 +258,9 @@ version what supported v = do
     unless (v == supported) (fail ("未知の" <> what <> " " <> show v))
 
 
-{- | 正規化した JSON（9.2.3）：キーを辞書順に並べ、空白を入れない。同じ値は同じバイト列になる。
-ponytail: 文字列のエスケープは aeson のもの。署名を入れるとき（Phase 6）に RFC 8785 と照合する。
--}
+-- | RFC 8785 に従った正規化 JSON（9.2.3）。
 canonicalJson :: Value -> LBS.ByteString
-canonicalJson = Aeson.encode
+canonicalJson = encodeCanonical
 
 
 -- * Generic による既定の形
@@ -865,7 +917,18 @@ instance Stored Journal.Origin
 instance Stored Journal.PostingKey
 
 
-instance Stored Money
+instance Stored Money where
+    toStored (Money.Money currency minor) =
+        object
+            ["tag" .= String "Money", "currency" .= toStored currency, "minor" .= T.show minor]
+    fromStored = Aeson.withObject "Money" \o -> do
+        tag <- o .: "tag"
+        unless (tag == ("Money" :: Text)) (fail "Money のタグが不正")
+        currency <- o .: "currency" >>= fromStored
+        text <- o .: "minor"
+        case reads (T.unpack text) of
+            [(minor, "")] | T.show minor == text -> pure (Money.Money currency minor)
+            _ -> fail "金額の 10 進表記が不正"
 
 
 instance Stored Money.Currency

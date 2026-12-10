@@ -26,6 +26,16 @@ module Owl.Infrastructure.OpenBook
     , backupBook
     , verifyBackup
     , restoreBook
+    , initializeBook
+    , migrateBook
+    , RecoveryCode
+    , newRecoveryCode
+    , recoveryWords
+    , prepareBook
+    , confirmWord
+    , displayRecoveryCode
+    , readRecoveryCode
+    , recoverBookKeys
     )
 where
 
@@ -43,7 +53,7 @@ import Owl.Domain.Book (BookState, TxHeader (..))
 import Owl.Domain.Book.Transaction (isDiverged)
 import Owl.Domain.Shared.Actor (Actor)
 import Owl.Domain.Shared.Digest (digestHex)
-import Owl.Domain.Shared.Id (Id, Kind (..))
+import Owl.Domain.Shared.Id (Id (..), Kind (..))
 import Owl.Infrastructure.Backup
     ( BackupDamage (..)
     , BackupError (..)
@@ -53,8 +63,18 @@ import Owl.Infrastructure.Backup
     , restoreBook
     , verifyBackup
     )
+import Owl.Infrastructure.Crypto.Recovery
+    ( RecoveryCode
+    , confirmWord
+    , displayRecoveryCode
+    , newRecoveryCode
+    , readRecoveryCode
+    , recoveryWords
+    )
 import Owl.Infrastructure.IdGen (newIdSupply)
+import Owl.Infrastructure.Store.Initialize (initializeBook, initializeBookWith, recoverBookKeys)
 import Owl.Infrastructure.Store.Manifest (Manifest (..))
+import Owl.Infrastructure.Store.Migration (migrateBook)
 import Owl.Infrastructure.Store.Tx
     ( IntegrityProblem (..)
     , LoadReport (..)
@@ -74,6 +94,7 @@ data OpenBook = OpenBook
     , openedPeer :: UUID
     -- ^ この端末（Manifest の持ち主）
     , openedActor :: Actor
+    , openedRepository :: Maybe (Id 'KBook)
     , openedTips :: [Id 'KTx]
     -- ^ 読み込んだ時点の末端。保存のときに変わっていないことを確かめる（E-STO-002）
     , openedDiverged :: Bool
@@ -104,6 +125,7 @@ openBook peer actor root =
                 root
                 peer
                 actor
+                (storedBookId b)
                 (storedTips b)
                 (any isDiverged (storedLineage b))
                 (storedState b)
@@ -111,6 +133,17 @@ openBook peer actor root =
                 (trustChecks b)
         )
         <$> loadBook root peer
+
+
+{- | まだ鍵のない帳簿のフォルダに、確かめた復旧コードで鍵を作り、開き直す（9.8.5）。
+鍵があれば何もせずそのまま返す。
+-}
+prepareBook :: OpenBook -> RecoveryCode -> IO (Either StoreError OpenBook)
+prepareBook b code = case openedRepository b of
+    Just _ -> pure (Right b)
+    Nothing -> do
+        made <- initializeBookWith (openedRoot b) (openedPeer b) code
+        either (pure . Left) (const (openBook (openedPeer b) (openedActor b) (openedRoot b))) made
 
 
 -- | 読み込んだ正本について、確かめたこと・確かめられなかったこと（9.4.2・9.4.3・9.5.3）。Tx がなければ何もない。
@@ -132,7 +165,6 @@ trustChecks b
             <> [PendingFound (length (reportPending report)) | not (null (reportPending report))]
             <> [UnreachableFound (length (reportUnreachable report)) | not (null (reportUnreachable report))]
             <> [LeftoversFound (length left) | not (null left)]
-            <> [NotSignedYet]
     where
         report = storedReport b
         left = reportLeftovers report
@@ -151,7 +183,11 @@ runUseCase session useCase
         now <- getCurrentTime
         zone <- getTimeZone now
         ids <- newIdSupply
-        case useCase (CommandEnv (openedActor session) now zone (mkIdSupply ids)) (openedState session) of
+        let
+            supply i = case (openedRepository session, openedTips session, i) of
+                (Just (Id repository), [], 1) -> repository
+                _ -> ids i
+        case useCase (CommandEnv (openedActor session) now zone (mkIdSupply supply)) (openedState session) of
             Left e -> pure (Left (Refused e))
             Right c -> do
                 saved <-
