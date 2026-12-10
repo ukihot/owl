@@ -1,0 +1,9 @@
+packages: .
+with-compiler: ghc-9.14.1
+index-state: hackage.haskell.org 2026-12-01T23:53:32Z
+
+tests: True
+
+-- tls needs serialise -> cborg, whose upper bounds predate base 4.22 and time 1.15 (GHC 9.14).
+-- ponytail: drop these once Hackage revisions lift the bounds.
+allow-newer: serialise:base, cborg:base, serialise:ghc-prim, cborg:ghc-prim, serialise:time

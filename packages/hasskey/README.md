@@ -1,6 +1,20 @@
 # hasskey 要件定義書
 
-Version 0.1.0 — Draft
+Version 1.0.0
+
+> **Version 1.0 の研究目標:** Windows 11 の Haskell CLI が iOS のパスキー 1 件で認証し、ブラウザやアプリ固有の Web サーバーを要求しない。1.0.0 で iPhone により達成した（下記）。Haskell ライブラリの不在を不可能性の根拠にしない。詳細は [`docs/`](./docs/README.md) を参照。
+
+## 実装状況
+
+1.0.0 で、Windows 11 の Haskell CLI から iPhone のパスキーを登録し、そのパスキーで認証して、署名を Haskell で検証できた（2026-12-10、RP ID `hasskey.test`）。ブラウザ、アプリ固有の Web サーバー、ドメインはいずれも使っていない。
+
+- 公開 API：`Hasskey.register` / `Hasskey.authenticate`。成功を表す `VerifiedAssertion` は検証を経ずに作れない。
+- 経路：QR（PXP）→ BLE 広告による近接性の確認 → 標準 tunnel service（WebSocket・`fido.cable`）→ Noise KNpsk0 → CTAP2 → WebAuthn の検証。
+- RP ID：既定はドメイン不要の `<application>.<uuid>.hasskey.invalid`（UUID は初期化時に一度だけ作って保存する）。
+- 動作確認用 CLI：`cabal run hasskey-demo -- register [--rp=test]` / `cabal run hasskey-demo -- authenticate [--rp=test]`。プログラムは `-threaded` でビルドする。
+- 依存：`tls` が使う `serialise` / `cborg` の上限が GHC 9.14 より前で止まっているため、`cabal.project` の `allow-newer` で外している。利用側のプロジェクトにも同じ指定が必要（Hackage で上限が改訂されるまで）。
+
+未完了：realm 形式の RP ID と Android の実機試験、BLE の data channel（L2CAP）、Windows 以外の BLE 受信、受入基準の残り（下表）、独立したセキュリティレビュー。詳細は [`docs/research.md`](./docs/research.md)。
 
 ## 1. 目的
 
@@ -32,9 +46,7 @@ Haskellで開発されたコマンドラインアプリケーションに、ス�
 | hasskey | 認証要求、端末間通信、認証結果の検証 |
 | スマートフォン | 秘密鍵の管理、本人確認、暗号学的署名 |
 
-初版ではHybrid Transportが定める外部トンネルサービスを通信経路として利用する。
-
-外部サービスには利用者管理及び認証結果の判定を委ねない。
+初版の端末間通信方式は未確定とする。CTAP、PXP、OS の native WebAuthn API を規格と実機で比較する。標準仕様が定めるトンネルサービスは候補として許容するが、アプリケーション固有の Web サーバーや認証判断サービスは必須にしない。通信サービスに利用者管理及び認証結果の判定を委ねない。
 
 ### 3.1. 想定する利用形態
 
@@ -48,7 +60,7 @@ Haskellで開発されたコマンドラインアプリケーションに、ス�
 │ hasskey                                      │
 │  登録・認証        │ 署名検証                │
 │  QRコード描画      │ CTAP 2                  │
-│  Hybrid Transport  │ OS別BLEアダプター       │
+│  PXP / native API  │ OS別transport adapter   │
 └──────────────────────┬───────────────────────┘
                        ↕
 ┌─────────────────────┐ ┌──────────────────────┐
@@ -153,9 +165,9 @@ TUIフレームワークへの依存を必須としない。
 
 ### SR-01 標準規格への準拠
 
-FIDO AllianceのCTAP 2.3及び対応するWebAuthnの仕様を基準とする。
+FIDO AllianceのCTAP 2.3 Proposed Standard及び対応するWebAuthn仕様を基準とする。PXP 1.0は2026-07-17版のWorking Draftであるため、採用する場合は仕様版を固定し、実機相互運用性を別途確認する。
 
-Hybrid TransportのQRコード、近接性確認、鍵交換及び通信暗号化は標準規格に従う。
+QR起動、近接性確認、鍵交換及び通信暗号化は、採用する標準プロトコルの規定に従う。Working Draftの手順を確定済みの標準要件として扱わない。
 
 独自の暗号方式及び認証プロトコルを導入しない。
 
@@ -246,16 +258,20 @@ OS、実行ファイル及び認証情報の永続ストレージが攻撃者に
 利用側のコードは、最終的にこの程度の記述で済むことを目指す。型名と関数名は現時点での設計案である。
 
 ```haskell
-import Hasskey.CLI
+import Hasskey
 
 main :: IO ()
 main = do
-    result <- authenticate rp credentials
-
+    realm <- either (fail . show) pure =<< loadOrCreateRealm "realm" "myapp"
+    let rp = realmRPId realm
+    credentials <- loadCredentials -- 利用アプリケーションが保存した StoredCredential
+    result <- authenticate defaultOptions rp credentials
     case result of
         Right verified -> startSession verified
-        Left err       -> print err
+        Left err -> print err
 ```
+
+QR の表示（`optionShowQR`）と状態通知（`optionProgress`）、近接性確認の待ち時間（`optionProximityTimeout`）は `Options` で差し替える。
 
 ## 8. 責務の範囲
 
@@ -290,29 +306,29 @@ Owlとは独立したCabalパッケージとして管理する。
 
 | 仕様 | 用途 |
 |---|---|
-| CTAP 2.3 | 認証器との通信・Hybrid Transport |
+| CTAP 2.3 Proposed Standard | 認証器との通信、メッセージ形式、transport binding |
 | WebAuthn Level 3 | 登録情報・署名・認証結果の検証 |
-| Proximity Exchange Protocol 1.0 | 次世代の端末間通信仕様（草案） |
+| Proximity Exchange Protocol 1.0 Working Draft | QR 起動、近接性確認、暗号化 channel、tunnel / local transport の候補 |
 | webauthn-authenticator-rs | 既存のRust実装との比較・相互運用性の調査 |
 
 ## 10. 検証及び受入基準
 
 次の項目を満たした環境を正式な対応環境とする。
 
-| ID | 検証項目 |
-|---|---|
-| AC-01 | 標準カメラでQRコードを読み取れる |
-| AC-02 | スマートフォンで新規パスキーを登録できる |
-| AC-03 | 登録したパスキーで本人確認及び認証ができる |
-| AC-04 | 別の認証情報による応答を拒否する |
-| AC-05 | 過去の認証応答の再利用を拒否する |
-| AC-06 | 改変された署名及びチャレンジを拒否する |
-| AC-07 | 本人確認を伴わない応答を拒否する |
-| AC-08 | 近接性確認を欠く接続を拒否する |
-| AC-09 | 中断及びタイムアウト後に再試行できる |
-| AC-10 | 異なるOSで同一の登録情報を使って認証できる |
-| AC-11 | 複数の登録済みパスキーを利用できる |
-| AC-12 | 通信障害時に安全に認証を終了できる |
+| ID | 検証項目 | 1.0.0 の状況 |
+|---|---|---|
+| AC-01 | 標準カメラでQRコードを読み取れる | iPhone で確認 |
+| AC-02 | スマートフォンで新規パスキーを登録できる | iPhone で確認（`hasskey.test`） |
+| AC-03 | 登録したパスキーで本人確認及び認証ができる | iPhone で確認（`hasskey.test`） |
+| AC-04 | 別の認証情報による応答を拒否する | 単体テスト |
+| AC-05 | 過去の認証応答の再利用を拒否する | 単体テスト（challenge は取引ごとに新しく作り、別の challenge では署名が通らない） |
+| AC-06 | 改変された署名及びチャレンジを拒否する | 単体テスト |
+| AC-07 | 本人確認を伴わない応答を拒否する | 単体テスト |
+| AC-08 | 近接性確認を欠く接続を拒否する | 構造上（routing ID と PSK は BLE 広告からしか得られない）。実機での拒否試験は未実施 |
+| AC-09 | 中断及びタイムアウト後に再試行できる | 未試験 |
+| AC-10 | 異なるOSで同一の登録情報を使って認証できる | 未試験 |
+| AC-11 | 複数の登録済みパスキーを利用できる | 実装済み（allow list）、実機は未試験 |
+| AC-12 | 通信障害時に安全に認証を終了できる | 失敗はすべてエラーで終了（fail closed）。実機の障害試験は未実施 |
 
 規格のテストベクトル、単体テスト、プロパティテスト及び実機による相互運用性試験を実施する。
 
@@ -320,7 +336,7 @@ Owlとは独立したCabalパッケージとして管理する。
 
 ## 11. 初版の対象範囲
 
-初版はQRコードを起点とするHybrid Transportによる登録及び認証を対象とする。
+初版はWindows 11 CLI から iOS パスキーで認証し、Haskell 側で公開鍵を検証する一つの経路を対象とする。browser とアプリケーション固有 Web サーバーは要求しない。端末間通信方式は CTAP / PXP / OS native API の規格調査と実機試験で決定する。PXP 標準 tunnel service は許容するが、独自の認証サーバーは導入しない。
 
 次の機能は初版の対象外とする。
 
@@ -331,16 +347,16 @@ Owlとは独立したCabalパッケージとして管理する。
 - 独自トンネルサーバーの提供
 - WebAuthnの全機能及び拡張仕様への対応
 
-完全オフライン認証は後続の開発目標とする。CTAP 2.3のBluetooth直接通信方式を候補とし、スマートフォンとの相互運用性を確認した上で実装する。
+ローカル通信だけでの認証は後続の検証対象とする。PXP の BLE / UWB など local channel と標準 tunnel service の両方を比較し、iOS が専用アプリなしで認証器として応答するかを実機で確認する。CTAP BLE が iCloud Keychain に直接接続できるとは仮定しない。
 
 ## 12. 先行検証事項
 
 本実装に着手する前に、次の技術的成立性を確認する。
 
-1. Windows上のHaskell製CLIとiOS・Android間のHybrid Transport通信。
-2. ネイティブCLIにおけるRP ID、クライアント識別及び認証スコープの安全な設計。
-3. BluetoothアクセスのOS間差異及び一般ユーザー権限での動作。
-4. 既存のHaskell製WebAuthn検証ライブラリとの互換性。
-5. 外部トンネルサービスを使用する条件及び継続利用可能性。
+1. Windows 11 WebAuthn API が iOS passkey を cross-device で呼び出せるかを実機で確認する。
+2. CTAP 2.3 / PXP 1.0 Working Draft の native client と iOS credential manager の適合可能性を検証する。
+3. iOS 専用アプリ・browser・アプリ固有 Web サーバーなしで、iOS 標準 passkey を利用できるか確認する。
+4. Haskell で challenge、CTAP/PXP message processing、client/authenticator data、署名と RP binding を独立に検証できることを再現可能なテストで示す。
+5. 標準 tunnel service を使う場合は、その仕様・データ可視性・障害時の挙動を調べ、自前の認証判断やアカウント管理が不要なことを確認する。
 
-成立性が確認できない要件については、認証の安全性を弱めることなく対応範囲を再定義する。
+Haskellライブラリの不在を理由に実現不可と判断しない。実現不可とする場合は、規格上の制約または再現可能な実験結果と、試した代替経路を記録する。設計だけで終了せず、動作するソースコード、再現可能な試験、技術根拠文書、Hackage公開可能な独立パッケージまで完成させる。

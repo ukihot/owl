@@ -1,0 +1,855 @@
+module Main (main) where
+
+import Codec.QRCode (encodeText, toMatrix)
+import Codec.QRCode.Data.ErrorLevel (ErrorLevel (M))
+import Codec.QRCode.Data.QRCodeOptions (defaultQRCodeOptions)
+import Codec.QRCode.Data.TextEncoding (TextEncoding (Iso8859_1))
+import Control.Exception (finally)
+import Control.Monad (unless)
+import Crypto.Error (CryptoFailable (..))
+import Crypto.PubKey.ECC.Types
+    ( Curve
+    , CurveName (SEC_p256r1)
+    , Point (..)
+    , getCurveByName
+    )
+import Crypto.Random (getRandomBytes)
+import Data.List.NonEmpty (NonEmpty (..))
+import Data.Word (Word64, Word8)
+import System.Directory (createDirectory, getTemporaryDirectory, removeDirectoryRecursive)
+import System.FilePath ((</>))
+import Test.QuickCheck
+    ( Args (maxSuccess)
+    , Gen
+    , Property
+    , arbitrary
+    , chooseInt
+    , forAll
+    , isSuccess
+    , quickCheckWithResult
+    , stdArgs
+    , vectorOf
+    , (===)
+    )
+
+import Crypto.PubKey.ECC.ECDSA qualified as ECDSA
+import Crypto.PubKey.ECC.P256 qualified as P256
+import Crypto.PubKey.ECC.Prim qualified as ECC
+import Data.ByteString qualified as BS
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+
+import Hasskey.PXP.QR
+import Hasskey.PXP.QR.Internal (QRSession (..), QRTransportPolicy (..))
+import Hasskey.PXP.QR.Terminal (QRRenderError (..), renderQRSession)
+import Test.CBORReference (CBORValue (..), decodeCBOR)
+
+import Hasskey.CTAP qualified as CTAP
+import Hasskey.PXP.BLE qualified as BLE
+import Hasskey.PXP.BLE.Internal qualified as BLEInternal
+import Hasskey.PXP.Noise qualified as Noise
+import Hasskey.PXP.Tunnel qualified as Tunnel
+import Hasskey.Realm qualified as Realm
+import Hasskey.WebAuthn qualified as WebAuthn
+
+
+main :: IO ()
+main = do
+    qrTests
+    bleTests
+    tunnelTests
+    noiseTests
+    realmTests
+    ctapTests
+    webAuthnTests
+
+
+qrTests :: IO ()
+qrTests = do
+    run "PXP QR 5.1: exact prefix and one-byte encoding" $
+        encodeFidoUri (BS.singleton 1) == "FIDO:/001"
+    run "PXP QR 5.1: seven-byte zero block uses 17 decimal digits" $
+        digitEncode (BS.replicate 7 0) == T.replicate 17 "0"
+    run "PXP QR 5.1: six-byte maximum uses the 15-digit remainder" $
+        digitEncode (BS.replicate 6 255) == "281474976710655"
+    run "PXP QR 5.1: seven-byte maximum fits the 17-digit block" $
+        digitEncode (BS.replicate 7 255) == "72057594037927935"
+    run "PXP QR 5.1: round trips block and remainder boundaries" $
+        all roundTrips [0 .. 64]
+    runProperty "PXP QR 5.1: digit encoding round-trips arbitrary byte strings" $
+        forAll arbitraryBytes $ \bytes ->
+            digitDecode (digitEncode bytes) === Right bytes
+    run "PXP QR 5.1: rejects a URI with the wrong scheme" $
+        decodeFidoUri "fido:/001" == Left InvalidScheme
+    run "PXP QR 5.1: rejects non-decimal digit data" $
+        digitDecode "00x" == Left InvalidDigit
+    run "PXP QR 5.1: rejects an unsupported remainder width" $
+        digitDecode "01" == Left (InvalidRemainderLength 2)
+    run "PXP QR 5.1: rejects a block above the 56-bit limit" $
+        digitDecode "72057594037927936" == Left BlockValueOutOfRange
+    run "PXP QR 5.1: rejects a remainder above its byte-width limit" $
+        digitDecode "256" == Left RemainderValueOutOfRange
+    run "PXP §5.3.1: serializes QR data with canonical CBOR fields" $
+        encodeQRPayload basePoint (BS.replicate 16 0x11) 1 GetAssertion webSocketOnly
+            == Right qrPayloadVector
+    run "PXP §5.3.1: encodes the timestamp in shortest form" $
+        encodeQRPayload basePoint (BS.replicate 16 0x11) 65536 GetAssertion webSocketOnly
+            == Right qrPayloadWideVector
+    run "PXP §5.3.1: encodes full-width unsigned values" $
+        encodeQRPayload basePoint (BS.replicate 16 0x11) maxBound GetAssertion webSocketOnly
+            == Right qrPayloadMaxWordVector
+    run "PXP §5.3.1: rejects an invalid P-256 point" $
+        encodeQRPayload PointO (BS.replicate 16 0x11) 1 GetAssertion webSocketOnly
+            == Left InvalidPublicKey
+    run "PXP §5.3.1: rejects a QR secret with the wrong length" $
+        encodeQRPayload basePoint (BS.replicate 15 0x11) 1 GetAssertion webSocketOnly
+            == Left (InvalidQRSecretLength 15)
+    run "PXP §6.1.2: does not declare BLE while the L2CAP data channel is missing" $
+        case mkQRConfig GetAssertion (BLEChannel :| []) of
+            Left (QRChannelNotImplemented BLEChannel) -> True
+            _ -> False
+    run "PXP §6.1.2: does not declare BLE alongside WebSockets either" $
+        case mkQRConfig GetAssertion (WebSocketChannel :| [BLEChannel]) of
+            Left (QRChannelNotImplemented BLEChannel) -> True
+            _ -> False
+    run "PXP §5.3.1: refuses to encode a BLE declaration directly" $
+        encodeQRPayload basePoint (BS.replicate 16 0x11) 1 GetAssertion (BLEChannel :| [])
+            == Left (QRChannelNotImplemented BLEChannel)
+    run "PXP §5.3.1: rejects duplicate transport channels" $
+        case mkQRConfig GetAssertion (WebSocketChannel :| [WebSocketChannel]) of
+            Left DuplicateQRChannel -> True
+            _ -> False
+    qrConfig <-
+        either (ioError . userError . show) pure (mkQRConfig MakeCredential webSocketOnly)
+    session <- either (ioError . userError . show) pure =<< generateQRSession qrConfig
+    run "PXP §5.3.1: generated request is a decodable FIDO URI declaring WebSockets" $
+        case decodeFidoUri (qrSessionUri session) of
+            Right payload ->
+                generatedPayloadIsValid (qrSessionUri session) payload
+                    && qrSessionAllowsChannel session WebSocketChannel
+                    && not (qrSessionAllowsChannel session BLEChannel)
+            Left _ -> False
+    run "QR terminal output: every cell has explicit colours and decodes to the symbol" $
+        case (renderQRSession session, expectedModules (qrSessionUri session)) of
+            (Right image, Just expected) -> renderedModules image == Just expected
+            _ -> False
+    run "QR terminal output: uses only fixed black (16) and white (231)" $
+        either (const False) (all (`elem` ["16", "231"]) . colourCodes) (renderQRSession session)
+    run "QR terminal output: resets attributes at the end of every line" $
+        either
+            (const False)
+            (\image -> not (null (T.lines image)) && all (T.isSuffixOf "\ESC[0m") (T.lines image))
+            (renderQRSession session)
+    run "QR terminal output: QRRenderError keeps the colour failure distinct" $
+        QRTerminalColorsUnavailable /= QRDataTooLong
+    run "Chromium caBLE v2: key 5 MakeCredential is a CBOR text string" $
+        encodeQRPayload basePoint (BS.replicate 16 0x11) 1 MakeCredential webSocketOnly
+            == Right qrPayloadMakeCredentialVector
+    run "Chromium caBLE v2: independent CBOR decoder reads the expected QR map" $
+        decodeCBOR qrPayloadVector == Right (expectedQRMap "ga" [0])
+    run "Chromium caBLE v2: independent CBOR decoder reads the MakeCredential map" $
+        decodeCBOR qrPayloadMakeCredentialVector == Right (expectedQRMap "mc" [0])
+
+
+bleTests :: IO ()
+bleTests = do
+    run "PXP §5.4.1: records the standard BLE service UUID" $
+        BLE.pxpBLEServiceUUID == "0000fff9-0000-1000-8000-00805f9b34fb"
+    run "PXP §5.4.1: rejects an advertisement with a different service UUID" $
+        BLE.decryptQRSessionAdvertisement
+            vectorSession
+            "00000000-0000-0000-0000-000000000000"
+            advertVector
+            == Left (BLE.UnsupportedServiceUUID "00000000-0000-0000-0000-000000000000")
+    run "PXP §5.4.1: a WebSocket-only session still decrypts the proximity advertisement" $
+        BLE.decryptQRSessionAdvertisement vectorSession BLE.pxpBLEServiceUUID advertVector
+            == Right (expectedAdvertisement BS.empty)
+    run "PXP §5.4.1: accepts an upper-case service UUID" $
+        BLE.decryptQRSessionAdvertisement
+            vectorSession
+            (T.toUpper BLE.pxpBLEServiceUUID)
+            advertVector
+            == Right (expectedAdvertisement BS.empty)
+    run "PXP §5.4.1: decrypts an independently generated BLE advertisement vector" $
+        BLEInternal.decryptAdvertisementWithSecret (BS.pack [0 .. 15]) advertVector
+            == Right (expectedAdvertisement BS.empty)
+    run "PXP §5.4.1: keeps the advertisement suffix after the first 20 bytes" $
+        BLEInternal.decryptAdvertisementWithSecret
+            (BS.pack [0 .. 15])
+            (advertVector <> hexBytes "a10119c0de")
+            == Right (expectedAdvertisement (hexBytes "a10119c0de"))
+    run "PXP §6.2: keeps the 16-byte plaintext for the PSK salt" $
+        fmap
+            BLEInternal.advertisementPlaintext
+            (BLEInternal.decryptAdvertisementWithSecret (BS.pack [0 .. 15]) advertVector)
+            == Right advertPlaintext
+    run "PXP §5.4.1: rejects an invalid BLE advertisement authenticator" $
+        BLEInternal.decryptAdvertisementWithSecret
+            (BS.pack [0 .. 15])
+            (hexBytes "f72d96f9a499d304b10411279e3c6c1b96c067e3")
+            == Left BLEInternal.AuthenticationTagMismatch
+    run "PXP §5.4.1: rejects an advertisement under another QR secret" $
+        BLEInternal.decryptAdvertisementWithSecret (BS.pack [1 .. 16]) advertVector
+            == Left BLEInternal.AuthenticationTagMismatch
+    run "PXP §5.4.1: rejects nonzero reserved advertisement flags" $
+        BLEInternal.decryptAdvertisementWithSecret
+            (BS.pack [0 .. 15])
+            (hexBytes "7d51e2d4a618398c9397587deaff53ec331d6fe7")
+            == Left (BLEInternal.ReservedFlagsNonzero 1)
+    run "PXP §5.4.1: rejects service data shorter than 20 bytes" $
+        BLEInternal.decryptAdvertisementWithSecret (BS.pack [0 .. 15]) (BS.replicate 19 0)
+            == Left (BLEInternal.AdvertisementTooShort 19)
+    run "PXP §5.4.1: rejects QR secrets with a length other than 16 bytes" $
+        BLEInternal.decryptAdvertisementWithSecret (BS.replicate 15 0) (BS.replicate 20 0)
+            == Left (BLEInternal.QRSecretLengthInvalid 15)
+
+
+tunnelTests :: IO ()
+tunnelTests = do
+    run "PXP §6.2: PSK = HKDF(QR secret, salt = advert plaintext, purpose 3) [Node vector]" $
+        BLEInternal.derivePXPKey BLEInternal.PSKPurpose (BS.pack [0 .. 15]) advertPlaintext 32
+            == pskVector
+    run "PXP §6.1.1: tunnel ID = HKDF(QR secret, no salt, purpose 2) [Node vector]" $
+        BLEInternal.derivePXPKey BLEInternal.TunnelIDPurpose (BS.pack [0 .. 15]) BS.empty 16
+            == tunnelIdVector
+    run "PXP §6.1.1: assigned tunnel domains 0 and 1" $
+        map Tunnel.tunnelServerDomain [0, 1] == [Just "cable.ua5v.com", Just "cable.auth.com"]
+    run "PXP §6.1.1: unassigned identifiers below 256 have no domain" $
+        all ((== Nothing) . Tunnel.tunnelServerDomain) [2, 3, 255]
+    run "PXP §6.1.1: hashed domains for identifiers from 256 [Node vector]" $
+        map Tunnel.tunnelServerDomain [256, 260, 4660, 65535]
+            == [ Just "cable.qz2ekwmnd332c.info"
+               , Just "cable.ahbeeuk74xtkd.com"
+               , Just "cable.x6dnkxkmx2odd.org"
+               , Just "cable.lw6vahpb5pldb.net"
+               ]
+    run "PXP §6.1.1: connect path uses lower-case hex routing and tunnel IDs" $
+        Tunnel.tunnelConnectPath (BS.pack [11, 12, 13]) tunnelIdVector
+            == "/cable/connect/0b0c0d/de1d8150b45f03349b2b00a52e2e893e"
+    run "PXP §6.1.1: connect path keeps leading zero nibbles" $
+        Tunnel.tunnelConnectPath (BS.pack [0, 0xab, 1]) (BS.pack [0xf0])
+            == "/cable/connect/00ab01/f0"
+
+
+noiseTests :: IO ()
+noiseTests =
+    case (scalarOf 0x11, scalarOf 0x22) of
+        (Just identity, Just ephemeral) -> do
+            let
+                initiated = Noise.initiateHandshake identity pskVector ephemeral
+                completed = do
+                    (_, initiator) <- initiated
+                    Noise.completeHandshake initiator responseVector
+                respondWith response = do
+                    (_, initiator) <- initiated
+                    Noise.completeHandshake initiator response
+            run "PXP §6.2 KNpsk0: initial message matches the Node reference" $
+                fmap fst initiated == Right msg1Vector
+            run "PXP §6.2 KNpsk0: completes against the reference responder" $
+                fmap (\(_, Noise.HandshakeHash hash) -> hash) completed == Right handshakeHashVector
+            run "PXP §6.2: decrypts the phone's post-handshake message" $
+                fmap fst (completed >>= \(crypter, _) -> Noise.decryptMessage crypter sealedPostVector)
+                    == Right postHandshakeVector
+            run "PXP §6.2: encrypts as the reference expects (first split key writes)" $
+                fmap fst (completed >>= \(crypter, _) -> Noise.encryptMessage crypter (BS.pack [1, 4]))
+                    == Right sealedDesktopVector
+            run "PXP §6.2: does not accept its own direction's ciphertext" $
+                fmap fst (completed >>= \(crypter, _) -> Noise.decryptMessage crypter sealedDesktopVector)
+                    == Left Noise.MessageAuthenticationFailed
+            run "PXP §6.2: rejects a replayed message (counter advances)" $
+                fmap
+                    fst
+                    ( completed >>= \(crypter, _) -> do
+                        (_, next) <- Noise.decryptMessage crypter sealedPostVector
+                        Noise.decryptMessage next sealedPostVector
+                    )
+                    == Left Noise.MessageAuthenticationFailed
+            run "PXP §6.2: rejects a tampered message" $
+                fmap fst (completed >>= \(crypter, _) -> Noise.decryptMessage crypter (flipLast sealedPostVector))
+                    == Left Noise.MessageAuthenticationFailed
+            run "PXP §6.2: rejects a message shorter than its tag" $
+                fmap fst (completed >>= \(crypter, _) -> Noise.decryptMessage crypter (BS.replicate 15 0))
+                    == Left Noise.MessageAuthenticationFailed
+            run "PXP §6.2: pads to 32 bytes including an aligned message" $
+                map
+                    ( \n ->
+                        fmap
+                            (BS.length . fst)
+                            (completed >>= \(crypter, _) -> Noise.encryptMessage crypter (BS.replicate n 7))
+                    )
+                    [0, 31, 32, 33]
+                    == map Right [48, 48, 80, 80]
+            run "PXP §6.2 KNpsk0: rejects a tampered response" $
+                failure (respondWith (flipLast responseVector)) == Just Noise.HandshakeAuthenticationFailed
+            run "PXP §6.2 KNpsk0: rejects a response of the wrong length" $
+                failure (respondWith (BS.init responseVector)) == Just (Noise.InvalidHandshakeResponseLength 80)
+                    && failure (respondWith (responseVector <> BS.singleton 0))
+                        == Just (Noise.InvalidHandshakeResponseLength 82)
+            run "PXP §6.2 KNpsk0: rejects a point that is not on the curve" $
+                failure (respondWith (BS.singleton 4 <> BS.replicate 64 0 <> BS.drop 65 responseVector))
+                    == Just Noise.InvalidPeerPoint
+            run "PXP §6.2 KNpsk0: rejects a compressed or malformed point prefix" $
+                failure (respondWith (BS.cons 2 (BS.tail responseVector))) == Just Noise.InvalidPeerPoint
+            run "PXP §6.2 KNpsk0: a different PSK fails at the responder's tag" $
+                failure
+                    ( do
+                        (_, initiator) <- Noise.initiateHandshake identity (BS.replicate 32 0) ephemeral
+                        Noise.completeHandshake initiator responseVector
+                    )
+                    == Just Noise.HandshakeAuthenticationFailed
+            run "PXP §6.2 KNpsk0: rejects a PSK that is not 32 bytes" $
+                fmap fst (Noise.initiateHandshake identity (BS.replicate 31 0) ephemeral)
+                    == Left (Noise.InvalidPSKLength 31)
+        _ -> run "test setup: fixed P-256 scalars" False
+
+
+realmTests :: IO ()
+realmTests = do
+    let
+        uuid = "0f8fad5b-d9cb-469f-a165-70867728950e"
+        expected = "demo." <> uuid <> ".hasskey.invalid"
+    run "RP ID: realm form <application>.<uuid>.hasskey.invalid" $
+        fmap (Realm.rpIdText . Realm.realmRPId) (Realm.mkLocalRealm "demo" uuid) == Right expected
+    run "RP ID: a realm RP ID parses back to the same realm" $
+        isRight (Realm.parseRealmRPId expected)
+            && Realm.parseRealmRPId expected == Realm.mkLocalRealm "demo" uuid
+    run "RP ID: application names must be one lower-case DNS label" $
+        all
+            (\name -> Realm.mkLocalRealm name uuid == Left (Realm.InvalidApplicationName name))
+            ["", "Demo", "-a", "a-", "a.b", "a_b", T.replicate 64 "a"]
+    run "RP ID: a 63-character label is accepted" $
+        isRight (Realm.mkLocalRealm (T.replicate 63 "a") uuid)
+    run "RP ID: the UUID must be canonical lower-case" $
+        all
+            (\bad -> Realm.mkLocalRealm "demo" bad == Left (Realm.InvalidRealmUUID bad))
+            [T.toUpper uuid, T.filter (/= '-') uuid, T.drop 1 uuid, T.replace "-" "_" uuid]
+    run "RP ID: other suffixes and a missing application are not realms" $
+        not
+            ( any
+                (isRight . Realm.parseRealmRPId)
+                [ "demo." <> uuid <> ".hasskey.test"
+                , uuid <> ".hasskey.invalid"
+                , "hasskey.invalid"
+                , "demo.hasskey.invalid"
+                ]
+            )
+    run "RP ID: the test identifier is hasskey.test" $
+        Realm.rpIdText Realm.hasskeyTestRPId == "hasskey.test"
+    first <- Realm.newLocalRealm "demo"
+    second <- Realm.newLocalRealm "demo"
+    run "RP ID: new realms get distinct version-4 UUIDs" $
+        case (first, second) of
+            (Right a, Right b) ->
+                Realm.realmUUID a /= Realm.realmUUID b
+                    && T.index (Realm.realmUUID a) 14 == '4'
+                    && T.index (Realm.realmUUID a) 19 `elem` ("89ab" :: String)
+            _ -> False
+    withTemporaryDirectory $ \directory -> do
+        let
+            path = directory </> "nested" </> "realm"
+        created <- Realm.loadOrCreateRealm path "demo"
+        loaded <- Realm.loadOrCreateRealm path "demo"
+        stored <- BS.readFile path
+        run "RP ID: the realm is created once and then reloaded, never regenerated" $
+            isRight created && created == loaded
+        run "RP ID: the realm file holds the RP ID" $
+            either
+                (const False)
+                (\realm -> stored == TE.encodeUtf8 (Realm.rpIdText (Realm.realmRPId realm) <> "\n"))
+                created
+        mismatch <- Realm.loadOrCreateRealm path "other"
+        run "RP ID: a stored realm for another application is refused" $
+            mismatch == Left (Realm.RealmApplicationMismatch "other" "demo")
+        let
+            broken = directory </> "broken"
+        BS.writeFile broken "not a realm"
+        refused <- Realm.loadOrCreateRealm broken "demo"
+        after <- BS.readFile broken
+        run "RP ID: an unreadable realm file is reported and not replaced" $
+            not (isRight refused) && after == "not a realm"
+
+
+ctapTests :: IO ()
+ctapTests = do
+    run "CTAP 2.x makeCredential: canonical CBOR matches the Node encoder" $
+        CTAP.encodeMakeCredential vectorRPId "demo" (BS.replicate 16 0x55) "demo-user" "Demo User" cdhVector
+            == hexBytes
+                "01a5015820108a9107a11167c1d1090f07d6fd7dbf37f8cd8ad88a90fc1b3bc067c120fd2302a2626964783964656d6f2e30663866616435622d643963622d343639662d613136352d3730383637373238393530652e686173736b65792e696e76616c6964646e616d656464656d6f03a36269645055555555555555555555555555555555646e616d656964656d6f2d757365726b646973706c61794e616d656944656d6f20557365720481a263616c672664747970656a7075626c69632d6b657907a262726bf5627576f5"
+    run "CTAP 2.x getAssertion: canonical CBOR matches the Node encoder" $
+        CTAP.encodeGetAssertion vectorRPId cdhVector [credentialIdVector]
+            == hexBytes
+                "02a401783964656d6f2e30663866616435622d643963622d343639662d613136352d3730383637373238393530652e686173736b65792e696e76616c6964025820108a9107a11167c1d1090f07d6fd7dbf37f8cd8ad88a90fc1b3bc067c120fd230381a262696454c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c164747970656a7075626c69632d6b657905a2627570f5627576f5"
+    run "CTAP 2.x getAssertion: an empty allow list omits key 3" $
+        BS.take 2 (CTAP.encodeGetAssertion vectorRPId cdhVector []) == BS.pack [0x02, 0xa3]
+    run "CTAP 2.x: a non-zero status is an error without a body" $
+        failure (CTAP.decodeCTAPResponse (BS.pack [0x2e])) == Just (CTAP.CTAPStatus 0x2e)
+    run "CTAP 2.x: an empty response is an error" $
+        failure (CTAP.decodeCTAPResponse BS.empty) == Just CTAP.EmptyCTAPResponse
+    run "CTAP 2.x: bytes after the CBOR body are rejected" $
+        failure (CTAP.decodeCTAPResponse (makeCredentialResponseVector <> BS.singleton 0))
+            == Just (CTAP.TrailingBytes 1)
+    run "WebAuthn §6.1: parses attested credential data and the ES256 COSE key" $
+        fmap
+            ( fmap (\c -> (CTAP.attestedCredentialId c, CTAP.es256KeyBytes (CTAP.attestedKey c)))
+                . CTAP.authAttested
+                . CTAP.registrationAuthData
+            )
+            (CTAP.decodeCTAPResponse makeCredentialResponseVector >>= CTAP.decodeMakeCredentialResponse)
+            == Right (Just (credentialIdVector, keyVector))
+    run "WebAuthn §6.1: authenticator data with trailing bytes is rejected" $
+        failure (CTAP.parseAuthenticatorData (assertionAuthBytes <> BS.singleton 0))
+            == Just (CTAP.TrailingBytes 1)
+    run "WebAuthn §6.1: authenticator data shorter than 37 bytes is rejected" $
+        failure (CTAP.parseAuthenticatorData (BS.take 36 assertionAuthBytes))
+            == Just (CTAP.InvalidField "authData")
+    run "COSE: only ES256 keys are accepted (EdDSA -8 is refused)" $
+        failure
+            ( CTAP.decodeCTAPResponse (replaceHex "a5010203262001" "a5010203272001" makeCredentialResponseVector)
+                >>= CTAP.decodeMakeCredentialResponse
+            )
+            == Just CTAP.UnsupportedCredentialKey
+    run "COSE: a point that is not on P-256 is refused" $
+        failure
+            ( CTAP.decodeCTAPResponse (replaceHex "5b36890dacbd" "5b36890dacbe" makeCredentialResponseVector)
+                >>= CTAP.decodeMakeCredentialResponse
+            )
+            == Just CTAP.UnsupportedCredentialKey
+
+
+webAuthnTests :: IO ()
+webAuthnTests = do
+    let
+        registration = CTAP.decodeCTAPResponse makeCredentialResponseVector >>= CTAP.decodeMakeCredentialResponse
+        assertion = CTAP.decodeCTAPResponse getAssertionResponseVector >>= CTAP.decodeGetAssertionResponse
+        noUv = CTAP.decodeCTAPResponse noUvResponseVector >>= CTAP.decodeGetAssertionResponse
+        stored =
+            either
+                (const Nothing)
+                (either (const Nothing) Just . WebAuthn.verifyRegistration vectorRPId)
+                registration
+    run "WebAuthn: a registration under the realm RP ID yields the ES256 credential" $
+        fmap (CTAP.es256KeyBytes . WebAuthn.storedKey) stored == Just keyVector
+    run "WebAuthn: a registration for another RP ID is refused" $
+        fmap (WebAuthn.verifyRegistration Realm.hasskeyTestRPId) registration
+            == Right (Left WebAuthn.RPIdHashMismatch)
+    run "WebAuthn: a registration without attested credential data is refused" $
+        fmap
+            (\a -> WebAuthn.verifyRegistration vectorRPId (CTAP.Registration "none" (CTAP.assertionAuthData a)))
+            assertion
+            == Right (Left WebAuthn.MissingAttestedCredential)
+    case (stored, assertion, noUv, CTAP.es256KeyFromBytes generatorKey) of
+        (Just credential, Right signed, Right unverified, Just otherKey) -> do
+            run "WebAuthn: verifies the ES256 signature over authData || clientDataHash" $
+                fmap
+                    (\verified -> (WebAuthn.verifiedSignCount verified, WebAuthn.verifiedUserId verified))
+                    (WebAuthn.verifyAssertion credential cdhVector signed)
+                    == Right (0, Just (BS.replicate 16 0x55))
+            run "WebAuthn: another challenge (client-data hash) fails the signature" $
+                failure (WebAuthn.verifyAssertion credential (BS.replicate 32 0) signed)
+                    == Just WebAuthn.SignatureInvalid
+            run "WebAuthn: another public key fails the signature" $
+                failure (WebAuthn.verifyAssertion credential {WebAuthn.storedKey = otherKey} cdhVector signed)
+                    == Just WebAuthn.SignatureInvalid
+            run "WebAuthn: a tampered signature is refused" $
+                failure
+                    ( WebAuthn.verifyAssertion
+                        credential
+                        cdhVector
+                        signed {CTAP.assertionSignature = flipLast (CTAP.assertionSignature signed)}
+                    )
+                    `elem` [Just WebAuthn.SignatureInvalid, Just WebAuthn.MalformedSignature]
+            run "WebAuthn: a signature that is not strict DER is refused" $
+                failure
+                    ( WebAuthn.verifyAssertion
+                        credential
+                        cdhVector
+                        signed {CTAP.assertionSignature = CTAP.assertionSignature signed <> BS.singleton 0}
+                    )
+                    == Just WebAuthn.MalformedSignature
+            run "WebAuthn: extra bytes inside the DER SEQUENCE are refused" $
+                failure
+                    ( WebAuthn.verifyAssertion
+                        credential
+                        cdhVector
+                        signed {CTAP.assertionSignature = padSequence (CTAP.assertionSignature signed)}
+                    )
+                    == Just WebAuthn.MalformedSignature
+            run "WebAuthn: the same assertion under another RP ID is refused" $
+                failure
+                    (WebAuthn.verifyAssertion credential {WebAuthn.storedRPId = Realm.hasskeyTestRPId} cdhVector signed)
+                    == Just WebAuthn.RPIdHashMismatch
+            run "WebAuthn: a response naming another credential is refused" $
+                failure
+                    ( WebAuthn.verifyAssertion
+                        credential {WebAuthn.storedCredentialId = BS.replicate 20 0}
+                        cdhVector
+                        signed
+                    )
+                    == Just WebAuthn.UnexpectedCredential
+            run "WebAuthn: user verification is required" $
+                failure (WebAuthn.verifyAssertion credential cdhVector unverified) == Just WebAuthn.UserNotVerified
+        _ -> run "test setup: decode the WebAuthn vectors" False
+    let
+        challenge = BS.pack [1, 2, 3]
+    run "WebAuthn client data: the WebAuthn field order with a hasskey origin" $
+        WebAuthn.clientDataJSON WebAuthn.Get vectorRPId challenge
+            == "{\"type\":\"webauthn.get\",\"challenge\":\"AQID\",\"origin\":\"hasskey:"
+                <> TE.encodeUtf8 (Realm.rpIdText vectorRPId)
+                <> "\",\"crossOrigin\":false}"
+    run "WebAuthn client data: ceremony, RP ID and challenge all change the hash" $
+        let
+            base = WebAuthn.clientDataHash WebAuthn.Get vectorRPId challenge
+        in
+            base /= WebAuthn.clientDataHash WebAuthn.Create vectorRPId challenge
+                && base /= WebAuthn.clientDataHash WebAuthn.Get Realm.hasskeyTestRPId challenge
+                && base /= WebAuthn.clientDataHash WebAuthn.Get vectorRPId (BS.pack [1, 2, 4])
+
+
+-- * Fixtures
+
+
+vectorRPId :: Realm.RPId
+vectorRPId =
+    either
+        (const Realm.hasskeyTestRPId)
+        Realm.realmRPId
+        (Realm.parseRealmRPId "demo.0f8fad5b-d9cb-469f-a165-70867728950e.hasskey.invalid")
+
+
+-- CTAP vectors from an independent Node CBOR encoder and OpenSSL ECDSA
+-- (authenticator key 0x44 repeated).
+
+cdhVector :: BS.ByteString
+cdhVector = hexBytes "108a9107a11167c1d1090f07d6fd7dbf37f8cd8ad88a90fc1b3bc067c120fd23"
+
+
+credentialIdVector :: BS.ByteString
+credentialIdVector = BS.replicate 20 0xc1
+
+
+keyVector :: BS.ByteString
+keyVector =
+    hexBytes "5b36890dacbd7c9a96bb74a1ee28b3d2d75b72e09a20ef25cf8e6fd8a9f0350d"
+        <> hexBytes "0e14bed8d4682a34d83538bdff5b96e89a6666ec0db5745d02fa1210072df75a"
+
+
+-- | The P-256 generator, a valid key that did not sign anything here.
+generatorKey :: BS.ByteString
+generatorKey =
+    hexBytes "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296"
+        <> hexBytes "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5"
+
+
+makeCredentialResponseVector :: BS.ByteString
+makeCredentialResponseVector =
+    hexBytes
+        "00a301646e6f6e650258989026e2737d8545671e0001dab9a6a817afde3eeb73f6bb05d931575f1f0f8a854500000000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0014c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1a50102032620012158205b36890dacbd7c9a96bb74a1ee28b3d2d75b72e09a20ef25cf8e6fd8a9f0350d2258200e14bed8d4682a34d83538bdff5b96e89a6666ec0db5745d02fa1210072df75a03a0"
+
+
+getAssertionResponseVector :: BS.ByteString
+getAssertionResponseVector =
+    hexBytes
+        "00a401a262696454c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c164747970656a7075626c69632d6b65790258259026e2737d8545671e0001dab9a6a817afde3eeb73f6bb05d931575f1f0f8a8505000000000358483046022100cd02f2887fa09b552910563f57b3f7150b2f4c4357c9721956c615e8a56a6b44022100b08984878e81c2daa70dbbb794e899249ddada83df004f79c6d50fc7fa3b269c04a16269645055555555555555555555555555555555"
+
+
+noUvResponseVector :: BS.ByteString
+noUvResponseVector =
+    hexBytes
+        "00a20258259026e2737d8545671e0001dab9a6a817afde3eeb73f6bb05d931575f1f0f8a850100000000035846304402203f00a547b3c2ae5c5f47d72f4762d64aa6f9abe63a2b3390f8f2c30ed7cc8ca402200c47ccb715729ab366a7e7c964fc0bd78b524bcce390bb51277fb0df2b3560b9"
+
+
+assertionAuthBytes :: BS.ByteString
+assertionAuthBytes =
+    either
+        (const BS.empty)
+        (CTAP.authDataBytes . CTAP.assertionAuthData)
+        (CTAP.decodeCTAPResponse getAssertionResponseVector >>= CTAP.decodeGetAssertionResponse)
+
+
+replaceHex :: String -> String -> BS.ByteString -> BS.ByteString
+replaceHex from to bytes =
+    let
+        (before, after) = BS.breakSubstring (hexBytes from) bytes
+    in
+        if BS.null after then bytes else before <> hexBytes to <> BS.drop (BS.length (hexBytes from)) after
+
+
+-- | Grow a DER SEQUENCE by one zero byte inside it (short-form length).
+padSequence :: BS.ByteString -> BS.ByteString
+padSequence der = case BS.unpack (BS.take 2 der) of
+    [0x30, len] -> BS.pack [0x30, len + 1] <> BS.drop 2 der <> BS.singleton 0
+    _ -> der
+
+
+isRight :: Either e a -> Bool
+isRight = either (const False) (const True)
+
+
+-- | A fresh directory under the OS temporary directory, removed afterwards.
+withTemporaryDirectory :: (FilePath -> IO ()) -> IO ()
+withTemporaryDirectory action = do
+    base <- getTemporaryDirectory
+    suffix <- getRandomBytes 8 :: IO BS.ByteString
+    let
+        directory = base </> ("hasskey-test-" <> concatMap show (BS.unpack suffix))
+    createDirectory directory
+    action directory `finally` removeDirectoryRecursive directory
+
+
+basePoint :: Point
+basePoint = ECC.pointBaseMul p256Curve 1
+
+
+webSocketOnly :: NonEmpty QRChannel
+webSocketOnly = WebSocketChannel :| []
+
+
+-- | A QR session whose secret matches the advertisement vector.
+vectorSession :: QRSession
+vectorSession =
+    QRSession
+        { qrSessionUri = ""
+        , qrSessionSecret = BS.pack [0 .. 15]
+        , qrSessionPrivateKey = ECDSA.PrivateKey p256Curve 1
+        , qrSessionFlow = GetAssertion
+        , qrSessionChannels = webSocketOnly
+        , qrSessionTransportPolicy = NetworkAllowed
+        }
+
+
+advertVector :: BS.ByteString
+advertVector = hexBytes "f72d96f9a499d304b10411279e3c6c1b96c067e2"
+
+
+advertPlaintext :: BS.ByteString
+advertPlaintext = BS.pack ([0] <> [1 .. 10] <> [11, 12, 13] <> [2, 0])
+
+
+expectedAdvertisement :: BS.ByteString -> BLEInternal.BLEAdvertisement
+expectedAdvertisement suffix =
+    BLEInternal.BLEAdvertisement
+        { BLEInternal.advertisementPlaintext = advertPlaintext
+        , BLEInternal.connectionNonce = BS.pack [1 .. 10]
+        , BLEInternal.routingId = BS.pack [11, 12, 13]
+        , BLEInternal.tunnelServerDomainId = 2
+        , BLEInternal.advertisementSuffix = suffix
+        }
+
+
+-- Vectors from an independent Node/OpenSSL implementation of Chromium's
+-- responder (RespondToHandshake): identity scalar 0x11..., initiator
+-- ephemeral 0x22..., responder ephemeral 0x33..., QR secret 00..0f.
+
+pskVector :: BS.ByteString
+pskVector = hexBytes "769c519560f20a070eec52893cc9aa8a2a03a23bcbd3f2e815a315075712e9d1"
+
+
+tunnelIdVector :: BS.ByteString
+tunnelIdVector = hexBytes "de1d8150b45f03349b2b00a52e2e893e"
+
+
+msg1Vector :: BS.ByteString
+msg1Vector =
+    hexBytes
+        "04d65a93977caa3d1b081852ff57a79e465f1660577304baead505dd3a48589cf350185e895372df6221ea3a137557e473fddb6755f05bd507c3c533fce9c91285fe44d73f4f1f2546cccbde3868078f72"
+
+
+responseVector :: BS.ByteString
+responseVector =
+    hexBytes
+        "0451a7580833898ea1b183cbd7350a4099078c6ef1c1e18e970cd7683035f25e7d0110522712b0b5a7cff081685486984a94e6831edac46e7360fa9d834a7a81a193feb9acc0dc910664114ab275f2e617"
+
+
+handshakeHashVector :: BS.ByteString
+handshakeHashVector = hexBytes "ec0dd2006124c82efae9e50edd988a60c61f4411405822cfad38d1fbf48e7674"
+
+
+postHandshakeVector :: BS.ByteString
+postHandshakeVector = hexBytes "a10143010203"
+
+
+sealedPostVector :: BS.ByteString
+sealedPostVector =
+    hexBytes
+        "ca70f022245f88591ad158c10d9c35970f891d048e0b19832947dd84b53ef2aa97ae9b759db7aaf356d58749bc9a2487"
+
+
+sealedDesktopVector :: BS.ByteString
+sealedDesktopVector =
+    hexBytes
+        "a83ab4d98a9b657872ee1514cb3448685205a6bcfe1311069c8055f9bf6f1be53cab6013487819f534ccc43a6672817e"
+
+
+scalarOf :: Word8 -> Maybe P256.Scalar
+scalarOf byte = case P256.scalarFromBinary (BS.replicate 32 byte) of
+    CryptoPassed scalar -> Just scalar
+    CryptoFailed _ -> Nothing
+
+
+failure :: Either e a -> Maybe e
+failure = either Just (const Nothing)
+
+
+flipLast :: BS.ByteString -> BS.ByteString
+flipLast bytes = case BS.unsnoc bytes of
+    Just (body, lastByte) -> BS.snoc body (lastByte + 1)
+    Nothing -> bytes
+
+
+-- * QR rendering
+
+
+-- | The quiet-zoned module matrix, padded to an even number of rows.
+expectedModules :: T.Text -> Maybe [[Bool]]
+expectedModules uri = do
+    image <- encodeText (defaultQRCodeOptions M) Iso8859_1 uri
+    let
+        matrix = toMatrix True False image :: [[Bool]]
+        width = length matrix + 8
+        quiet = replicate 4 (replicate width False)
+        rows = quiet <> map (\row -> replicate 4 False <> row <> replicate 4 False) matrix <> quiet
+    pure (if odd (length rows) then rows <> [replicate width False] else rows)
+
+
+{- | Parse the rendered escapes back into module rows; Nothing if any cell
+lacks an explicit foreground and background.
+-}
+renderedModules :: T.Text -> Maybe [[Bool]]
+renderedModules image = concat <$> traverse line (T.lines image)
+    where
+        line text = do
+            body <- T.stripSuffix "\ESC[0m" text
+            cells <- parseCells body
+            pure [map fst cells, map snd cells]
+        parseCells text
+            | T.null text = Just []
+            | otherwise = do
+                rest1 <- T.stripPrefix "\ESC[38;5;" text
+                let
+                    (top, rest2) = T.breakOn "m" rest1
+                rest3 <- T.stripPrefix "m\ESC[48;5;" rest2
+                let
+                    (bottom, rest4) = T.breakOn "m" rest3
+                rest5 <- T.stripPrefix "m\x2580" rest4
+                topDark <- dark top
+                bottomDark <- dark bottom
+                ((topDark, bottomDark) :) <$> parseCells rest5
+        dark "16" = Just True
+        dark "231" = Just False
+        dark _ = Nothing
+
+
+colourCodes :: T.Text -> [T.Text]
+colourCodes image =
+    [ T.takeWhile (/= 'm') chunk
+    | chunk <- drop 1 (T.splitOn ";5;" image)
+    ]
+
+
+-- * Helpers
+
+
+run :: String -> Bool -> IO ()
+run label condition =
+    unless condition (ioError (userError ("FAIL: " <> label)))
+
+
+runProperty :: String -> Property -> IO ()
+runProperty label property = do
+    result <- quickCheckWithResult stdArgs {maxSuccess = 1000} property
+    unless (isSuccess result) (ioError (userError ("FAIL: " <> label)))
+
+
+roundTrips :: Int -> Bool
+roundTrips byteCount =
+    let
+        input = BS.pack (take byteCount (cycle [0 .. 255]))
+    in
+        digitDecode (digitEncode input) == Right input
+
+
+arbitraryBytes :: Gen BS.ByteString
+arbitraryBytes = do
+    byteCount <- chooseInt (0, 128)
+    BS.pack <$> vectorOf byteCount (arbitrary :: Gen Word8)
+
+
+p256Curve :: Curve
+p256Curve = getCurveByName SEC_p256r1
+
+
+qrPayloadPrefix :: BS.ByteString
+qrPayloadPrefix =
+    BS.pack [0xa6, 0x00, 0x58, 0x21]
+        <> hexBytes "036b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296"
+        <> BS.pack [0x01, 0x50]
+        <> BS.replicate 16 0x11
+        <> BS.pack [0x02, 0x00, 0x03]
+
+
+qrPayloadVector :: BS.ByteString
+qrPayloadVector =
+    qrPayloadPrefix <> BS.pack [0x01, 0x05, 0x62, 0x67, 0x61, 0x06, 0x81, 0x00]
+
+
+qrPayloadMakeCredentialVector :: BS.ByteString
+qrPayloadMakeCredentialVector =
+    qrPayloadPrefix <> BS.pack [0x01, 0x05, 0x62, 0x6d, 0x63, 0x06, 0x81, 0x00]
+
+
+qrPayloadWideVector :: BS.ByteString
+qrPayloadWideVector =
+    qrPayloadPrefix
+        <> BS.pack [0x1a, 0x00, 0x01, 0x00, 0x00, 0x05, 0x62, 0x67, 0x61, 0x06, 0x81, 0x00]
+
+
+qrPayloadMaxWordVector :: BS.ByteString
+qrPayloadMaxWordVector =
+    qrPayloadPrefix
+        <> BS.singleton 0x1b
+        <> BS.replicate 8 0xff
+        <> BS.pack [0x05, 0x62, 0x67, 0x61, 0x06, 0x81, 0x00]
+
+
+expectedQRMap :: T.Text -> [Word64] -> CBORValue
+expectedQRMap flow channels =
+    CBORMap
+        [
+            ( CBORUInt 0
+            , CBORBytes (hexBytes "036b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296")
+            )
+        , (CBORUInt 1, CBORBytes (BS.replicate 16 0x11))
+        , (CBORUInt 2, CBORUInt 0)
+        , (CBORUInt 3, CBORUInt 1)
+        , (CBORUInt 5, CBORText flow)
+        , (CBORUInt 6, CBORArray (CBORUInt <$> channels))
+        ]
+
+
+generatedPayloadIsValid :: T.Text -> BS.ByteString -> Bool
+generatedPayloadIsValid uri payload =
+    T.isPrefixOf "FIDO:/" uri
+        && BS.length payload == 70
+        && BS.take 4 payload == BS.pack [0xa6, 0x00, 0x58, 0x21]
+        && BS.take 1 (BS.drop 4 payload) `elem` [BS.singleton 0x02, BS.singleton 0x03]
+        && BS.take 2 (BS.drop 37 payload) == BS.pack [0x01, 0x50]
+        && BS.take 2 (BS.drop 55 payload) == BS.pack [0x02, 0x00]
+        && BS.take 2 (BS.drop 57 payload) == BS.pack [0x03, 0x1a]
+        && BS.take 5 (BS.drop 63 payload) == BS.pack [0x05, 0x62, 0x6d, 0x63, 0x06]
+        && BS.drop 67 payload == BS.pack [0x06, 0x81, 0x00]
+
+
+hexBytes :: String -> BS.ByteString
+hexBytes [] = BS.empty
+hexBytes (high : low : rest) =
+    BS.cons
+        (fromIntegral (digit high * 16 + digit low))
+        (hexBytes rest)
+hexBytes _ = BS.empty
+
+
+digit :: Char -> Int
+digit character
+    | character >= '0' && character <= '9' = fromEnum character - fromEnum '0'
+    | character >= 'a' && character <= 'f' = fromEnum character - fromEnum 'a' + 10
+    | otherwise = 0

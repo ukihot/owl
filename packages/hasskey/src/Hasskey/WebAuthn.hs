@@ -1,0 +1,169 @@
+{- | Relying-party checks of what a phone returned, done in Haskell and never
+delegated to the authenticator or the OS (WebAuthn L3 §7.1 / §7.2, adapted to
+a native client: there is no web origin).
+
+The client data is hasskey's own JSON with the WebAuthn field order; its hash
+binds the one-time challenge, the ceremony type and the RP ID.
+-}
+module Hasskey.WebAuthn
+    ( Ceremony (..)
+    , VerifyError (..)
+    , StoredCredential (..)
+    , VerifiedAssertion
+    , verifiedCredential
+    , verifiedSignCount
+    , verifiedUserId
+    , clientDataJSON
+    , clientDataHash
+    , verifyRegistration
+    , verifyAssertion
+    )
+where
+
+import Crypto.Hash (SHA256 (..), hashWith)
+import Crypto.PubKey.ECC.Types (CurveName (SEC_p256r1), getCurveByName)
+import Data.Bits (shiftL, (.&.), (.|.))
+import Data.ByteArray (constEq, convert)
+import Data.ByteArray.Encoding (Base (Base64URLUnpadded), convertToBase)
+import Data.ByteString (ByteString)
+import Data.Word (Word32)
+
+import Crypto.PubKey.ECC.ECDSA qualified as ECDSA
+import Data.ByteString qualified as BS
+import Data.Text.Encoding qualified as TE
+
+import Hasskey.CTAP
+    ( Assertion (..)
+    , AttestedCredential (..)
+    , AuthenticatorData (..)
+    , ES256Key
+    , Registration (..)
+    , es256KeyPoint
+    , flagUserPresent
+    , flagUserVerified
+    )
+import Hasskey.Realm (RPId, rpIdText)
+
+
+-- | Registration (@webauthn.create@) or authentication (@webauthn.get@).
+data Ceremony = Create | Get
+    deriving stock (Eq, Show)
+
+
+-- | Why a registration or assertion was refused.
+data VerifyError
+    = RPIdHashMismatch
+    | UserNotPresent
+    | UserNotVerified
+    | MissingAttestedCredential
+    | UnexpectedCredential
+    | MalformedSignature
+    | SignatureInvalid
+    deriving stock (Eq, Show)
+
+
+-- | What the relying party keeps after registration (public data only).
+data StoredCredential = StoredCredential
+    { storedRPId :: !RPId
+    , storedCredentialId :: !ByteString
+    , storedKey :: !ES256Key
+    }
+    deriving stock (Eq, Show)
+
+
+-- | Only 'verifyAssertion' makes one: holding it means the signature checked.
+data VerifiedAssertion = VerifiedAssertion
+    { verifiedCredential :: !StoredCredential
+    -- ^ The credential that signed.
+    , verifiedSignCount :: !Word32
+    -- ^ The authenticator's counter (0 for synced passkeys).
+    , verifiedUserId :: !(Maybe ByteString)
+    -- ^ The user handle, if the phone returned it.
+    }
+    deriving stock (Eq, Show)
+
+
+-- | @{"type":…,"challenge":…,"origin":"hasskey:<rpId>","crossOrigin":false}@
+clientDataJSON :: Ceremony -> RPId -> ByteString -> ByteString
+clientDataJSON ceremony rpId challenge =
+    "{\"type\":\""
+        <> (case ceremony of Create -> "webauthn.create"; Get -> "webauthn.get")
+        <> "\",\"challenge\":\""
+        <> convertToBase Base64URLUnpadded challenge
+        <> "\",\"origin\":\"hasskey:"
+        <> TE.encodeUtf8 (rpIdText rpId)
+        <> "\",\"crossOrigin\":false}"
+
+
+-- | SHA-256 of 'clientDataJSON'; what the authenticator signs over.
+clientDataHash :: Ceremony -> RPId -> ByteString -> ByteString
+clientDataHash ceremony rpId = sha256 . clientDataJSON ceremony rpId
+
+
+{- | Accept a new credential: RP ID hash, user presence and verification, and
+an ES256 key. The attestation statement is not verified (none was asked
+for); the result proves possession only after a later assertion.
+-}
+verifyRegistration :: RPId -> Registration -> Either VerifyError StoredCredential
+verifyRegistration rpId Registration {registrationAuthData = authData} = do
+    checkFlags rpId authData
+    case authAttested authData of
+        Nothing -> Left MissingAttestedCredential
+        Just credential ->
+            Right (StoredCredential rpId (attestedCredentialId credential) (attestedKey credential))
+
+
+{- | Verify an assertion for a stored credential and this transaction's
+client-data hash. The signature covers @authenticatorData || clientDataHash@.
+The counter is reported, not enforced: synced passkeys keep it at 0.
+-}
+verifyAssertion
+    :: StoredCredential -> ByteString -> Assertion -> Either VerifyError VerifiedAssertion
+verifyAssertion stored expectedClientDataHash assertion = do
+    let
+        authData = assertionAuthData assertion
+    case assertionCredentialId assertion of
+        Just credentialId
+            | not (constEq credentialId (storedCredentialId stored)) -> Left UnexpectedCredential
+        _ -> Right ()
+    checkFlags (storedRPId stored) authData
+    signature <-
+        maybe (Left MalformedSignature) Right (parseDERSignature (assertionSignature assertion))
+    let
+        publicKey = ECDSA.PublicKey (getCurveByName SEC_p256r1) (es256KeyPoint (storedKey stored))
+        signed = authDataBytes authData <> expectedClientDataHash
+    if ECDSA.verify SHA256 publicKey signature signed
+        then Right (VerifiedAssertion stored (authSignCount authData) (assertionUserId assertion))
+        else Left SignatureInvalid
+
+
+checkFlags :: RPId -> AuthenticatorData -> Either VerifyError ()
+checkFlags rpId authData
+    | not (constEq (authRPIdHash authData) (sha256 (TE.encodeUtf8 (rpIdText rpId)))) =
+        Left RPIdHashMismatch
+    | not (flagUserPresent authData) = Left UserNotPresent
+    | not (flagUserVerified authData) = Left UserNotVerified
+    | otherwise = Right ()
+
+
+-- | Strict DER: SEQUENCE { INTEGER r, INTEGER s } with short lengths.
+parseDERSignature :: ByteString -> Maybe ECDSA.Signature
+parseDERSignature bytes = do
+    (0x30, rest) <- BS.uncons bytes
+    (len, body) <- BS.uncons rest
+    if fromIntegral len /= BS.length body || len .&. 0x80 /= 0 then Nothing else pure ()
+    (r, afterR) <- derInteger body
+    (s, afterS) <- derInteger afterR
+    if BS.null afterS && r > 0 && s > 0 then Just (ECDSA.Signature r s) else Nothing
+    where
+        derInteger input = do
+            (0x02, rest) <- BS.uncons input
+            (len, body) <- BS.uncons rest
+            if len == 0 || len .&. 0x80 /= 0 || fromIntegral len > BS.length body then Nothing else pure ()
+            let
+                (value, remaining) = BS.splitAt (fromIntegral len) body
+            pure (BS.foldl' (\acc b -> (acc `shiftL` 8) .|. fromIntegral b) 0 value, remaining)
+
+
+sha256 :: ByteString -> ByteString
+sha256 = convert . hashWith SHA256
