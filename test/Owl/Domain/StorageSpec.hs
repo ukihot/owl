@@ -10,7 +10,7 @@ import Test.Hspec
 import Data.Set qualified as Set
 
 import Owl.Domain.Shared.Actor (Actor (..))
-import Owl.Domain.Shared.ContentHash (ContentHash, hashText)
+import Owl.Domain.Shared.Digest (ContentHash, sha256Text)
 import Owl.Domain.Shared.Id (Id)
 import Owl.Domain.Storage
 import Support.Fixtures (day, mkId, reason)
@@ -26,8 +26,8 @@ artifact = mkId 50
 
 
 original, wrong :: ContentHash
-original = hashText "原本"
-wrong = hashText "別の内容"
+original = sha256Text "原本"
+wrong = sha256Text "別の内容"
 
 
 t0 :: UTCTime

@@ -18,6 +18,8 @@ where
 
 import Data.Text (Text)
 
+import Data.Text qualified as T
+
 import Owl.Domain.Book.Account (AccountId, SubaccountId)
 import Owl.Domain.Ledger.JournalEntry (EntryId)
 import Owl.Interface.Catalog.Language (Language (..))
@@ -53,7 +55,12 @@ data FailureMessage
     | StaleMessage
     | ReopenToSeeLatest
     | AlreadyStoredMessage
+    | UnlockHint
     | CorruptFile Text
+    | NewerFormat Text Int
+    | IdentityMissing Text
+    | TwoContents Text
+    | IntegrityFailed Text
     | RestoreFromBackup
     | NotOneHistory Text
     | CannotReplay Text
@@ -78,7 +85,18 @@ failureText = \case
         StaleMessage -> "The book changed on disk since it was opened; nothing was recorded."
         ReopenToSeeLatest -> "Quit and reopen owl to see the latest book."
         AlreadyStoredMessage -> "A transaction with the same id is already stored; nothing was overwritten. Try again."
-        CorruptFile path -> "A transaction file cannot be read: " <> path
+        UnlockHint ->
+            "If no other owl is running, the lock was left by an interruption: release it with owl unlock --force."
+        CorruptFile path -> "A file of the book cannot be read or was replaced: " <> path
+        NewerFormat path n ->
+            "The book was written in a newer format ("
+                <> T.show n
+                <> ") than this OWL reads: "
+                <> path
+                <> ". Update OWL."
+        IdentityMissing path -> "owl.toml is missing although the book has records: " <> path
+        TwoContents tx -> "Two different contents share one transaction id: " <> tx
+        IntegrityFailed names -> "The book failed the integrity check, so it can be viewed but not changed: " <> names
         RestoreFromBackup -> "Restore it from a backup."
         NotOneHistory names -> "The stored transactions do not form one history: " <> names
         CannotReplay name -> "The stored transactions cannot be replayed: " <> name
@@ -98,7 +116,12 @@ failureText = \case
         StaleMessage -> "開いた後に帳簿が変わったため、何も記録していません。"
         ReopenToSeeLatest -> "owl を終了して開き直すと、最新の帳簿を表示します。"
         AlreadyStoredMessage -> "同じ ID の Tx が既に保存されているため、上書きしていません。もう一度試してください。"
-        CorruptFile path -> "Tx のファイルを読めません：" <> path
+        UnlockHint -> "ほかに owl が動いていなければ、中断で残ったロックです。owl unlock --force で解除してください。"
+        CorruptFile path -> "帳簿のファイルを読めないか、差し替えられています：" <> path
+        NewerFormat path n -> "この OWL より新しい形式（" <> T.show n <> "）の帳簿です：" <> path <> "。OWL を更新してください。"
+        IdentityMissing path -> "記録があるのに owl.toml がありません：" <> path
+        TwoContents tx -> "一つの Tx ID に異なる内容があります：" <> tx
+        IntegrityFailed names -> "帳簿が完全性の検査に通らないため、照会だけができ、変更はできません：" <> names
         RestoreFromBackup -> "バックアップから復元してください。"
         NotOneHistory names -> "保存された Tx が一つの履歴になっていません：" <> names
         CannotReplay name -> "保存された Tx を再生できません：" <> name

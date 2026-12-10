@@ -8,6 +8,7 @@
 -}
 module Main (main) where
 
+import Data.Aeson (eitherDecode)
 import Data.Data (Data, gmapQ)
 import Data.Foldable (toList)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -21,6 +22,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as LBS
 import Data.Text qualified as T
+import Data.UUID.Types qualified as UUID
 
 import Owl.Application.Command.Book.CreateBook (createBook)
 import Owl.Application.Command.Transaction.RecordTransaction (recordTransaction)
@@ -38,6 +40,7 @@ import Owl.Domain.Book.Transaction (linearize)
 import Owl.Domain.Counterparty (emptyCounterparties)
 import Owl.Domain.Decision (PeriodEffect (..))
 import Owl.Domain.Event (DomainEvent)
+import Owl.Domain.Evidence (hashContent)
 import Owl.Domain.Ledger.JournalEntry (LedgerState, findPostedEntries, lineIds)
 import Owl.Domain.LegalRule
 import Owl.Domain.Preservation.Retention
@@ -47,13 +50,13 @@ import Owl.Domain.Preservation.Retention
     , calculateRetention
     )
 import Owl.Domain.Shared.Actor (Actor (..))
-import Owl.Domain.Shared.ContentHash (hashContent)
 import Owl.Domain.Shared.DateRange (DateRange)
+import Owl.Domain.Shared.Digest (sha256Text)
 import Owl.Domain.Shared.Id (Id (..))
 import Owl.Domain.Shared.Money (Currency (JPY), Money (..))
 import Owl.Domain.Shared.Reason (mkReason)
 import Owl.Domain.Taxpayer (Filing (..))
-import Owl.Infrastructure.Codec (decodeTx, encodeTx)
+import Owl.Infrastructure.Codec (TxBody (..), canonicalJson, decodeTxBody, encodeTxBody)
 import Owl.Infrastructure.Ipc.Message (ToEngine (..), encodeToEngine, parseAddress, renderAddress)
 import Owl.Interface.Catalog.Language (Language (..))
 import Owl.Interface.Presenter.Journal.JournalList (presentJournal)
@@ -298,6 +301,19 @@ retentionOn year category base =
 
 officeInput :: Office.OfficeInput
 officeInput = Office.OfficeInput "本店" (Office.OfficeAddress Nothing ("東京都" :| [])) (fromGregorian 2027 1 1)
+
+
+-- | 親の TxDigest は親の ID から作る（Codec だけを測る）。
+encodeTx :: TxHeader -> [DomainEvent] -> LBS.ByteString
+encodeTx header events =
+    either
+        (const "")
+        canonicalJson
+        (encodeTxBody (\(Id u) -> Just (sha256Text (T.pack (show u)))) UUID.nil header events)
+
+
+decodeTx :: LBS.ByteString -> Either String [DomainEvent]
+decodeTx bytes = bodyEvents <$> (eitherDecode bytes >>= decodeTxBody)
 
 
 main :: IO ()

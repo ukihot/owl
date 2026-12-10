@@ -43,7 +43,7 @@ import Data.Time.Clock (UTCTime)
 import GHC.Generics (Generic)
 
 import Owl.Domain.Shared.Actor (Actor)
-import Owl.Domain.Shared.ContentHash (ContentHash)
+import Owl.Domain.Shared.Digest (ContentHash)
 import Owl.Domain.Shared.Id
 import Owl.Domain.Shared.Reason (Reason)
 import Owl.Domain.Storage.Provider (StorageId, StorageOperation (..))

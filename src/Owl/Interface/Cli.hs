@@ -1,20 +1,47 @@
-{- | 起動の引数：@owl [--offline | --network-demo] [--listen ADDR] [--dial ADDR]… [帳簿のフォルダ]@。
+{- | 起動の引数（設計書 11.2・11.7.1）。
+
+* @owl [--offline | --network-demo] [--listen ADDR] [--dial ADDR]… [帳簿のフォルダ]@：画面を開く
+* @owl check [--book DIR]@：正本を読み込み、照合の結果を示す（9.4.2・9.6）
+* @owl unlock --force [--book DIR]@：中断で残った書込のロックを解除する（9.5.3）
+* @owl backup DEST [--book DIR] [--with-originals]@：バックアップ（9.14）
+* @owl backup verify PATH@：バックアップの照合（鍵は要らない）
+* @owl restore BACKUP DIR@：空のフォルダへの復元と検証
 
 通信の選択は値として返すだけで、hushway の起動は起動する側（@app/Main.hs@）が基盤層に任せる。
 -}
 module Owl.Interface.Cli
-    ( Launch (..)
+    ( Invocation (..)
+    , Launch (..)
     , NetworkChoice (..)
     , LaunchError (..)
+    , Command (..)
+    , parseInvocation
     , parseLaunch
     )
 where
 
-import Data.List (isPrefixOf)
+import Data.List (isPrefixOf, partition)
 import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 
 import Data.Text qualified as T
+
+
+data Invocation
+    = OpenTui Launch
+    | CheckBook FilePath
+    | UnlockBook FilePath
+    | -- | 帳簿・書き先（この下に @.owlbak@ を作る）・原本を含めるか
+      BackupBook FilePath FilePath Bool
+    | VerifyBackup FilePath
+    | -- | バックアップ・復元先
+      RestoreBook FilePath FilePath
+    deriving stock (Eq, Show)
+
+
+-- | 使い方を示すサブコマンド。
+data Command = Check | Unlock | Backup | Restore
+    deriving stock (Bounded, Enum, Eq, Show)
 
 
 data Launch = Launch
@@ -38,7 +65,35 @@ data LaunchError
     | ExtraArgument String
     | ConflictingOptions
     | BadAddress Text
+    | -- | サブコマンドの引数が足りない・多すぎる・組み合わせられない
+      CommandUsage Command
     deriving stock (Eq, Show)
+
+
+parseInvocation :: [String] -> Either LaunchError Invocation
+parseInvocation = \case
+    "check" : rest -> CheckBook <$> bookOnly Check rest
+    "unlock" : rest -> case partition (== "--force") rest of
+        ([_], others) -> UnlockBook <$> bookOnly Unlock others
+        _ -> Left (CommandUsage Unlock)
+    ["backup", "verify", path] -> Right (VerifyBackup path)
+    "backup" : rest -> backup Nothing Nothing False rest
+    ["restore", from, to] -> Right (RestoreBook from to)
+    "restore" : _ -> Left (CommandUsage Restore)
+    args -> OpenTui <$> parseLaunch args
+    where
+        bookOnly command = \case
+            [] -> Right "."
+            ["--book", dir] -> Right dir
+            _ -> Left (CommandUsage command)
+        backup book dest originals = \case
+            [] -> case dest of
+                Just d -> Right (BackupBook (fromMaybe "." book) d originals)
+                Nothing -> Left (CommandUsage Backup)
+            "--book" : dir : rest | Nothing <- book -> backup (Just dir) dest originals rest
+            "--with-originals" : rest | not originals -> backup book dest True rest
+            d : rest | Nothing <- dest, not ("--" `isPrefixOf` d) -> backup book (Just d) originals rest
+            _ -> Left (CommandUsage Backup)
 
 
 parseLaunch :: [String] -> Either LaunchError Launch

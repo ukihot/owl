@@ -34,7 +34,7 @@ hushway（Rust）     QUIC（quiche・ALPN owl/1）・mDNS・Gossip・Anti-Entro
 │   Owl.Domain.*             │  │   Owl.Infrastructure.*            │
 │ 集約・decide・applyEvent・  │  │ Canonical Store・暗号と鍵・         │
 │ ドメインサービス・規則の評価  │  │ Storage Provider・IPC・索引・       │
-│                            │  │ 乱数・時計・Git（任意）              │
+│                            │  │ 乱数・時計                           │
 └────────────────────────────┘  └───────────────────────────────────┘
 ```
 
@@ -133,7 +133,7 @@ src/Owl/
     Sync/                         -- owl serve：Quarantine・昇格・統合の実行（9.11）
     Storage/                      -- Storage Provider のアダプタ（9.12）
     Index/                        -- 状態キャッシュ・SQLite の索引（9.13）
-    Backup.hs  Migration.hs  Git.hs  -- 9.14, 9.17, 9.16
+    Backup.hs  Migration.hs  -- 9.14, 9.16
     RuleData.hs                   -- 同梱の法令の規則のデータ（rules/jp/*.toml）の読込（6.19.1）
     Csv.hs  Config.hs  IdGen.hs  Clock.hs
 test/
@@ -161,7 +161,7 @@ NFR-MNT-006 に従い、以下に限定する。Haskell 側はネットワーク
 | aeson | 正規化 JSON の符号化（9.2.3） | Infrastructure |
 | cryptohash-sha256 → crypton | ハッシュ。Phase 6 で crypton（AEAD・Ed25519・X25519・HKDF・Argon2）に寄せる（9.8.1） | Infrastructure |
 | entropy | UUIDv7 の乱数部・nonce | Infrastructure |
-| directory, filepath, process | ファイル操作、Git の呼出し（任意） | Infrastructure |
+| directory, filepath, process | ファイル操作、プロセス（hushway の起動） | Infrastructure |
 | unix（POSIX）／Win32（Windows） | ディスクへの同期、IPC の接続元の確認、OS の資格情報ストア | Infrastructure |
 | proto-lens（候補） | IPC の Protocol Buffers（Phase 7 で確定） | Infrastructure |
 | SQLite のバインディング（暗号化に対応するもの。Phase 4 で確定） | 検索用の索引（9.13.2） | Infrastructure |
@@ -187,7 +187,7 @@ NFR-MNT-006 に従い、以下に限定する。Haskell 側はネットワーク
 - 静的検査を厳しく強制する：`unsafe_code` は `forbid`。clippy の `all`・`pedantic`・`nursery`・`cargo` を `deny` とし、本体では `unwrap`・`expect`・`panic`・添字・`as` の変換・標準出力への出力を禁止する（テストでは許す）。`cargo fmt --check` と `cargo clippy --all-targets -- -D warnings` が通らなければ CI を止める。
 - 速度：release は `lto = "fat"`・`codegen-units = 1`・`opt-level = 3`。速さのために安全性の検査・`unsafe` を足さない。
 - quiche の下限を `Cargo.toml` と CI で検査し、CI で `cargo audit` を実行する。既知の脆弱性があればリリースを止める。例外にする場合は責任者・理由・期限・代替策を記録する（NFR-SEC-015）。
-- Git は任意の外部コマンドである（9.16）。なくても全機能が動く。
+- 外部ツール（Git など）に依存しない（DEC-024）。
 
 ## 3.6. エラー処理
 
@@ -206,7 +206,6 @@ data InfrastructureError
   | StorageProviderError StorageId StorageError   -- 9.12.1
   | IpcError IpcError               -- EngineNotRunning, ConnectionRejected, ProtocolVersion, MessageTooLarge
   | NetworkError NetworkError       -- PeerUnreachable, AuthenticationFailed, TransferAborted
-  | GitError GitError               -- GitNotFound, GitFailed（Git のアダプタだけ）
 ```
 
 規則：

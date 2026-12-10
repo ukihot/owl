@@ -38,7 +38,7 @@ import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text qualified as T
 
-import Owl.Domain.Shared.ContentHash (ContentHash)
+import Owl.Domain.Shared.Digest (ContentHash)
 import Owl.Domain.Shared.Id
 import Owl.Domain.Shared.Reason (Reason)
 import Owl.Domain.Shared.Validation (check, toEither)

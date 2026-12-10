@@ -43,7 +43,7 @@
 | 同期 | `owl sync start / stop / status / conflicts / resolve / quarantine` | 9.11 | UC-015, FR-SYN-*, FR-DST-* |
 | 原本の取得 | `owl evidence fetch` | 9.11.8 | FR-EVD-011 |
 | バックアップ・復元 | `owl backup` / `owl backup verify` / `owl restore` | 9.14 | UC-014, AC-091 |
-| データ移行 | `owl migrate --to 2` | 9.17 | DR-042 |
+| データ移行 | `owl migrate --to 2` | 9.16 | DR-042 |
 | 例外的な削除 | `owl redact` | 9.15 | DEC-022, DEC-031 |
 
 ## 10.2. 影響確認（プレビュー）
@@ -72,7 +72,7 @@ impact ctx cmd s = do
 | --- | --- |
 | `ctxNow` | システム時計（UTC） |
 | `ctxActor` | `OWL_USER` → `.owl/config.toml` の `user.name` → OS のユーザー名 |
-| `ctxPeer` | `.owl/peer.toml` の Peer ID |
+| `ctxPeer` | 端末の Peer ID（利用者のデータフォルダの `owl/device-id`、9.1） |
 | `ctxEpoch` | 正本の Membership の現在の Epoch |
 | `ctxIds` | UUIDv7 の無限列（時計＋`entropy`） |
 | `ctxRules` | 正本に採用済みの法令の規則（`RuleSetAdopted`、6.19.1） |

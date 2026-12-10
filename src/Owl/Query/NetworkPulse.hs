@@ -1,6 +1,6 @@
-{- | 読み取りモデル：hushway の通信の様子（設計書 11.7.1・9.9.4 の @Telemetry@）。
+{- | 読み取りモデル：hushway の通信の様子（設計書 11.7.1・9.9.4 の @Telemetry@）と、owl 自身が行った正本の確認（9.4・9.5）。
 
-hushway から届いた出来事を畳み込み、状態（待受中・届かない・止まった）・認証済みの端末・最近の出来事の行を持つ。
+hushway から届いた出来事と正本の確認を畳み込み、状態（待受中・届かない・止まった）・認証済みの端末・最近の出来事の行を持つ。
 業務上の記録ではなく、保存しない。秘密（Exporter の値・証明）は型の上で含まない。
 -}
 module Owl.Query.NetworkPulse
@@ -8,6 +8,7 @@ module Owl.Query.NetworkPulse
     , ConnNo (..)
     , ConnRole (..)
     , RejectKind (..)
+    , TrustCheck (..)
     , IoFailure (..)
     , LinkStatus (..)
     , EngineStop (..)
@@ -67,6 +68,35 @@ data Telemetry
       GossipHeard ConnNo UUID Word64
     | GossipRefused ConnNo
     | StreamBlocked ConnNo Word64
+    | -- | owl 自身が行った正本の確認（hushway からは届かない）
+      Checked TrustCheck
+    deriving stock (Eq, Show)
+
+
+-- | 正本を開いたとき・保存したときの確認（9.4.2・9.4.3・9.5.3）。確かめていないことを確かめたとは言わない。
+data TrustCheck
+    = -- | すべての Tx の TxDigest と、親の TxDigest の連鎖が一致した（Tx の数）
+      ChainVerified Int
+    | -- | 自端末の Manifest（seq）の末端と Tx の数が一致した（末端の数）
+      ManifestMatched Word64 Int
+    | -- | Manifest の番号が、以前に受け入れた番号より古くない
+      NoRollback
+    | -- | 自端末の Manifest の番号（実際・以前に受け入れた番号）
+      RollbackSuspected Word64 Word64
+    | -- | 受け入れた番号の記録を読めず、巻き戻しを確かめられない
+      RollbackUndetectable
+    | -- | Manifest との不一致の数。照会だけができる
+      IntegrityBroken Int
+    | -- | Manifest の更新の前に保存された Tx の数
+      PendingFound Int
+    | -- | 帳簿に含めない Tx の数
+      UnreachableFound Int
+    | -- | 中断した保存の残骸の数
+      LeftoversFound Int
+    | -- | 署名・暗号化がまだない（Phase 6）。検出できるのは偶発的な破損だけ
+      NotSignedYet
+    | -- | Tx を保存した（Manifest の seq・TxDigest の先頭）
+      TxSealed Word64 Text
     deriving stock (Eq, Show)
 
 
@@ -117,7 +147,7 @@ data NetworkPulseView = NetworkPulseView
 
 -- | 持つ行の数の上限。
 maxLines :: Int
-maxLines = 6
+maxLines = 10
 
 
 -- | hushway から何も届いていない状態。待受を確かめるまでは動いていないとみなす。

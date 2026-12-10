@@ -11,7 +11,7 @@ import Control.Monad (forever)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Text (Text)
 import Data.UUID.Types (UUID, fromWords)
-import System.Directory (createDirectoryIfMissing, doesFileExist, exeExtension)
+import System.Directory (doesFileExist, exeExtension)
 import System.Environment (lookupEnv)
 import System.FilePath ((<.>), (</>))
 import System.Timeout (timeout)
@@ -22,9 +22,17 @@ import Data.ByteString.Lazy qualified as LBS
 import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
 
+import Owl.Application.Command.Book.CreateBook (createBook)
+import Owl.Application.Command.Env (CommandEnv, Committed)
+import Owl.Application.Command.Error (AppError)
+import Owl.Application.Command.Transaction.RecordTransaction (recordTransaction)
+import Owl.Domain.Book (BookState)
+import Owl.Domain.Shared.Actor (Actor (..))
 import Owl.Infrastructure.Engine
 import Owl.Infrastructure.Ipc.Message
+import Owl.Infrastructure.OpenBook (Failure, OpenBook, openBook, runUseCase)
 import Owl.Query.NetworkPulse
+import Support.AppFixtures (createRequest, purchase)
 import Support.TempDir (withTempDir)
 
 
@@ -218,20 +226,21 @@ spec = do
             any0 <- loopback "0"
             withTempDir \book ->
                 withWatched (config exe peerA any0 [] (testAuth peerA)) \alice aliceSeen ->
-                    bracket (forkIO (watchBook 50000 book alice)) killThread \_ -> do
+                    bracket (forkIO (watchBook 50000 book peerA alice)) killThread \_ -> do
                         addr <- expectSeen aliceSeen "alice listening" listeningOn
                         aliceAt <- required "address" (parseAddress addr)
                         withWatched (config exe peerB any0 [aliceAt] (testAuth peerB)) \_ bobSeen -> do
                             _ <- expectSeen bobSeen "bob authenticated alice" \case
                                 Heard (Authenticated _ p) -> Just p
                                 _ -> Nothing
-                            createDirectoryIfMissing True (book </> "tx" </> "2027" </> "01")
-                            writeFile (book </> "tx" </> "2027" </> "01" </> "a.json") "{}"
+                            -- 帳簿の作成（Manifest の 1 番）
+                            created <- recorded =<< runUseCase' book (\env st -> createBook env st createRequest)
                             expectSeen bobSeen "bob heard the first record" \case
                                 Heard (GossipHeard _ origin n) -> Just (origin, n)
                                 _ -> Nothing
                                 >>= (`shouldBe` (peerA, 1))
-                            writeFile (book </> "tx" </> "2027" </> "01" </> "b.json") "{}"
+                            -- 取引の記録（Manifest の 2 番）
+                            _ <- recorded =<< runUseCase created \env st -> recordTransaction env st purchase
                             expectSeen bobSeen "bob heard the second record" \case
                                 Heard (GossipHeard _ origin n) -> Just (origin, n)
                                 _ -> Nothing
@@ -268,3 +277,15 @@ spec = do
                         Heard (Authenticated _ p) -> Just p
                         _ -> Nothing
                     fromAlice `shouldBe` Nothing
+
+
+-- | 端末 A として帳簿を開いてユースケースを保存する。
+runUseCase'
+    :: FilePath
+    -> (CommandEnv -> BookState -> Either AppError (Committed r))
+    -> IO (Either Failure (OpenBook, r))
+runUseCase' book useCase = openBook peerA (User "owner") book >>= either (fail . show) (`runUseCase` useCase)
+
+
+recorded :: Either Failure (OpenBook, r) -> IO OpenBook
+recorded = either (fail . show) (pure . fst)

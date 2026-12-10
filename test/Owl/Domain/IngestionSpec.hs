@@ -9,7 +9,7 @@ import Data.Text qualified as T
 
 import Owl.Domain.Ingestion
 import Owl.Domain.Shared.Actor (Actor (User))
-import Owl.Domain.Shared.ContentHash (parseContentHash)
+import Owl.Domain.Shared.Digest (parseSha256)
 import Owl.Domain.Shared.Id (Id, Kind (..))
 import Owl.Domain.Shared.Ref (EntityRef (..))
 import Support.Fixtures
@@ -254,7 +254,7 @@ spec = do
                     fingerprints `shouldSatisfy` (\case [Just first, Just second] -> first /= second; _ -> False)
                     fingerprints
                         `shouldBe` map
-                            parseContentHash
+                            parseSha256
                             [ "363849756a97b7cfe8857e2dbaa388464c63e8b461635367b32f50bf531bdec7"
                             , "bbced4742e633e2349eb287f6afe09926d6c9aad8ae25ccb3f72ba6a0fec5f01"
                             ]

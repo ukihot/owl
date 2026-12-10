@@ -78,8 +78,8 @@ import Owl.Domain.Decision (DecisionId)
 import Owl.Domain.Reporting.Amendment
 import Owl.Domain.Reporting.Error
 import Owl.Domain.Reporting.Statement
-import Owl.Domain.Shared.ContentHash (ContentHash, frameFields, hashText)
 import Owl.Domain.Shared.DateRange (rangeEnd)
+import Owl.Domain.Shared.Digest (ReportDigest, frameFields, sha256Text)
 import Owl.Domain.Shared.Id
 import Owl.Domain.Shared.Money (Money (..))
 import Owl.Domain.Shared.Reason (Reason, reasonToText)
@@ -138,7 +138,7 @@ data FinalizedReport = FinalizedReport
     , savedSpec :: ReportSpec
     , savedStatement :: Statement
     , savedEdition :: ReportEdition
-    , savedDigest :: ContentHash
+    , savedDigest :: ReportDigest
     , approvalDate :: Maybe Day
     , deliveries :: [Issuance]
     }
@@ -161,7 +161,7 @@ finalizedSpec :: FinalizedReport -> ReportSpec
 finalizedSpec = savedSpec
 
 
-finalizedDigest :: FinalizedReport -> ContentHash
+finalizedDigest :: FinalizedReport -> ReportDigest
 finalizedDigest = savedDigest
 
 
@@ -350,9 +350,9 @@ amendedTarget = \case
     Replaces _ _ -> Nothing
 
 
-digestReport :: ReportEdition -> [Figure] -> ContentHash
+digestReport :: ReportEdition -> [Figure] -> ReportDigest
 digestReport edition figures =
-    hashText
+    sha256Text
         ( frameFields
             [reportTitle edition, frameFields (reportNotes edition), lineage, encodeList encodeFigure figures]
         )

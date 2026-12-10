@@ -4,7 +4,7 @@
 
 - 状態：**完了**（設計どおりに実装し、テストがある）・**一部**（一部だけ実装、または設計と違う形で仮に実装）・**未着手**
 - 優先度は要件定義書の P0〜P3。Phase の番号と優先度は別物で、P0 はすべて Phase 2〜10 で完成させる。
-- 確かめた時点：`cabal test` 1500 件・`cargo nextest` 96 件がすべて通る。`cabal build all` は警告がない。`just lint` は通る。
+- 確かめた時点：`cabal test` 1538 件・`cargo nextest` 96 件がすべて通る。`cabal build all` は警告がない。`just lint` は通る。
 
 ## 全体の状況
 
@@ -37,7 +37,7 @@
 | T0-08 | Clearing・Reconciliation・Closing・Reporting | 完了 | `Domain/{Clearing,Reconciliation,Closing,Reporting}` | — |
 | T0-09 | Asset（登録・評価・定額法の償却額の計算と償却仕訳の生成・見積りの改訂・売却と除却） | 完了 | `Domain/Asset` | — |
 | T0-10 | 読み取りモデル `OpenItemView`・`JournalView` | 完了 | `Query/*` | 説明系は T10-04 |
-| T0-11 | 平文の JSON Tx の保存・`linearize`・`mergeBranches` | 完了 | `Infrastructure/Store/Tx`・`Application/Command/Merge` | Canonical Store への置換は T5-01 |
+| T0-11 | 平文の JSON Tx の保存・`linearize`・`mergeBranches` | 完了 | `Infrastructure/Store/Tx`・`Application/Command/Merge` | Canonical Store に置き換えた（T5-01〜T5-05） |
 | T0-12 | アプリケーション層のユースケース（87） | 完了 | `Application/Command/*`・`Port/*` | — |
 
 ## Phase 2：会計上の変更の管理（完了）
@@ -76,18 +76,17 @@
 | T4-04 | 電子取引データの検索（取引年月日・金額・取引先） | 未着手 | — | AC-078 |
 | T4-05 | 最小限の税務調査向けの出力（原本と一覧・一致の確認） | 未着手 | — | AC-079 |
 
-## Phase 5：Canonical Store・バックアップと復元（一部）
+## Phase 5：Canonical Store・バックアップと復元（完了）
 
 | ID | 項目 | 状態 | 実装 | 残り |
 | --- | --- | --- | --- | --- |
-| T5-01 | Envelope と保存オブジェクト・用途とアルゴリズム ID を持つハッシュの型（9.2） | 未着手 | — | 今の `ContentHash` は証憑・取込の行・報告版の要約で同じ型を使っている。用途ごとの型に分け、E8 を検証する |
-| T5-02 | Tx DAG（親 Tx の集合、9.3） | 一部 | `Domain/Book/Transaction`（Tx の保存） | 親の集合による因果、統合 Tx の決定論的な ID |
-| T5-03 | Manifest（9.4） | 未着手 | — | 帳簿の更新の告知は、Manifest ができるまで Tx の数と Tx の ID の集合の SHA-256 で代用している（`Store.Tx.storeDigest`） |
-| T5-04 | 原子的な書込（ロック・fsync・rename、9.5） | 一部 | `Store.Tx`・`OpenBook` | Canonical Store の手順への移行、9.5.3 の障害の注入、`owl unlock --force` |
-| T5-05 | 読込・検証・再生・状態キャッシュ（9.6・9.13） | 一部 | `Store.Tx`・`linearize` | 署名と暗号の検証、`owl cache rebuild` |
-| T5-06 | 形式の版（9.7） | 未着手 | — | — |
-| T5-07 | バックアップと復元（9.14） | 未着手 | — | AC-091 |
-| T5-08 | Git をアダプタに格下げ（9.16） | 一部 | `Infrastructure/Git`（アプリは Git に依存しない） | 暗号化済みのオブジェクトだけを扱う形にする、`owl backup --git` |
+| T5-01 | Envelope と保存オブジェクト・用途とアルゴリズム ID を持つハッシュの型（9.2） | 完了 | `Domain/Shared/Digest`（`Digest p`・`sha256/<用途>/1`）・`Store.Object` | 暗号は T6-01。それまで Envelope の `aead` は `none/0`（T6-01 で拒否する） |
+| T5-02 | Tx DAG（親 Tx の集合、9.3） | 完了 | `Codec`（Tx 本体の形式 2：親を Tx ID と `TxDigest` で参照）・`Store.Tx` | — |
+| T5-03 | Manifest（9.4） | 完了 | `Store.Manifest`（端末ごと・seq・前の Manifest のハッシュ・末端・Tx の数）・巻き戻しの検出・`Engine.watchBook` の告知 | 署名は T6-01 |
+| T5-04 | 原子的な書込（ロック・fsync・rename、9.5） | 完了 | `Store.Layout`（`withLock`・`writeDurably`）・`owl unlock`・9.5.3 の障害の注入 | — |
+| T5-05 | 読込・検証・再生（9.6） | 完了 | `Store.Tx.loadBook`（照合の失敗は照会のみ・Equivocation の拒否）・`owl check`・右下の確認の表示 | 状態キャッシュ（9.13）は暗号の後（Phase 6） |
+| T5-06 | 形式の版（9.7） | 完了 | `owl.toml` の `book.format`・Envelope・Tx 本体・Manifest・目録の版 | — |
+| T5-07 | バックアップと復元（9.14） | 完了 | `Infrastructure/Backup`・`owl backup`・`owl backup verify`・`owl restore` | 目録の署名は T6-01。差分・遠隔・世代管理・自動のバックアップは候補（未定） |
 
 ## Phase 6：暗号・鍵・データ移行（未着手）
 
@@ -95,7 +94,7 @@
 | --- | --- | --- | --- | --- |
 | T6-01 | 正規化 JSON・Ed25519 の署名・XChaCha20-Poly1305 の暗号化（9.8） | 未着手 | — | 改ざん・鍵違い・差替えの異常系（P-20） |
 | T6-02 | 鍵の保管・包装・更新・復旧コード | 未着手 | — | `owl init` で復旧コードを表示する |
-| T6-03 | データ移行（9.17、`owl migrate`） | 未着手 | — | 移行の照合がすべて一致する |
+| T6-03 | データ移行（9.16、`owl migrate`） | 未着手 | — | 移行の照合がすべて一致する |
 
 ## Phase 7：Rust の workspace・IPC・プロセスの監督（一部）
 
@@ -180,7 +179,7 @@
 
 依存の順に並べる。P0 を P1 より先に終える。
 
-1. **Phase 5・6**（T5-01〜T5-08・T6-01〜T6-03）：Canonical Store と暗号。Manifest（T5-03）と鍵（T6-02）が、Phase 8・9 の残りの前提になる。
+1. **Phase 5・6**（T5-01〜T5-07・T6-01〜T6-03）：Canonical Store と暗号。Manifest（T5-03）と鍵（T6-02）が、Phase 8・9 の残りの前提になる。
 2. **Phase 4**（T4-01〜T4-05）：Storage Provider と検索。Phase 3 と Canonical Store に依存する。
 3. **Phase 8・9 の残り**（T8-03〜T8-05・T9-03〜T9-09）、`owl serve`（T7-08）、Unix Domain Socket（T7-05）、CI（T7-07）。
 4. **Phase 10**（T10-04〜T10-16。部署・取引先の View と TUI のマスタ画面（T3-08・T3-10 の残り）を含む）：コマンドの入口・説明系・受入・性能・公開ドキュメント。ここで初回リリースを判定する。

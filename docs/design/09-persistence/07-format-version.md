@@ -2,7 +2,7 @@
 
 | 版 | 置き場所 | 変える場合 |
 | --- | --- | --- |
-| 帳簿の形式 | `owl.toml` の `book.format` | ディレクトリの構成を変えるとき（例：平文の JSON Tx → Canonical Store は 1 → 2、9.17） |
+| 帳簿の形式 | `owl.toml` の `book.format` | ディレクトリの構成を変えるとき（例：平文の JSON Tx → Canonical Store は 1 → 2、9.16） |
 | Envelope の形式 | Envelope の `format` | バイト列の構成を変えるとき |
 | 暗号の方式 | Envelope の `aead`、署名の `alg` | 方式を追加するとき（9.8.1） |
 | Tx・Manifest の形式 | `body.format` | 共通のフィールドを変えるとき |

@@ -30,7 +30,7 @@ library
         Owl.Domain.Shared.Check
         Owl.Domain.Shared.Ref
         Owl.Domain.Shared.DateRange
-        Owl.Domain.Shared.ContentHash
+        Owl.Domain.Shared.Digest
         Owl.Domain.Shared.Change
         Owl.Domain.Book.Account
         Owl.Domain.Counterparty
@@ -275,8 +275,12 @@ library
         Owl.Application.Port.Evidence.LinkEvidence
         Owl.Application.Port.Evidence.WaiveEvidence
         Owl.Infrastructure.Codec
-        Owl.Infrastructure.Git
+        Owl.Infrastructure.Backup
         Owl.Infrastructure.IdGen
+        Owl.Infrastructure.Store.Layout
+        Owl.Infrastructure.Store.Identity
+        Owl.Infrastructure.Store.Object
+        Owl.Infrastructure.Store.Manifest
         Owl.Infrastructure.Store.Tx
         Owl.Infrastructure.Ipc.Wire
         Owl.Infrastructure.Ipc.Message
@@ -391,6 +395,9 @@ library
         Owl.Interface.View.Journal.JournalList
         Owl.Interface.View.Network.Pulse
         Owl.Interface.Cli
+        Owl.Interface.Maintenance
+        Owl.Interface.Catalog.Book.Maintenance
+        Owl.Interface.Presenter.Book.Maintenance
         Owl.Interface.Tui
     other-modules:
         Owl.Domain.Book.StandardChart
@@ -423,7 +430,7 @@ executable owl
     main-is:          Main.hs
     hs-source-dirs:   app
     ghc-options:      -threaded
-    build-depends: owl, directory, filepath, text
+    build-depends: owl, directory, filepath, text, uuid-types
 
 test-suite owl-test
     import:             shared
@@ -436,6 +443,7 @@ test-suite owl-test
         Support.History
         Support.SourceFiles
         Support.TempDir
+        Support.Store
         Support.Rules
         Support.TaxpayerFixtures
         Owl.Infrastructure.RuleDataSpec
@@ -542,7 +550,7 @@ test-suite owl-test
         Owl.Domain.Shared.IdSpec
         Owl.Domain.Shared.IdResolutionSpec
         Owl.Infrastructure.CodecSpec
-        Owl.Infrastructure.GitSpec
+        Owl.Infrastructure.BackupSpec
         Owl.Infrastructure.IdGenSpec
         Owl.Infrastructure.Store.TxSpec
         Owl.Domain.Shared.ValidationSpec
@@ -661,6 +669,7 @@ benchmark owl-bench
         Support.TaxpayerFixtures
     build-depends:
         owl,
+        aeson,
         bytestring,
         containers,
         tasty-bench,

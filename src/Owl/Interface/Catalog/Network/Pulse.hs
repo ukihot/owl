@@ -105,6 +105,19 @@ telemetryText = \case
         GossipHeard c peer n -> conn c <> " peer " <> short peer <> " announced manifest #" <> T.show n
         GossipRefused c -> conn c <> " closed: unreadable gossip"
         StreamBlocked c stream -> conn c <> " closed: stream " <> T.show stream <> " blocked"
+        Checked check -> case check of
+            ChainVerified n -> "verified " <> T.show n <> " tx: every TxDigest and parent link matches"
+            ManifestMatched n tips -> "manifest #" <> T.show n <> " matches: " <> T.show tips <> " tip(s) and the tx count"
+            NoRollback -> "no rollback: the manifest is not older than one seen before"
+            RollbackSuspected now before ->
+                "manifest #" <> T.show now <> " is older than #" <> T.show before <> " seen before: rolled back?"
+            RollbackUndetectable -> "cannot check for rollback: the record of seen manifests is unreadable"
+            IntegrityBroken n -> T.show n <> " mismatch(es) with the manifest: view only"
+            PendingFound n -> T.show n <> " tx saved before the manifest: included on the next save"
+            UnreachableFound n -> T.show n <> " stored tx not in the book: left out"
+            LeftoversFound n -> T.show n <> " file(s) left by an interrupted save"
+            NotSignedYet -> "not signed or encrypted yet: only accidental damage is detected"
+            TxSealed n digest -> "tx sealed sha256:" <> digest <> "… · manifest #" <> T.show n
     Japanese -> \case
         Listening addr -> addr <> " で待受中"
         Dialing _ addr -> addr <> " に接続中"
@@ -129,6 +142,18 @@ telemetryText = \case
         GossipHeard c peer n -> conn c <> " 端末 " <> short peer <> " の Manifest #" <> T.show n <> " を受信"
         GossipRefused c -> conn c <> " 切断：読めない告知"
         StreamBlocked c stream -> conn c <> " 切断：ストリーム " <> T.show stream <> " が詰まった"
+        Checked check -> case check of
+            ChainVerified n -> "Tx " <> T.show n <> " 件を照合：TxDigest と親の連鎖が一致"
+            ManifestMatched n tips -> "Manifest #" <> T.show n <> " を照合：末端 " <> T.show tips <> " 件と Tx の数が一致"
+            NoRollback -> "巻き戻しなし：以前に受け入れた Manifest より古くない"
+            RollbackSuspected now before -> "Manifest #" <> T.show now <> " は以前の #" <> T.show before <> " より古い：巻き戻しの疑い"
+            RollbackUndetectable -> "巻き戻しを確かめられません：受け入れた番号の記録を読めない"
+            IntegrityBroken n -> "Manifest との不一致 " <> T.show n <> " 件：照会のみ"
+            PendingFound n -> "Manifest の更新前の Tx " <> T.show n <> " 件：次の保存で含める"
+            UnreachableFound n -> "帳簿に含まれない Tx " <> T.show n <> " 件：除外"
+            LeftoversFound n -> "中断した保存の残骸 " <> T.show n <> " 件"
+            NotSignedYet -> "未署名・未暗号化：検出できるのは偶発的な破損だけ"
+            TxSealed n digest -> "Tx を確定 sha256:" <> digest <> "… · Manifest #" <> T.show n
 
 
 -- | 同じ出来事をまとめた回数。
@@ -154,6 +179,18 @@ telemetryGlyph = \case
     StreamRefused _ _ -> "✗"
     GossipRefused _ -> "✗"
     StreamBlocked _ _ -> "✗"
+    Checked check -> case check of
+        ChainVerified _ -> "✓"
+        ManifestMatched _ _ -> "✓"
+        NoRollback -> "✓"
+        TxSealed _ _ -> "✓"
+        PendingFound _ -> "·"
+        NotSignedYet -> "!"
+        RollbackUndetectable -> "!"
+        LeftoversFound _ -> "!"
+        UnreachableFound _ -> "!"
+        RollbackSuspected _ _ -> "✗"
+        IntegrityBroken _ -> "✗"
 
 
 spinnerFrames :: [Text]

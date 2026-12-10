@@ -29,7 +29,7 @@
 
 | 守るもの | 脅威 | 対策 |
 | --- | --- | --- |
-| 会計データ・証憑の記載事項・所在の機密性 | 端末・保存先・バックアップ・Git の写しの盗難、LAN の盗聴 | 保存時の AEAD（9.8）、QUIC の TLS 1.3、Rust に平文を渡さない |
+| 会計データ・証憑の記載事項・所在の機密性 | 端末・保存先・バックアップの盗難、LAN の盗聴 | 保存時の AEAD（9.8）、QUIC の TLS 1.3、Rust に平文を渡さない |
 | 正本の完全性 | 保存先での改変・差し替え・削除、古い複製での置換え | 署名・`TxDigest` の連鎖・署名付きの Manifest（9.3, 9.4）、巻き戻しの検出 |
 | 同期の正当性 | 未登録の端末・失効した端末・なりすまし・接続の乗っ取り | Membership、チャネルバインディング（9.10.2）、Epoch による失効の判定 |
 | 受信データの処理 | 不正な形式・巨大な入力・パスの走査・Equivocation | Quarantine の 10 段階の検証（9.11.6）、長さと入れ子の上限、UUID だけのファイル名 |
@@ -46,7 +46,7 @@
 | 外部入力（CSV、JSON、TOML、引数、IPC、受信データ）はすべて境界で検証し、識別子は UUID 形式で検証 | NFR-SEC-003, NFR-SEC-014 |
 | 書込はすべて帳簿ルート・登録した保存先の配下。書込先パスは正規化後に配下であることを確認する | NFR-SEC-004 |
 | 確定記録からの機密情報の除去は `owl redact` の手順だけで行う（9.15） | NFR-SEC-005, DEC-022 |
-| 外部コマンド（任意の git）は引数配列で呼び出し、シェルを経由しない | NFR-SEC-004 |
+| 外部コマンド（hushway）は引数配列で起動し、シェルを経由しない | NFR-SEC-004 |
 | エラー出力・ログは最小限。平文の摘要・取引先・金額・証憑の本文、秘密鍵、認証情報、Exporter の値、招待コードを出さない。`Show` で秘密を伏せる | NFR-SEC-007, NFR-SEC-013 |
 | 会計データ・記載事項・所在・派生データ（キャッシュ・索引）を OWL が暗号化して保存する。OS・保存先の暗号化と併用できる | NFR-SEC-008, DR-050 |
 | 署名の鍵と暗号化の鍵を分け、OS の資格情報ストアに保管する（9.8.2） | NFR-SEC-010 |
@@ -121,4 +121,4 @@
 
 ## 12.7. 公開ドキュメント
 
-NFR-OSS-003 に対応して以下を作成する：`README.md`（導入・基本操作）、`docs/requirements/`（要件定義書）、`docs/design/`（本書）、`docs/data-format.md`（正本・Envelope・IPC の形式仕様）、`docs/accounting-scope.md`（対応・未対応の会計処理、IFRS 参照範囲と非準拠の明示）、`docs/compliance.md`（法定保存の評価の範囲、規則の確認状態、税務当局の認定ではないこと）、`docs/security.md`（脅威と限界、鍵と復旧コード）、`docs/backup.md`（バックアップと復元、任意の Git の利用）、`docs/redaction.md`（例外的な削除と、消せない写し）、`LICENSE`（Apache License 2.0、DEC-001）、`docs/known-issues.md`。会計計算と法令に基づく判定は、すべてドメイン層の純粋関数として公開ソースで確認できる（NFR-OSS-004）。
+NFR-OSS-003 に対応して以下を作成する：`README.md`（導入・基本操作）、`docs/requirements/`（要件定義書）、`docs/design/`（本書）、`docs/data-format.md`（正本・Envelope・IPC の形式仕様）、`docs/accounting-scope.md`（対応・未対応の会計処理、IFRS 参照範囲と非準拠の明示）、`docs/compliance.md`（法定保存の評価の範囲、規則の確認状態、税務当局の認定ではないこと）、`docs/security.md`（脅威と限界、鍵と復旧コード）、`docs/backup.md`（バックアップと復元）、`docs/redaction.md`（例外的な削除と、消せない写し）、`LICENSE`（Apache License 2.0、DEC-001）、`docs/known-issues.md`。会計計算と法令に基づく判定は、すべてドメイン層の純粋関数として公開ソースで確認できる（NFR-OSS-004）。

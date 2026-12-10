@@ -118,3 +118,15 @@ mood = \case
     StreamRefused _ _ -> Bad
     GossipRefused _ -> Bad
     StreamBlocked _ _ -> Bad
+    Checked check -> case check of
+        ChainVerified _ -> Good
+        ManifestMatched _ _ -> Good
+        NoRollback -> Good
+        TxSealed _ _ -> Good
+        PendingFound _ -> Calm
+        NotSignedYet -> Calm
+        RollbackUndetectable -> Bad
+        LeftoversFound _ -> Bad
+        UnreachableFound _ -> Bad
+        RollbackSuspected _ _ -> Bad
+        IntegrityBroken _ -> Bad

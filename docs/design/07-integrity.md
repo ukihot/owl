@@ -16,7 +16,7 @@ readiness   :: CheckInputs -> PeriodId -> BookState -> [CheckResult]   -- 締め
 statusView  :: CheckInputs -> BookState -> StatusView                  -- owl status
 ```
 
-いずれも純粋関数であり、IO で得た事実は `CheckInputs` として渡す。IO で得られなかった事実（保存先に到達できない、ハッシュ未照合、規則がない）に依存する項目は `NotChecked` とする。`NotChecked` を `Passed` にしない。Git の有無は検証の結果に影響しない。
+いずれも純粋関数であり、IO で得た事実は `CheckInputs` として渡す。IO で得られなかった事実（保存先に到達できない、ハッシュ未照合、規則がない）に依存する項目は `NotChecked` とする。`NotChecked` を `Passed` にしない。
 
 ## 7.2. 検証カタログ
 

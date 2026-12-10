@@ -1,6 +1,6 @@
 {-# LANGUAGE DefaultSignatures #-}
 
-{- | Tx の JSON 形式（設計書 9.2.3・9.7）。
+{- | Tx の body の JSON 形式（設計書 9.2.3・9.3.1・9.7）。
 
 ドメインの型は Generic だけを導出し、JSON の形はこのモジュールだけが決める（ドメインは aeson に依存しない）。
 すべてのインスタンスをクラスと同じモジュールに置くので、orphan instance は生じない。
@@ -17,8 +17,11 @@
 module Owl.Infrastructure.Codec
     ( Stored (..)
     , parseStored
-    , encodeTx
-    , decodeTx
+    , TxBody (..)
+    , encodeTxBody
+    , decodeTxBody
+    , version
+    , canonicalJson
     , txFormat
     , eventVersion
     )
@@ -44,7 +47,6 @@ import GHC.Generics
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
-import Data.ByteString.Builder qualified as Builder
 import Data.ByteString.Lazy qualified as LBS
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -54,9 +56,16 @@ import Data.UUID.Types qualified as UUID
 import Owl.Domain.Book (TxHeader (..), TxLink (..))
 import Owl.Domain.Event (DomainEvent)
 import Owl.Domain.Shared.Change (ChangeCategory)
-import Owl.Domain.Shared.ContentHash (ContentHash, parseContentHash)
 import Owl.Domain.Shared.DateRange (DateRange, mkDateRange, rangeEnd, rangeStart)
-import Owl.Domain.Shared.Id (Id (..), PolicyId, mkPolicyId)
+import Owl.Domain.Shared.Digest
+    ( Digest
+    , KnownPurpose
+    , TxDigest
+    , digestAlgorithm
+    , digestHex
+    , parseDigest
+    )
+import Owl.Domain.Shared.Id (Id (..), Kind (KTx), PolicyId, mkPolicyId)
 import Owl.Domain.Shared.Money (Money, Positive, mkPositive, toMoney)
 import Owl.Domain.Shared.Reason (Reason, mkReason, reasonToText)
 
@@ -107,92 +116,99 @@ parseStored = parseEither fromStored
 -- * Tx
 
 
+-- | Tx の body の形式（9.3.1・9.7）。2：Canonical Store（親を Tx ID と 'TxDigest' の組で参照する）。
 txFormat :: Int
-txFormat = 1
+txFormat = 2
 
 
 eventVersion :: Int
 eventVersion = 1
 
 
-encodeTx :: TxHeader -> [DomainEvent] -> LBS.ByteString
-encodeTx header events =
-    render
+-- | 保存した Tx の body：ヘッダ・作成した端末・親の 'TxDigest'・イベント。
+data TxBody = TxBody
+    { bodyHeader :: TxHeader
+    , bodyPeer :: UUID
+    , bodyParents :: Map (Id 'KTx) TxDigest
+    , bodyEvents :: [DomainEvent]
+    }
+    deriving stock (Eq, Show)
+
+
+-- | Tx の body を作る。親の 'TxDigest' は @digestOf@ で引く。引けない親があれば、その ID を返す（作らない）。
+encodeTxBody
+    :: (Id 'KTx -> Maybe TxDigest) -> UUID -> TxHeader -> [DomainEvent] -> Either (Id 'KTx) Value
+encodeTxBody digestOf peer header events = do
+    link <- linkValue (txLink header)
+    pure
         ( object
             [ "format" .= txFormat
-            , "book" .= toStored (txBook header)
+            , "repository" .= toStored (txBook header)
             , "tx" .= toStored (txId header)
-            , "link" .= linkValue (txLink header)
+            , "link" .= link
+            , "peer" .= toStored peer
             , "actor" .= toStored (txActor header)
             , "recordedAt" .= toStored (txRecordedAt header)
             , "events" .= map versioned events
             ]
         )
     where
+        ref p = maybe (Left p) (\d -> Right (object ["tx" .= toStored p, "digest" .= toStored d])) (digestOf p)
         linkValue = \case
-            Genesis -> object ["genesis" .= True]
-            Follows p -> object ["follows" .= toStored p]
-            Merges parents order -> object ["merges" .= toStored parents, "order" .= toStored order]
+            Genesis -> Right (object ["genesis" .= True])
+            Follows p -> (\r -> object ["follows" .= r]) <$> ref p
+            Merges parents order -> (\rs -> object ["merges" .= rs, "order" .= toStored order]) <$> traverse ref (toList parents)
         versioned event = case toStored event of
             Object o -> Object (KeyMap.insert "v" (Aeson.toJSON eventVersion) o)
             other -> other
 
 
--- | 新しすぎる形式・版、未知のイベント、壊れた値は拒否する（OWL の更新またはファイルの復元を案内する）。
-decodeTx :: LBS.ByteString -> Either String (TxHeader, [DomainEvent])
-decodeTx bytes = do
-    value <- Aeson.eitherDecode bytes
-    flip parseEither value $ Aeson.withObject "Tx" \o -> do
-        version "Tx の形式" txFormat =<< o .: "format"
-        header <-
-            TxHeader
-                <$> field o "book"
-                <*> field o "tx"
-                <*> (o .: "link" >>= linkOf)
-                <*> field o "actor"
-                <*> field o "recordedAt"
-        events <- o .: "events" >>= traverse eventOf
-        pure (header, events)
+-- | 新しすぎる形式・版、未知のイベント、壊れた値は拒否する（OWL の更新またはバックアップからの復元を案内する）。
+decodeTxBody :: Value -> Either String TxBody
+decodeTxBody = parseEither $ Aeson.withObject "Tx" \o -> do
+    version "Tx の形式" txFormat =<< o .: "format"
+    (link, parents) <- o .: "link" >>= linkOf
+    header <-
+        TxHeader
+            <$> field o "repository"
+            <*> field o "tx"
+            <*> pure link
+            <*> field o "actor"
+            <*> field o "recordedAt"
+    peer <- field o "peer"
+    events <- o .: "events" >>= traverse eventOf
+    pure (TxBody header peer (Map.fromList parents) events)
     where
         field o k = o .: k >>= fromStored
-        version :: String -> Int -> Int -> Parser ()
-        version what supported v = do
-            when (v > supported) (fail (what <> " " <> show v <> " はこの OWL より新しい。OWL を更新すること"))
-            unless (v == supported) (fail ("未知の" <> what <> " " <> show v))
+        refOf = Aeson.withObject "parent" \o -> (,) <$> field o "tx" <*> field o "digest"
         linkOf = Aeson.withObject "link" \o ->
             case (KeyMap.lookup "genesis" o, KeyMap.lookup "follows" o, KeyMap.lookup "merges" o) of
-                (Just (Bool True), Nothing, Nothing) -> pure Genesis
-                (Nothing, Just p, Nothing) -> Follows <$> fromStored p
-                (Nothing, Nothing, Just ps) -> Merges <$> fromStored ps <*> field o "order"
+                (Just (Bool True), Nothing, Nothing) -> pure (Genesis, [])
+                (Nothing, Just p, Nothing) -> (\r -> (Follows (fst r), [r])) <$> refOf p
+                (Nothing, Nothing, Just ps) -> do
+                    refs <- fromStoredList ps
+                    order <- field o "order"
+                    parents <- maybe (fail "merges が空") pure (nonEmpty (map fst refs))
+                    pure (Merges parents order, refs)
                 _ -> fail "link は genesis・follows・merges のどれか一つ"
+        fromStoredList = Aeson.withArray "merges" (traverse refOf . toList)
         eventOf = Aeson.withObject "event" \o -> do
             version "イベントの版" eventVersion =<< o .: "v"
             fromStored (Object (KeyMap.delete "v" o))
 
 
--- | キーを辞書順に並べ、4 桁で字下げする（同じ Tx は同じバイト列になる）。
-render :: Value -> LBS.ByteString
-render value = Builder.toLazyByteString (go 0 value <> "\n")
-    where
-        go :: Int -> Value -> Builder.Builder
-        go depth = \case
-            Object o
-                | not (KeyMap.null o) ->
-                    block
-                        depth
-                        '{'
-                        '}'
-                        [scalar (String (Key.toText k)) <> ": " <> go (depth + 1) v | (k, v) <- KeyMap.toAscList o]
-            Array a | not (null a) -> block depth '[' ']' (map (go (depth + 1)) (toList a))
-            other -> scalar other
-        block depth open close items =
-            Builder.char7 open
-                <> mconcat [sep <> "\n" <> indent (depth + 1) <> item | (sep, item) <- zip ("" : repeat ",") items]
-                <> "\n"
-                <> indent depth
-                <> Builder.char7 close
-        indent n = Builder.string7 (replicate (4 * n) ' ')
-        scalar = Builder.lazyByteString . Aeson.encode
+-- | 版の確認：新しすぎれば OWL の更新を案内し、それ以外の違う版は拒否する（DR-043）。
+version :: String -> Int -> Int -> Parser ()
+version what supported v = do
+    when (v > supported) (fail (what <> " " <> show v <> " はこの OWL より新しい。OWL を更新すること"))
+    unless (v == supported) (fail ("未知の" <> what <> " " <> show v))
+
+
+{- | 正規化した JSON（9.2.3）：キーを辞書順に並べ、空白を入れない。同じ値は同じバイト列になる。
+ponytail: 文字列のエスケープは aeson のもの。署名を入れるとき（Phase 6）に RFC 8785 と照合する。
+-}
+canonicalJson :: Value -> LBS.ByteString
+canonicalJson = Aeson.encode
 
 
 -- * Generic による既定の形
@@ -430,9 +446,13 @@ instance Stored Reason where
     fromStored v = fromStored v >>= either (fail . ("理由が不正：" <>) . show) pure . mkReason
 
 
-instance Stored ContentHash where
-    toStored = gToStored . from
-    fromStored v = fromStored v >>= maybe (fail "内容ハッシュでない") pure . parseContentHash
+-- | @{"alg": アルゴリズム ID, "value": 16 進}@。読めない ID・用途の違う ID は拒否する（DR-052, CR5）。
+instance KnownPurpose p => Stored (Digest p) where
+    toStored d = object ["alg" .= digestAlgorithm d, "value" .= digestHex d]
+    fromStored = Aeson.withObject "digest" \o -> do
+        algorithm <- o .: "alg"
+        hex <- o .: "value"
+        maybe (fail ("読めないハッシュ：" <> T.unpack algorithm)) pure (parseDigest algorithm hex)
 
 
 instance Stored PolicyId where

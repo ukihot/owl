@@ -11,8 +11,8 @@ import Data.Text qualified as T
 import Owl.Domain.Book.Account (AccountCommand (..), ChartState, Side (..))
 import Owl.Domain.Decision (DecisionId, PeriodEffect (..))
 import Owl.Domain.Reporting
-import Owl.Domain.Shared.ContentHash (parseContentHash)
 import Owl.Domain.Shared.DateRange (mkDateRange)
+import Owl.Domain.Shared.Digest (parseSha256)
 import Owl.Domain.Shared.Id (LineId (..), PolicyRef (..), defaultPolicyId)
 import Owl.Domain.Shared.Money (minor)
 import Support.Fixtures
@@ -173,7 +173,7 @@ spec = do
                     let
                         stored = applyEvent emptyReports event
                     findReport i stored `shouldBe` Just saved
-                    parseContentHash "f75d483ab689e7c5b681507005ec17e19bbe001f1363e7e5d45afda1e983a357"
+                    parseSha256 "f75d483ab689e7c5b681507005ec17e19bbe001f1363e7e5d45afda1e983a357"
                         `shouldBe` Just (finalizedDigest saved)
                     statementStatus (finalizedStatement saved) `shouldBe` Final
                     finalize context (mkId 1111) specification stored `shouldBe` Right (ExistingReport i)

@@ -5,6 +5,7 @@ module Owl.Interface.Tui
     , NetworkFeed (..)
     , runTui
     , failLaunch
+    , failDevice
     )
 where
 
@@ -32,6 +33,7 @@ import Data.Text (Text)
 import Data.Time.Calendar (Day)
 import Data.Time.Clock (UTCTime, getCurrentTime)
 import Data.Time.LocalTime (getZonedTime, localDay, zonedTimeToLocalTime)
+import Data.UUID.Types (UUID)
 import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..), exitFailure, exitWith)
 import System.IO (hPutStrLn, stderr)
@@ -55,7 +57,7 @@ import Owl.Interface.Catalog.Keys
     , settingsKeys
     )
 import Owl.Interface.Catalog.Language (Language)
-import Owl.Interface.Catalog.Launch (launchErrorText, usageText)
+import Owl.Interface.Catalog.Launch (deviceUnusableText, launchErrorText, usageText)
 import Owl.Interface.Cli (LaunchError)
 import Owl.Interface.Controller.Book.CreateBook (bookFields)
 import Owl.Interface.Controller.Form (FormKey (..))
@@ -118,7 +120,7 @@ import Owl.Interface.View.Theme (attributes)
 import Owl.Query.NetworkPulse
     ( EngineStop
     , NetworkPulseView
-    , Telemetry
+    , Telemetry (Checked)
     , emptyPulse
     , loseEngine
     , observe
@@ -412,7 +414,13 @@ handle event = do
                             form = Map.fromList [(f, T.concat (getEditContents e)) | (f, e) <- fields]
                         (next, said) <- submit (language t) (openedBook t) kind form
                         pure \current -> case next of
-                            Just s -> current {openedBook = s, mode = backMode back, notice = Just said}
+                            Just s ->
+                                current
+                                    { openedBook = s
+                                    , mode = backMode back
+                                    , notice = Just said
+                                    , pulse = checked (clock current) s (pulse current)
+                                    }
                             Nothing -> current {notice = Just said}
                     ChooseSuggestion -> case context of
                         Just (_, l, typed)
@@ -485,6 +493,12 @@ transit t activity work = do
 {- | 右下の通信の表示に流すもの（設計書 11.7.1）。何を流すか（hushway・偽の通信・なし）は起動する側が決め、
 画面は hushway を知らない。@feedRun@ は届いた出来事と停止の理由を渡し続け、画面を閉じると止められる。
 -}
+
+-- | 正本の確認を、通信の出来事と同じ右下の欄に流す。
+checked :: UTCTime -> OpenBook -> NetworkPulseView -> NetworkPulseView
+checked now s v = foldl' (\w c -> observe now (Checked c) w) v (openedChecks s)
+
+
 data NetworkFeed = NetworkFeed
     { feedSource :: Source
     , feedRun :: (Telemetry -> IO ()) -> (EngineStop -> IO ()) -> IO ()
@@ -500,13 +514,22 @@ failLaunch e = do
     exitWith (ExitFailure 2)
 
 
--- | 帳簿のフォルダ @root@ を開く。
-runTui :: NetworkFeed -> FilePath -> IO ()
-runTui feed root = do
+-- | この端末の ID を使えないことを示して終わる（終了コード 4：環境の失敗）。
+failDevice :: FilePath -> IO a
+failDevice path = do
+    lang <-
+        prefLanguage . either (const defaultPreferences) id <$> (preferencesFile >>= loadPreferences)
+    hPutStrLn stderr (T.unpack (deviceUnusableText lang path))
+    exitWith (ExitFailure 4)
+
+
+-- | 帳簿のフォルダ @root@ を、この端末（@peer@）として開く。
+runTui :: NetworkFeed -> UUID -> FilePath -> IO ()
+runTui feed peer root = do
     name <- maybe "owner" T.pack <$> firstJust [lookupEnv "USERNAME", lookupEnv "USER"]
     actor <- either (\e -> failWith [T.show e]) pure (mkUser name)
     day <- localDay . zonedTimeToLocalTime <$> getZonedTime
-    opened <- openBook actor root
+    opened <- openBook peer actor root
     now <- getCurrentTime
     file <- preferencesFile
     loaded <- loadPreferences file
@@ -534,7 +557,7 @@ runTui feed root = do
                         0
                         warning
                         day
-                        emptyPulse
+                        (checked now s emptyPulse)
                         (feedSource feed)
                         now
                         0

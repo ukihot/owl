@@ -83,6 +83,7 @@ module Owl.Domain.Evidence
     )
 where
 
+import Data.ByteString (ByteString)
 import Data.Data (Data)
 import Data.Foldable (traverse_)
 import Data.List (find, nub)
@@ -105,7 +106,7 @@ import Owl.Domain.Counterparty
 import Owl.Domain.LegalRule.Ref (LegalRuleRef (..), ReviewStatus (..), RuleId, RuleVersion)
 import Owl.Domain.Shared.Actor (Actor)
 import Owl.Domain.Shared.Check (CheckResult)
-import Owl.Domain.Shared.ContentHash (ContentHash, hashContent, parseContentHash)
+import Owl.Domain.Shared.Digest (ContentHash, parseSha256, sha256)
 import Owl.Domain.Shared.Id
 import Owl.Domain.Shared.Money (Money)
 import Owl.Domain.Shared.Reason
@@ -475,7 +476,7 @@ data EvidenceError
 
 
 mkContentHash :: Text -> Either EvidenceError ContentHash
-mkContentHash raw = maybe (Left (InvalidContentHash raw)) Right (parseContentHash raw)
+mkContentHash raw = maybe (Left (InvalidContentHash raw)) Right (parseSha256 raw)
 
 
 emptyEvidenceState :: EvidenceState
@@ -488,6 +489,11 @@ findEvidence i = Map.lookup i . evidences
 
 findAllEvidence :: EvidenceState -> [Evidence]
 findAllEvidence = Map.elems . evidences
+
+
+-- | 原本の SHA-256。
+hashContent :: ByteString -> ContentHash
+hashContent = sha256
 
 
 findEvidenceByHash :: ContentHash -> EvidenceState -> Maybe Evidence

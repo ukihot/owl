@@ -120,7 +120,7 @@ spec = do
             "E-STO-001 E-STO-002 E-STO-004 says how to recover when the book is locked, changed on disk or diverged"
             $ do
                 presentFailure English plainLabels (NotSaved (Stale [] [])) `shouldSatisfy` mentions "reopen"
-                presentFailure English plainLabels (NotSaved (Locked "tx")) `shouldSatisfy` mentions "again"
+                presentFailure English plainLabels (NotSaved (Locked "tx" Nothing)) `shouldSatisfy` mentions "again"
                 presentFailure English plainLabels Diverged `shouldSatisfy` mentions "diverged"
                 map
                     (noticeTone . presentFailure English plainLabels)

@@ -66,7 +66,7 @@ import Data.UUID.Types qualified as UUID
 import Owl.Infrastructure.IdGen (newIdSupply)
 import Owl.Infrastructure.Ipc.Message
 import Owl.Infrastructure.Ipc.Pipe
-import Owl.Infrastructure.Store.Tx (storeDigest)
+import Owl.Infrastructure.Store.Manifest (manifestAnnouncement)
 import Owl.Query.NetworkPulse (ConnRole, EngineStop (..), Telemetry (..))
 
 
@@ -126,18 +126,18 @@ announce engine n hash = do
         Just pipes -> either (const False) (const True) <$> writeMessage pipes (encodeToEngine (Announce n hash))
 
 
-{- | 帳簿（@root@）を @interval@ マイクロ秒ごとに確かめ、Tx が増えたら告知する（9.9.1）。
+{- | 帳簿（@root@）の自端末（@peer@）の Manifest を @interval@ マイクロ秒ごとに確かめ、変わったら番号と要約を告知する（9.9.1）。
 読めない間は告知せず、次の確認で読めれば告知する。
 ponytail: 定期的な確認だけ。ファイルの変更通知は確認の間隔が問題になれば足す。
 -}
-watchBook :: Int -> FilePath -> Engine -> IO ()
-watchBook interval root engine = go Nothing
+watchBook :: Int -> FilePath -> UUID -> Engine -> IO ()
+watchBook interval root peer engine = go Nothing
     where
         go announced = do
-            digest <- try @IOException (storeDigest root)
+            digest <- try @IOException (manifestAnnouncement root peer)
             next <- case digest of
-                Right current@(n, hash)
-                    | n > 0 && Just current /= announced -> Just current <$ announce engine n hash
+                Right (Just current@(n, hash))
+                    | Just current /= announced -> Just current <$ announce engine n hash
                 _ -> pure announced
             threadDelay interval
             go next

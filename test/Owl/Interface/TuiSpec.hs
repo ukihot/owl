@@ -7,7 +7,6 @@ import Test.Hspec
 import Owl.Domain.Book (bookChart, bookCounterparties, bookLedger)
 import Owl.Domain.Shared.Actor (Actor (..))
 import Owl.Infrastructure.OpenBook
-import Owl.Infrastructure.Store.Tx (txFiles)
 import Owl.Interface.Catalog.Language (Language (..))
 import Owl.Interface.Controller.Book.CreateBook (BookField (..), bookFields)
 import Owl.Interface.Controller.Chart.AddSubaccount (AddSubaccountField (..), addSubaccountFields)
@@ -24,6 +23,7 @@ import Owl.Interface.Presenter.Notice (Notice (..), Tone (..))
 import Owl.Interface.Tui
 import Owl.Query.MasterView (counterpartyRowName, counterpartyView)
 import Support.AppFixtures (filled, mentions, purchaseTyped)
+import Support.Store (storedTxCount, testPeer)
 import Support.TempDir (withTempDir)
 
 import Owl.Domain.Book.Account qualified as Account
@@ -35,7 +35,7 @@ today = fromGregorian 2027 3 1
 
 
 opened :: FilePath -> IO OpenBook
-opened root = openBook (User "owner") root >>= either (fail . show) pure
+opened root = openBook testPeer (User "owner") root >>= either (fail . show) pure
 
 
 saved :: (Maybe OpenBook, Notice) -> IO OpenBook
@@ -66,14 +66,14 @@ spec = describe "submit" $ do
         s2 <- saved (next, shown)
         shown `shouldSatisfy` mentions "posted"
         length (Journal.findPostedEntries (bookLedger (openedState s2))) `shouldBe` 1
-        length <$> txFiles root `shouldReturn` 2
+        storedTxCount root `shouldReturn` 2
     it "keeps the book unchanged and names the field when a field cannot be read" $ withTempDir \root -> do
         s0 <- opened root
         (next, shown) <-
             submit English s0 BookForm (filled (bookFields today) [(YearStartField, "someday")])
         (fmap openedTips next, noticeTone shown) `shouldBe` (Nothing, Failed)
         shown `shouldSatisfy` mentions "Year start"
-        txFiles root `shouldReturn` []
+        storedTxCount root `shouldReturn` 0
     it "keeps the book unchanged when the use case refuses" $ withTempDir \root -> do
         s0 <- opened root
         s1 <-
@@ -97,7 +97,7 @@ spec = describe "submit" $ do
                 ReversalForm
                 (filled (reversalFields "JE-00000000" today) [(ReversalReasonField, "誤り")])
         (fmap openedTips next, noticeTone shown) `shouldBe` (Nothing, Failed)
-        length <$> txFiles root `shouldReturn` 1
+        storedTxCount root `shouldReturn` 1
     it
         "FR-MST-008 AC-099 registers a counterparty and a sub-account from the master forms, then records a transaction with them"
         $ withTempDir \root -> do
@@ -147,4 +147,4 @@ spec = describe "submit" $ do
                         TransactionForm
                         (filled (transactionFields today) (purchaseTyped <> [(CounterpartyField, "機材商事")]))
             length (Journal.findPostedEntries (bookLedger (openedState s4))) `shouldBe` 1
-            length <$> txFiles root `shouldReturn` 4
+            storedTxCount root `shouldReturn` 4

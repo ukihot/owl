@@ -58,14 +58,14 @@
 | `owl storage` | `add <種類> <場所> [--encrypt] / list / show / verify [--evidence --storage] / locate <EVD> / retire` | FR-STG-* | P0（ローカル）、P1（NAS・S3） |
 | `owl peer` | `invite / join <コード> / list / show / role <peer> <役割> / revoke <peer> --reason / rotate-keys / recover` | FR-MEM-* | P0 |
 | `owl sync` | `start / stop / status / conflicts / resolve --keep <系列> --reason / quarantine [--discard <id>]` | FR-SYN-*, FR-DST-* | P0 |
-| `owl backup` | `<dest> [--with-originals] [--git <repo>] / verify <path>` | NFR-BKP-*, 9.16 | P0 |
+| `owl backup` | `<dest> [--with-originals] / verify <path>` | NFR-BKP-*, 9.14 | P0 |
 | `owl restore` | `<backup> <dir>` | NFR-BKP-003〜005 | P0 |
 | `owl migrate` | `--to 2 [--dry-run]` | DR-042 | P0 |
 | `owl cache` | `rebuild` | DR-054 | P0 |
 | `owl redact <ID>` | `--field <名前> | --original` `--reason` | DEC-022, DEC-031 | P0 |
 | `owl unlock --force` | 残留ロックの解除 | 9.5 | P0 |
 
-要件定義書 17.2 の候補はすべて同名で採用した。`review` は判断と未確定事項の確認、`sync` は同期の開始・停止・状態・競合の解決、`peer` は端末の登録と失効である。Git を操作するコマンド（commit・tag・merge）は持たない（Git は `owl backup --git` の任意のアダプタ、9.16）。
+要件定義書 17.2 の候補はすべて同名で採用した。`review` は判断と未確定事項の確認、`sync` は同期の開始・停止・状態・競合の解決、`peer` は端末の登録と失効である。Git を操作するコマンド（commit・tag・merge）は持たない。操作体験は Git に倣うが、Git と互換にはしない（DEC-003, DEC-024）。
 
 ## 11.3. 識別子の入力
 
@@ -173,6 +173,7 @@ EVD-5b7c20d9  Invoice (electronic transaction)            NEEDS REVIEW
 
 - 最下行に hushway の状態を固定で表示する：待受中（認証済みの端末の数）・ネットワークに届かない・動いていない・停止した。停止したときは理由（使えない・待受できない理由・停止・IPC の確認の失敗・端末 ID を読めない）を示す。待受を確かめるまでは「動いていない」とし、届かない・止まった状態でも記帳は続けられることを添える（NFR-LOC-001）。不確かな状態を「接続中」と見せない（NFR-REL-005）。
 - その上に出来事を 1 行ずつ流す。新しい行が下に入り、古い行は上へ押し上げられ、時間とともに薄くなって消える。同じ出来事は 1 行にまとめて回数を示す。行の数には上限がある。
+- 同じ欄に、owl 自身が行った正本の確認（`Telemetry` の `Checked`）を流す。帳簿を開いたとき：全 Tx の `TxDigest` と親の連鎖の照合、自端末の Manifest（番号・末端・Tx の数）の照合、巻き戻しの有無、Manifest の更新前の Tx・帳簿に含めない Tx・中断の残骸、署名と暗号化がまだないこと。保存したとき：確定した Tx の `TxDigest` の先頭と新しい Manifest の番号。確かめられなかったこと（受け入れた番号の記録を読めない、など）を「問題なし」と見せない（NFR-REL-005）。判定は `Owl.Infrastructure.OpenBook` が読込・保存の結果から作る。
 - 受け取った `Telemetry` は `Owl.Query.NetworkPulse`（純粋な畳み込み）でまとめ、`Owl.Interface.Presenter.Network.Pulse` が経過時間から薄さと文言を決め、`Owl.Interface.View.Network.Pulse` が右下のレイヤーとして描く。
 - 時間の経過は Brick の独自イベント（`BChan`）で一定間隔に知らせる。`Brick.Animation` はフレームの列を状態に差し込む仕組みで、経過時間だけで決まるこの表示には使わない。
 - 起動の引数：`owl [--offline | --network-demo] [--listen アドレス] [--dial アドレス]… [帳簿のフォルダ]`（`Owl.Interface.Cli`）。既定では hushway を起動し、`0.0.0.0:4433` で待ち受ける。`--dial` は起動時に接続する相手。アドレスはポート付きの IPv4（`192.168.1.20:4433`）か、角括弧で囲んだ IPv6（`[2001:db8::1]:4433`）で、IPv6 は最も短い形（RFC 5952）で表示する。ゾーン（`%eth0`）と IPv4 を埋め込んだ IPv6 は受け付けない。`--offline` は hushway を起動しない。読めない引数・組み合わせられない引数は、選んだ言語で理由と使い方を示して終わる（終了コード 2）。

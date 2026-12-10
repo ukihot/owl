@@ -85,8 +85,8 @@ import Owl.Domain.Book.Account (AccountId)
 import Owl.Domain.Counterparty (CounterpartyId, emptyCounterparties)
 import Owl.Domain.Fact (FactId)
 import Owl.Domain.Shared.Actor (Actor)
-import Owl.Domain.Shared.ContentHash (ContentHash, frameFields, hashText)
 import Owl.Domain.Shared.DateRange (DateRange, mkDateRange)
+import Owl.Domain.Shared.Digest (ContentHash, ObservationFingerprint, frameFields, sha256Text)
 import Owl.Domain.Shared.Id
 import Owl.Domain.Shared.Money (Currency (JPY), Money (..))
 import Owl.Domain.Shared.Reason (Reason)
@@ -256,7 +256,7 @@ data Observation = Observation
     , sourceRow :: Int
     , rawCells :: [Text]
     , normalizedRow :: NormalizedRow
-    , rowFingerprint :: ContentHash
+    , rowFingerprint :: ObservationFingerprint
     , resolution :: Resolution
     , duplicateCandidate :: Maybe ObservationId
     , rejectedFacts :: Set FactId
@@ -284,7 +284,7 @@ observationNormalized :: Observation -> NormalizedRow
 observationNormalized = (.normalizedRow)
 
 
-observationFingerprint :: Observation -> ContentHash
+observationFingerprint :: Observation -> ObservationFingerprint
 observationFingerprint = (.rowFingerprint)
 
 
@@ -683,9 +683,9 @@ importStatement context state@(IngestionState _ batches observations) i proposed
                     | otherwise = Unresolved
 
 
-fingerprint :: AccountId -> Day -> Money -> Text -> Maybe Money -> Int -> ContentHash
+fingerprint :: AccountId -> Day -> Money -> Text -> Maybe Money -> Int -> ObservationFingerprint
 fingerprint (Id account) date amount description balance occurrence =
-    hashText (frameFields fields)
+    sha256Text (frameFields fields)
     where
         fields =
             [ UUID.toText account

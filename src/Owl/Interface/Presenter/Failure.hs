@@ -10,6 +10,7 @@ module Owl.Interface.Presenter.Failure
     , FailureLabels
     , labelsFor
     , plainLabels
+    , errorName
     )
 where
 
@@ -87,10 +88,17 @@ presentFailure lang labels =
             other -> Left (errorName other)
         journal = journalExplanation lang labels
         notSaved = \case
-            Locked _ -> [say LockedMessage]
+            Locked _ _ -> [say LockedMessage, say UnlockHint]
             Stale _ _ -> [say StaleMessage, say ReopenToSeeLatest]
             AlreadyStored _ -> [say AlreadyStoredMessage]
-            Corrupt path _ -> [say (CorruptFile (T.pack path)), say RestoreFromBackup]
+            Unreadable path _ -> [say (CorruptFile (T.pack path)), say RestoreFromBackup]
+            UnsupportedFormat path n -> [say (NewerFormat (T.pack path) n)]
+            MissingIdentity path -> [say (IdentityMissing (T.pack path)), say RestoreFromBackup]
+            Equivocation tx -> [say (TwoContents (displayId tx)), say RestoreFromBackup]
+            Unhealthy problems ->
+                [ say (IntegrityFailed (T.intercalate listSeparator (map errorName problems)))
+                , say RestoreFromBackup
+                ]
             StoreLineage es -> [say (NotOneHistory (T.intercalate listSeparator (map errorName es)))]
             StoreReplay e -> [say (CannotReplay (errorName e))]
             StoreFailed message -> [say (WriteFailed (T.pack message)), say CheckFolder]

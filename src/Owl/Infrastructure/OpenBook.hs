@@ -9,32 +9,79 @@ module Owl.Infrastructure.OpenBook
     ( OpenBook (..)
     , Failure (..)
     , StoreError (..)
+    , IntegrityProblem (..)
+    , LoadReport (..)
     , openBook
     , runUseCase
+
+      -- * 帳簿の検査・ロックの解除・バックアップと復元（9.4・9.5.3・9.14）
+    , BookCheck (..)
+    , checkBook
+    , LockOwner (..)
+    , unlockBook
+    , BackupError (..)
+    , BackupDamage (..)
+    , BackupReport (..)
+    , RestoreReport (..)
+    , backupBook
+    , verifyBackup
+    , restoreBook
     )
 where
 
 import Data.Foldable (toList)
 import Data.Time.Clock (getCurrentTime)
 import Data.Time.LocalTime (getTimeZone)
+import Data.UUID.Types (UUID)
+
+import Data.Map.Strict qualified as Map
+import Data.Text qualified as T
 
 import Owl.Application.Command.Env (CommandEnv (..), Committed (..), mkIdSupply)
 import Owl.Application.Command.Error (AppError)
-import Owl.Domain.Book (BookState, TxHeader (..), emptyBookState)
-import Owl.Domain.Book.Transaction (Lineage (..), isDiverged)
+import Owl.Domain.Book (BookState, TxHeader (..))
+import Owl.Domain.Book.Transaction (isDiverged)
 import Owl.Domain.Shared.Actor (Actor)
+import Owl.Domain.Shared.Digest (digestHex)
 import Owl.Domain.Shared.Id (Id, Kind (..))
+import Owl.Infrastructure.Backup
+    ( BackupDamage (..)
+    , BackupError (..)
+    , BackupReport (..)
+    , RestoreReport (..)
+    , backupBook
+    , restoreBook
+    , verifyBackup
+    )
 import Owl.Infrastructure.IdGen (newIdSupply)
-import Owl.Infrastructure.Store.Tx (StoreError (..), appendTx, loadBook, txFiles)
+import Owl.Infrastructure.Store.Manifest (Manifest (..))
+import Owl.Infrastructure.Store.Tx
+    ( IntegrityProblem (..)
+    , LoadReport (..)
+    , LockOwner (..)
+    , StoreError (..)
+    , StoredBook (..)
+    , appendTx
+    , loadBook
+    , storedTips
+    , unlock
+    )
+import Owl.Query.NetworkPulse (TrustCheck (..))
 
 
 data OpenBook = OpenBook
     { openedRoot :: FilePath
+    , openedPeer :: UUID
+    -- ^ この端末（Manifest の持ち主）
     , openedActor :: Actor
     , openedTips :: [Id 'KTx]
     -- ^ 読み込んだ時点の末端。保存のときに変わっていないことを確かめる（E-STO-002）
     , openedDiverged :: Bool
     , openedState :: BookState
+    , openedReport :: LoadReport
+    -- ^ 読込の照合の結果（9.4.2）。問題があれば照会だけができる
+    , openedChecks :: [TrustCheck]
+    -- ^ 直前の読込・保存で行った確認（右下に流す）
     }
 
 
@@ -49,15 +96,46 @@ data Failure
 
 
 -- | 帳簿のフォルダを開く。Tx が一つもなければ、まだ作られていない帳簿として開く。
-openBook :: Actor -> FilePath -> IO (Either StoreError OpenBook)
-openBook actor root = do
-    files <- txFiles root
-    if null files
-        then pure (Right (OpenBook root actor [] False emptyBookState))
-        else
-            fmap
-                (\(lineage, state) -> OpenBook root actor (toList (lineageTips lineage)) (isDiverged lineage) state)
-                <$> loadBook root
+openBook :: UUID -> Actor -> FilePath -> IO (Either StoreError OpenBook)
+openBook peer actor root =
+    fmap
+        ( \b ->
+            OpenBook
+                root
+                peer
+                actor
+                (storedTips b)
+                (any isDiverged (storedLineage b))
+                (storedState b)
+                (storedReport b)
+                (trustChecks b)
+        )
+        <$> loadBook root peer
+
+
+-- | 読み込んだ正本について、確かめたこと・確かめられなかったこと（9.4.2・9.4.3・9.5.3）。Tx がなければ何もない。
+trustChecks :: StoredBook -> [TrustCheck]
+trustChecks b
+    | Map.null (storedTxs b) = [LeftoversFound (length left) | not (null left)]
+    | otherwise =
+        ( case reportProblems report of
+            [] ->
+                ChainVerified (Map.size (storedTxs b))
+                    : [ManifestMatched (manifestSeq m) (Map.size (manifestTips m)) | Just (m, _) <- [storedManifest b]]
+            problems -> [IntegrityBroken (length problems)]
+        )
+            <> [ case (reportRollback report, reportSeenLost report) of
+                    (Just (now, before), _) -> RollbackSuspected now before
+                    (Nothing, True) -> RollbackUndetectable
+                    (Nothing, False) -> NoRollback
+               ]
+            <> [PendingFound (length (reportPending report)) | not (null (reportPending report))]
+            <> [UnreachableFound (length (reportUnreachable report)) | not (null (reportUnreachable report))]
+            <> [LeftoversFound (length left) | not (null left)]
+            <> [NotSignedYet]
+    where
+        report = storedReport b
+        left = reportLeftovers report
 
 
 {- | ユースケースを実行し、確定した Tx を保存する。拒否・保存の失敗では帳簿もセッションも変わらない。
@@ -77,11 +155,43 @@ runUseCase session useCase
             Left e -> pure (Left (Refused e))
             Right c -> do
                 saved <-
-                    appendTx (openedRoot session) (openedTips session) (committedTx c) (toList (committedEvents c))
+                    appendTx
+                        (openedRoot session)
+                        (openedPeer session)
+                        (openedTips session)
+                        (committedTx c)
+                        (toList (committedEvents c))
                 pure case saved of
                     Left e -> Left (NotSaved e)
-                    Right _ ->
+                    Right (number, digest) ->
                         Right
-                            ( session {openedTips = [txId (committedTx c)], openedState = committedState c}
+                            ( session
+                                { openedTips = [txId (committedTx c)]
+                                , openedState = committedState c
+                                , -- 中断で残っていた Tx も、新しい Manifest に含めた
+                                  openedReport = (openedReport session) {reportPending = []}
+                                , openedChecks = [TxSealed number (T.take 12 (digestHex digest))]
+                                }
                             , committedResponse c
                             )
+
+
+-- | 帳簿の検査（@owl check@）の結果：正本の Tx の数・末端の数・照合の結果。
+data BookCheck = BookCheck
+    { checkedTxs :: Int
+    , checkedTips :: Int
+    , checkedReport :: LoadReport
+    }
+    deriving stock (Eq, Show)
+
+
+-- | 正本をすべて読み込み、照合・線形化・再生する（9.6）。読めなければ 'StoreError'。
+checkBook :: UUID -> FilePath -> IO (Either StoreError BookCheck)
+checkBook peer root =
+    fmap (\b -> BookCheck (Map.size (storedTxs b)) (length (storedTips b)) (storedReport b))
+        <$> loadBook root peer
+
+
+-- | 中断で残ったロックを解除する（@owl unlock --force@）。解除したロックの保持者を返す。
+unlockBook :: FilePath -> IO (Either StoreError (Maybe LockOwner))
+unlockBook = unlock

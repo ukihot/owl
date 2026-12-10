@@ -1,0 +1,269 @@
+{-# LANGUAGE CPP #-}
+
+{- | 帳簿ディレクトリの配置（設計書 9.1.1）と、保存の共通の手順：失敗の分類、書込の排他（9.5.1 の 1・7）、
+一時ファイルを経た原子的で永続的な書込（9.5.1 の 3〜6）。
+
+@
+\<book\>/
+  owl.toml                               帳簿の識別（'Owl.Infrastructure.Store.Identity'）
+  store/objects/\<先頭2文字\>/\<id\>.owl     保存オブジェクト（'Owl.Infrastructure.Store.Object'）。追記のみ
+  store/manifests/\<peer\>.owl             端末ごとの最新の Manifest（'Owl.Infrastructure.Store.Manifest'）
+  .owl/lock/owner.json                   書込の排他と、その保持者
+  .owl/tmp/                              書込の一時ファイル（中断で残れば 'leftovers'）
+  .owl/state/manifest-seen.toml          各端末について最後に受け入れた Manifest の番号
+@
+-}
+module Owl.Infrastructure.Store.Layout
+    ( StoreError (..)
+    , IntegrityProblem (..)
+    , LockOwner (..)
+    , storeDir
+    , objectsDir
+    , manifestsDir
+    , lockDir
+    , stateDir
+    , guarded
+    , withLock
+    , unlock
+    , writeDurably
+    , leftovers
+    , readStrict
+    )
+where
+
+import Control.Exception (IOException, finally, try, tryJust)
+import Control.Monad (guard, (<=<))
+import Data.Aeson (object, (.:), (.=))
+import Data.ByteString (ByteString)
+import Data.Data (Data)
+import Data.Foldable (traverse_)
+import Data.List (sort)
+import Data.Time.Clock (UTCTime, getCurrentTime)
+import Data.UUID.Types (UUID)
+import System.Directory
+    ( createDirectory
+    , createDirectoryIfMissing
+    , doesDirectoryExist
+    , listDirectory
+    , removeDirectoryRecursive
+    )
+import System.FilePath (takeDirectory, takeFileName, (</>))
+import System.IO.Error (isAlreadyExistsError)
+import System.Process (getCurrentPid)
+
+import Data.Aeson qualified as Aeson
+import Data.Aeson.Types qualified as Aeson
+import Data.ByteString qualified as BS
+import Data.ByteString.Lazy qualified as LBS
+
+
+#if defined(mingw32_HOST_OS)
+import Data.Bits ((.|.))
+import System.IO (IOMode (ReadWriteMode), withBinaryFile)
+import System.Win32.File (MoveFileFlag, flushFileBuffers, moveFileEx)
+import System.Win32.Types (withHandleToHANDLE)
+#else
+import Control.Exception (bracket)
+import System.Directory (doesFileExist, renameFile)
+import System.Posix.IO (OpenMode (ReadOnly, WriteOnly), closeFd, defaultFileFlags, openFd)
+import System.Posix.Unistd (fileSynchronise)
+#endif
+
+import Owl.Domain.Book (LineageError, TransactionError)
+import Owl.Domain.Shared.Id (Id, Kind (KTx))
+
+
+-- | 保存・読込の失敗（'InfrastructureError' の一種）。帳簿は変えずに中断し、利用者に復旧の方法を示す。
+data StoreError
+    = -- | E-STO-001：ほかの書込がロックを持っている（保持者が読めればその情報）
+      Locked FilePath (Maybe LockOwner)
+    | -- | E-STO-002：判断に使った末端（期待）と、保存されている末端（実際）が異なる。分岐したままの帳簿への書込も含む（E-STO-004）
+      Stale [Id 'KTx] [Id 'KTx]
+    | -- | 同じ Tx ID の Tx が既にある（上書きしない）
+      AlreadyStored (Id 'KTx)
+    | -- | 読めない・壊れた・差し替えられたファイル（他の帳簿のオブジェクト、正規化されていない表現、新しすぎる版を含む）
+      Unreadable FilePath String
+    | -- | 帳簿の形式（@owl.toml@ の @book.format@）がこの OWL より新しい（DR-043）
+      UnsupportedFormat FilePath Int
+    | -- | 正本があるのに帳簿の識別（@owl.toml@）がない
+      MissingIdentity FilePath
+    | -- | 同じ Tx ID で内容（'TxDigest'）が違う Tx が二つある（9.3.4）
+      Equivocation (Id 'KTx)
+    | -- | 完全性の問題（9.4.2）がある帳簿には書き込まない。照会はできる
+      Unhealthy [IntegrityProblem]
+    | StoreLineage [LineageError]
+    | StoreReplay TransactionError
+    | -- | ファイル操作の失敗（権限・容量など）
+      StoreFailed String
+    deriving stock (Eq, Show)
+
+
+-- | 目録の照合（9.4.2、CHK-INT-04）で見つかった Error。照会は続けられるが、更新は拒否する。
+data IntegrityProblem
+    = -- | Manifest の末端の Tx がない
+      TipMissing (Id 'KTx)
+    | -- | Manifest の末端の Tx の 'TxDigest' が違う（差し替え）
+      TipDigestMismatch (Id 'KTx)
+    | -- | 末端から到達できる Tx の数が Manifest の @txCount@ と違う（途中の Tx の欠落）：Manifest の値・実際
+      CountMismatch Int Int
+    | -- | 子が参照する親の 'TxDigest' が、保存されている親と違う（差し替え）：子・親
+      ParentDigestMismatch (Id 'KTx) (Id 'KTx)
+    deriving stock (Data, Eq, Show)
+
+
+-- | ロックの保持者（@owner.json@）。@owl status@・@owl unlock@ で表示する。
+data LockOwner = LockOwner
+    { ownerProcess :: Integer
+    , ownerPeer :: UUID
+    , ownerSince :: UTCTime
+    }
+    deriving stock (Eq, Show)
+
+
+storeDir, objectsDir, manifestsDir, localDir, lockDir, tmpDir, stateDir :: FilePath -> FilePath
+storeDir root = root </> "store"
+objectsDir root = storeDir root </> "objects"
+manifestsDir root = storeDir root </> "manifests"
+localDir root = root </> ".owl"
+lockDir root = localDir root </> "lock"
+tmpDir root = localDir root </> "tmp"
+stateDir root = localDir root </> "state"
+
+
+-- | 環境の失敗（IO 例外）を 'StoreError' に変換する。非同期例外は捕捉しない。
+guarded :: IO (Either StoreError a) -> IO (Either StoreError a)
+guarded action = either (Left . StoreFailed . show) id <$> try @IOException action
+
+
+-- | @.owl/lock/@ を作って（ディレクトリの作成は原子的）保持者を書き、@action@ の後に必ず解除する。
+withLock :: FilePath -> UUID -> IO (Either StoreError a) -> IO (Either StoreError a)
+withLock root peer action = do
+    createDirectoryIfMissing True (localDir root)
+    acquired <- tryJust (guard . isAlreadyExistsError) (createDirectory lock)
+    case acquired of
+        Left () -> Left . Locked lock <$> lockOwner root
+        Right () ->
+            ( do
+                pid <- getCurrentPid
+                now <- getCurrentTime
+                LBS.writeFile
+                    (lock </> ownerFile)
+                    (Aeson.encode (ownerValue (LockOwner (fromIntegral pid) peer now)))
+                action
+            )
+                `finally` removeDirectoryRecursive lock
+    where
+        lock = lockDir root
+
+
+{- | 中断で残ったロックを利用者の指示で解除する（9.5.3、@owl unlock --force@）。解除したロックの保持者を返す。
+ロックがなければ何もしない。
+-}
+unlock :: FilePath -> IO (Either StoreError (Maybe LockOwner))
+unlock root = guarded do
+    exists <- doesDirectoryExist (lockDir root)
+    if not exists
+        then pure (Right Nothing)
+        else do
+            owner <- lockOwner root
+            removeDirectoryRecursive (lockDir root)
+            pure (Right owner)
+
+
+lockOwner :: FilePath -> IO (Maybe LockOwner)
+lockOwner root = do
+    bytes <- try @IOException (readStrict (lockDir root </> ownerFile))
+    pure (either (const Nothing) (Aeson.parseMaybe ownerParser <=< Aeson.decodeStrict) bytes)
+    where
+        ownerParser = Aeson.withObject "owner" \o -> LockOwner <$> o .: "pid" <*> o .: "peer" <*> o .: "since"
+
+
+ownerFile :: FilePath
+ownerFile = "owner.json"
+
+
+ownerValue :: LockOwner -> Aeson.Value
+ownerValue o = object ["pid" .= ownerProcess o, "peer" .= ownerPeer o, "since" .= ownerSince o]
+
+
+{- | @.owl/tmp/@ に書いてディスクへ同期し、@final@ へ名前を変える（同じボリューム内の原子的な置換）。
+名前の変更も永続化する。@replace@ が偽なら、既にある @final@ を置き換えない（失敗する）。
+-}
+writeDurably :: FilePath -> Bool -> FilePath -> LBS.ByteString -> IO ()
+writeDurably root replace final bytes = do
+    createDirectoryIfMissing True (tmpDir root)
+    LBS.writeFile temporary bytes
+    syncFile temporary
+    created <- missingDirectories (takeDirectory final)
+    createDirectoryIfMissing True (takeDirectory final)
+    renameDurably replace temporary final
+    -- 作ったフォルダの名前も、親のフォルダに永続化する
+    traverse_ (syncDirectory . takeDirectory) created
+    where
+        temporary = tmpDir root </> takeFileName final
+
+
+-- | 中断した書込の一時ファイル（存在しない扱い。利用者が確認して削除する。自動では削除しない）。
+leftovers :: FilePath -> IO [FilePath]
+leftovers root = do
+    exists <- doesDirectoryExist (tmpDir root)
+    if exists then sort . map (tmpDir root </>) <$> listDirectory (tmpDir root) else pure []
+
+
+-- | 厳格に読む（遅延読込はファイルを開いたままにし、Windows では名前の変更・削除を妨げる）。
+readStrict :: FilePath -> IO ByteString
+readStrict = BS.readFile
+
+
+-- * ディスクへの同期
+
+
+-- | 書き込んだファイルをディスクへ同期する。
+syncFile :: FilePath -> IO ()
+#if defined(mingw32_HOST_OS)
+syncFile path = withBinaryFile path ReadWriteMode \h -> withHandleToHANDLE h flushFileBuffers
+#else
+syncFile path = bracket (openFd path WriteOnly defaultFileFlags) closeFd fileSynchronise
+#endif
+
+
+{- | 名前を変え、その変更を電源断の後にも残るようにする。
+POSIX では名前の変更は親のフォルダの項目なので、変更の後に親のフォルダを同期する（POSIX の名前の変更は常に置き換える。
+置き換えない書込は、呼び出す側が先に存在を確かめる）。Windows では書き込みを待つ指定（@MOVEFILE_WRITE_THROUGH@）で移す。
+-}
+renameDurably :: Bool -> FilePath -> FilePath -> IO ()
+#if defined(mingw32_HOST_OS)
+renameDurably replace from to =
+    moveFileEx from (Just to) (if replace then moveFileWriteThrough .|. moveFileReplaceExisting else moveFileWriteThrough)
+#else
+renameDurably replace from to = do
+    exists <- doesFileExist to
+    if exists && not replace
+        then ioError (userError ("already exists: " <> to))
+        else renameFile from to >> syncDirectory (takeDirectory to)
+#endif
+
+
+-- | フォルダの項目（名前の作成・変更）をディスクへ同期する。Windows では 'renameDurably' が担うので何もしない。
+syncDirectory :: FilePath -> IO ()
+#if defined(mingw32_HOST_OS)
+syncDirectory _ = pure ()
+#else
+syncDirectory dir = bracket (openFd dir ReadOnly defaultFileFlags) closeFd fileSynchronise
+#endif
+
+#if defined(mingw32_HOST_OS)
+-- | @MOVEFILE_WRITE_THROUGH@・@MOVEFILE_REPLACE_EXISTING@（Win32 の MoveFileExW。Win32 パッケージは公開していない）。
+moveFileWriteThrough, moveFileReplaceExisting :: MoveFileFlag
+moveFileWriteThrough = 0x8
+moveFileReplaceExisting = 0x1
+#endif
+
+
+-- | まだないフォルダ（浅い順）。作った後に、それぞれの親を同期するために使う。
+missingDirectories :: FilePath -> IO [FilePath]
+missingDirectories dir = do
+    exists <- doesDirectoryExist dir
+    if exists || takeDirectory dir == dir
+        then pure []
+        else (<> [dir]) <$> missingDirectories (takeDirectory dir)

@@ -1,7 +1,7 @@
--- | Tx の JSON 符号化（設計書 9.2.3・9.7）。
+-- | Tx の body の JSON 符号化（設計書 9.2.3・9.3.1・9.7）とハッシュの型（9.2.4）。
 module Owl.Infrastructure.CodecSpec (spec) where
 
-import Data.Aeson (Value (..), decode, encode, toJSON)
+import Data.Aeson (Value (..), decode, eitherDecode, encode, object, toJSON, (.=))
 import Data.Foldable (toList)
 import Data.Kind (Type)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -13,6 +13,7 @@ import Test.Hspec
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString.Lazy qualified as LBS
+import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -40,7 +41,8 @@ import Owl.Domain.Reconciliation (ReconciliationEvent)
 import Owl.Domain.Redaction (RedactionEvent)
 import Owl.Domain.Reporting (ReportEvent)
 import Owl.Domain.Shared.DateRange (DateRange)
-import Owl.Domain.Shared.Id (Id, Kind (KFact))
+import Owl.Domain.Shared.Digest (ContentHash, TxDigest, digestHex, parseSha256, sha256Text)
+import Owl.Domain.Shared.Id (Id (..), Kind (KFact, KTx))
 import Owl.Domain.Shared.Money (Currency (JPY), Money (..), Positive)
 import Owl.Domain.Shared.Reason (Reason)
 import Owl.Domain.Storage (StorageEvent)
@@ -49,6 +51,7 @@ import Owl.Domain.Taxpayer (TaxpayerEvent)
 import Owl.Infrastructure.Codec
 import Support.Fixtures (day, mkId)
 import Support.History
+import Support.Store (testPeer)
 
 
 -- | 型の構成子名（Generic から求める。往復テストの網羅性の基準）。
@@ -125,6 +128,19 @@ encodedEvents bytes = case decode bytes of
     _ -> []
 
 
+-- | 親の 'TxDigest' は、テストでは親の ID から作る（保存の手順は "Owl.Infrastructure.Store.TxSpec" で確かめる）。
+parentDigest :: Id 'KTx -> TxDigest
+parentDigest (Id u) = sha256Text (T.pack (show u))
+
+
+encodeTx :: TxHeader -> [DomainEvent] -> LBS.ByteString
+encodeTx header events = either (const "") canonicalJson (encodeTxBody (Just . parentDigest) testPeer header events)
+
+
+decodeTx :: LBS.ByteString -> Either String (TxHeader, [DomainEvent])
+decodeTx bytes = (\b -> (bodyHeader b, bodyEvents b)) <$> (eitherDecode bytes >>= decodeTxBody)
+
+
 encodedHistory :: History -> [LBS.ByteString]
 encodedHistory h = [encodeTx header (toList events) | (header, events) <- historyTxs h]
 
@@ -180,6 +196,9 @@ spec = do
                     let
                         merge = g {txLink = Merges (mkId 1 :| [mkId 2, mkId 3]) [mkId 3, mkId 2]}
                     decodeTx (encodeTx merge []) `shouldBe` Right (merge, [])
+                    -- 親はそれぞれ Tx ID と TxDigest の組で参照する
+                    (bodyParents <$> (eitherDecode (encodeTx merge []) >>= decodeTxBody))
+                        `shouldBe` Right (Map.fromList [(p, parentDigest p) | p <- [mkId 1, mkId 2, mkId 3]])
                 [] -> expectationFailure "empty history"
         it "lists the events of every context of DomainEvent (a new context is not skipped)" $
             Set.fromList (map fst allEventTags)
@@ -198,7 +217,7 @@ spec = do
             Set.toList (seen `Set.difference` Set.fromList allEventTags) `shouldBe` []
 
     describe "ST2 §6.1 決定的な形式" $ do
-        it "writes a versioned header, versioned events and sorted, indented keys" $ do
+        it "writes a versioned header, versioned events and sorted keys without whitespace (canonical JSON)" $ do
             h <- closingHistory
             case encodedHistory h of
                 bytes : _ -> do
@@ -206,13 +225,15 @@ spec = do
                         text = TE.decodeUtf8 (LBS.toStrict bytes)
                         positions =
                             [ T.length (fst (T.breakOn ("\"" <> k <> "\"") text))
-                            | k <- ["actor", "book", "events", "format", "link", "recordedAt", "tx"]
+                            | k <- ["actor", "events", "format", "link", "peer", "recordedAt", "repository", "tx"]
                             ]
                     positions `shouldBe` Set.toAscList (Set.fromList positions)
-                    T.isInfixOf "\n" text `shouldBe` True
-                    T.isInfixOf "\"format\": 1" text `shouldBe` True
-                    T.isInfixOf "\"v\": 1" text `shouldBe` True
-                    T.isInfixOf "\"genesis\": true" text `shouldBe` True
+                    T.isInfixOf "\n" text `shouldBe` False
+                    T.isInfixOf ": " text `shouldBe` False
+                    T.isInfixOf "\"format\":2" text `shouldBe` True
+                    T.isInfixOf "\"v\":1" text `shouldBe` True
+                    T.isInfixOf "\"genesis\":true" text `shouldBe` True
+                    canonicalJson <$> decode @Value bytes `shouldBe` Just bytes
                 [] -> expectationFailure "empty history"
         it "encodes the same transaction to the same bytes" $ do
             h <- closingHistory
@@ -225,9 +246,10 @@ spec = do
                 case encodedHistory h of
                     _ : bytes : _ -> check bytes
                     _ -> expectationFailure "history too short"
-        it "rejects a newer transaction format" $
-            withFirstTx \bytes ->
-                decodeTx (tamper (atKey "format" (const (Number 2))) bytes) `shouldSatisfy` rejected
+        it "DR-043 rejects a newer transaction format and the development format 1" $
+            withFirstTx \bytes -> do
+                decodeTx (tamper (atKey "format" (const (Number 3))) bytes) `shouldSatisfy` rejected
+                decodeTx (tamper (atKey "format" (const (Number 1))) bytes) `shouldSatisfy` rejected
         it "rejects a newer event version" $
             withFirstTx \bytes ->
                 decodeTx (tamper (firstEvent (atKey "v" (const (Number 2)))) bytes) `shouldSatisfy` rejected
@@ -241,6 +263,14 @@ spec = do
                 -- 親子関係の種類が一つに決まらない
                 decodeTx (tamper (atKey "link" (const ambiguousLink)) bytes) `shouldSatisfy` rejected
                 decodeTx (tamper (atKey "tx" (const (String "TX-1234"))) bytes) `shouldSatisfy` rejected
+                -- 親を Tx ID だけで参照する（TxDigest がない）旧い形
+                decodeTx
+                    ( tamper
+                        (atKey "link" (const (object ["follows" .= String "0197a000-0000-7000-8000-000000000001"])))
+                        bytes
+                    )
+                    `shouldSatisfy` rejected
+                decodeTx (tamper (atKey "peer" (const (String "nobody"))) bytes) `shouldSatisfy` rejected
                 decodeTx (LBS.take 40 bytes) `shouldSatisfy` rejected
                 decodeTx "" `shouldSatisfy` rejected
         it "accepts the untouched file (the tampering above is what is rejected)" $
@@ -261,3 +291,31 @@ spec = do
             let
                 huge = Money JPY (2 ^ (70 :: Int))
             parseStored (toStored huge) `shouldBe` Right huge
+
+    describe "T5-01 DR-052 用途とアルゴリズム ID を持つハッシュ" $ do
+        let
+            hex = T.replicate 64 "a"
+            stored alg = object ["alg" .= String alg, "value" .= String hex]
+        it "writes the algorithm id with the value" $
+            toStored (sha256Text "abc" :: ContentHash)
+                `shouldBe` object
+                    [ "alg" .= String "sha256/evidence/1"
+                    , "value" .= String "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+                    ]
+        it "reads the hash of its own purpose and algorithm" $
+            (digestHex <$> parseStored @ContentHash (stored "sha256/evidence/1")) `shouldBe` Right hex
+        it
+            "E8 CR5 rejects a hash of another purpose, an unknown algorithm or version, and a malformed value" $ do
+            parseStored @ContentHash (stored "sha256/tx/1") `shouldSatisfy` rejected
+            parseStored @TxDigest (stored "sha256/evidence/1") `shouldSatisfy` rejected
+            parseStored @ContentHash (stored "sha512/evidence/1") `shouldSatisfy` rejected
+            parseStored @ContentHash (stored "sha256/evidence/2") `shouldSatisfy` rejected
+            parseStored @ContentHash (object ["alg" .= String "sha256/evidence/1", "value" .= String "abc"])
+                `shouldSatisfy` rejected
+            parseStored @ContentHash (String hex) `shouldSatisfy` rejected
+        it
+            "E8 never equates hashes of the same value under different purposes (a different type) nor different values" $ do
+            (parseSha256 hex :: Maybe ContentHash) `shouldBe` parseSha256 (T.toUpper hex)
+            (parseSha256 hex :: Maybe ContentHash) `shouldNotBe` parseSha256 (T.replicate 64 "b")
+            fmap digestHex (parseSha256 hex :: Maybe TxDigest)
+                `shouldBe` fmap digestHex (parseSha256 hex :: Maybe ContentHash)

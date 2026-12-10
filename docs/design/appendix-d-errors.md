@@ -1,6 +1,6 @@
 # 付録D エラーコード
 
-形式：`E-<コンテキスト>-<3桁>`。コードは一度公開したら意味を変えない。`E-STO`・`E-CRY`・`E-SYN`・`E-IPC`・`E-NET`・`E-STP`・`E-GIT` は `InfrastructureError`、それ以外は `DomainError` または CLI の引数エラーである（3.6）。以下は代表例であり、全件は詳細設計で定める。
+形式：`E-<コンテキスト>-<3桁>`。コードは一度公開したら意味を変えない。`E-STO`・`E-CRY`・`E-SYN`・`E-IPC`・`E-NET`・`E-STP` は `InfrastructureError`、それ以外は `DomainError` または CLI の引数エラーである（3.6）。以下は代表例であり、全件は詳細設計で定める。
 
 | コード | 名称 | 対応する不変条件・要件 |
 | --- | --- | --- |
@@ -122,8 +122,6 @@
 | E-STP-001 | ProviderUnreachable | 9.12.1 |
 | E-STP-002 | UnsupportedOperation | ST2 |
 | E-STP-003 | HashMismatch（原本の取込・取得） | 9.12.2, 9.11.8 |
-| E-GIT-001 | GitNotFound（`--git` の指定時だけ） | 9.16 |
-| E-GIT-002 | GitCommandFailed | 9.16 |
 | E-CLI-001 | InvalidArgument | 11.6 |
 | E-CLI-002 | ConfirmationRequired | UX-011 |
 

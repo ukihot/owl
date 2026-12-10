@@ -13,8 +13,8 @@ Phase の番号と優先度は別物である。**P0 の機能はすべて Phase
 | 2 | P0 | 会計上の変更の管理（6.17）：仕訳の訂正方式（取消・訂正・差額修正）、変更区分、評価判断（誤謬・重要性）、報告版の承認・交付、`KnownOn` と時点の区別、修正した報告版（修正再表示・遡及適用・組替え）と期間別影響額 | Decision・Ledger・Reporting・`Correction` | J・C・E・M・K・RV・RS の不変条件のテスト。AC-066〜AC-071 |
 | 3 | P0 | 証憑と法定保存のドメイン（純粋）：Evidence の拡張（原本・業務上の書類・Waiver）、Taxpayer（課税期間ごとの属性・`ConsumptionTaxMethod` の履歴）、LegalRule（版・出典・確認状態・規則のデータ）、Preservation（保存義務・措置・評価・保存期間・電子取引データの検索要件と免除の評価）、Storage（所在と検証）、Tax の P0 部分、Master（部署・取引先）、Book/Account の補助科目と取引先 ID 参照 | `Domain/Evidence.hs` | 法令の境界値とマスタ不変条件のテスト。規則を足しても過去の判定が変わらない。判断できない条件は `NeedsReview`。AC-072〜AC-082, AC-092〜AC-096 のドメイン部分 |
 | 4 | P0 | ローカルの Storage Provider、原本の取込と検証、暗号化した検索用の索引、電子取引データの検索、**最小限の税務調査向けの出力** | `Query/*` | 未対応の操作を成功として扱わない。原本が取れないときに欠落を隠さない。AC-072〜AC-082 |
-| 5 | P0 | Canonical Store（Envelope・Tx DAG・Manifest・原子的な書込・読込と検証・状態キャッシュ）、バックアップと復元、Git をアダプタに格下げ（9.16） | `Store.Tx`（ロック・fsync・rename）、`linearize`、`Codec` | Git なしで記帳・検証・バックアップ・復元ができる。9.5.3 の障害の注入。AC-091 |
-| 6 | P0 | 暗号（正規化 JSON・Ed25519・XChaCha20-Poly1305・鍵の保管・包装・更新・復旧コード）、データ移行（9.17） | `Codec` | 改ざん・鍵違い・別の帳簿への差替えの異常系（P-20）。移行の照合がすべて一致する |
+| 5 | P0 | Canonical Store（Envelope・Tx DAG・Manifest・原子的な書込・読込と検証・形式の版）、バックアップと復元 | `Store.Tx`（ロック・fsync・rename）、`linearize`、`Codec` | Git なしで記帳・検証・バックアップ・復元ができる。9.5.3 の障害の注入。AC-091 |
+| 6 | P0 | 暗号（正規化 JSON・Ed25519・XChaCha20-Poly1305・鍵の保管・包装・更新・復旧コード）、状態キャッシュ（9.13、DEK で暗号化するので暗号の後）、データ移行（9.16） | `Codec` | 改ざん・鍵違い・別の帳簿への差替えの異常系（P-20）。移行の照合がすべて一致する |
 | 7 | P0 | Rust の workspace（`crates/`、`rust-toolchain.toml`、`Cargo.lock`）、IPC（Protocol Buffers）、`owl serve` とプロセスの監視、justfile、CI（quiche の下限・`cargo audit`） | — | Rust のプロセスが落ちても記帳が続く。IPC の接続元・トークン・版の不一致を拒否する |
 | 8 | P0 | **最初に、使用する quiche（0.29.3 以上）の公開 API で TLS Exporter の値を取り出せることを実際のコードで確かめる（阻止条件。取り出せなければ代わりの方式を作らず、決定事項としてレビューに出す）**。そのうえで 2 台の接続、Peer の認証（9.10.2）、ペアリング（9.10.3）、Membership と失効 | — | 未登録・失効済み・組織・帳簿・Epoch の不一致を拒否する。別の接続の証明を再利用できない。AC-084 |
 | 9 | P0 | 2 台の同期（Manifest・Gossip・Anti-Entropy・転送・Quarantine・昇格）、決定論的な統合 Tx と Attestation、解決 Tx、原本の明示的な取得 | `mergeBranches`（統合の順序を 9.3.3 の規則に改める） | 切断・再送・巻き戻し・Equivocation・遅れて届いた Tx のテスト。P-17〜P-21。AC-083, AC-085〜AC-090 |

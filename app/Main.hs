@@ -1,4 +1,5 @@
-{- | 起動の組み立て（composition root）：引数を読み、通信の表示に何を流すかを決めて画面を開く。
+{- | 起動の組み立て（composition root）：引数を読み、この端末の Peer ID を読み、画面を開くか、
+画面を開かないサブコマンド（検査・ロックの解除・バックアップ・復元）を実行する。画面を開くときは通信の表示に何を流すかを決める。
 
 hushway の起動・監督は基盤層（'Owl.Infrastructure.Engine'）が担い、画面は届いた出来事を表示するだけ。
 Organization・Membership（Phase 6・8）までは、どの端末にも証明を出さない（'unregistered'）。
@@ -6,11 +7,13 @@ Organization・Membership（Phase 6・8）までは、どの端末にも証明�
 module Main (main) where
 
 import Data.Text (Text)
+import Data.UUID.Types (UUID)
 import System.Directory (exeExtension)
 import System.Environment (getArgs, getExecutablePath, lookupEnv)
+import System.Exit (exitWith)
 import System.FilePath (replaceFileName, (<.>))
 
-import Owl.Infrastructure.Device (deviceFile, loadPeerId)
+import Owl.Infrastructure.Device (DeviceError (..), deviceFile, loadPeerId)
 import Owl.Infrastructure.Engine
     ( EngineConfig (..)
     , EngineEvents (..)
@@ -20,40 +23,57 @@ import Owl.Infrastructure.Engine
     )
 import Owl.Infrastructure.Ipc.Message (Address, parseAddress)
 import Owl.Infrastructure.NetworkDemo (runNetworkDemo)
-import Owl.Interface.Cli (Launch (..), LaunchError (..), NetworkChoice (..), parseLaunch)
+import Owl.Interface.Cli
+    ( Invocation (..)
+    , Launch (..)
+    , LaunchError (..)
+    , NetworkChoice (..)
+    , parseInvocation
+    )
+import Owl.Interface.Maintenance (runMaintenance)
 import Owl.Interface.Presenter.Network.Pulse (Source (..))
-import Owl.Interface.Tui (NetworkFeed (..), failLaunch, runTui)
-import Owl.Query.NetworkPulse (EngineStop (..), Telemetry)
+import Owl.Interface.Tui (NetworkFeed (..), failDevice, failLaunch, runTui)
+import Owl.Query.NetworkPulse (EngineStop, Telemetry)
 
 
 main :: IO ()
 main = do
-    launch <- either failLaunch pure . parseLaunch =<< getArgs
+    invocation <- either failLaunch pure . parseInvocation =<< getArgs
+    peer <-
+        deviceFile >>= loadPeerId >>= \case
+            Right p -> pure p
+            Left (DeviceIdUnreadable path) -> failDevice path
+            Left (DeviceIdNotSaved path) -> failDevice path
+    case invocation of
+        OpenTui launch -> openTui peer launch
+        other -> runMaintenance peer other >>= exitWith
+
+
+openTui :: UUID -> Launch -> IO ()
+openTui peer launch = do
     feed <- case launchNetwork launch of
         NetworkOff -> pure (NetworkFeed Live \_ _ -> pure ())
         NetworkDemo -> pure (NetworkFeed Demo \heard _ -> runNetworkDemo heard)
         NetworkLive listen dial -> do
             listenAt <- address listen
             dialAt <- traverse address dial
-            pure (NetworkFeed Live (live (launchBook launch) listenAt dialAt))
-    runTui feed (launchBook launch)
+            pure (NetworkFeed Live (live peer (launchBook launch) listenAt dialAt))
+    runTui feed peer (launchBook launch)
 
 
 address :: Text -> IO Address
 address t = maybe (failLaunch (BadAddress t)) pure (parseAddress t)
 
 
--- | 端末の Peer ID を読み、hushway を監督しながら帳簿の更新を 2 秒ごとに告知する（画面を閉じると止まる）。
-live :: FilePath -> Address -> [Address] -> (Telemetry -> IO ()) -> (EngineStop -> IO ()) -> IO ()
-live book listen dial heard lost = do
+-- | hushway を監督しながら、この端末の Manifest の更新を 2 秒ごとに告知する（画面を閉じると止まる）。
+live
+    :: UUID -> FilePath -> Address -> [Address] -> (Telemetry -> IO ()) -> (EngineStop -> IO ()) -> IO ()
+live peer book listen dial heard lost = do
     exe <- hushwayPath
-    deviceFile >>= loadPeerId >>= \case
-        Left _ -> lost PeerIdUnreadable
-        Right peer ->
-            withEngine
-                (EngineConfig exe peer listen dial unregistered)
-                (EngineEvents heard lost)
-                (watchBook 2000000 book)
+    withEngine
+        (EngineConfig exe peer listen dial unregistered)
+        (EngineEvents heard lost)
+        (watchBook 2000000 book peer)
 
 
 -- | 環境変数 @OWL_HUSHWAY@、なければ owl と同じフォルダの hushway。
