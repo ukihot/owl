@@ -20,6 +20,7 @@ module Hasskey.WebAuthn
     )
 where
 
+import Control.Monad (guard)
 import Crypto.Hash (SHA256 (..), hashWith)
 import Crypto.PubKey.ECC.Types (CurveName (SEC_p256r1), getCurveByName)
 import Data.Bits (shiftL, (.&.), (.|.))
@@ -146,22 +147,30 @@ checkFlags rpId authData
     | otherwise = Right ()
 
 
--- | Strict DER: SEQUENCE { INTEGER r, INTEGER s } with short lengths.
+{- | Strict DER (X.690 §8.3, §10.1): SEQUENCE { INTEGER r, INTEGER s } with
+short lengths and minimal two's-complement contents. A leading zero is
+allowed only as sign padding before a byte with its high bit set; a set
+high bit without it is a negative number and is refused.
+-}
 parseDERSignature :: ByteString -> Maybe ECDSA.Signature
 parseDERSignature bytes = do
     (0x30, rest) <- BS.uncons bytes
     (len, body) <- BS.uncons rest
-    if fromIntegral len /= BS.length body || len .&. 0x80 /= 0 then Nothing else pure ()
+    guard (fromIntegral len == BS.length body && len .&. 0x80 == 0)
     (r, afterR) <- derInteger body
     (s, afterS) <- derInteger afterR
-    if BS.null afterS && r > 0 && s > 0 then Just (ECDSA.Signature r s) else Nothing
+    guard (BS.null afterS && r > 0 && s > 0)
+    pure (ECDSA.Signature r s)
     where
         derInteger input = do
             (0x02, rest) <- BS.uncons input
             (len, body) <- BS.uncons rest
-            if len == 0 || len .&. 0x80 /= 0 || fromIntegral len > BS.length body then Nothing else pure ()
+            guard (len .&. 0x80 == 0 && fromIntegral len <= BS.length body)
             let
                 (value, remaining) = BS.splitAt (fromIntegral len) body
+            (first, tailBytes) <- BS.uncons value
+            guard (first .&. 0x80 == 0)
+            guard (first /= 0 || maybe False ((>= 0x80) . fst) (BS.uncons tailBytes))
             pure (BS.foldl' (\acc b -> (acc `shiftL` 8) .|. fromIntegral b) 0 value, remaining)
 
 

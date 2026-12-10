@@ -1,3 +1,5 @@
+{-# LANGUAGE CPP #-}
+
 {- | Relying-party identifiers that need no domain.
 
 A local authentication realm is named
@@ -31,12 +33,12 @@ module Hasskey.Realm
     )
 where
 
-import Control.Exception (IOException, try)
+import Control.Exception (IOException, finally, try)
 import Crypto.Random (getRandomBytes)
 import Data.Bits (shiftR, (.&.), (.|.))
 import Data.Text (Text)
 import Data.Word (Word8)
-import System.Directory (createDirectoryIfMissing, doesFileExist)
+import System.Directory (createDirectoryIfMissing, doesFileExist, removeFile)
 import System.FilePath (takeDirectory)
 
 import Data.ByteString qualified as BS
@@ -44,6 +46,13 @@ import Data.ByteString.Char8 qualified as BC
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.Encoding.Error qualified as TE
+
+
+#if defined(mingw32_HOST_OS)
+import System.Win32.File qualified as Win32
+#else
+import System.Posix.Files qualified as Posix
+#endif
 
 
 -- | A WebAuthn relying-party identifier.
@@ -127,13 +136,22 @@ newLocalRealm application = do
 
 {- | Read the realm stored at the path, or create and store a new one if the
 file does not exist. A stored realm for another application is an error, and
-an unreadable file is never silently replaced.
+an existing file, readable or not, is never replaced.
+
+Creation is safe against concurrent initializers and crashes: the RP ID is
+written in full to a uniquely named temporary file next to the target, then
+published under the target name by an operation that fails if the target
+exists (@link(2)@, or @MoveFileEx@ without @MOVEFILE_REPLACE_EXISTING@).
+The target therefore appears whole or not at all; exactly one initializer
+wins, and every other one reads the winner's realm. A process killed while
+writing leaves only its temporary file, which is never read.
 -}
 loadOrCreateRealm :: FilePath -> Text -> IO (Either RealmError LocalRealm)
 loadOrCreateRealm path application = do
     exists <- doesFileExist path
-    if exists
-        then
+    if exists then readRealm else create
+    where
+        readRealm =
             try (BS.readFile path) >>= \case
                 Left (e :: IOException) -> pure (Left (RealmFileUnreadable path (show e)))
                 Right bytes -> pure $ do
@@ -145,17 +163,39 @@ loadOrCreateRealm path application = do
                     if realmApplication stored == application
                         then Right stored
                         else Left (RealmApplicationMismatch application (realmApplication stored))
-        else
+        create =
             newLocalRealm application >>= \case
                 Left failure -> pure (Left failure)
                 Right realm -> do
-                    written <-
-                        try $ do
-                            createDirectoryIfMissing True (takeDirectory path)
-                            BS.writeFile path (TE.encodeUtf8 (rpIdText (realmRPId realm) <> "\n"))
-                    pure $ case written of
-                        Left (e :: IOException) -> Left (RealmFileUnreadable path (show e))
-                        Right () -> Right realm
+                    suffix <- T.unpack . formatHex . BS.unpack <$> getRandomBytes 8
+                    let
+                        temporary = path <> "." <> suffix <> ".tmp"
+                    published <-
+                        try
+                            ( do
+                                createDirectoryIfMissing True (takeDirectory path)
+                                BS.writeFile temporary (TE.encodeUtf8 (rpIdText (realmRPId realm) <> "\n"))
+                                publishNew temporary path
+                            )
+                            `finally` (try (removeFile temporary) :: IO (Either IOException ()))
+                    case published of
+                        Right () -> pure (Right realm)
+                        Left (e :: IOException) -> do
+                            -- Lost the race (or the target appeared meanwhile): use the winner's.
+                            appeared <- doesFileExist path
+                            if appeared then readRealm else pure (Left (RealmFileUnreadable path (show e)))
+
+
+{- | Give the complete file @from@ the name @to@, failing if @to@ exists.
+On POSIX @from@ stays and the caller removes it.
+-}
+publishNew :: FilePath -> FilePath -> IO ()
+#if defined(mingw32_HOST_OS)
+-- 0x8 = MOVEFILE_WRITE_THROUGH; no MOVEFILE_REPLACE_EXISTING, so an existing target fails.
+publishNew from to = Win32.moveFileEx from (Just to) 0x8
+#else
+publishNew = Posix.createLink
+#endif
 
 
 isLabel :: Text -> Bool
@@ -177,6 +217,12 @@ isUUID uuid =
             | otherwise = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')
 
 
+formatHex :: [Word8] -> Text
+formatHex = T.pack . concatMap (\b -> [digit (b `shiftR` 4), digit (b .&. 15)])
+    where
+        digit n = BC.index "0123456789abcdef" (fromIntegral n)
+
+
 formatUUID :: [Word8] -> Text
 formatUUID bytes =
     let
@@ -184,8 +230,7 @@ formatUUID bytes =
         fix 6 b = (b .&. 0x0f) .|. 0x40
         fix 8 b = (b .&. 0x3f) .|. 0x80
         fix _ b = b
-        hex = concatMap (\b -> [digit (b `shiftR` 4), digit (b .&. 15)]) versioned
-        digit n = BC.index "0123456789abcdef" (fromIntegral n)
+        hex = T.unpack (formatHex versioned)
         (a, r1) = splitAt 8 hex
         (b', r2) = splitAt 4 r1
         (c, r3) = splitAt 4 r2

@@ -4,6 +4,7 @@ import Codec.QRCode (encodeText, toMatrix)
 import Codec.QRCode.Data.ErrorLevel (ErrorLevel (M))
 import Codec.QRCode.Data.QRCodeOptions (defaultQRCodeOptions)
 import Codec.QRCode.Data.TextEncoding (TextEncoding (Iso8859_1))
+import Control.Concurrent (forkIO, newEmptyMVar, putMVar, readMVar, takeMVar)
 import Control.Exception (finally)
 import Control.Monad (unless)
 import Crypto.Error (CryptoFailable (..))
@@ -14,10 +15,16 @@ import Crypto.PubKey.ECC.Types
     , getCurveByName
     )
 import Crypto.Random (getRandomBytes)
+import Data.Foldable (traverse_)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Word (Word64, Word8)
-import System.Directory (createDirectory, getTemporaryDirectory, removeDirectoryRecursive)
-import System.FilePath ((</>))
+import System.Directory
+    ( createDirectory
+    , createDirectoryIfMissing
+    , getTemporaryDirectory
+    , removeDirectoryRecursive
+    )
+import System.FilePath (takeDirectory, (</>))
 import Test.QuickCheck
     ( Args (maxSuccess)
     , Gen
@@ -367,6 +374,45 @@ realmTests = do
         after <- BS.readFile broken
         run "RP ID: an unreadable realm file is reported and not replaced" $
             not (isRight refused) && after == "not a realm"
+        rounds <-
+            traverse
+                ( \attempt -> do
+                    let
+                        racePath = directory </> ("race" <> show attempt) </> "realm"
+                    gate <- newEmptyMVar
+                    done <- traverse (const newEmptyMVar) [1 .. 16 :: Int]
+                    traverse_
+                        (\slot -> forkIO (readMVar gate >> Realm.loadOrCreateRealm racePath "demo" >>= putMVar slot))
+                        done
+                    putMVar gate ()
+                    raced <- traverse takeMVar done
+                    raceStored <- BS.readFile racePath
+                    pure $ case raced of
+                        Right realm : _ ->
+                            all (== Right realm) raced
+                                && raceStored == TE.encodeUtf8 (Realm.rpIdText (Realm.realmRPId realm) <> "\n")
+                        _ -> False
+                )
+                [1 .. 50 :: Int]
+        run "RP ID: concurrent initializations all get the same realm, the one stored" $ and rounds
+        let
+            existing = directory </> "existing"
+            existingRPId = "demo.0f8fad5b-d9cb-469f-a165-70867728950e.hasskey.invalid"
+        BS.writeFile existing (existingRPId <> "\n")
+        kept <- Realm.loadOrCreateRealm existing "demo"
+        keptBytes <- BS.readFile existing
+        run "RP ID: an existing realm is loaded and its file left untouched" $
+            fmap (Realm.rpIdText . Realm.realmRPId) kept == Right (TE.decodeUtf8 existingRPId)
+                && keptBytes == existingRPId <> "\n"
+        let
+            crashed = directory </> "crashed" </> "realm"
+        createDirectoryIfMissing True (takeDirectory crashed)
+        -- What a process killed mid-write leaves: a partial temporary file only.
+        BS.writeFile (crashed <> ".0123456789abcdef.tmp") "demo.0f8f"
+        recovered <- Realm.loadOrCreateRealm crashed "demo"
+        reloaded <- Realm.loadOrCreateRealm crashed "demo"
+        run "RP ID: a partial temporary file from a crashed writer does not block or corrupt the realm" $
+            isRight recovered && recovered == reloaded
 
 
 ctapTests :: IO ()
@@ -474,6 +520,36 @@ webAuthnTests = do
                         signed {CTAP.assertionSignature = padSequence (CTAP.assertionSignature signed)}
                     )
                     == Just WebAuthn.MalformedSignature
+            let
+                withSignature der = WebAuthn.verifyAssertion credential cdhVector signed {CTAP.assertionSignature = der}
+                lowR = BS.pack [0x7f] <> BS.drop 2 vectorR
+            run "WebAuthn DER: the vector rebuilt from r and s keeps its sign-padding zeros and verifies" $
+                derSignature vectorR vectorS == CTAP.assertionSignature signed
+                    && isRight (withSignature (derSignature vectorR vectorS))
+            run "WebAuthn DER: a minimal positive INTEGER below 0x80 is accepted as DER (wrong value)" $
+                failure (withSignature (derSignature lowR vectorS)) == Just WebAuthn.SignatureInvalid
+            traverse_
+                ( \(label, der) ->
+                    run ("WebAuthn DER: " <> label <> " is refused") $
+                        failure (withSignature der) == Just WebAuthn.MalformedSignature
+                )
+                [ ("a negative r (high bit set, no sign-padding zero)", derSignature (BS.drop 1 vectorR) vectorS)
+                , ("a negative s (high bit set, no sign-padding zero)", derSignature vectorR (BS.drop 1 vectorS))
+                , ("a second leading zero before r", derSignature (BS.cons 0 vectorR) vectorS)
+                , ("a second leading zero before s", derSignature vectorR (BS.cons 0 vectorS))
+                , ("a leading zero before a byte below 0x80", derSignature (BS.cons 0 lowR) vectorS)
+                , ("a zero INTEGER r", derSignature (BS.singleton 0) vectorS)
+                , ("a zero-length INTEGER", derSignature BS.empty vectorS)
+                ,
+                    ( "a long-form INTEGER length"
+                    , let
+                        inner = BS.pack [0x02, 0x81, 0x21] <> vectorR <> derTLV 0x02 vectorS
+                      in
+                        derTLV 0x30 inner
+                    )
+                , ("a non-INTEGER tag for r", derTLV 0x30 (derTLV 0x03 vectorR <> derTLV 0x02 vectorS))
+                , ("an INTEGER length running past the SEQUENCE", derTLV 0x30 (BS.pack [0x02, 0x40] <> vectorR))
+                ]
             run "WebAuthn: the same assertion under another RP ID is refused" $
                 failure
                     (WebAuthn.verifyAssertion credential {WebAuthn.storedRPId = Realm.hasskeyTestRPId} cdhVector signed)
@@ -579,6 +655,21 @@ padSequence :: BS.ByteString -> BS.ByteString
 padSequence der = case BS.unpack (BS.take 2 der) of
     [0x30, len] -> BS.pack [0x30, len + 1] <> BS.drop 2 der <> BS.singleton 0
     _ -> der
+
+
+-- | Contents of r and s in the assertion vector: both carry a sign-padding zero.
+vectorR, vectorS :: BS.ByteString
+vectorR = hexBytes "00cd02f2887fa09b552910563f57b3f7150b2f4c4357c9721956c615e8a56a6b44"
+vectorS = hexBytes "00b08984878e81c2daa70dbbb794e899249ddada83df004f79c6d50fc7fa3b269c"
+
+
+-- | ECDSA-Sig-Value from INTEGER contents, taken as given (short-form lengths).
+derSignature :: BS.ByteString -> BS.ByteString -> BS.ByteString
+derSignature r s = derTLV 0x30 (derTLV 0x02 r <> derTLV 0x02 s)
+
+
+derTLV :: Word8 -> BS.ByteString -> BS.ByteString
+derTLV tag content = BS.pack [tag, fromIntegral (BS.length content)] <> content
 
 
 isRight :: Either e a -> Bool
