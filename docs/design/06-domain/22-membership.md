@@ -58,7 +58,7 @@ validAt :: Membership -> PeerId -> Epoch -> Either MembershipError Member
 | `AddPeer` | `PeerAdded` |
 | `ChangePeerRole` | `PeerRoleChanged` |
 | `RevokePeer` | `PeerRevoked`（同じ Tx で `DataKeyRotated`） |
-| `RecoverOwner` | `OwnerRecovered`（Organization Root 鍵の署名。9.8.5） |
+| `RecoverOwner` | `OwnerRecovered`（Organization Root 鍵の署名。9.8.5）。利用者のパスキーの初期化を求めたときは同じ Tx に `ActorCredentialsReset`（6.25） |
 | `RotateDataKey` | `DataKeyRotated`（鍵そのものは含めず、版と包んだ鍵の参照だけ） |
 
 ## 6.22.6. テスト観点

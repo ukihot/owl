@@ -133,13 +133,15 @@ data FactDates = FactDates
 ## 5.4. 主体と理由
 
 ```haskell
-data Actor = User Text                 -- 利用者名（OWL_USER、帳簿設定、OS ユーザー名の順で決定）
+data Actor = User ActorClaim           -- 利用者：名乗り・登録した利用者・本人確認済み（6.25.2）
            | System Process            -- 例：取込処理による重複判定
            | Rule RuleRef              -- 判断規則と方針の版（P1。DEC-016, 6.7.5）
 newtype Reason = Reason Text           -- 空文字列を許さないスマートコンストラクタ
 ```
 
 主体（Actor：操作した利用者）と端末（Peer：記録した装置、6.22）、組織（Organization）、納税者（Taxpayer）は別の概念であり、互いに置き換えない。Tx は Actor と Peer の両方を持つ。
+
+利用者の主体は、名乗り（`Declared`）・登録した利用者（`Registered`）・本人確認済み（`Approved`）を区別し、本人確認のないものを本人確認済みとして表示しない（6.25、AU6）。
 
 理由を必須とする操作：確定済み情報の訂正・取消・改訂、消込の取消、期間の再開、警告の承認、証憑不要宣言、方針の改訂、帳簿設定の変更、手動仕訳、認識しない判断、方針外の処理（手動判断）。
 

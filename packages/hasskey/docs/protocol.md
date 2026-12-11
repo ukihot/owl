@@ -197,3 +197,5 @@ The signature is strict DER (X.690):
 Any deviation is `MalformedSignature`; a well-formed signature that does not verify is `SignatureInvalid`.
 
 `VerifiedAssertion` has no exported constructor; holding one means every check passed.
+
+**Kept evidence** (`AssertionEvidence`: credential ID, authenticator data, client data JSON, signature) lets an assertion be verified again later. `verifyEvidence` requires the kept client data to equal, byte for byte, the client data that the given challenge and the credential's RP ID produce (`ClientDataMismatch` otherwise). It parses the authenticator data (`MalformedAuthenticatorData`) and then applies every assertion check above. The user handle is not kept. With `authenticateChallenge` the caller supplies the challenge and must make it unique to what is approved; `authenticate` draws a fresh random one.

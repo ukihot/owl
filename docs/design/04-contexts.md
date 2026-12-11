@@ -31,6 +31,7 @@
 | Tax | 税務上の判断（課税区分・税率・計算方式の適用）と仕入税額控除 | TaxAssessment | FR-TAX-* | P0（001〜004, 008, 014）、P1（010〜013）、P2（005〜007） |
 | Storage | 保存先、原本の所在、原本の検証 | StorageProvider, StorageLocation | FR-STG-* | P0（ローカル）、P1（NAS・S3・端末） |
 | Membership | 組織、端末、権限、失効、Epoch | Membership | FR-MEM-* | P0 |
+| Actor | 利用者、パスキー、本人確認を求める方針、承認の検証 | ActorRegistry | FR-ACT-* | P1 |
 | Sync（Infrastructure） | Quarantine、昇格、統合の実行、同期の状態 | （ドメインの集約を持たない。統合の判断は `mergeBranches`） | FR-SYN-*, FR-DST-* | P0 |
 | Crypto（Infrastructure） | 暗号化・署名・鍵の保管と配布 | （ドメインの集約を持たない。鍵の版は Membership のイベント） | DR-050〜053, NFR-SEC-* | P0 |
 
@@ -69,6 +70,7 @@ Domain のコンテキストは、すべて owl（Haskell）の単一プロセ�
                     （保存義務・措置・評価。Ledger へは書き込まない）
 
  Membership：Tx の署名者と Epoch の正当性を与える（全コンテキストの記録の受入れの前提）
+ Actor：Tx の主体と承認の正当性を与える。Epoch は Membership と共有する（6.25）
 ```
 
 上流・下流の規則：

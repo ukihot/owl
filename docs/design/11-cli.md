@@ -65,6 +65,7 @@
 | `owl compliance` | `status [--evidence EVD | --period] / retention [EVD] / rules [--show <rule>] / reassess [--scope] / export --from --to --out [--format csv|text]` | FR-PRS-*, FR-ETX-*, FR-RET-*, FR-RUL-*, FR-INS-* | P0（完全な出力は P1） |
 | `owl storage` | `add <種類> <場所> [--encrypt] / list / show / verify [--evidence --storage] / locate <EVD> / retire` | FR-STG-* | P0（ローカル）、P1（NAS・S3） |
 | `owl peer` | `invite / join <コード> / list / show / role <peer> <役割> / revoke <peer> --reason / rotate-keys / recover` | FR-MEM-* | P0 |
+| `owl actor` | `register <表示名> [--role owner|member] / list / show <Actor> / role <Actor> <役割> / retire <Actor> --reason / passkey add <Actor> [--label] / passkey revoke <Actor> <パスキー> --reason / policy require|optional`。承認を求める操作は QR を表示してスマートフォンでの本人確認を待つ。どのコマンドも `--approve` で任意に承認できる | FR-ACT-* | P1 |
 | `owl sync` | `start / stop / status / conflicts / resolve --keep <系列> --reason / quarantine [--discard <id>]` | FR-SYN-*, FR-DST-* | P0 |
 | `owl backup` | `<dest> [--with-originals] / verify <path>` | NFR-BKP-*, 9.14 | P0 |
 | `owl restore` | `<backup> <dir>` | NFR-BKP-003〜005 | P0 |

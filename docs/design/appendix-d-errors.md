@@ -106,6 +106,14 @@
 | E-MEM-002 | NotPermitted（ManageMembership がない） | MB2 |
 | E-MEM-003 | AlreadyRevoked | MB3 |
 | E-MEM-004 | InvitationInvalid（使用済み・期限切れ・試行回数の超過） | 9.10.3 |
+| E-ACT-001 | ApprovalRequired（本人確認を求める操作に承認がない） | AU5 |
+| E-ACT-002 | ApprovalUnavailable（ネットワーク・Bluetooth・未対応の OS・中断・タイムアウト。理由を区別して示す） | AU5, 6.25.8 |
+| E-ACT-003 | ApprovalInvalid（別の Tx への承認・client data・RP ID・UP・UV・署名） | AU3 |
+| E-ACT-004 | UnknownActor / ActorRetired | AU4 |
+| E-ACT-005 | CredentialRevoked / UnknownCredential | AU4 |
+| E-ACT-006 | ApproverNotPermitted（求める役割がない） | AU5 |
+| E-ACT-007 | LastOwnerCredential（最後の Owner・最後のパスキー、パスキーを持つ Owner のいない方針の変更） | AU1, AU2 |
+| E-ACT-008 | AlreadyRetired / AlreadyRevoked | AU8 |
 | E-RED-001 | NotRedactable | 9.15 |
 | E-HIS-001 | UnknownRef | 6.14.1 |
 | E-STO-001 | Locked | 9.5 |

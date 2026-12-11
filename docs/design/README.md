@@ -42,6 +42,7 @@
   - [6.22. Membership（組織と端末）](06-domain/22-membership.md)
   - [6.23. Master（拠点・取引先・仕訳辞書）](06-domain/23-master.md)
   - [6.24. Management（管理会計）](06-domain/24-management.md)
+  - [6.25. Actor（利用者と本人確認）](06-domain/25-actor.md)
 - [7. 整合性検証](07-integrity.md)
 - [8. 集約とトランザクション境界](08-transactions.md)
 - [9. 永続化・暗号・同期](09-persistence/README.md)

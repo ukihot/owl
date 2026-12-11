@@ -35,6 +35,7 @@ Expected values come from implementations other than hasskey, so a self-consiste
 | Noise | Tampered response; wrong length; point off the curve; compressed point; different PSK; 31-byte PSK; replayed message; tampered message; ciphertext from our own direction |
 | CTAP | Non-zero status; malformed CBOR; missing or mistyped fields; trailing bytes; EdDSA key; point off the curve |
 | WebAuthn | Another RP ID; another challenge; another public key; tampered signature; another credential; no UV |
+| Kept evidence | Another challenge; client data of another ceremony; another RP ID; another credential ID; tampered or truncated authenticator data; tampered signature |
 | DER signature | Bytes after the sequence; bytes inside the sequence; negative r; negative s; second leading zero on r or s; leading zero before a byte below `0x80`; zero r; zero-length INTEGER; long-form INTEGER length; non-INTEGER tag; INTEGER length past the sequence |
 | Realm | Invalid application names, including the 64-character boundary; non-canonical UUIDs; another application's realm file; unreadable realm file (left untouched) |
 
@@ -71,6 +72,8 @@ Tests that passed from the start are checked by breaking the implementation on p
 - DER negative-number check
 - DER leading-zero check
 - realm publication replaced by an overwriting rename
+- evidence client-data check
+- evidence credential-ID check
 
 ## 5. Device test matrix
 

@@ -122,6 +122,8 @@ On failure the connection and all session secrets are discarded; a retry starts 
 |---|---|---|
 | `register` | options, RP ID, RP name, user | verified `StoredCredential` or error |
 | `authenticate` | options, RP ID, stored credentials | `VerifiedAssertion` or error |
+| `authenticateChallenge` | options, RP ID, caller's challenge, stored credentials | `VerifiedAssertion` and `AssertionEvidence`, or error |
+| `verifyEvidence` | stored credential, challenge, evidence | `VerifiedAssertion` or error (pure, no phone) |
 
 The application never drives individual protocol steps. `Options` sets the QR renderer, progress reporting and proximity timeout. `VerifiedAssertion` cannot be constructed without verification.
 

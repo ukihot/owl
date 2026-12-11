@@ -7,6 +7,8 @@ First release. Verified end to end with an iPhone from Windows 11
 
 - `Hasskey`: `register` and `authenticate`; a `VerifiedAssertion` exists only
   after the signature, RP ID, user presence and user verification checked.
+- `authenticateChallenge`, `AssertionEvidence` and `verifyEvidence`: approvals
+  bound to a caller's challenge that anyone can verify again later.
 - RP IDs without a domain: `<application>.<uuid>.hasskey.invalid`, with the
   UUID created once and persisted (`loadOrCreateRealm`).
 - PXP 1.0 WD: QR payload, BLE advertisement decryption (proximity only),

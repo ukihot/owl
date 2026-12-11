@@ -8,6 +8,7 @@ import Control.Concurrent (forkIO, newEmptyMVar, putMVar, readMVar, takeMVar)
 import Control.Exception (finally)
 import Control.Monad (unless)
 import Crypto.Error (CryptoFailable (..))
+import Crypto.Hash (SHA256 (..), hashWith)
 import Crypto.PubKey.ECC.Types
     ( Curve
     , CurveName (SEC_p256r1)
@@ -15,6 +16,7 @@ import Crypto.PubKey.ECC.Types
     , getCurveByName
     )
 import Crypto.Random (getRandomBytes)
+import Data.ByteArray (convert)
 import Data.Foldable (traverse_)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Word (Word64, Word8)
@@ -69,6 +71,7 @@ main = do
     realmTests
     ctapTests
     webAuthnTests
+    evidenceTests
 
 
 qrTests :: IO ()
@@ -579,6 +582,86 @@ webAuthnTests = do
             base /= WebAuthn.clientDataHash WebAuthn.Create vectorRPId challenge
                 && base /= WebAuthn.clientDataHash WebAuthn.Get Realm.hasskeyTestRPId challenge
                 && base /= WebAuthn.clientDataHash WebAuthn.Get vectorRPId (BS.pack [1, 2, 4])
+
+
+evidenceTests :: IO ()
+evidenceTests = do
+    let
+        challenge = BS.pack [0xa0 .. 0xbf]
+        clientData = WebAuthn.clientDataJSON WebAuthn.Get vectorRPId challenge
+        authenticatorKey =
+            ECDSA.PrivateKey
+                p256Curve
+                (BS.foldl' (\acc b -> acc * 256 + fromIntegral b) 0 (BS.replicate 32 0x44))
+    ECDSA.Signature r s <-
+        ECDSA.sign authenticatorKey SHA256 (assertionAuthBytes <> sha256Bytes clientData)
+    let
+        evidence =
+            WebAuthn.AssertionEvidence
+                { WebAuthn.evidenceCredentialId = credentialIdVector
+                , WebAuthn.evidenceAuthenticatorData = assertionAuthBytes
+                , WebAuthn.evidenceClientDataJSON = clientData
+                , WebAuthn.evidenceSignature = derSignature (derIntegerContent r) (derIntegerContent s)
+                }
+        credential =
+            either
+                (const Nothing)
+                (either (const Nothing) Just . WebAuthn.verifyRegistration vectorRPId)
+                (CTAP.decodeCTAPResponse makeCredentialResponseVector >>= CTAP.decodeMakeCredentialResponse)
+    case credential of
+        Nothing -> run "test setup: decode the registration vector" False
+        Just stored -> do
+            let
+                check = WebAuthn.verifyEvidence stored challenge
+            run "Evidence: a stored assertion verifies again from its bytes and the challenge" $
+                fmap WebAuthn.verifiedSignCount (check evidence) == Right 0
+            run "Evidence: another challenge is refused" $
+                failure (WebAuthn.verifyEvidence stored (BS.replicate 32 0) evidence)
+                    == Just WebAuthn.ClientDataMismatch
+            run "Evidence: edited client data is refused even if re-signed bytes were swapped in" $
+                failure
+                    ( check
+                        evidence
+                            { WebAuthn.evidenceClientDataJSON =
+                                WebAuthn.clientDataJSON WebAuthn.Create vectorRPId challenge
+                            }
+                    )
+                    == Just WebAuthn.ClientDataMismatch
+            run "Evidence: the same evidence under another RP ID is refused" $
+                failure
+                    (WebAuthn.verifyEvidence stored {WebAuthn.storedRPId = Realm.hasskeyTestRPId} challenge evidence)
+                    == Just WebAuthn.ClientDataMismatch
+            run "Evidence: another credential ID is refused" $
+                failure (check evidence {WebAuthn.evidenceCredentialId = BS.replicate 20 0})
+                    == Just WebAuthn.UnexpectedCredential
+            run "Evidence: tampered authenticator data fails the signature" $
+                failure (check evidence {WebAuthn.evidenceAuthenticatorData = flipLast assertionAuthBytes})
+                    == Just WebAuthn.SignatureInvalid
+            run "Evidence: truncated authenticator data is refused as malformed" $
+                failure (check evidence {WebAuthn.evidenceAuthenticatorData = BS.take 36 assertionAuthBytes})
+                    == Just WebAuthn.MalformedAuthenticatorData
+            run "Evidence: a tampered signature is refused" $
+                failure
+                    (check evidence {WebAuthn.evidenceSignature = flipLast (WebAuthn.evidenceSignature evidence)})
+                    `elem` [Just WebAuthn.SignatureInvalid, Just WebAuthn.MalformedSignature]
+
+
+-- | Minimal non-negative DER INTEGER contents.
+derIntegerContent :: Integer -> BS.ByteString
+derIntegerContent n =
+    let
+        magnitude =
+            BS.reverse
+                (BS.unfoldr (\v -> if v == 0 then Nothing else Just (fromIntegral (v `mod` 256), v `div` 256)) n)
+    in
+        case BS.uncons magnitude of
+            Just (first, _) | first >= 0x80 -> BS.cons 0 magnitude
+            Nothing -> BS.singleton 0
+            _ -> magnitude
+
+
+sha256Bytes :: BS.ByteString -> BS.ByteString
+sha256Bytes = convert . hashWith SHA256
 
 
 -- * Fixtures

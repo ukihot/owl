@@ -44,6 +44,18 @@ main = do
 
 Build with `-threaded`. Storing credentials is up to your application. They contain only public data: the RP ID, the credential ID and the public key.
 
+### Approvals that others can check later
+
+`authenticateChallenge` takes the challenge from you, for example a digest of the record the user approves, and also returns `AssertionEvidence`: the raw, public bytes of the signed response. Store them next to the record. Anyone holding the stored credential can check them again later, without the phone:
+
+```haskell
+Right (_, evidence) <- authenticateChallenge defaultOptions rp (digest record) credentials
+-- later, anywhere:
+verifyEvidence credential (digest record) evidence   -- Either VerifyError VerifiedAssertion
+```
+
+The challenge must be unique to what is approved. `es256KeyBytes` and `es256KeyFromBytes` encode the public key for storage.
+
 ### Options
 
 ```haskell

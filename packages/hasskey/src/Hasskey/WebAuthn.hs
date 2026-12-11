@@ -17,6 +17,11 @@ module Hasskey.WebAuthn
     , clientDataHash
     , verifyRegistration
     , verifyAssertion
+
+      -- * Kept assertions
+    , AssertionEvidence (..)
+    , assertionEvidence
+    , verifyEvidence
     )
 where
 
@@ -42,6 +47,7 @@ import Hasskey.CTAP
     , es256KeyPoint
     , flagUserPresent
     , flagUserVerified
+    , parseAuthenticatorData
     )
 import Hasskey.Realm (RPId, rpIdText)
 
@@ -60,6 +66,10 @@ data VerifyError
     | UnexpectedCredential
     | MalformedSignature
     | SignatureInvalid
+    | -- | Kept client data is not the one this challenge and RP ID produce.
+      ClientDataMismatch
+    | -- | Kept authenticator data does not parse.
+      MalformedAuthenticatorData
     deriving stock (Eq, Show)
 
 
@@ -136,6 +146,58 @@ verifyAssertion stored expectedClientDataHash assertion = do
     if ECDSA.verify SHA256 publicKey signature signed
         then Right (VerifiedAssertion stored (authSignCount authData) (assertionUserId assertion))
         else Left SignatureInvalid
+
+
+{- | The raw bytes of a verified assertion, kept so that anyone holding the
+stored credential and the challenge can check it again later, without the
+phone. All of it is public.
+-}
+data AssertionEvidence = AssertionEvidence
+    { evidenceCredentialId :: !ByteString
+    , evidenceAuthenticatorData :: !ByteString
+    , evidenceClientDataJSON :: !ByteString
+    , evidenceSignature :: !ByteString
+    -- ^ ES256, DER.
+    }
+    deriving stock (Eq, Show)
+
+
+-- | The evidence of an assertion made for this challenge.
+assertionEvidence :: StoredCredential -> ByteString -> Assertion -> AssertionEvidence
+assertionEvidence stored challenge assertion =
+    AssertionEvidence
+        { evidenceCredentialId = storedCredentialId stored
+        , evidenceAuthenticatorData = authDataBytes (assertionAuthData assertion)
+        , evidenceClientDataJSON = clientDataJSON Get (storedRPId stored) challenge
+        , evidenceSignature = assertionSignature assertion
+        }
+
+
+{- | Check kept evidence against the stored credential and the challenge it
+should answer: the client data must be exactly the one this challenge and the
+credential's RP ID produce, then every check of 'verifyAssertion' applies.
+The user handle is not kept, so 'verifiedUserId' is 'Nothing'.
+-}
+verifyEvidence
+    :: StoredCredential -> ByteString -> AssertionEvidence -> Either VerifyError VerifiedAssertion
+verifyEvidence stored challenge evidence
+    | not (constEq (evidenceClientDataJSON evidence) (clientDataJSON Get (storedRPId stored) challenge)) =
+        Left ClientDataMismatch
+    | otherwise = do
+        authData <-
+            either
+                (const (Left MalformedAuthenticatorData))
+                Right
+                (parseAuthenticatorData (evidenceAuthenticatorData evidence))
+        verifyAssertion
+            stored
+            (sha256 (evidenceClientDataJSON evidence))
+            Assertion
+                { assertionCredentialId = Just (evidenceCredentialId evidence)
+                , assertionAuthData = authData
+                , assertionSignature = evidenceSignature evidence
+                , assertionUserId = Nothing
+                }
 
 
 checkFlags :: RPId -> AuthenticatorData -> Either VerifyError ()

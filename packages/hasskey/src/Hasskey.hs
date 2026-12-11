@@ -24,6 +24,7 @@ module Hasskey
     ( -- * Ceremonies
       register
     , authenticate
+    , authenticateChallenge
     , User (..)
     , HasskeyError (..)
 
@@ -38,6 +39,13 @@ module Hasskey
     , verifiedCredential
     , verifiedSignCount
     , verifiedUserId
+
+      -- * Kept evidence
+    , AssertionEvidence (..)
+    , verifyEvidence
+    , ES256Key
+    , es256KeyBytes
+    , es256KeyFromBytes
 
       -- * Relying-party identifiers
     , RPId
@@ -59,12 +67,15 @@ import Data.Text (Text)
 
 import Hasskey.CTAP
     ( CTAPError
+    , ES256Key
     , assertionCredentialId
     , decodeCTAPResponse
     , decodeGetAssertionResponse
     , decodeMakeCredentialResponse
     , encodeGetAssertion
     , encodeMakeCredential
+    , es256KeyBytes
+    , es256KeyFromBytes
     )
 import Hasskey.PXP.BLE.Scanner (BLEScanError, ScannedAdvertisement (..), scanPXPAdvertisement)
 import Hasskey.PXP.QR
@@ -88,15 +99,18 @@ import Hasskey.Realm
     , thirdPartyRPId
     )
 import Hasskey.WebAuthn
-    ( Ceremony (..)
+    ( AssertionEvidence (..)
+    , Ceremony (..)
     , StoredCredential (..)
     , VerifiedAssertion
     , VerifyError (UnexpectedCredential)
+    , assertionEvidence
     , clientDataHash
     , verifiedCredential
     , verifiedSignCount
     , verifiedUserId
     , verifyAssertion
+    , verifyEvidence
     , verifyRegistration
     )
 
@@ -174,6 +188,21 @@ verify the result. Only a 'VerifiedAssertion' means success.
 authenticate :: Options -> RPId -> [StoredCredential] -> IO (Either HasskeyError VerifiedAssertion)
 authenticate options rpId credentials = do
     challenge <- getRandomBytes 32
+    fmap fst <$> authenticateChallenge options rpId challenge credentials
+
+
+{- | Like 'authenticate', with the challenge given by the caller (e.g. a
+digest of what the user approves) and the 'AssertionEvidence' returned for
+'verifyEvidence' to check again later. The caller must make the challenge
+unique to what is approved; a reused challenge allows replay.
+-}
+authenticateChallenge
+    :: Options
+    -> RPId
+    -> ByteString
+    -> [StoredCredential]
+    -> IO (Either HasskeyError (VerifiedAssertion, AssertionEvidence))
+authenticateChallenge options rpId challenge credentials = do
     let
         cdh = clientDataHash Get rpId challenge
         candidates = filter ((== rpId) . storedRPId) credentials
@@ -184,7 +213,8 @@ authenticate options rpId credentials = do
         assertion <-
             firstLeft AuthenticatorFailed (decodeCTAPResponse response >>= decodeGetAssertionResponse)
         credential <- firstLeft VerificationFailed (pick candidates (assertionCredentialId assertion))
-        firstLeft VerificationFailed (verifyAssertion credential cdh assertion)
+        verified <- firstLeft VerificationFailed (verifyAssertion credential cdh assertion)
+        pure (verified, assertionEvidence credential challenge assertion)
     where
         -- CTAP may omit the credential ID when the allow list had one entry.
         pick [only] Nothing = Right only
