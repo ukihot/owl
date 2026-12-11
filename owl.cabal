@@ -284,6 +284,7 @@ library
         Infrastructure.Store.Migration
         Infrastructure.Backup
         Infrastructure.IdGen
+        Infrastructure.Passkey
         Infrastructure.Store.Layout
         Infrastructure.Store.Identity
         Infrastructure.Store.Object
@@ -426,6 +427,7 @@ library
         directory,
         entropy,
         filepath,
+        hasskey ==1.0.*,
         mtl,
         process,
         text,
@@ -574,6 +576,7 @@ test-suite owl-test
         Infrastructure.Crypto.KeyStoreSpec
         Infrastructure.BackupSpec
         Infrastructure.IdGenSpec
+        Infrastructure.PasskeySpec
         Infrastructure.Store.TxSpec
         Domain.Shared.ValidationSpec
         Domain.Shared.KernelSpec
@@ -665,6 +668,7 @@ test-suite owl-test
         ram,
         directory,
         filepath,
+        hasskey,
         process,
         containers,
         text,

@@ -2,7 +2,11 @@ packages: .
 
 -- ツールチェーン固定（ghcup: ghc 9.14.1 / cabal 3.18.2.0 / hls 2.15.0.0）
 with-compiler: ghc-9.14.1
-index-state: hackage.haskell.org 2026-12-01T23:53:32Z
+index-state: hackage.haskell.org 2026-12-11T00:23:21Z
+
+-- hasskey が使う tls → serialise → cborg の上限が base 4.22・time 1.15（GHC 9.14）より前で止まっている。
+-- Hackage の改訂で上限が上がったら外す。
+allow-newer: serialise:base, cborg:base, serialise:ghc-prim, cborg:ghc-prim, serialise:time
 
 tests: True
 benchmarks: True

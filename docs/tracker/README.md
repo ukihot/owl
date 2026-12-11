@@ -4,7 +4,7 @@
 
 - 状態：**完了**（設計どおりに実装し、テストがある）・**一部**（一部だけ実装、または設計と違う形で仮に実装）・**未着手**
 - 優先度は要件定義書の P0〜P3。Phase の番号と優先度は別物で、P0 はすべて Phase 2〜10 で完成させる。
-- 確かめた時点：`cabal test` 1538 件・`cargo nextest` 96 件がすべて通る。`cabal build all` は警告がない。`just lint` は通る。
+- 確かめた時点：`cabal test` 1559 件・`cargo nextest` 96 件がすべて通る。`cabal build all` は警告がない。`just lint` は通る。
 
 ## 全体の状況
 
@@ -166,7 +166,7 @@
 | T12-01 | 12 | 10 台規模の Full Mesh | 未着手 |
 | T12-02 | 12 | 所在の共有と Discovery Lease（6.21.5） | 未着手 |
 | T12-03 | 12 | hasskey の API の追加（呼出し側のチャレンジ・assertion の取出し・保存した assertion の再検証、6.25.8） | 完了（`authenticateChallenge`・`AssertionEvidence`・`verifyEvidence`・`es256KeyBytes`／`es256KeyFromBytes`） |
-| T12-04 | 12 | 利用者と本人確認（ActorRegistry・`ActorClaim`・承認の検証・Quarantine の「承認」・`owl actor`、6.25） | 未着手 |
+| T12-04 | 12 | 利用者と本人確認（ActorRegistry・`ActorClaim`・承認の検証・Quarantine の「承認」・`owl actor`、6.25） | 一部（Hackage の hasskey 1.0.0.0 を依存に追加。`Infrastructure.Passkey.organizationRPId` だけ） |
 | T13-01 | 13 | Rust の探索エンジン | 未着手 |
 | T13-02 | 13 | NAS（SMB・NFS）・S3 互換の Storage Provider | 未着手 |
 | T14-01 | 14 | スキャナ保存の評価 | 未着手 |
