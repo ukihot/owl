@@ -130,7 +130,7 @@ src/
                                   --   Manifest.hs・Object.hs（Envelope・保存オブジェクト）（9.2〜9.6）
     Codec.hs                      -- 正規化 JSON の符号化・復号・アップキャスト（9.2.3, 9.7）
     Crypto/                       -- AEAD・署名・鍵の包装・KeyStore（OS の資格情報ストア）（9.8）
-    Passkey.hs                    -- hasskey による本人確認の IO（QR・BLE・規格の中継サービス）（6.25.8）
+    Passkey.hs                    -- hasskey による本人確認の IO（QR・BLE・規格の中継サービス）（6.25.10）
     Ipc/                          -- hushway との IPC（9.9）
     Sync/                         -- owl serve：Quarantine・昇格・統合の実行（9.11）
     Storage/                      -- Storage Provider のアダプタ（9.12）
@@ -208,7 +208,7 @@ data InfrastructureError
   | StorageProviderError StorageId StorageError   -- 9.12.1
   | IpcError IpcError               -- EngineNotRunning, ConnectionRejected, ProtocolVersion, MessageTooLarge
   | NetworkError NetworkError       -- PeerUnreachable, AuthenticationFailed, TransferAborted
-  | PasskeyError PasskeyError       -- 本人確認の失敗（hasskey の HasskeyError：QR・近接性・中継・認証器・検証）（6.25.8）
+  | PasskeyError PasskeyError       -- 本人確認の失敗（hasskey の HasskeyError：QR・近接性・中継・認証器・検証）（6.25.10）
 ```
 
 規則：

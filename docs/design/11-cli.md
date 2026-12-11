@@ -65,7 +65,8 @@
 | `owl compliance` | `status [--evidence EVD | --period] / retention [EVD] / rules [--show <rule>] / reassess [--scope] / export --from --to --out [--format csv|text]` | FR-PRS-*, FR-ETX-*, FR-RET-*, FR-RUL-*, FR-INS-* | P0（完全な出力は P1） |
 | `owl storage` | `add <種類> <場所> [--encrypt] / list / show / verify [--evidence --storage] / locate <EVD> / retire` | FR-STG-* | P0（ローカル）、P1（NAS・S3） |
 | `owl peer` | `invite / join <コード> / list / show / role <peer> <役割> / revoke <peer> --reason / rotate-keys / recover` | FR-MEM-* | P0 |
-| `owl actor` | `register <表示名> [--role owner|member] / list / show <Actor> / role <Actor> <役割> / retire <Actor> --reason / passkey add <Actor> [--label] / passkey revoke <Actor> <パスキー> --reason / policy require|optional`。承認を求める操作は QR を表示してスマートフォンでの本人確認を待つ。どのコマンドも `--approve` で任意に承認できる | FR-ACT-* | P1 |
+| `owl actor` | `setup / invite <表示名> [--role owner|member] / invite --passkey-for <Actor> / join <コード> / list / show <Actor> / role <Actor> <役割> / retire <Actor> --reason / passkey revoke <Actor> <パスキー> --reason / policy require|optional`。承認を求める操作は QR を表示してスマートフォンでの本人確認を待つ。どのコマンドも `--approve` で任意に承認できる | FR-ACT-* | P1 |
+| `owl signin` / `owl signout` / `owl whoami` | この端末でのサインイン（`signin [<Actor>]`）・サインアウト・今の主体と種類とセッションの期限 | FR-ACT-010 | P1 |
 | `owl sync` | `start / stop / status / conflicts / resolve --keep <系列> --reason / quarantine [--discard <id>]` | FR-SYN-*, FR-DST-* | P0 |
 | `owl backup` | `<dest> [--with-originals] / verify <path>` | NFR-BKP-*, 9.14 | P0 |
 | `owl restore` | `<backup> <dir>` | NFR-BKP-003〜005 | P0 |
@@ -222,3 +223,13 @@ EVD-5b7c20d9  Invoice (electronic transaction)            NEEDS REVIEW
 - **遅延評価**：結果を `evaluate . force`（deepseq）で最後まで評価してから時計を止める。そうしないと、計算の一部が計測の後（表示のとき）に行われ、短く見える。このため、プレゼンテーション層に返すレスポンス DTO と読み取りモデルは `NFData` を導出する（`deriving anyclass (NFData)`、`Generic` 経由）。
 - **内訳**：Canonical Store の読み込み（読み出し・復号・署名の検証）・イベントの再生・保存は基盤層が段階ごとに測り、操作ごとの受け皿（`Infrastructure.Timing` の `TimingSink`）に書く。受け皿は起動の組み立てがプレゼンテーション層と基盤層に渡し、アプリケーション層とドメイン層は知らない。照会（`Query.*`）は純粋なので、プレゼンテーション層が呼び出しを囲んで測る。完了の行には、測った段階だけを括弧で添える（例：「· 0.12 秒（読込 0.03 · 保存 0.08）」）。測っていない部分を推定で埋めない。
 - hushway が送る通信の出来事（9.9.4 の `Telemetry`）とは別の概念で、型も表示の区画も混ぜない。
+
+### 11.7.4. サインインと主体の表示（P1）
+
+利用者の本人確認（6.25）の画面。文言は `Catalog.Actor.*` に置く。
+
+- **起動時**：端末の利用者設定に既定の Actor があり、その Actor がパスキーを持ち、有効なセッションがなければ、帳簿を開いた後にサインインの画面を重ねる。QR（`Infrastructure.Passkey` から受け取った行列を View が描く）と、スマートフォンの進捗（QR を読み取るのを待っている・近くにある・つながった）を示す。`Esc` で飛ばせる。飛ばしたとき・本人確認ができないときは理由を示し、`Registered` のまま仕訳の一覧に進む。
+- **見出し**：画面の上部に、今の主体と種類を常に示す（「山田（サインイン中・18:30 まで）」「山田（本人確認なし）」「owner（名乗り）」）。種類の違いを色だけで示さない。
+- **承認**：承認を求める操作の確定で、同じ QR の画面を重ね、何を承認するか（操作の種類と対象の短縮 ID）を示す。中断・拒否・時間切れは、理由を区別して示し、確定しない（AU5）。
+- **キー**：仕訳の一覧から `i` でサインイン、`o` でサインアウト。キー案内は他の画面と同じく受理キーから作る。
+- 設定（11.7.2）に、既定の Actor・起動時にサインインを求めるか・セッションの長さ（最大 12 時間）・TUI の終了でサインアウトするかを置く。端末ごとの値で、帳簿に記録しない。

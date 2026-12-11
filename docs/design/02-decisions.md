@@ -43,7 +43,7 @@
 | DEC-033 | 拠点・科目（勘定科目と補助科目）・取引先・仕訳辞書を帳簿に記録し、同期。ID 参照・履歴保持・参照先を削除しない。仕訳辞書は自動確定しない | 拠点・取引先は Master、補助科目は Account 集約の子とし、取引先は仕訳・事実・証憑から ID 参照する。初回拠点は主たる拠点として帳簿作成時に原子的に登録する。拠点・科目・取引先とマスタ画面を P0、仕訳辞書と拠点別集計を P1 とする。 | 4.1, 5.2, 6.1, 6.3, 6.5, 6.8, 6.12, 6.23, 11, 14 |
 | DEC-034 | 管理会計は財務会計の正本・確定報告・税務の判定を変えない。集計は元帳と一致させ未割当を示す。生成する仕訳は下書き | 明細の `LineTags`・MG1〜MG17、予算・予測・仮想帳簿は帳簿に記録しない（6.24） |
 | DEC-035 | 確率的資金繰り予測。KM を基準、離散時間生存モデルとモンテカルロ法で分布と資金不足の確率。複雑なモデルはバックテストで改善した場合だけ採用 | 6.24.7（補対数対数リンク・打切りを含む尤度・初到達時刻・CFaR・評価指標・`ForecastSpec` による再現性） |
-| DEC-036 | 利用者の本人確認はスマートフォンのパスキー（hasskey）。RP ID は組織の識別子から導く。承認は記録の内容への署名として Tx に残し、受信側が独立に検証する。電子署名ではない。通常の記帳には求めず、本人確認できないときに省かない | ActorRegistry・`ActorClaim`（`Declared`・`Registered`・`Approved`）・ApprovalDigest・`verifyApproval`・Quarantine の「承認」の段階・`Infrastructure.Passkey`（owl のプロセス。hushway に担わせない）・AU1〜AU8（6.25） |
+| DEC-036 | 利用者の本人確認はスマートフォンのパスキー（hasskey）。RP ID は組織の識別子から導く。日常は端末ごとの期限付きのサインイン、重要な操作は記録の内容への署名（承認）。どちらも Tx に残し、受信側が独立に検証する。電子署名ではない。登録は招待に一本化する。本人確認できないときに承認を省かない | ActorRegistry・`ActorClaim`（`Declared`・`Registered`・`SignedIn`・`Approved`）・SessionDigest・ApprovalDigest・`verifySession`・`verifyApproval`・招待（`ActorInvited`・`ActorJoined`）・Quarantine の「承認」の段階・`Infrastructure.Passkey`（owl のプロセス。hushway に担わせない）・AU1〜AU11（6.25） |
 
 ## 2.2. 技術選定・会計・初期リリースの制約
 

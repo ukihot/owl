@@ -1,6 +1,15 @@
 # 6.25. Actor（利用者と本人確認）
 
-利用者（Actor）は操作を行う人である。端末（Peer、6.22）・組織（Organization）・納税者（6.18）とは別の概念とし、互いに置き換えない。Peer の署名は「どの端末が記録したか」を、Actor の承認は「登録した利用者が本人確認のうえで承認したか」を示す。本人確認はスマートフォンのパスキーで行い、`packages/hasskey` を使う（DEC-036）。本節は P1 である（8.25）。
+利用者（Actor）は操作を行う人である。端末（Peer、6.22）・組織（Organization）・納税者（6.18）とは別の概念とし、互いに置き換えない。Peer の署名は「どの端末が記録したか」を、Actor のサインインと承認は「登録した利用者が本人確認したか」を示す。本人確認はスマートフォンのパスキーで行い、Hackage の `hasskey` を使う（DEC-036）。本節は P1 である（8.25）。
+
+本人確認は二つの粒度で使い分ける。
+
+| 粒度 | いつ | スマートフォンでの確認 | 示すこと |
+| --- | --- | --- | --- |
+| サインイン（6.25.3） | 日常の作業の始まりに一度 | 1 回。以後は有効期限まで不要 | その利用者のパスキーが、この端末でのセッションを始めた。セッション中の記録が本人のものであることは、端末の署名による申告である |
+| 承認（6.25.5） | 重要な操作を確定するたび | 操作ごとに 1 回 | その利用者のパスキーが、この記録の内容そのものを承認した |
+
+通常の記帳はサインインで足り、ネットワークにつながらなくても止まらない。重要な操作（6.25.5）だけが承認を求める。
 
 ## 6.25.1. ActorRegistry 集約
 
@@ -13,7 +22,7 @@ data ActorRegistry = ActorRegistry           -- 集約ルート（組織ごと�
 data ApprovalPolicy = ApprovalOptional | ApprovalRequired
 
 data Actor = Actor                           -- 子
-  { actorId :: ActorId                       -- UUIDv7
+  { actorId :: ActorId                       -- UUIDv7。パスキーのユーザーハンドルにも使う
   , displayName :: Text                      -- 表示用。識別子にしない
   , role :: ActorRole                        -- Owner | Member
   , credentials :: Map CredentialId ActorCredential
@@ -26,6 +35,14 @@ data ActorCredential = ActorCredential       -- 子の子
   , label :: Text                            -- 例：「iPhone」。表示用
   , addedAt :: Epoch
   , revokedAt :: Maybe (Epoch, Reason) }
+
+data ActorInvitation = ActorInvitation       -- 子。一回限り
+  { invitationId :: InvitationId
+  , target :: NewActor Text ActorRole        -- 新しい利用者として参加する
+            | ExistingActor ActorId          -- 既存の利用者がパスキーを足す（新しいスマートフォン等）
+  , secretHash :: Digest                     -- 招待の秘密のハッシュ（sha256/actor-invitation/1）。秘密そのものは記録しない
+  , expiresAt :: UTCTime                     -- 発行した端末の時計による。既定 24 時間
+  , consumedBy :: Maybe TxRef }
 ```
 
 - 構成子は公開しない。Actor と ActorCredential は ActorRegistry のメソッド経由でだけ作成・変更する（§4）。
@@ -52,7 +69,8 @@ owl.<Organization ID（小文字の UUID）>.hasskey.invalid
 data ActorClaim
   = Declared Text                            -- 名乗り。登録外の名前（OWL_USER 等、10 章）
   | Registered ActorId                       -- 登録した利用者を名乗った。本人確認はない
-  | Approved ActorId ActorApproval           -- 本人確認のうえ、この Tx の内容を承認した
+  | SignedIn ActorId SessionId               -- サインイン中の利用者（6.25.3）。本人確認はセッションの開始時
+  | Approved ActorId ActorApproval           -- 本人確認のうえ、この Tx の内容を承認した（6.25.5）
 
 data ActorApproval = ActorApproval
   { approvalCredential :: CredentialId
@@ -61,7 +79,7 @@ data ActorApproval = ActorApproval
   , signature :: ByteString }                -- ES256、DER
 ```
 
-- `Declared` と `Registered` を、本人確認済みとして表示しない（FR-ACT-003）。表示は「名乗り」「登録した利用者（本人確認なし）」「本人確認済み」を区別する（`presentActorClaim`）。
+- 表示は「名乗り」「登録した利用者（本人確認なし）」「サインイン中（セッションの開始時に本人確認）」「承認済み（この記録を本人確認のうえ承認）」を区別する（`presentActorClaim`、FR-ACT-003）。下の段を上の段として表示しない。
 - 統合 Tx（9.3.3）の主体は持たない。統合 Tx の ID に主体を混ぜない規則は変わらない。
 
 ### 承認の対象（チャレンジ）
@@ -75,7 +93,50 @@ ApprovalDigest = SHA-256( "owl/actor-approval/1" ‖ 正規化した Tx（actor.
 - hasskey の client data は `{"type":"webauthn.get","challenge":<ApprovalDigest の base64url>,"origin":"hasskey:<RP ID>","crossOrigin":false}` であり、検証側は同じバイト列を作り直して一致を確かめる。
 - Peer の署名は、承認を含む Tx 全体に対して行う（承認の後に署名する）。
 
-## 6.25.3. 承認の検証
+## 6.25.3. サインイン（日常の本人確認）
+
+日常の作業は、サインインで始める。スマートフォンでの確認は 1 回で、以後は有効期限まで記録ごとの確認はいらない。
+
+```haskell
+data ActorSession = ActorSession             -- ActorRegistry の子。イベントから導く
+  { sessionId :: SessionId                   -- UUIDv7
+  , actorId :: ActorId
+  , peer :: PeerId                           -- サインインした端末。セッションは端末をまたがない
+  , startedAt :: UTCTime
+  , expiresAt :: UTCTime                     -- 開始から最大 12 時間（端末ごとの設定で短くできる）
+  , evidence :: ActorApproval                -- SessionDigest に対するパスキーの署名
+  , endedBy :: Maybe TxRef }                 -- サインアウト
+```
+
+```
+SessionDigest = SHA-256( "owl/actor-session/1" ‖ 組織 ID ‖ 帳簿 ID ‖ 端末 ID ‖ セッション ID ‖ Actor ID ‖ startedAt ‖ expiresAt ‖ Epoch )
+```
+
+手順：
+
+1. 端末の利用者設定（`Interface.Preferences`。帳簿に記録せず同期しない）に、この端末で使う利用者（既定の Actor）を持つ。
+2. TUI の起動時、既定の Actor がパスキーを持っていれば、サインインの画面（QR とスマートフォンの進捗）を出す。CLI では `owl signin [<Actor>]`。
+3. hasskey の `authenticateChallenge`（チャレンジ = SessionDigest）で本人確認し、`ActorSignedIn` を一つの Tx として記録する（端末が署名）。
+4. 以後、その端末で作る Tx の主体は `SignedIn actor session` になる。セッションは端末のデータフォルダに置き（Actor ID・セッション ID・期限だけ。秘密は含まない）、TUI と CLI のどちらからも使う。
+5. `owl signout`・TUI の終了の設定・期限切れでセッションは終わる。サインアウトは `ActorSignedOut` として記録する。期限切れは記録しない（期限そのものが記録に残っている）。
+
+サインインできないとき（ネットワーク・Bluetooth・未対応の OS・利用者が飛ばした）は、理由を示して `Registered` のまま続ける。記帳は止めない。サインインを飛ばしたことを、サインインしたかのように見せない。
+
+受信側の検証（`verifySession`。Quarantine の「承認」の段階）：
+
+| 検証 | 失敗 |
+| --- | --- |
+| `ActorSignedIn` の Tx が、`SignedIn` の Tx の祖先にある | `E-ACT-009 SessionInvalid` |
+| `SignedIn` の Tx の端末が、セッションの端末と同じ | `E-ACT-009 SessionInvalid` |
+| `SignedIn` の Tx の祖先に、そのセッションの `ActorSignedOut` がない | `E-ACT-009 SessionInvalid` |
+| `SignedIn` の Tx の `recordedAt` が、セッションの開始と期限の間にある | `E-ACT-009 SessionInvalid` |
+| セッションの証拠が、SessionDigest に対して、セッションの Epoch で有効な利用者とパスキーで検証できる（6.25.4 と同じ検証） | `E-ACT-003 ApprovalInvalid` ほか |
+
+- 記録日時は端末の時計であり、期限の判定は端末の申告に基づく（NFR-SEC-009）。サインインが示すのは「本人のパスキーがこの端末でセッションを始めた」ことまでで、セッション中の個々の記録を本人が行ったことは、端末の署名による申告である。表示もそのように区別する（AU6）。
+- サインインは、重要な操作の承認（6.25.5）の代わりにならない。
+- `ActorSignedIn`・`ActorSignedOut` は会計上の記録に触れないので、統合の競合（9.11.7 の MG1・MG2）にならない。
+
+## 6.25.4. 承認の検証
 
 ```haskell
 verifyApproval
@@ -92,13 +153,13 @@ verifyApproval
 | `clientDataJSON` が、RP ID と ApprovalDigest から作り直した client data と一致する | `E-ACT-003 ApprovalInvalid` |
 | authData の RP ID のハッシュ・UP・UV | `E-ACT-003 ApprovalInvalid` |
 | 署名が credential の公開鍵で検証できる（DER は厳密に解析する） | `E-ACT-003 ApprovalInvalid` |
-| 操作が求める役割を、利用者が Tx の Epoch で持つ（6.25.4） | `E-ACT-006 ApproverNotPermitted` |
+| 操作が求める役割を、利用者が Tx の Epoch で持つ（6.25.5） | `E-ACT-006 ApproverNotPermitted` |
 
-- 自端末で作る Tx は、確定の前に同じ関数で検証する。受信した Tx は Quarantine の「承認」の段階（9.11.6）で検証する。
+- 自端末で作る Tx は、確定の前に同じ関数で検証する。受信した Tx は Quarantine の「承認」の段階（9.11.6）で検証する。サインインの検証（6.25.3）も同じ段階で行う。
 - 署名カウンターは記録するが判定に使わない（同期するパスキーは 0 のまま）。
 - 承認の検証は、利用者が操作を承認したことを示す。記録の内容が正しいこと、電子署名法上の電子署名であることは示さない（FR-ACT-004、NFR-SEC-009）。
 
-## 6.25.4. 本人確認を求める操作
+## 6.25.5. 本人確認を求める操作
 
 `ApprovalRequired` のとき、次のコマンドの Tx は `Approved` でなければ確定できない（`requiredApproval :: Command -> Maybe ActorRole`）。
 
@@ -116,7 +177,7 @@ verifyApproval
 - `ApprovalOptional` のときも、利用者は任意の操作を承認できる（`owl ... --approve`）。
 - 判断は `decide` の前のドメインサービス `ApprovalService.checkApproval` が行い、各集約の `decide` は承認を知らない。集約を迂回する経路がないよう、Tx を確定する唯一の入口（`Application.Command.Run`）で必ず呼ぶ。
 
-## 6.25.5. 不変条件
+## 6.25.6. 不変条件
 
 | ID | 不変条件 | 要件 |
 | --- | --- | --- |
@@ -124,12 +185,15 @@ verifyApproval
 | AU2 | `ApprovalRequired` の間、最後の Owner の最後の有効なパスキーを停止できない。最後の Owner を停止・降格できない | FR-ACT-002, FR-ACT-005 |
 | AU3 | 承認は、その Tx の ApprovalDigest に対するものだけを受け付ける | FR-ACT-004 |
 | AU4 | 承認は、Tx の Epoch で有効な利用者と credential でだけ受け付ける。停止の前の Epoch で作られ遅れて届いた Tx は受け入れる | FR-ACT-002, FR-ACT-004 |
-| AU5 | `ApprovalRequired` のとき、6.25.4 のコマンドは求める役割の `Approved` でなければ確定しない。本人確認できないときに省かない | FR-ACT-005, NFR-SEC-016 |
-| AU6 | `Declared`・`Registered` を本人確認済みとして表示しない | FR-ACT-003 |
+| AU5 | `ApprovalRequired` のとき、6.25.5 のコマンドは求める役割の `Approved` でなければ確定しない。本人確認できないときに省かない | FR-ACT-005, NFR-SEC-016 |
+| AU6 | 主体の種類を区別して表示し、下の段を上の段として表示しない（`Declared` < `Registered` < `SignedIn` < `Approved`） | FR-ACT-003 |
 | AU7 | パスキーの登録の初期化（`ActorCredentialsReset`）は、Organization Root 鍵の署名による復旧（`RecoverOwner`、9.8.5）と同じ Tx でだけ行える | FR-ACT-007 |
 | AU8 | 停止（利用者・パスキー）は取り消せない。同じパスキーを戻す場合は新しく登録する | FR-ACT-002 |
+| AU9 | 招待は一回限りで期限を持つ。秘密のハッシュが一致し、未使用で期限内の招待でだけ参加できる。招待の対象と役割は招待した Owner が決め、参加する側は変えられない | FR-ACT-009 |
+| AU10 | `SignedIn` は、同じ端末で始まり、祖先にあり、終わっておらず、期限内のセッションでだけ受け付ける。セッションの証拠はその開始の Epoch で有効な利用者とパスキーで検証できる | FR-ACT-010 |
+| AU11 | サインインは承認の代わりにならない。6.25.5 の操作は `SignedIn` では確定しない | FR-ACT-005, FR-ACT-010 |
 
-## 6.25.6. コマンドとイベント
+## 6.25.7. コマンドとイベント
 
 | コマンド | イベント |
 | --- | --- |
@@ -140,24 +204,66 @@ verifyApproval
 | `RevokeCredential` | `CredentialRevoked`（理由） |
 | `ChangeApprovalPolicy` | `ApprovalPolicyChanged` |
 | `RecoverOwner`（6.22.5）に付随 | `ActorCredentialsReset`（対象の利用者。停止したパスキーの一覧） |
+| `InviteActor` | `ActorInvited`（招待 ID・対象・秘密のハッシュ・期限。秘密そのものは含めない） |
+| `JoinActor` | `ActorJoined`（招待 ID・招待の秘密）。同じ Tx に `ActorRegistered`（新しい利用者なら）と `CredentialAdded` |
+| `SignIn` | `ActorSignedIn`（セッション ID・Actor・端末・開始・期限・証拠） |
+| `SignOut` | `ActorSignedOut`（セッション ID） |
 
-### パスキーの登録の手順
+## 6.25.8. 登録の経路
 
-1. `owl actor passkey add <actor>` で、hasskey の `register`（makeCredential、ES256・discoverable・UV 必須）を行う。ユーザーハンドルは Actor ID のバイト列、表示名は Actor の表示名とする。
-2. 続けて同じパスキーで `AddCredential` の Tx を承認する（getAssertion。スマートフォンでの確認は 2 回になる）。登録したパスキーが実際に使えることを、記録の確定の前に確かめる。
-3. `ApprovalRequired` のときは、2 の承認に加えて、既存の Owner の承認を求める（6.25.4）。一つの Tx に承認は一つなので、新しいパスキーの所有の確認は `CredentialAdded` の前に検証だけを行い（承認を Tx に残さない）、Tx は既存の Owner が承認する。
+利用者とパスキーの登録は、次の経路に限る。どの経路も、ブラウザ・専用アプリ・ドメイン・OWL の運営するサーバーを使わない。
 
-### 初めての設定
+### 最初の利用者（`owl init`）
 
-`owl init`（帳簿の作成）の後、`owl actor register` と `owl actor passkey add` を案内する。設定しなくても記帳はでき、主体は `Declared` になる。`owl actor policy require` で `ApprovalRequired` にする。この変更自体が承認を求める（FR-ACT-005）。
+帳簿を作る対話の最後で続けて行う。
 
-## 6.25.7. 照会
+1. 組織と帳簿を作る（`OrganizationCreated`。最初の端末を Owner にする、6.22）。復旧コードを表示する（9.8.5）。
+2. 「あなたの名前」を尋ね、`RegisterActor`（Owner）を記録する。この端末の既定の Actor にする。
+3. 「スマートフォンのパスキーを登録しますか」と尋ねる（推奨）。登録するなら、パスキーの登録（下記）を行い、そのままサインインする。
+4. 「重要な操作に本人確認を求めますか」と尋ねる（推奨。`ApprovalRequired`）。オフラインでの締めなどが止まることを併せて示す。
+5. 予備のパスキーを勧める。別のプラットフォームのスマートフォン（iPhone と Android など）にも登録しておけば、一方のアカウントを失っても止まらない。
 
-- `ActorView`：利用者・役割・パスキー（ラベル・登録した Epoch と Tx・停止）・方針。
-- `ApprovalExplanation`：Tx ごとの主体の種類、承認した利用者とパスキー、検証の結果と検証した時刻、承認を求めた規則（6.25.4 の行）。`owl log` と説明系の照会（6.13）に主体の種類を必ず表示する。
+飛ばした手順は `owl actor setup` で後から行える。飛ばしても記帳はでき、主体は `Registered` になる。
+
+### パスキーの登録（共通の手順）
+
+1. hasskey の `register`（makeCredential。ES256・discoverable・UV 必須）。ユーザーハンドルは Actor ID のバイト列、名前は Actor の表示名、RP ID は組織の RP ID（6.25.1）。
+2. 続けて同じパスキーで、`CredentialAdded` の Tx の ApprovalDigest に対する `authenticateChallenge` を行う。登録したパスキーが実際に使えることを、確定の前に確かめる（スマートフォンでの確認は 2 回）。
+3. 登録の Tx の主体は、新しいパスキーによる `Approved` とする。`ApprovalRequired` で、新しいパスキーの持ち主が Owner でない場合や、既存の利用者にパスキーを足す場合は、招待（下記）で権限を示す。
+
+### 招待による参加（別の人・別の端末・新しいスマートフォン）
+
+家族や従業員が同じ端末を使う場合も、別の端末を使う場合も、既存の利用者が新しいスマートフォンを足す場合も、同じ招待の手順にする。
+
+1. Owner が `owl actor invite <表示名> [--role member]`（新しい利用者）または `owl actor invite --passkey-for <Actor>`（既存の利用者のパスキーの追加）を実行する。`ActorInvited`（招待 ID・対象・秘密のハッシュ・期限）を記録する。`ApprovalRequired` なら、この Tx は Owner の承認を求める。
+2. 一回限りの招待コード（組織 ID・招待 ID・招待の秘密・期限）を表示する。端末のペアリングの招待コード（6.22.4）と同じ形式・同じ扱いとし、ログ・設定ファイルに書かない。
+3. 参加する人は、使う端末（同じ端末でも、ペアリング済みの別の端末でも）で `owl actor join <コード>` を実行し、自分のスマートフォンでパスキーの登録（上記）を行う。
+4. `ActorJoined` を記録する：招待 ID・招待の秘密（ハッシュの照合に使う。使用済みになるので公開されてよい）・`ActorRegistered`（新しい利用者なら）・`CredentialAdded`。主体は新しいパスキーによる `Approved`。
+5. 受信側は、秘密のハッシュが一致すること、招待が未使用で期限内であること（発行した端末と参加した端末の時計による申告）、承認が新しいパスキーで検証できることを確かめる。同じ招待を二つの系列で使った場合は、招待という同じ記録に触れるので統合の競合（MG1）になり、自動では統合しない。
+
+別の端末で参加する場合、先に端末のペアリング（`owl peer invite`・`owl peer join`、6.22.4）を済ませる。端末の招待と利用者の招待は別のもので、一方で他方を兼ねない（端末と利用者は別の概念）。
+
+### スマートフォンを替えた・失った
+
+| 状況 | 手順 |
+| --- | --- |
+| 同じプラットフォームのアカウントで機種を替えた | 何もしない。パスキーはプラットフォームが同期する |
+| 一台を失った（他のパスキーが残っている） | 残ったパスキーでサインインし、`owl actor passkey revoke` で失ったものを停止する（`ApprovalRequired` なら Owner の承認） |
+| 利用者がすべてのパスキーを失った | 別の Owner が `owl actor invite --passkey-for <Actor>` で招待し直し、失ったものを停止する |
+| 最後の Owner がすべてのパスキーを失った | 復旧コードによる復旧（`owl peer recover`）と同じ Tx で、その Owner のパスキーを初期化し（`ActorCredentialsReset`、AU7）、新しく登録する |
+
+### 利用者が離れる
+
+Owner が `owl actor retire <Actor> --reason` を記録する（`ApprovalRequired` なら Owner の承認）。過去の記録の主体は変わらない。その利用者のセッションは以後の Tx で無効になる（AU4）。
+
+## 6.25.9. 照会
+
+- `ActorView`：利用者・役割・パスキー（ラベル・登録した Epoch と Tx・停止）・方針・未使用の招待（期限）。
+- `SessionView`：端末ごとのサインインの履歴（誰が・どの端末で・いつからいつまで）。`owl whoami` は、この端末の今の主体と種類・セッションの期限を示す。
+- `ApprovalExplanation`：Tx ごとの主体の種類、承認した利用者とパスキー、検証の結果と検証した時刻、承認を求めた規則（6.25.5 の行）。`owl log` と説明系の照会（6.13）に主体の種類を必ず表示する。
 - 過去の時点の利用者・パスキーは、その時点の Epoch で示す。現在停止しているパスキーによる過去の正当な承認を、無効だったかのように見せない。
 
-## 6.25.8. 基盤（hasskey との境界）
+## 6.25.10. 基盤（hasskey との境界）
 
 - 本人確認の IO は `Infrastructure.Passkey` が担う：hasskey の呼出し、QR の表示（TUI では View に QR の行列を渡す）、進捗（`WaitingForPhone`・`PhoneNearby`・`ChannelEstablished`）の通知。プレゼンテーション層は hasskey を import しない。
 - hasskey は owl（Haskell）のプロセスで動かす。本人確認の通信（BLE の受信・規格の中継サービスへの WebSocket）は、端末間の同期ではなく、鍵と判断を Haskell の外に出さないため、hushway に担わせない（DEC-025・DEC-036、NFR-SEC-011）。
@@ -173,12 +279,14 @@ hasskey の API（承認のために使うもの）：
 | `verifyEvidence`（純粋関数） | 他の端末での検証（6.25.3） |
 | `es256KeyBytes`・`es256KeyFromBytes` | `ActorCredential` の公開鍵の保存 |
 
-## 6.25.9. テスト観点
+## 6.25.11. テスト観点
 
 - 承認の正常系：自端末で確定し、別の端末の Quarantine でも受け入れる。
 - 異常系：別の Tx への承認の移し替え、Tx の 1 バイトの改変、client data の改変（challenge・origin・type）、RP ID の違う承認（別の組織）、UV のない承認、停止後の Epoch のパスキー・利用者、役割の足りない承認、未知の credential、DER の不正。
 - 停止の前の Epoch で作られ遅れて届いた承認を受け入れる（AU4）。
 - `ApprovalRequired` で、承認のない重要な操作を拒否し、通常の記帳を受け付ける（AU5）。本人確認ができない状況（基盤の失敗を注入）で、承認なしの確定に切り替わらない。
 - AU1・AU2・AU7・AU8 の拒否。
-- `Declared`・`Registered` が本人確認済みとして表示されない（AU6）。
+- 主体の種類が区別して表示され、下の段が上の段として表示されない（AU6）。
+- サインイン：別の端末の Tx・祖先にないセッション・サインアウト後・期限外・停止後のパスキーによるセッションを拒否する（AU10）。サインインだけで重要な操作が確定しない（AU11）。サインインできないときに `Registered` で記帳が続く。
+- 招待：使用済み・期限切れ・秘密の不一致・二つの系列での二重使用（統合の競合になる）・参加する側による対象や役割の変更を拒否する（AU9）。
 - ベクタ：hasskey のテストと同じく、独立した実装（Node の OpenSSL）で作った assertion を使う。実機のスマートフォンを要するテストを `cabal test` に含めない。

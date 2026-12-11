@@ -165,7 +165,7 @@
 | T11-01 | 11 | 仕訳辞書（JournalTemplate、6.23.4。MS8） | 未着手 |
 | T12-01 | 12 | 10 台規模の Full Mesh | 未着手 |
 | T12-02 | 12 | 所在の共有と Discovery Lease（6.21.5） | 未着手 |
-| T12-03 | 12 | hasskey の API の追加（呼出し側のチャレンジ・assertion の取出し・保存した assertion の再検証、6.25.8） | 完了（`authenticateChallenge`・`AssertionEvidence`・`verifyEvidence`・`es256KeyBytes`／`es256KeyFromBytes`） |
+| T12-03 | 12 | hasskey の API の追加（呼出し側のチャレンジ・assertion の取出し・保存した assertion の再検証、6.25.10） | 完了（`authenticateChallenge`・`AssertionEvidence`・`verifyEvidence`・`es256KeyBytes`／`es256KeyFromBytes`） |
 | T12-04 | 12 | 利用者と本人確認（ActorRegistry・`ActorClaim`・承認の検証・Quarantine の「承認」・`owl actor`、6.25） | 一部（Hackage の hasskey 1.0.0.0 を依存に追加。`Infrastructure.Passkey.organizationRPId` だけ） |
 | T13-01 | 13 | Rust の探索エンジン | 未着手 |
 | T13-02 | 13 | NAS（SMB・NFS）・S3 互換の Storage Provider | 未着手 |

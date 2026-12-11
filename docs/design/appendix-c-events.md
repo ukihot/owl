@@ -23,7 +23,7 @@
 | Preservation | EvidenceClassified, ObligationEstablished, RetentionRecalculated, ObligationReleased, PreservationRecorded, SearchArrangementDeclared, ComplianceAssessed, InspectionExported |
 | Storage | StorageRegistered, StorageRetired, LocationRegistered, LocationRemoved, EvidenceVerified, AvailabilityObserved |
 | Membership | OrganizationCreated, PeerInvited, PeerAdded, PeerRoleChanged, PeerRevoked, DataKeyRotated, OwnerRecovered |
-| Actor | ActorRegistered, ActorRoleChanged, ActorRetired, CredentialAdded, CredentialRevoked, ApprovalPolicyChanged, ActorCredentialsReset（P1。6.25） |
+| Actor | ActorRegistered, ActorRoleChanged, ActorRetired, CredentialAdded, CredentialRevoked, ApprovalPolicyChanged, ActorCredentialsReset, ActorInvited, ActorJoined, ActorSignedIn, ActorSignedOut（P1。6.25） |
 | Sync | BranchesResolved（解決 Tx の、除外した系列と理由。9.11.7） |
 | 例外削除 | Redacted（抹消した値・原本と、保存義務の評価） |
 

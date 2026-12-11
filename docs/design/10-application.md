@@ -76,7 +76,7 @@ impact ctx cmd s = do
 | 項目 | 取得元 |
 | --- | --- |
 | `ctxNow` | システム時計（UTC） |
-| `ctxActor` | `--as <Actor>`・`.owl/config.toml` の `user.actor` があれば `Registered`（登録した利用者）。なければ `OWL_USER` → `.owl/config.toml` の `user.name` → OS のユーザー名の `Declared`。承認を求める操作と `--approve` では、パスキーによる本人確認の後に `Approved` にする（6.25.2, 6.25.8） |
+| `ctxActor` | この端末に有効なサインインのセッションがあれば `SignedIn`（6.25.3）。なければ、端末の利用者設定の既定の Actor（または `--as <Actor>`）の `Registered`。登録した利用者がいなければ `OWL_USER` → OS のユーザー名の `Declared`。承認を求める操作と `--approve` では、パスキーによる本人確認の後に `Approved` にする（6.25.2, 6.25.10） |
 | `ctxPeer` | 端末の Peer ID（利用者のデータフォルダの `owl/device-id`、9.1） |
 | `ctxEpoch` | 正本の Membership の現在の Epoch |
 | `ctxIds` | UUIDv7 の無限列（時計＋`entropy`） |

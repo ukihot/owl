@@ -28,7 +28,7 @@
 ```
 
 - `peer` と `epoch` は署名の対象に含める。受信側は「Tx を作った時点の Epoch で、その端末が有効だったか」を判定する（6.22.2）。
-- `actor` は主体の種類を区別する（`Declared`・`Registered`・`Approved`、6.25.2）。`Approved` は承認（credential ID・authData・client data・署名）を持ち、承認は `actor.approval` を除いた Tx の ApprovalDigest に対するものである。端末の署名は承認を含む Tx 全体に行う。
+- `actor` は主体の種類を区別する（`Declared`・`Registered`・`SignedIn`・`Approved`、6.25.2）。`SignedIn` はセッション ID を持つ（6.25.3）。`Approved` は承認（credential ID・authData・client data・署名）を持ち、承認は `actor.approval` を除いた Tx の ApprovalDigest に対するものである。端末の署名は承認を含む Tx 全体に行う。
 - `recordedAt` は端末の時計による記録日時であり、順序の根拠にしない（DR-013）。時計の正しさは保証しない（NFR-SEC-009）。
 - イベントは型名と版（`v`）を持つ。取込イベントは、使用したプロファイルの内容の写しとそのハッシュを含む（FR-IMP-003）。
 - 抹消できる値（摘要・取引先名・メモ・観測の原文等）は Tx に平文で持たず、ソルト付きのハッシュと値のオブジェクトの参照を `redactable` に持つ（9.15）。
@@ -93,6 +93,6 @@ Tx ID が同じオブジェクトを二つ受け取ったときは、正規化�
 | `epoch` で `peer` が有効（失効の Epoch より前）で、必要な権限を持つ | 拒否（`E-SYN-003 RevokedPeer`／`Unauthorized`） |
 | `epoch` を定めた Membership のイベントが、その Tx の祖先にある | 拒否（知りえない Epoch の主張） |
 | 統合 Tx の内容が、親から計算し直した内容と一致する | 拒否（`E-SYN-004 InvalidMerge`） |
-| `actor` が `Approved` なら、承認が Tx の Epoch で有効な利用者とパスキーで検証できる。組織が本人確認を求める方針のとき、6.25.4 の操作が求める役割の `Approved` である | 拒否（`E-ACT-001`〜`006`、6.25.3） |
+| `actor` が `Approved` なら、承認が Tx の Epoch で有効な利用者とパスキーで検証できる。`SignedIn` なら、同じ端末の祖先にある有効期限内のセッションに属する。組織が本人確認を求める方針のとき、6.25.5 の操作が求める役割の `Approved` である | 拒否（`E-ACT-001`〜`009`、6.25.3, 6.25.4） |
 
 失効前の Epoch で作られ、遅れて届いた Tx は受け入れる（FR-MEM-003）。
