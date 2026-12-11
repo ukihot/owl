@@ -63,7 +63,7 @@ engine：Quarantine に置く → owl serve：検証（9.11.6）→ 合格した
 | 正規化 | 再正規化して元の表現と一致する | `NonCanonical` |
 | 署名 | 署名者の公開鍵で検証できる | `InvalidSignature` |
 | Membership | Tx の Epoch で署名者が有効・権限を持つ（失効前に作られた Tx は受け入れる） | `RevokedPeer` / `Unauthorized` |
-| 承認 | `Approved` の承認が Tx の Epoch で有効な利用者とパスキーで検証できる。`SignedIn` のセッションが同じ端末の祖先にあり、終わっておらず期限内で、その証拠が検証できる。本人確認を求める方針のとき、6.25.5 の操作が求める役割の承認を持つ（6.25.3, 6.25.4） | `ApprovalInvalid` / `SessionInvalid` / `ApprovalRequired` |
+| 承認 | `Approved` の承認が Tx の Epoch で有効な利用者とパスキーで検証できる。`SignedIn` のセッションが同じ端末の祖先にあり、終わっておらず期限内で、その証拠が検証できる。パスキーを足す Tx は、足すパスキーごとの所有の証明が同じ Tx の公開鍵で検証でき、権限（承認・招待・Organization Root 鍵の署名）を別に持つ。本人確認を求める方針のとき、6.25.5 の操作が求める役割の承認を持つ（6.25.3, 6.25.4） | `ApprovalInvalid` / `SessionInvalid` / `CredentialProofInvalid` / `ApprovalRequired` |
 | スキーマ | イベントの種類と版を復号できる、識別子の形式 | `SchemaViolation` |
 | Tx DAG | 親の `TxDigest` の一致、循環がない、統合 Tx の再計算と一致、Equivocation でない | `DagViolation` / `Equivocation` |
 | ドメイン | 仮の状態に適用して第 7 章の検証で新しい Error が生じない。ただし締めとの競合など分岐の競合は統合の判断（9.11.7）で扱う | `DomainViolation` |

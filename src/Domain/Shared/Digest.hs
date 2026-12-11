@@ -48,6 +48,14 @@ data HashPurpose
       ManifestPurpose
     | -- | Envelope のバイト列全体（鍵なしの照合：転送・バックアップ）
       ObjectPurpose
+    | -- | 利用者による Tx の承認のチャレンジ（6.25.2）
+      ApprovalPurpose
+    | -- | サインインのチャレンジ（6.25.3）
+      SessionPurpose
+    | -- | 足すパスキーの所有の証明のチャレンジ（6.25.2）
+      CredentialProofPurpose
+    | -- | 利用者の招待の秘密（6.25.8）
+      InvitationPurpose
 
 
 class KnownPurpose (p :: HashPurpose) where
@@ -70,6 +78,18 @@ instance KnownPurpose 'ManifestPurpose where purposeLabel _ = "manifest"
 
 
 instance KnownPurpose 'ObjectPurpose where purposeLabel _ = "object"
+
+
+instance KnownPurpose 'ApprovalPurpose where purposeLabel _ = "actor-approval"
+
+
+instance KnownPurpose 'SessionPurpose where purposeLabel _ = "actor-session"
+
+
+instance KnownPurpose 'CredentialProofPurpose where purposeLabel _ = "credential-proof"
+
+
+instance KnownPurpose 'InvitationPurpose where purposeLabel _ = "actor-invitation"
 
 
 -- | ハッシュのアルゴリズム。用途と版を合わせた ID（'digestAlgorithm'）は保存・表示のときだけ作る。

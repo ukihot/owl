@@ -53,6 +53,11 @@ data Kind
     | KStorage
     | KLocation
     | KVerification
+    | KOrganization
+    | KPeer
+    | KActor
+    | KSession
+    | KInvitation
 
 
 newtype Id (k :: Kind) = Id UUID

@@ -28,7 +28,7 @@
 ```
 
 - `peer` と `epoch` は署名の対象に含める。受信側は「Tx を作った時点の Epoch で、その端末が有効だったか」を判定する（6.22.2）。
-- `actor` は主体の種類を区別する（`Declared`・`Registered`・`SignedIn`・`Approved`、6.25.2）。`SignedIn` はセッション ID を持つ（6.25.3）。`Approved` は承認（credential ID・authData・client data・署名）を持ち、承認は `actor.approval` を除いた Tx の ApprovalDigest に対するものである。端末の署名は承認を含む Tx 全体に行う。
+- `actor` は主体の種類を区別する（`Declared`・`Registered`・`SignedIn`・`Approved`、6.25.2）。`SignedIn` はセッション ID を持つ（6.25.3）。パスキーを足す Tx は、主体とは別に `credentialProofs`（足すパスキーの所有の証明。ProofDigest に対する署名で、同じ Tx の公開鍵で検証する。権限には数えない、6.25.2）を持つ。`Approved` は承認（credential ID・authData・client data・署名）を持ち、承認は `actor.approval` を除いた Tx の ApprovalDigest に対するものである。端末の署名は承認を含む Tx 全体に行う。
 - `recordedAt` は端末の時計による記録日時であり、順序の根拠にしない（DR-013）。時計の正しさは保証しない（NFR-SEC-009）。
 - イベントは型名と版（`v`）を持つ。取込イベントは、使用したプロファイルの内容の写しとそのハッシュを含む（FR-IMP-003）。
 - 抹消できる値（摘要・取引先名・メモ・観測の原文等）は Tx に平文で持たず、ソルト付きのハッシュと値のオブジェクトの参照を `redactable` に持つ（9.15）。

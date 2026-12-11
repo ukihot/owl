@@ -26,6 +26,9 @@ import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
 
 import Application.Command.Book.CreateBook (createBook)
+import Domain.Actor qualified as Actor
+import Domain.Actor.Assertion (PasskeyAssertion (..))
+import Domain.Shared.Epoch (Epoch (..))
 import Application.Command.Transaction.RecordTransaction (recordTransaction)
 import Domain.Book
     ( TxHeader (..)
@@ -52,7 +55,7 @@ import Domain.Preservation.Retention
     )
 import Domain.Shared.Actor (Actor (..))
 import Domain.Shared.DateRange (DateRange)
-import Domain.Shared.Digest (sha256Text)
+import Domain.Shared.Digest (Digest, HashPurpose (..), sha256Text)
 import Domain.Shared.Id (Id (..))
 import Domain.Shared.Money (Currency (JPY), Money (..))
 import Domain.Shared.Reason (mkReason)
@@ -477,6 +480,11 @@ main = do
                 (whnf (fmap (T.length . renderAddress) . parseAddress) "[2001:db8:0:0:1:0:0:1]:4433")
             ]
         , bgroup
+            "actor"
+            [ bench "register 200 actors with passkeys" (whnf (length . show . actorRegistry) 200)
+            , bench "verify 200 approvals" (whnf verifyApprovals (actorRegistry 200))
+            ]
+        , bgroup
             "presenter"
             [ bench
                 "rule basis (1000 rules, both languages)"
@@ -507,3 +515,67 @@ main = do
                 )
             ]
         ]
+
+
+-- | 利用者 n 人（先頭が Owner）と、各人のパスキー一つ。Epoch は操作ごとに進める。
+actorRegistry :: Int -> Actor.ActorRegistry
+actorRegistry n = foldl' step (Actor.emptyRegistry actorOrg) (zip [0 ..] (concatMap commands [1 .. n]))
+    where
+        commands i =
+            [ Actor.RegisterActor (actorOf i) (T.pack ("actor " <> show i)) (if i == 1 then Actor.Owner else Actor.Member)
+            , Actor.AddCredential (actorOf i) (Actor.NewCredential (credentialOf i) (publicKeyOf i) "phone")
+            ]
+        step reg (e, cmd) =
+            let context = (actorContext (Epoch e)){Actor.ctxProofs = proofsFor cmd}
+             in either (const reg) (foldl' (flip (Actor.applyEvent (Epoch e))) reg) (Actor.decide context cmd reg)
+        proofsFor = \case
+            Actor.AddCredential _ new -> [PasskeyAssertion actorOrg (Actor.newCredentialKey new) actorProofDigest True (evidenceOf' (Actor.newCredentialId new))]
+            _ -> []
+
+
+verifyApprovals :: Actor.ActorRegistry -> Int
+verifyApprovals reg =
+    length
+        [ ()
+        | i <- [1 .. 200]
+        , let digest = sha256Text ("tx-" <> T.show i)
+        , Right _ <- [Actor.verifyApproval reg (Epoch 1000) digest (actorOf i) (PasskeyAssertion actorOrg (publicKeyOf i) digest True (evidenceOf' (credentialOf i)))]
+        ]
+
+
+actorOrg :: Actor.OrganizationId
+actorOrg = Id (fromWords 1 2 3 4)
+
+
+actorOf :: Int -> Actor.ActorId
+actorOf i = Id (fromWords 9 9 9 (fromIntegral i))
+
+
+credentialOf :: Int -> Actor.CredentialId
+credentialOf i = fromMaybe (error "bench credential") (Actor.mkCredentialId (BC.pack (show i)))
+
+
+publicKeyOf :: Int -> Actor.PasskeyPublicKey
+publicKeyOf i = fromMaybe (error "bench key") (Actor.mkPasskeyPublicKey (BS.cons 4 (BS.replicate 64 (fromIntegral i))))
+
+
+evidenceOf' :: Actor.CredentialId -> Actor.PasskeyEvidence
+evidenceOf' c = Actor.PasskeyEvidence c "authData" "clientData" "signature"
+
+
+actorProofDigest :: Digest 'CredentialProofPurpose
+actorProofDigest = sha256Text "bench proof"
+
+
+actorContext :: Epoch -> Actor.ActorContext
+actorContext e =
+    Actor.ActorContext
+        { Actor.ctxBook = Id (fromWords 5 6 7 8)
+        , Actor.ctxPeer = Id (fromWords 5 6 7 9)
+        , Actor.ctxEpoch = e
+        , Actor.ctxRecordedAt = UTCTime (fromGregorian 2026 12 11) 0
+        , Actor.ctxApproval = Nothing
+        , Actor.ctxRootSigned = False
+        , Actor.ctxProofDigest = actorProofDigest
+        , Actor.ctxProofs = []
+        }

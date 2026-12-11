@@ -33,6 +33,7 @@ library
         Domain.Shared.DateRange
         Domain.Shared.Digest
         Domain.Shared.Change
+        Domain.Shared.Epoch
         Domain.Book.Account
         Domain.Counterparty
         Domain.Office
@@ -59,6 +60,10 @@ library
         Domain.Taxpayer
         Domain.Taxpayer.Method
         Domain.Taxpayer.Profile
+        Domain.Actor
+        Domain.Actor.Approval
+        Domain.Actor.Assertion
+        Domain.Actor.Registry
         Domain.Storage
         Domain.Storage.Location
         Domain.Storage.Provider
@@ -473,6 +478,8 @@ test-suite owl-test
         Domain.Preservation.RetentionSpec
         Domain.PreservationSpec
         Domain.StorageSpec
+        Domain.ActorSpec
+        Domain.Actor.BoundarySpec
         Domain.TaxSpec
         Domain.RedactionSpec
         Application.Command.MergeSpec
