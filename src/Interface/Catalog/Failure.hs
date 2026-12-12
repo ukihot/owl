@@ -5,6 +5,7 @@
 module Interface.Catalog.Failure
     ( FailureMessage (..)
     , failureText
+    , isKeyStoreUnavailable
     , Explanation (..)
     , explanationLines
     , namedAccount
@@ -16,6 +17,7 @@ module Interface.Catalog.Failure
     )
 where
 
+import Data.List (isPrefixOf)
 import Data.Text (Text)
 
 import Data.Text qualified as T
@@ -68,6 +70,8 @@ data FailureMessage
     | CannotReplay Text
     | WriteFailed Text
     | CheckFolder
+    | KeyStoreUnavailableMessage
+    | KeyStoreHint
     | WhyLabel
     | FixLabel
     deriving stock (Eq, Show)
@@ -106,6 +110,10 @@ failureText = \case
         CannotReplay name -> "The stored transactions cannot be replayed: " <> name
         WriteFailed reason -> "The book could not be written: " <> reason
         CheckFolder -> "Check the folder's permissions and free space."
+        KeyStoreUnavailableMessage ->
+            "The OS credential store is unavailable, so nothing was recorded (E-CRY-001). OWL does not fall back to a plaintext key file."
+        KeyStoreHint ->
+            "On Linux, start a Secret Service provider (e.g. gnome-keyring or kwallet) in your desktop session; in headless or WSL environments, run OWL where such a provider is available."
         WhyLabel -> "Why: "
         FixLabel -> "Fix: "
     Japanese -> \case
@@ -133,6 +141,10 @@ failureText = \case
         CannotReplay name -> "保存された Tx を再生できません：" <> name
         WriteFailed reason -> "帳簿に書き込めませんでした：" <> reason
         CheckFolder -> "フォルダの権限と空き容量を確かめてください。"
+        KeyStoreUnavailableMessage ->
+            "OSの資格情報ストアが使えないため、何も記録していません（E-CRY-001）。平文の鍵ファイルには切り替えません。"
+        KeyStoreHint ->
+            "Linuxでは、デスクトップセッションでSecret Serviceを提供するデーモン（gnome-keyringやkwalletなど）を起動してください。headless環境やWSLでは、そのような提供元が使える環境でOWLを実行してください。"
         WhyLabel -> "理由："
         FixLabel -> "直し方："
 
@@ -168,3 +180,8 @@ detailIndent = "  "
 -- | 中身の規則を包む構成子の名前の末尾（@…Error@）。
 wrapperSuffix :: String
 wrapperSuffix = "Error"
+
+
+-- | 保存の失敗が、資格情報ストアが使えないこと（E-CRY-001）によるか。
+isKeyStoreUnavailable :: String -> Bool
+isKeyStoreUnavailable = isPrefixOf "E-CRY-001"

@@ -41,6 +41,7 @@ count word = length . filter (word `T.isInfixOf`) . noticeLines
 
 spec :: Spec
 spec = do
+    keyStoreSpec
     describe "presentFieldErrors" $ do
         it "names each unreadable field and what it accepts" $ do
             let
@@ -128,3 +129,15 @@ spec = do
                     `shouldBe` replicate 3 Failed
         it "UX-019 explains a failure in Japanese when chosen" $
             presentFailure Japanese plainLabels Diverged `shouldSatisfy` mentions "分岐"
+
+keyStoreSpec :: Spec
+keyStoreSpec = describe "E-CRY-001 key store unavailable" $
+    it "explains the Secret Service requirement instead of showing the raw error" $ do
+        let
+            notice =
+                presentFailure
+                    Japanese
+                    plainLabels
+                    (NotSaved (StoreFailed "E-CRY-001 KeyStoreUnavailable"))
+        all (`mentions` notice) ["Secret Service", "gnome-keyring", "平文"] `shouldBe` True
+        count "StoreFailed" notice `shouldBe` 0

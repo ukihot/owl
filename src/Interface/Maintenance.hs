@@ -34,7 +34,9 @@ import Interface.Preferences
     , loadPreferences
     , preferencesFile
     )
+import Interface.Catalog.Language (Language)
 import Interface.Presenter.Book.Maintenance
+import Interface.Presenter.Failure (plainLabels, presentFailure)
 import Interface.Presenter.Notice (Notice (..), Tone (..))
 
 
@@ -46,7 +48,7 @@ runMaintenance keys peer invocation = do
     now <- getCurrentTime
     outcome <- case invocation of
         OpenTui _ -> pure Nothing
-        InitBook book options -> Just <$> initBook keys peer book options
+        InitBook book options -> Just <$> initBook lang keys peer book options
         MigrateBook book dry -> Just <$> runMigration keys peer book dry
         RecoverBook book -> Just <$> runRecovery keys peer book
         CheckBook book -> Just . presentCheck lang <$> checkBook keys peer book
@@ -63,8 +65,8 @@ runMaintenance keys peer invocation = do
             pure (if code == 0 then ExitSuccess else ExitFailure code)
 
 
-initBook :: KeyStore -> UUID -> FilePath -> [(String, String)] -> IO Outcome
-initBook keys peer root options = case request of
+initBook :: Language -> KeyStore -> UUID -> FilePath -> [(String, String)] -> IO Outcome
+initBook lang keys peer root options = case request of
     Nothing -> pure (failed "帳簿名、事業者名、会計年度開始日、初回拠点の情報を指定してください。")
     Just input -> do
         terminal <- (&&) <$> hIsTerminalDevice stdin <*> hIsTerminalDevice stderr
@@ -73,10 +75,10 @@ initBook keys peer root options = case request of
             else do
                 createDirectoryIfMissing True root
                 initializeBook keys root peer confirmRecovery >>= \case
-                    Left e -> pure (failed (T.pack (show e)))
+                    Left e -> pure (Outcome (presentFailure lang plainLabels (NotSaved e)) 1)
                     Right () ->
                         openBook keys peer (User (cbEntityName input)) root >>= \case
-                            Left e -> pure (failed (T.pack (show e)))
+                            Left e -> pure (Outcome (presentFailure lang plainLabels (NotSaved e)) 1)
                             Right opened ->
                                 runUseCase opened (\env state -> createBook env state input) >>= \case
                                     Left _ -> pure (failed "帳簿を作成できませんでした。")

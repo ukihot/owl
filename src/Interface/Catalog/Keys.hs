@@ -187,17 +187,23 @@ lookupKeys lang = ScreenKeys keys (say lang)
             PickPrevious -> [bind Vty.KUp]
             PickNext -> [bind Vty.KDown]
             PickAccept -> [bind Vty.KEnter]
+            PickAcceptNext -> [bind '\t']
+            PickAcceptPrevious -> [bind Vty.KBackTab]
             PickClose -> [bind Vty.KEsc]
         say = \case
             English -> \case
                 PickPrevious -> "previous"
                 PickNext -> "next"
                 PickAccept -> "fill in"
+                PickAcceptNext -> "fill in and next field"
+                PickAcceptPrevious -> "fill in and previous field"
                 PickClose -> "close"
             Japanese -> \case
                 PickPrevious -> "前へ"
                 PickNext -> "次へ"
                 PickAccept -> "入れる"
+                PickAcceptNext -> "入れて次の欄"
+                PickAcceptPrevious -> "入れて前の欄"
                 PickClose -> "閉じる"
 
 

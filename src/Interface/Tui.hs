@@ -14,7 +14,7 @@ import Brick.Focus (FocusRing, focusGetCurrent, focusNext, focusPrev, focusRing,
 import Brick.Keybindings (handleKey)
 import Brick.Main (App (..), customMainWithDefaultVty, halt)
 import Brick.Types (BrickEvent (..), EventM, Widget, nestEventM')
-import Brick.Widgets.Core (vBox)
+import Brick.Widgets.Core (Padding (..), padBottom, vBox)
 import Brick.Widgets.Edit (Editor, applyEdit, editorText, getEditContents, handleEditorEvent)
 import Control.Concurrent (forkIO, killThread, threadDelay)
 import Control.Exception
@@ -106,7 +106,7 @@ import Interface.Presenter.Master.MasterList
     , MasterScreen (..)
     , presentMaster
     )
-import Interface.Presenter.Network.Pulse (Source (..), presentPulse)
+import Interface.Presenter.Network.Pulse (PulsePanel (..), Source (..), presentPulse)
 import Interface.Presenter.Notice (Notice (..))
 import Interface.Presenter.Preferences.Settings
     ( SettingsScreen (..)
@@ -293,9 +293,9 @@ app =
 draw :: Tui -> [Widget Name]
 draw t =
     drawPulse
-        0
-        (presentActivity lang (clock t) (frame t) <$> pending t)
-        (presentPulse lang (source t) lifetime (clock t) (frame t) (pulse t))
+        1
+        activity
+        panel
         : drawFooter footer
         : underHeader case mode t of
             Browsing -> [drawJournal (journal t) (selected t) (notice t)]
@@ -325,17 +325,22 @@ draw t =
     where
         lang = language t
         lifetime = fromIntegral (prefPulseSeconds (shown t))
+        activity = presentActivity lang (clock t) (frame t) <$> pending t
+        panel = presentPulse lang (source t) lifetime (clock t) (frame t) (pulse t)
+        -- 右下の通信表示（行数＋状態）と最下行の操作案内の分だけ、画面の下部を空ける
+        reserved = 1 + 1 + length (panelRows panel) + maybe 0 (const 1) activity
         -- 重ねる一覧は最上行の下へずらし、画面そのもの（最後のレイヤー）は最上行の下に並べる
         underHeader layers = case reverse layers of
             screen : overlays ->
                 reverse (map belowHeader overlays)
-                    <> [ vBox
-                            [ drawHeader
-                                crumbSeparator
-                                (screenTitle (journal t) : crumbs (mode t))
-                                (versionLabel (T.pack (showVersion version)))
-                            , screen
-                            ]
+                    <> [ padBottom (Pad reserved) $
+                            vBox
+                                [ drawHeader
+                                    crumbSeparator
+                                    (screenTitle (journal t) : crumbs (mode t))
+                                    (versionLabel (T.pack (showVersion version)))
+                                , screen
+                                ]
                        ]
             [] -> []
         -- 今いる画面までの道筋
@@ -434,12 +439,16 @@ handle event = do
                         Suggesting n -> (suggestions t l typed, n, Suggesting)
                         Consulting n -> (lookupItems (consulted t l), n, Consulting)
                     pickAt q = put t {mode = Filling kind back ring fields q}
+                    acceptWith ring' = case drop index items of
+                        item : _ ->
+                            put t {mode = Filling kind back ring' (fillIn i (itemValue item) fields) Nothing}
+                        [] -> pickAt Nothing
                 handled <- dispatch (lookupKeys (language t)) key mods \case
                     PickPrevious -> pickAt (Just (again (moveSelection (length items) (-1) index)))
                     PickNext -> pickAt (Just (again (moveSelection (length items) 1 index)))
-                    PickAccept -> case drop index items of
-                        item : _ -> put t {mode = Filling kind back ring (fillIn i (itemValue item) fields) Nothing}
-                        [] -> pickAt Nothing
+                    PickAccept -> acceptWith ring
+                    PickAcceptNext -> acceptWith (focusNext ring)
+                    PickAcceptPrevious -> acceptWith (focusPrev ring)
                     PickClose -> pickAt Nothing
                 -- 候補を選ぶ途中で文字を打てば、候補から欄に戻ってそのまま入力する（重ねたマスタでは受けない）
                 unless handled case p of

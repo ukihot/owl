@@ -85,3 +85,6 @@ spec = do
             accepts (formKeys English False) (ctrl ' ') `shouldBe` False
         it "names Ctrl+Space once in the hint line" $
             T.count "Ctrl+Space" (hintLine (keyHints (formKeys English True))) `shouldBe` 1
+        it "accepts Tab and Shift+Tab while picking, to fill in and move between fields" $ do
+            accepts (lookupKeys English) (bind '\t') `shouldBe` True
+            accepts (lookupKeys English) (bind Vty.KBackTab) `shouldBe` True

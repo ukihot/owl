@@ -6,12 +6,13 @@ module Infrastructure.Crypto.Recovery
     , displayRecoveryCode
     , recoveryWords
     , confirmWord
+    , dictionaryCandidates
     , initializeKeys
     , recoverKeys
     )
 where
 
-import Control.Monad (unless, when)
+import Control.Monad (filterM, unless, when)
 import Control.Monad.Except (ExceptT (..), runExceptT, throwError)
 import Control.Monad.IO.Class (liftIO)
 import Crypto.Error (CryptoFailable (..))
@@ -21,6 +22,9 @@ import Data.ByteArray (ScrubbedBytes)
 import Data.ByteString (ByteString)
 import Data.Text (Text)
 import Data.UUID.Types (UUID)
+import System.Directory (doesFileExist, getCurrentDirectory)
+import System.Environment (getExecutablePath)
+import System.FilePath (takeDirectory, (</>))
 import System.IO (Handle, hPutBuf)
 
 import Crypto.Hash qualified as Hash
@@ -53,10 +57,43 @@ uuid :: UUID -> ByteString
 uuid = LBS.toStrict . UUID.toByteString
 
 
+{- | 語彙ファイルの場所：通常はデータディレクトリ（@owl_datadir@）。
+dist-newstyle の実行ファイルを直接叩く開発時など、そこに無い場合は実行ファイルと
+作業フォルダの祖先から @data/bip39-english.txt@ を探す。見つからなければ、
+探した場所と対処を示して失敗する。
+-}
+dictionaryPath :: IO FilePath
+dictionaryPath = do
+    installed <- getDataFileName "data/bip39-english.txt"
+    exe <- getExecutablePath
+    cwd <- getCurrentDirectory
+    let candidates = dictionaryCandidates installed exe cwd
+    existing <- filterM doesFileExist candidates
+    case existing of
+        path : _ -> pure path
+        [] ->
+            fail
+                ( "復旧コードの語彙ファイル（data/bip39-english.txt）が見つかりません。探した場所: "
+                    <> unwords candidates
+                    <> "。OWLをインストールするか、cabal run で実行するか、owl_datadir を設定してください。"
+                )
+
+
+-- | 語彙ファイルの候補：データディレクトリ、実行ファイルの祖先、作業フォルダの祖先（近い順）。
+dictionaryCandidates :: FilePath -> FilePath -> FilePath -> [FilePath]
+dictionaryCandidates installed exe cwd =
+    installed : concatMap ancestors [takeDirectory exe, cwd]
+    where
+        ancestors dir =
+            [ ancestor </> "data" </> "bip39-english.txt"
+            | ancestor <- take 12 (iterate takeDirectory dir)
+            ]
+
+
 -- BIP-39 English の 256 bit の乱数と 8 bit のチェックサム。
 newRecoveryCode :: IO RecoveryCode
 newRecoveryCode = do
-    path <- getDataFileName "data/bip39-english.txt"
+    path <- dictionaryPath
     dictionary <- BC.lines <$> BS.readFile path
     unless
         ( length dictionary == 2048

@@ -421,6 +421,7 @@ library
         Interface.Catalog.Book.Maintenance
         Interface.Presenter.Book.Maintenance
         Interface.Tui
+        Interface.Utf8
     other-modules:
         Domain.Book.StandardChart
         Domain.Book.Readiness
@@ -674,6 +675,9 @@ test-suite owl-test
         Interface.LiteralSpec
         Interface.LayerSpec
         Interface.CliSpec
+        Interface.Utf8Spec
+        Interface.View.NoticeSpec
+        Infrastructure.Crypto.RecoverySpec
         Interface.TuiSpec
     build-depends:
         owl,

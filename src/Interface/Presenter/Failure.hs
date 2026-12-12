@@ -102,7 +102,10 @@ presentFailure lang labels =
                 ]
             StoreLineage es -> [say (NotOneHistory (T.intercalate listSeparator (map errorName es)))]
             StoreReplay e -> [say (CannotReplay (errorName e))]
-            StoreFailed message -> [say (WriteFailed (T.pack message)), say CheckFolder]
+            StoreFailed message
+                | isKeyStoreUnavailable message ->
+                    [say KeyStoreUnavailableMessage, say KeyStoreHint]
+                | otherwise -> [say (WriteFailed (T.pack message)), say CheckFolder]
 
 
 {- | 規則の名前（構成子）だけを示す。包む構成子（@…Error@）は中身の名前まで辿る。
