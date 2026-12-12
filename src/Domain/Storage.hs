@@ -46,8 +46,8 @@ import Domain.Storage.Location
 import Domain.Storage.Provider
 
 
-data StorageState = StorageState
-    { providers :: Map StorageId StorageProvider
+data StorageState = StorageState {
+    providers :: Map StorageId StorageProvider
     , identities :: Map StorageIdentity StorageId
     , locations :: Map LocationId StorageLocation
     , byEvidence :: Map (Id 'KEvidence) (Set LocationId)
@@ -83,9 +83,9 @@ findActiveLocationsOf e = filter isActiveLocation . findLocationsOf e
 
 
 -- | 他の集約を読む判断（証憑の原本・保存義務の評価）。
-data StorageContext = StorageContext
-    { artifactOf :: Id 'KEvidence -> Maybe (Id 'KArtifact, ContentHash)
-    -- ^ 証憑の原本とそのハッシュ
+data StorageContext = StorageContext {
+    -- 証憑の原本とそのハッシュ
+    artifactOf :: Id 'KEvidence -> Maybe (Id 'KArtifact, ContentHash)
     , mayRemoveLocation :: Day -> Id 'KEvidence -> Bool
     -- ^ その日に保存義務を評価し直して、所在を削除してよいか（6.20.6 canRelease。ST3）
     }
@@ -210,18 +210,18 @@ decide context command state = case command of
 applyEvent :: StorageState -> StorageEvent -> StorageState
 applyEvent s = \case
     StorageRegistered i input ->
-        s
-            { providers = Map.insert i (registerStorage i input) (providers s)
+        s {
+            providers = Map.insert i (registerStorage i input) (providers s)
             , identities = Map.insert (identity input) i (identities s)
             }
     LocationRegistered i input at ->
-        s
-            { locations = Map.insert i (registerLocation i input at) (locations s)
+        s {
+            locations = Map.insert i (registerLocation i input at) (locations s)
             , byEvidence = Map.insertWith Set.union (locationEvidence input) (Set.singleton i) (byEvidence s)
             }
     EvidenceVerified v ->
-        (on (verifiedLocation v) (addVerification v))
-            { verificationIds = Set.insert (verificationId v) (verificationIds s)
+        (on (verifiedLocation v) (addVerification v)) {
+            verificationIds = Set.insert (verificationId v) (verificationIds s)
             }
     AvailabilityObserved i a at -> on i (addObservation a at)
     LocationRemoved i r -> on i (removeLocation r)

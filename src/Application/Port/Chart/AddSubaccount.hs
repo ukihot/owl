@@ -8,9 +8,9 @@ where
 import Data.Text (Text)
 
 
-data AddSubaccountRequest = AddSubaccountRequest
-    { asAccount :: Text
-    -- ^ 親の勘定科目のコード
+data AddSubaccountRequest = AddSubaccountRequest {
+    -- 親の勘定科目のコード
+    asAccount :: Text
     , asCode :: Text
     , asName :: Text
     }

@@ -30,8 +30,8 @@ import Domain.Ledger.Journal
 import Domain.Shared.Id (LineId (..))
 
 
-data SubaccountBalanceView = SubaccountBalanceView
-    { balanceAccount :: AccountId
+data SubaccountBalanceView = SubaccountBalanceView {
+    balanceAccount :: AccountId
     , balanceAsOf :: Day
     , balanceRows :: [SubaccountBalance]
     -- ^ 補助科目なし（あれば）に続き、補助科目の識別子の順。取引のない補助科目も零で示す。
@@ -43,9 +43,9 @@ data SubaccountBalanceView = SubaccountBalanceView
     deriving stock (Eq, Show)
 
 
-data SubaccountBalance = SubaccountBalance
-    { balanceSubaccount :: Maybe SubaccountId
-    -- ^ 'Nothing' は補助科目なし。
+data SubaccountBalance = SubaccountBalance {
+    -- 'Nothing' は補助科目なし。
+    balanceSubaccount :: Maybe SubaccountId
     , balanceAmount :: Integer
     , balanceLines :: [LineId]
     }

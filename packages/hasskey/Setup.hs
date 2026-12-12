@@ -21,8 +21,8 @@ import System.Info (arch, os)
 main :: IO ()
 main =
     defaultMainWithHooks
-        simpleUserHooks
-            { preBuild = \_ _ -> windowsSDKBuildInfo
+        simpleUserHooks {
+            preBuild = \_ _ -> windowsSDKBuildInfo
             }
 
 
@@ -36,8 +36,8 @@ windowsSDKBuildInfo
         (cppwinrtInclude, windowsSdkLibraries) <- findWindowsSDK
         pure
             ( Just
-                emptyBuildInfo
-                    { includeDirs = [makeSymbolicPath cppwinrtInclude]
+                emptyBuildInfo {
+                    includeDirs = [makeSymbolicPath cppwinrtInclude]
                     , extraLibDirs = [makeSymbolicPath windowsSdkLibraries]
                     }
             , []

@@ -118,8 +118,8 @@ import Hasskey.WebAuthn
 {- | The account the passkey is created for. The ID must not identify the
 person outside this application (WebAuthn: up to 64 random bytes).
 -}
-data User = User
-    { userId :: !ByteString
+data User = User {
+    userId :: !ByteString
     , userName :: !Text
     , userDisplayName :: !Text
     }
@@ -135,9 +135,9 @@ data Progress
 
 
 -- | How to show the QR code and report progress.
-data Options = Options
-    { optionShowQR :: QRSession -> IO (Either QRRenderError ())
-    -- ^ Show the QR code; the default draws it on standard output.
+data Options = Options {
+    -- Show the QR code; the default draws it on standard output.
+    optionShowQR :: QRSession -> IO (Either QRRenderError ())
     , optionProgress :: Progress -> IO ()
     , optionProximityTimeout :: Int
     -- ^ Milliseconds to wait for the phone's BLE advertisement.
@@ -147,8 +147,8 @@ data Options = Options
 -- | Draw the QR on standard output, report nothing, wait 120 s for the phone.
 defaultOptions :: Options
 defaultOptions =
-    Options
-        { optionShowQR = putQRSession
+    Options {
+        optionShowQR = putQRSession
         , optionProgress = const (pure ())
         , optionProximityTimeout = 120_000
         }

@@ -30,9 +30,9 @@ import Domain.Period.FiscalYear qualified as Year
 
 
 -- | 交付済みの版を修正するための材料（6.17.8）。台帳は使わない。
-data AmendContext = AmendContext
-    { amendChart :: ChartState
-    -- ^ 現在の科目体系（影響額の科目の種類と、組替えの木）。
+data AmendContext = AmendContext {
+    -- 現在の科目体系（影響額の科目の種類と、組替えの木）。
+    amendChart :: ChartState
     , amendYears :: FiscalYearState
     , amendEffects :: [(DecisionId, PeriodEffect)]
     -- ^ 系譜が指す確定した判断の期間別影響額。
@@ -99,8 +99,8 @@ place
     -> Figure
     -> (Figure, [ReportLine], [(DecisionId, Money, Money)])
 place placed figure =
-    ( figure
-        { figureChildren = children
+    ( figure {
+        figureChildren = children
         , figureAmount = plus (figureAmount figure) [s | (_, s, _) <- added]
         , figureDebit = plus (figureDebit figure) [v | (_, _, v) <- added, minor v > 0]
         , figureCredit =
@@ -161,8 +161,8 @@ reclassify chart kind figures
                         (sortOn Account.code (Map.findWithDefault [] (Account.accountId account) childrenByParent))
                         <> extra
             in
-                own
-                    { figureKey = "account:" <> Account.code account
+                own {
+                    figureKey = "account:" <> Account.code account
                     , figureLabel = Account.name account
                     , figureAccount = Just (Account.accountId account)
                     , figureChildren = children
@@ -180,8 +180,8 @@ reclassify chart kind figures
 ownParts :: Figure -> [(AccountId, Figure)]
 ownParts figure =
     [ ( a
-      , figure
-            { figureChildren = []
+      , figure {
+            figureChildren = []
             , figureAmount = less figureAmount
             , figureDebit = less figureDebit
             , figureCredit = less figureCredit

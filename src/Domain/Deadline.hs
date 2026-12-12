@@ -24,7 +24,14 @@ where
 import Data.Data (Data)
 import Data.List (sortOn)
 import Data.Text (Text)
-import Data.Time.Calendar (Day, addDays, addGregorianMonthsClip, fromGregorian, gregorianMonthLength, toGregorian)
+import Data.Time.Calendar
+    ( Day
+    , addDays
+    , addGregorianMonthsClip
+    , fromGregorian
+    , gregorianMonthLength
+    , toGregorian
+    )
 import GHC.Generics (Generic)
 
 import Data.Text qualified as T
@@ -78,9 +85,9 @@ data DueOffset
 
 
 -- | 期限の規則。法令・制度に基づく値はここにデータとして入る。
-data DeadlineRule = DeadlineRule
-    { ruleKey :: Text
-    -- ^ 規則の識別子（例：@income-tax.filing@）。根拠の表示に使う。
+data DeadlineRule = DeadlineRule {
+    -- 規則の識別子（例：@income-tax.filing@）。根拠の表示に使う。
+    ruleKey :: Text
     , ruleTitle :: Text
     , ruleCategory :: DeadlineCategory
     , ruleTaxpayers :: [TaxpayerType]
@@ -101,8 +108,8 @@ data DeadlineSource
     deriving stock (Data, Eq, Generic, Show)
 
 
-data Deadline = Deadline
-    { deadlineDueOn :: Day
+data Deadline = Deadline {
+    deadlineDueOn :: Day
     , deadlineTitle :: Text
     , deadlineCategory :: DeadlineCategory
     , deadlineSource :: DeadlineSource
@@ -115,9 +122,9 @@ data Deadline = Deadline
 -- | 規則データの自己検証。空の識別子・題名と負のずらしを拒否する。
 validateRule :: DeadlineRule -> [Text]
 validateRule rule =
-    [ "規則の識別子が空" | T.null (T.strip (ruleKey rule)) ]
-        <> [ "規則の題名が空" | T.null (T.strip (ruleTitle rule)) ]
-        <> [ "期限のずらしが負" | offsetMonths (ruleOffset rule) < 0 ]
+    ["規則の識別子が空" | T.null (T.strip (ruleKey rule))]
+        <> ["規則の題名が空" | T.null (T.strip (ruleTitle rule))]
+        <> ["期限のずらしが負" | offsetMonths (ruleOffset rule) < 0]
     where
         offsetMonths = \case
             MonthsAfterPeriodEnd n -> n
@@ -129,6 +136,7 @@ monthEndOf :: Day -> Day
 monthEndOf day = fromGregorian y m (gregorianMonthLength y m)
     where
         (y, m, _) = toGregorian day
+
 
 dueOn :: DeadlineRule -> PeriodProfile -> Day
 dueOn rule profile = case ruleOffset rule of
@@ -151,9 +159,10 @@ appliesTo rule profile =
 -}
 deriveTaxDeadlines :: Day -> Day -> [DeadlineRule] -> [PeriodProfile] -> [Deadline]
 deriveTaxDeadlines from until rules profiles =
-    sortOn deadlineDueOn
-        [ Deadline
-            { deadlineDueOn = due
+    sortOn
+        deadlineDueOn
+        [ Deadline {
+            deadlineDueOn = due
             , deadlineTitle = ruleTitle rule
             , deadlineCategory = ruleCategory rule
             , deadlineSource = FromTaxRule (ruleKey rule) (profilePeriod profile)
@@ -163,7 +172,8 @@ deriveTaxDeadlines from until rules profiles =
         , null (validateRule rule)
         , profile <- profiles
         , appliesTo rule profile
-        , let due = dueOn rule profile
+        , let
+            due = dueOn rule profile
         , from <= due && due <= until
         ]
 
@@ -177,8 +187,8 @@ deriveContractDeadlines from until contracts =
     where
         live = filter (maybe True (from <) . terminatedOn) contracts
         noticeDeadlines =
-            [ Deadline
-                { deadlineDueOn = due
+            [ Deadline {
+                deadlineDueOn = due
                 , deadlineTitle = contractTitle (contractContent c) <> "（解約・更新の申出期限）"
                 , deadlineCategory = ContractNotice
                 , deadlineSource = FromContract (contractId c)
@@ -190,8 +200,8 @@ deriveContractDeadlines from until contracts =
             , isActiveOn due c
             ]
         paymentDeadlines =
-            [ Deadline
-                { deadlineDueOn = due
+            [ Deadline {
+                deadlineDueOn = due
                 , deadlineTitle = contractTitle (contractContent c) <> "（支払予定）"
                 , deadlineCategory = ContractPayment
                 , deadlineSource = FromContract (contractId c)
@@ -205,5 +215,6 @@ deriveContractDeadlines from until contracts =
 -- | 税務系と契約系を合わせて期限日の順に返す。
 deriveDeadlines :: Day -> Day -> [DeadlineRule] -> [PeriodProfile] -> [Contract] -> [Deadline]
 deriveDeadlines from until rules profiles contracts =
-    sortOn deadlineDueOn
+    sortOn
+        deadlineDueOn
         (deriveTaxDeadlines from until rules profiles <> deriveContractDeadlines from until contracts)

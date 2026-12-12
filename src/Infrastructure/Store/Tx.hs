@@ -66,8 +66,8 @@ import Infrastructure.Store.Object (decodeObject, encodeObject, objectFiles, obj
 
 
 -- | 読み込んだ Tx：body・'TxDigest'・保存オブジェクトの ID。
-data StoredTx = StoredTx
-    { stxBody :: TxBody
+data StoredTx = StoredTx {
+    stxBody :: TxBody
     , stxDigest :: TxDigest
     , stxObject :: UUID
     }
@@ -75,9 +75,9 @@ data StoredTx = StoredTx
 
 
 -- | 読み込んだ正本。
-data StoredBook = StoredBook
-    { storedBookId :: Maybe BookId
-    -- ^ @owl.toml@ の帳簿 ID（まだ作られていなければ 'Nothing'）
+data StoredBook = StoredBook {
+    -- @owl.toml@ の帳簿 ID（まだ作られていなければ 'Nothing'）
+    storedBookId :: Maybe BookId
     , storedTxs :: Map (Id 'KTx) StoredTx
     -- ^ 正本に含める Tx（Manifest の末端から到達できるものと、その子孫で Manifest の更新の前に中断したもの）
     , storedLineage :: Maybe Lineage
@@ -90,9 +90,9 @@ data StoredBook = StoredBook
 
 
 -- | 目録の照合（9.4.2）と巻き戻しの検出（9.4.3）の結果、中断の残骸（9.5.3）。
-data LoadReport = LoadReport
-    { reportProblems :: [IntegrityProblem]
-    -- ^ Error：照会はできるが更新を拒否する
+data LoadReport = LoadReport {
+    -- Error：照会はできるが更新を拒否する
+    reportProblems :: [IntegrityProblem]
     , reportPending :: [Id 'KTx]
     -- ^ Info：Manifest の更新の前に中断した Tx。次の書込で Manifest に含める
     , reportUnreachable :: [Id 'KTx]

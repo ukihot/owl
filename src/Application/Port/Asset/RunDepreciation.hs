@@ -11,17 +11,17 @@ import Data.Time.Calendar (Day)
 
 
 -- | 資源ごとに生成した償却の判断と仕訳。
-data DepreciationEntry = DepreciationEntry
-    { depreciatedResource :: Text
+data DepreciationEntry = DepreciationEntry {
+    depreciatedResource :: Text
     , depreciationDecision :: Text
     , depreciationEntry :: Text
     }
     deriving stock (Eq, Show)
 
 
-data RunDepreciationRequest = RunDepreciationRequest
-    { rdpPeriod :: Text
-    -- ^ 会計期間（例：@2027-03@）
+data RunDepreciationRequest = RunDepreciationRequest {
+    -- 会計期間（例：@2027-03@）
+    rdpPeriod :: Text
     , rdpDate :: Day
     , rdpPost :: Bool
     -- ^ 利用者が確定を明示したときだけ確定する。既定では下書き
@@ -29,8 +29,8 @@ data RunDepreciationRequest = RunDepreciationRequest
     deriving stock (Eq, Show)
 
 
-data RunDepreciationResponse = RunDepreciationResponse
-    { responseDepreciations :: [DepreciationEntry]
-    -- ^ 今回生成した償却。既に生成済みの月は含めない
+data RunDepreciationResponse = RunDepreciationResponse {
+    -- 今回生成した償却。既に生成済みの月は含めない
+    responseDepreciations :: [DepreciationEntry]
     }
     deriving stock (Eq, Show)

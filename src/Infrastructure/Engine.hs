@@ -72,9 +72,9 @@ import Query.NetworkPulse (ConnRole, EngineStop (..), Telemetry (..))
 
 
 -- | Peer の認証の署名と検証（設計書 9.9.4）。鍵は owl の中にだけある。
-data Authenticator = Authenticator
-    { authProve :: Exporter -> ConnRole -> UUID -> IO (Maybe ByteString)
-    -- ^ 自分の証明（Exporter・自分の役割・相手が名乗る Peer ID に署名する）。出せなければ 'Nothing'
+data Authenticator = Authenticator {
+    -- 自分の証明（Exporter・自分の役割・相手が名乗る Peer ID に署名する）。出せなければ 'Nothing'
+    authProve :: Exporter -> ConnRole -> UUID -> IO (Maybe ByteString)
     , authVerify :: Exporter -> ConnRole -> UUID -> ByteString -> IO Bool
     -- ^ 相手の証明を検証する
     }
@@ -87,8 +87,8 @@ unregistered :: Authenticator
 unregistered = Authenticator (\_ _ _ -> pure Nothing) (\_ _ _ _ -> pure False)
 
 
-data EngineConfig = EngineConfig
-    { engineExecutable :: FilePath
+data EngineConfig = EngineConfig {
+    engineExecutable :: FilePath
     , enginePeer :: UUID
     , engineListen :: Address
     , engineDial :: [Address]
@@ -96,15 +96,15 @@ data EngineConfig = EngineConfig
     }
 
 
-data EngineEvents = EngineEvents
-    { onTelemetry :: Telemetry -> IO ()
+data EngineEvents = EngineEvents {
+    onTelemetry :: Telemetry -> IO ()
     , onStopped :: EngineStop -> IO ()
     }
 
 
 -- | 動いている hushway（起動し直したら次の hushway）への指示の口と、最後に告知した帳簿の要約。
-data Engine = Engine
-    { engineCurrent :: MVar (Maybe Pipes)
+data Engine = Engine {
+    engineCurrent :: MVar (Maybe Pipes)
     , engineLatest :: MVar (Maybe (Word64, ByteString))
     }
 
@@ -204,8 +204,8 @@ runOnce config events engine = do
             spawned <-
                 try @IOException $
                     createProcess
-                        (proc (engineExecutable config) ["--pipe", name])
-                            { std_in = CreatePipe
+                        (proc (engineExecutable config) ["--pipe", name]) {
+                            std_in = CreatePipe
                             , std_out = NoStream
                             , std_err = NoStream
                             }

@@ -554,12 +554,13 @@ spec = do
                 decide (withProof 3 (ctxAt e4)) (AddCredential bob (newCred 3)) reg
                     `shouldRejectWith` CredentialAdditionNotAuthorized bob
 
-        it "AU13 他の Member の承認では、他人にパスキーを足せない" $
-            withRegistry
+        it "AU13 他の Member の承認では、他人にパスキーを足せない"
+            $ withRegistry
                 ( seeded
                     >>= run (ctxAt e4) (RegisterActor carol "Carol" Member)
                     >>= run (withProof 4 (ctxAt e5)) (AddCredential carol (newCred 4))
-                ) $ \reg ->
+                )
+            $ \reg ->
                 decide (approvedBy reg carol 4 (withProof 3 (ctxAt (Epoch 6)))) (AddCredential bob (newCred 3)) reg
                     `shouldRejectWith` CredentialAdditionNotAuthorized bob
 
@@ -610,11 +611,12 @@ spec = do
             invited target = seeded >>= run (ctxAt e4) (invite target (hours 24))
             joinCtx n = withProof n ((ctxAt e5) {ctxRecordedAt = hours 1})
 
-        it "AU9 新しい利用者として参加し、名前と役割は招待のとおりになる" $
-            withRegistry
+        it "AU9 新しい利用者として参加し、名前と役割は招待のとおりになる"
+            $ withRegistry
                 ( invited (NewActor "Carol" Member)
                     >>= run (joinCtx 4) (JoinActor invitation secret carol (newCred 4))
-                ) $ \reg -> do
+                )
+            $ \reg -> do
                 (actorName <$> findActor carol reg) `shouldBe` Just "Carol"
                 (findActor carol reg >>= roleAt (Epoch 6)) `shouldBe` Just Member
                 (map credentialId . activeCredentialsAt (Epoch 6) <$> findActor carol reg)
@@ -626,15 +628,17 @@ spec = do
                 (invitationSecretHash <$> findInvitation invitation reg)
                     `shouldBe` Just (hashInvitationSecret secret)
 
-        it "AU13 招待なら、すでにパスキーを持つ利用者にも承認なしで足せる" $
-            withRegistry
-                (invited (ExistingActor bob) >>= run (joinCtx 3) (JoinActor invitation secret bob (newCred 3))) $ \reg ->
+        it "AU13 招待なら、すでにパスキーを持つ利用者にも承認なしで足せる"
+            $ withRegistry
+                (invited (ExistingActor bob) >>= run (joinCtx 3) (JoinActor invitation secret bob (newCred 3)))
+            $ \reg ->
                 (map credentialId . activeCredentialsAt (Epoch 6) <$> findActor bob reg)
                     `shouldBe` Just [credOf 2, credOf 3]
 
-        it "AU9 ApprovalRequired でも、権限は招待が示す" $
-            withRegistry
-                (required >>= run (approvedBy' alice 1 e5) (invite (NewActor "Carol" Member) (hours 24))) $ \reg ->
+        it "AU9 ApprovalRequired でも、権限は招待が示す"
+            $ withRegistry
+                (required >>= run (approvedBy' alice 1 e5) (invite (NewActor "Carol" Member) (hours 24)))
+            $ \reg ->
                 shouldAccept
                     ( decide
                         (withProof 4 ((ctxAt (Epoch 6)) {ctxRecordedAt = hours 1}))
@@ -651,11 +655,12 @@ spec = do
                 decide (joinCtx 4) (JoinActor (mkId 61) secret carol (newCred 4)) reg
                     `shouldRejectWith` InvitationInvalid InvitationUnknown
 
-        it "AU9 使用済みの招待で二度参加できない" $
-            withRegistry
+        it "AU9 使用済みの招待で二度参加できない"
+            $ withRegistry
                 ( invited (NewActor "Carol" Member)
                     >>= run (joinCtx 4) (JoinActor invitation secret carol (newCred 4))
-                ) $ \reg ->
+                )
+            $ \reg ->
                 decide ((joinCtx 5) {ctxEpoch = Epoch 6}) (JoinActor invitation secret (mkId 13) (newCred 5)) reg
                     `shouldRejectWith` InvitationInvalid InvitationConsumed
 
@@ -703,9 +708,10 @@ spec = do
                 decide (withProof 8 (ctxAt e5)) (RecoverOwner alice (newCred 8)) reg
                     `shouldRejectWith` RecoveryNotAuthorized
 
-        it "AU7 Root 鍵の署名で、古いパスキーを止めて新しいパスキーを足す（承認なしで）" $
-            withRegistry
-                (required >>= run ((withProof 8 (ctxAt e5)) {ctxRootSigned = True}) (RecoverOwner alice (newCred 8))) $ \reg -> do
+        it "AU7 Root 鍵の署名で、古いパスキーを止めて新しいパスキーを足す（承認なしで）"
+            $ withRegistry
+                (required >>= run ((withProof 8 (ctxAt e5)) {ctxRootSigned = True}) (RecoverOwner alice (newCred 8)))
+            $ \reg -> do
                 (map credentialId . activeCredentialsAt (Epoch 6) <$> findActor alice reg)
                     `shouldBe` Just [credOf 8]
                 (map credentialRevocation . findCredentials <$> findActor alice reg)

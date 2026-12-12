@@ -12,9 +12,9 @@ import Application.Port.Resolve.Input (EvidenceFileRequest)
 import Domain.Ingestion (ImportResult, RawRow)
 
 
-data ImportStatementRequest = ImportStatementRequest
-    { isFile :: EvidenceFileRequest
-    -- ^ 取込元のファイル。証憑として登録される（同じ内容の登録済み証憑があればそれを使う）
+data ImportStatementRequest = ImportStatementRequest {
+    -- 取込元のファイル。証憑として登録される（同じ内容の登録済み証憑があればそれを使う）
+    isFile :: EvidenceFileRequest
     , isProfile :: Text
     -- ^ @名前@ または @名前\@版@
     , isAccount :: Text
@@ -28,8 +28,8 @@ data ImportStatementRequest = ImportStatementRequest
     deriving stock (Eq, Show)
 
 
-data ImportStatementResponse = ImportStatementResponse
-    { responseImport :: Text
+data ImportStatementResponse = ImportStatementResponse {
+    responseImport :: Text
     , responseImportEvidence :: Text
     , responseImportResult :: ImportResult
     -- ^ 行数・新規・重複・要確認・失敗の件数と、失敗した行の内容

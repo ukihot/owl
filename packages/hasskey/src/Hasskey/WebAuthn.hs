@@ -74,8 +74,8 @@ data VerifyError
 
 
 -- | What the relying party keeps after registration (public data only).
-data StoredCredential = StoredCredential
-    { storedRPId :: !RPId
+data StoredCredential = StoredCredential {
+    storedRPId :: !RPId
     , storedCredentialId :: !ByteString
     , storedKey :: !ES256Key
     }
@@ -83,9 +83,9 @@ data StoredCredential = StoredCredential
 
 
 -- | Only 'verifyAssertion' makes one: holding it means the signature checked.
-data VerifiedAssertion = VerifiedAssertion
-    { verifiedCredential :: !StoredCredential
-    -- ^ The credential that signed.
+data VerifiedAssertion = VerifiedAssertion {
+    -- The credential that signed.
+    verifiedCredential :: !StoredCredential
     , verifiedSignCount :: !Word32
     -- ^ The authenticator's counter (0 for synced passkeys).
     , verifiedUserId :: !(Maybe ByteString)
@@ -152,8 +152,8 @@ verifyAssertion stored expectedClientDataHash assertion = do
 stored credential and the challenge can check it again later, without the
 phone. All of it is public.
 -}
-data AssertionEvidence = AssertionEvidence
-    { evidenceCredentialId :: !ByteString
+data AssertionEvidence = AssertionEvidence {
+    evidenceCredentialId :: !ByteString
     , evidenceAuthenticatorData :: !ByteString
     , evidenceClientDataJSON :: !ByteString
     , evidenceSignature :: !ByteString
@@ -165,8 +165,8 @@ data AssertionEvidence = AssertionEvidence
 -- | The evidence of an assertion made for this challenge.
 assertionEvidence :: StoredCredential -> ByteString -> Assertion -> AssertionEvidence
 assertionEvidence stored challenge assertion =
-    AssertionEvidence
-        { evidenceCredentialId = storedCredentialId stored
+    AssertionEvidence {
+        evidenceCredentialId = storedCredentialId stored
         , evidenceAuthenticatorData = authDataBytes (assertionAuthData assertion)
         , evidenceClientDataJSON = clientDataJSON Get (storedRPId stored) challenge
         , evidenceSignature = assertionSignature assertion
@@ -192,8 +192,8 @@ verifyEvidence stored challenge evidence
         verifyAssertion
             stored
             (sha256 (evidenceClientDataJSON evidence))
-            Assertion
-                { assertionCredentialId = Just (evidenceCredentialId evidence)
+            Assertion {
+                assertionCredentialId = Just (evidenceCredentialId evidence)
                 , assertionAuthData = authData
                 , assertionSignature = evidenceSignature evidence
                 , assertionUserId = Nothing

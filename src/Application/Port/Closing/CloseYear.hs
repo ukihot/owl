@@ -11,17 +11,17 @@ import Application.Port.Resolve.Input (AckRequest)
 import Domain.Book (CheckInputs)
 
 
-data CloseYearRequest = CloseYearRequest
-    { cyYear :: Text
-    -- ^ 会計年度（例：@FY2027@）
+data CloseYearRequest = CloseYearRequest {
+    -- 会計年度（例：@FY2027@）
+    cyYear :: Text
     , cyAcknowledgements :: [AckRequest]
     , cyInputs :: CheckInputs
     }
     deriving stock (Eq, Show)
 
 
-data CloseYearResponse = CloseYearResponse
-    { responseYearClose :: Text
+data CloseYearResponse = CloseYearResponse {
+    responseYearClose :: Text
     , responseYearCloseReports :: [Text]
     }
     deriving stock (Eq, Show)

@@ -36,9 +36,9 @@ data QRTransportPolicy
 
 
 -- | Ephemeral state required by the internal PXP transport implementation.
-data QRSession = QRSession
-    { qrSessionUri :: !Text
-    -- ^ FIDO URI containing the session secret; do not log or persist it.
+data QRSession = QRSession {
+    -- FIDO URI containing the session secret; do not log or persist it.
+    qrSessionUri :: !Text
     , qrSessionSecret :: !ByteString
     , qrSessionPrivateKey :: !ECDSA.PrivateKey
     , qrSessionFlow :: !QRFlow

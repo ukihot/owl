@@ -21,9 +21,9 @@ data AmendmentRequest
     deriving stock (Eq, Show)
 
 
-data AmendReportRequest = AmendReportRequest
-    { arReport :: Text
-    -- ^ 修正する交付済みの版。
+data AmendReportRequest = AmendReportRequest {
+    -- 修正する交付済みの版。
+    arReport :: Text
     , arAmendment :: AmendmentRequest
     , arTitle :: Maybe Text
     -- ^ 省略すると元の版の表題。
@@ -32,7 +32,7 @@ data AmendReportRequest = AmendReportRequest
     deriving stock (Eq, Show)
 
 
-newtype AmendReportResponse = AmendReportResponse
-    { responseAmendedReport :: Text
+newtype AmendReportResponse = AmendReportResponse {
+    responseAmendedReport :: Text
     }
     deriving stock (Eq, Show)

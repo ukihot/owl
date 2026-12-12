@@ -66,9 +66,9 @@ rpIdText (RPId text) = text
 
 
 -- | A named, persistent local authentication realm.
-data LocalRealm = LocalRealm
-    { realmApplication :: !Text
-    -- ^ One lower-case DNS label.
+data LocalRealm = LocalRealm {
+    -- One lower-case DNS label.
+    realmApplication :: !Text
     , realmUUID :: !Text
     -- ^ Canonical lower-case UUID, fixed when the realm was created.
     }

@@ -8,9 +8,9 @@ where
 import Data.Text (Text)
 
 
-data RemoveJournalLineRequest = RemoveJournalLineRequest
-    { rlLine :: Text
-    -- ^ @JE-xxxxxxxx/n@
+data RemoveJournalLineRequest = RemoveJournalLineRequest {
+    -- @JE-xxxxxxxx/n@
+    rlLine :: Text
     }
     deriving stock (Eq, Show)
 
