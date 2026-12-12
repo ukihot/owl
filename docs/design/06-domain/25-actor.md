@@ -306,6 +306,9 @@ hasskey の API（承認のために使うもの）：
 | `AssertionEvidence`（authData・clientDataJSON・署名・credential ID の生のバイト列） | `ActorApproval` として Tx に残す |
 | `verifyEvidence`（純粋関数） | 他の端末での検証（6.25.3） |
 | `es256KeyBytes`・`es256KeyFromBytes` | `ActorCredential` の公開鍵の保存 |
+| `StoredCredential`（`storedUserId` を含む） | 登録簿から作る。`storedUserId` には Actor ID のバイト列を入れる |
+
+- 利用者の特定は credential ID から登録簿を引いて行う（`verifiedCredential`）。assertion が主張するユーザーハンドル（hasskey の `unauthenticatedUserId`）は署名の対象外で未認証なので、特定には使わない。`StoredCredential` の `storedUserId` に Actor ID のバイト列を入れておくと、主張が食い違う assertion は hasskey が `UnexpectedUserId` で拒否する。
 
 ## 6.25.11. テスト観点
 

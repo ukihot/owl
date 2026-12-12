@@ -202,4 +202,4 @@ constraints: any.Cabal ==3.16.0.0,
              any.zlib ==0.7.1.1,
              zlib -bundled-c-zlib +non-blocking-ffi -pkg-config,
              any.zlib-clib ==1.4
-index-state: hackage.haskell.org 2026-12-11T00:23:21Z
+index-state: hackage.haskell.org 2026-12-12T13:05:23Z

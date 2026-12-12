@@ -169,7 +169,7 @@
 | T12-01 | 12 | 10 台規模の Full Mesh | 未着手 |
 | T12-02 | 12 | 所在の共有と Discovery Lease（6.21.5） | 未着手 |
 | T12-03 | 12 | hasskey の API の追加（呼出し側のチャレンジ・assertion の取出し・保存した assertion の再検証、6.25.10） | 完了（`authenticateChallenge`・`AssertionEvidence`・`verifyEvidence`・`es256KeyBytes`／`es256KeyFromBytes`） |
-| T12-04 | 12 | 利用者と本人確認（ActorRegistry・`ActorClaim`・承認の検証・Quarantine の「承認」・`owl actor`、6.25） | 一部（Hackage の hasskey 1.0.0.0 を依存に追加。`Infrastructure.Passkey.organizationRPId` だけ） |
+| T12-04 | 12 | 利用者と本人確認（ActorRegistry・`ActorClaim`・承認の検証・Quarantine の「承認」・`owl actor`、6.25） | 一部（Actor ドメインと承認の検証は実装済み。基盤は `Infrastructure.Passkey.organizationRPId` だけ。依存は Hackage の hasskey 1.1.0.0。登録・サインイン・承認の IO と `owl actor` は未実装） |
 | T13-01 | 13 | Rust の探索エンジン | 未着手 |
 | T13-02 | 13 | NAS（SMB・NFS）・S3 互換の Storage Provider | 未着手 |
 | T14-01 | 14 | スキャナ保存の評価 | 未着手 |
