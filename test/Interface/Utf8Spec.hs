@@ -8,7 +8,7 @@ import Interface.Utf8 (forceUtf8)
 
 
 spec :: Spec
-spec = describe "forceUtf8" $
+spec = describe "forceUtf8（POSIXロケールでも日本語出力で落ちない）" $
     it "sets stdout and stderr to UTF-8 even after a non-UTF-8 encoding" $ do
         hSetEncoding stdout char8
         hSetEncoding stderr char8

@@ -57,26 +57,18 @@ wrapped line = Widget Greedy Fixed $ do
 -- | 表示幅 @width@ で行を割る（全角は 2 桁）。幅が 1 以下なら割らない。
 wrapLine :: Int -> Text -> [Text]
 wrapLine width line
-    | width <= 1 || textWidth line <= width = [line]
-    | otherwise = go line
+    | width <= 1 = [line]
+    | otherwise = go 0 [] line
     where
-        go rest
-            | T.null rest = []
-            | textWidth rest <= width = [rest]
-            | otherwise =
-                let
-                    (chunk, rest') = splitAtWidth width rest
-                in
-                    chunk : go rest'
-        splitAtWidth budget text = case T.uncons text of
-            Nothing -> (text, T.empty)
-            Just (ch, rest)
-                | charWidth > budget && budget < width -> (T.empty, text)
-                | otherwise ->
-                    let
-                        (chunk, rest') = splitAtWidth (budget - charWidth) rest
-                    in
-                        (T.cons ch chunk, rest')
+        -- 現在の行の表示幅と、逆順に集めた文字を持って一回だけ走査する。
+        go _ acc rest
+            | T.null rest = [T.pack (reverse acc)]
+        go used acc rest = case T.uncons rest of
+            Nothing -> [T.pack (reverse acc)]
+            Just (ch, rest')
+                | used > 0 && used + charWidth > width ->
+                    T.pack (reverse acc) : go 0 [] rest
+                | otherwise -> go (used + charWidth) (ch : acc) rest'
                 where
                     charWidth = textWidth (T.singleton ch)
 

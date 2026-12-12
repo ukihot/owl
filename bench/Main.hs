@@ -41,7 +41,9 @@ import Domain.Book
     )
 import Domain.Book.Account (AccountType (..))
 import Domain.Book.Transaction (linearize)
+import Domain.Contract qualified as Contract
 import Domain.Counterparty (emptyCounterparties)
+import Domain.Deadline qualified as Deadline
 import Domain.Decision (PeriodEffect (..))
 import Domain.Event (DomainEvent)
 import Domain.Evidence (hashContent)
@@ -68,6 +70,7 @@ import Interface.Presenter.Journal.JournalList (presentJournal)
 import Interface.Presenter.LegalRule.Review (presentRuleBasis)
 import Interface.Presenter.Master.Lookup (presentLookup)
 import Interface.Presenter.Master.MasterList (presentMaster)
+import Interface.View.Notice (wrapLine)
 import Query.History (RecordedAt (..), asRecordedAt, knowledgeAt)
 import Query.JournalView (journalView)
 import Query.OpenItemView (emptyOpenItemProjection)
@@ -485,6 +488,22 @@ main = do
             , bench "verify 200 approvals" (whnf verifyApprovals (actorRegistry 200))
             ]
         , bgroup
+            "contract and deadline"
+            [ bench
+                "derive deadlines from 200 contracts (3 years)"
+                ( whnf
+                    ( length
+                        . Deadline.deriveContractDeadlines
+                            (fromGregorian 2026 1 1)
+                            (fromGregorian 2028 12 31)
+                    )
+                    (contracts 200)
+                )
+            , bench
+                "wrap a long notice at 80 columns"
+                (whnf (sum . map T.length . wrapLine 80) (T.replicate 200 "会計処理の選択肢、"))
+            ]
+        , bgroup
             "presenter"
             [ bench
                 "rule basis (1000 rules, both languages)"
@@ -579,3 +598,33 @@ actorContext e =
         , Actor.ctxProofDigest = actorProofDigest
         , Actor.ctxProofs = []
         }
+
+
+-- | 月払いの契約 n 件（期限の導出の計測用）。
+contracts :: Int -> [Contract.Contract]
+contracts n =
+    Contract.findAllContracts $
+        foldl'
+            Contract.applyEvent
+            Contract.emptyContracts
+            [ Contract.ContractRegistered
+                (Id (fromWords 7 7 7 (fromIntegral i)))
+                Contract.ContractInput
+                    { Contract.contractTitle = "契約" <> T.show i
+                    , Contract.contractKind = Contract.LeaseContract
+                    , Contract.contractCounterparty = Nothing
+                    , Contract.contractStartsOn = fromGregorian 2026 4 1
+                    , Contract.contractEndsOn = Just (fromGregorian 2028 3 31)
+                    , Contract.contractRenewal = Contract.AutoRenewal 24
+                    , Contract.contractNoticeDays = 90
+                    , Contract.contractPayment =
+                        Just
+                            ( Contract.PaymentTerms
+                                (Money JPY 120000)
+                                (Contract.BillingCycle 1)
+                                (fromGregorian 2026 4 30)
+                            )
+                    , Contract.contractNote = Nothing
+                    }
+            | i <- [1 .. n]
+            ]

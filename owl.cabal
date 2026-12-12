@@ -130,9 +130,13 @@ library
         Application.Port.Chart.SetSubaccountRequirement
         Application.Command.Master.RegisterOffice
         Application.Port.Master.RegisterOffice
-        Application.Command.Contract
+        Application.Command.Contract.RegisterContract
+        Application.Command.Contract.ChangeContract
+        Application.Command.Contract.TerminateContract
         Application.Command.Master.RegisterCounterparty
-        Application.Port.Contract
+        Application.Port.Contract.RegisterContract
+        Application.Port.Contract.ChangeContract
+        Application.Port.Contract.TerminateContract
         Application.Port.Master.RegisterCounterparty
         Application.Command.Master.ChangeCounterparty
         Application.Port.Master.ChangeCounterparty
@@ -554,6 +558,9 @@ test-suite owl-test
         Application.Command.Chart.DeactivateSubaccountSpec
         Application.Command.Chart.SetSubaccountRequirementSpec
         Application.Command.Master.RegisterOfficeSpec
+        Application.Command.Contract.RegisterContractSpec
+        Application.Command.Contract.ChangeContractSpec
+        Application.Command.Contract.TerminateContractSpec
         Application.Command.Master.RegisterCounterpartySpec
         Application.Command.Master.ChangeCounterpartySpec
         Application.Command.Master.DeactivateCounterpartySpec

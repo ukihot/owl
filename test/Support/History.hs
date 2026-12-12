@@ -45,7 +45,9 @@ import Application.Command.Asset.RunDepreciation (runDepreciation)
 import Application.Command.Book.ChangeBookSetting (changeBookSetting)
 import Application.Command.Book.CreateBook (createBook)
 import Application.Command.Chart.AddAccount (addAccount)
-import Application.Command.Contract (changeContract, registerContract, terminateContract)
+import Application.Command.Contract.ChangeContract (changeContract)
+import Application.Command.Contract.RegisterContract (registerContract)
+import Application.Command.Contract.TerminateContract (terminateContract)
 import Application.Command.Chart.AddSubaccount (addSubaccount)
 import Application.Command.Chart.ChangeSubaccount (changeSubaccount)
 import Application.Command.Chart.DeactivateAccount (deactivateAccount)
@@ -191,7 +193,9 @@ import Application.Port.Master.ChangeOffice
 import Application.Port.Master.CloseOffice
 import Application.Port.Master.DeactivateCounterparty
 import Application.Port.Master.ReactivateCounterparty
-import Application.Port.Contract
+import Application.Port.Contract.ChangeContract
+import Application.Port.Contract.RegisterContract
+import Application.Port.Contract.TerminateContract
 import Application.Port.Master.RegisterCounterparty
 import Application.Port.Master.RegisterOffice
 import Application.Port.Period.AddFiscalYear
@@ -451,26 +455,19 @@ richHistory = recording \r -> do
         reactivateCounterparty e s (ReactivateCounterpartyRequest supplier "取引再開")
 
     -- 契約台帳（登録・変更・解約）
-    _ <- commit r "register contract" \e s ->
-        registerContract e s (RegisterContractRequest leaseInput)
+    lease <-
+        responseContract <$> commit r "register contract" \e s ->
+            registerContract e s (RegisterContractRequest leaseInput)
     _ <- commit r "change contract" \e s ->
         changeContract
             e
             s
-            ( ChangeContractRequest
-                (contractId (maybe (error "contract not registered") id (listToMaybe (findAllContracts (bookContracts s)))))
-                leaseInput {contractNoticeDays = 60}
-                (either (error . show) id (mkReason "申出期限の訂正"))
-            )
+            (ChangeContractRequest lease leaseInput {contractNoticeDays = 60} "申出期限の訂正")
     _ <- commit r "terminate contract" \e s ->
         terminateContract
             e
             s
-            ( TerminateContractRequest
-                (contractId (maybe (error "contract not registered") id (listToMaybe (findAllContracts (bookContracts s)))))
-                (fromGregorian 2027 12 31)
-                (either (error . show) id (mkReason "移転のため解約"))
-            )
+            (TerminateContractRequest lease (fromGregorian 2027 12 31) "移転のため解約")
     _ <- commit r "add fiscal year" \e s ->
         addFiscalYear e s (AddFiscalYearRequest (fromGregorian 2028 1 1) (fromGregorian 2028 12 31))
     _ <- commit r "adopt policy" \e s ->

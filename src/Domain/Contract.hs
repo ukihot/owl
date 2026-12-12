@@ -156,7 +156,6 @@ paymentDaysBetween from until c = case contractPayment input of
     Just terms ->
         takeWhile (<= limit)
             . dropWhile (< from)
-            . takeWhile (<= until)
             $ [ addGregorianMonthsClip (toInteger (n * cycleMonths (paymentCycle terms))) (firstPaymentOn terms)
               | n <- [0 ..]
               ]

@@ -44,17 +44,15 @@ after :: [ContractCommand] -> ContractCommand -> Either [ContractError] [Contrac
 after setup command = contractsFrom setup >>= decide ctx command
 
 
-registered :: Contract
-registered = case contractsFrom [RegisterContract (cid 1) rent] of
-    Right state -> maybe (error "not found") id (findContract (cid 1) state)
-    Left es -> error (show es)
+registered :: Maybe Contract
+registered = either (const Nothing) (findContract (cid 1)) (contractsFrom [RegisterContract (cid 1) rent])
 
 
 spec :: Spec
 spec = do
-    describe "RegisterContract（FR-CTR-001）" $ do
+    describe "CT1 CT2 CT3 FR-CTR-001 RegisterContract" $ do
         it "登録した契約を保持する" $
-            contractContent registered `shouldBe` rent
+            fmap contractContent registered `shouldBe` Just rent
         it "同じIDの二重登録を拒否する" $
             after [RegisterContract (cid 1) rent] (RegisterContract (cid 1) rent)
                 `shouldRejectWith` DuplicateContractId (cid 1)
@@ -98,7 +96,20 @@ spec = do
         it "複数の誤りをまとめて返す" $
             after [] (RegisterContract (cid 1) rent {contractTitle = "", contractNoticeDays = -1})
                 `shouldBe` Left [BlankContractTitle, InvalidNoticeDays]
-    describe "ChangeContract / TerminateContract" $ do
+        it "CT2 負の支払額と負の自動更新月数を拒否する" $ do
+            after
+                []
+                (RegisterContract (cid 1) rent {contractPayment = Just (PaymentTerms (yen (-100)) (BillingCycle 1) (day 2026 4 30))})
+                `shouldRejectWith` InvalidPaymentTerms
+            after [] (RegisterContract (cid 1) rent {contractRenewal = AutoRenewal (-12)})
+                `shouldRejectWith` InvalidRenewalMonths
+        it "CT2 支払額1円は受け付ける（境界・完全性）" $
+            shouldAccept
+                ( after
+                    []
+                    (RegisterContract (cid 1) rent {contractPayment = Just (PaymentTerms (yen 1) (BillingCycle 1) (day 2026 4 30))})
+                )
+    describe "CT4 FR-CTR-002 ChangeContract / TerminateContract" $ do
         it "変更が反映される" $ do
             let
                 changed = rent {contractTitle = "新事務所の賃貸借"}
@@ -124,32 +135,48 @@ spec = do
         it "開始日より前の解約日を拒否する" $
             after [RegisterContract (cid 1) rent] (TerminateContract (cid 1) (day 2026 3 31) why)
                 `shouldRejectWith` InvalidContractDates
-    describe "isActiveOn / noticeDeadline" $ do
+        it "存在しない契約の解約を拒否する" $
+            after [] (TerminateContract (cid 9) (day 2027 1 15) why)
+                `shouldRejectWith` ContractNotFound (cid 9)
+        it "不正な内容への変更を拒否し、元の契約を保持する" $ do
+            after [RegisterContract (cid 1) rent] (ChangeContract (cid 1) rent {contractTitle = ""} why)
+                `shouldRejectWith` BlankContractTitle
+            fmap contractContent registered `shouldBe` Just rent
+        it "変更と解約は理由付きイベントとして経緯が残る" $ do
+            let
+                changed = rent {contractTitle = "新事務所の賃貸借"}
+            after
+                [RegisterContract (cid 1) rent, ChangeContract (cid 1) changed why]
+                (TerminateContract (cid 1) (day 2027 1 15) why)
+                `shouldBe` Right [ContractTerminated (cid 1) (day 2027 1 15) why]
+            contractsFrom [RegisterContract (cid 1) rent, ChangeContract (cid 1) changed why]
+                `shouldSatisfy` either (const False) (\s -> fmap contractContent (findContract (cid 1) s) == Just changed)
+    describe "FR-CTR-003 isActiveOn / noticeDeadline" $ do
         it "開始日前は有効でない、開始日当日は有効" $ do
-            isActiveOn (day 2026 3 31) registered `shouldBe` False
-            isActiveOn (day 2026 4 1) registered `shouldBe` True
+            fmap (isActiveOn (day 2026 3 31)) registered `shouldBe` Just False
+            fmap (isActiveOn (day 2026 4 1)) registered `shouldBe` Just True
         it "期間満了日当日は有効、翌日は有効でない" $ do
-            isActiveOn (day 2028 3 31) registered `shouldBe` True
-            isActiveOn (day 2028 4 1) registered `shouldBe` False
+            fmap (isActiveOn (day 2028 3 31)) registered `shouldBe` Just True
+            fmap (isActiveOn (day 2028 4 1)) registered `shouldBe` Just False
         it "申出期限は満了日の90日前" $
-            noticeDeadline registered `shouldBe` Just (day 2028 1 1)
+            fmap noticeDeadline registered `shouldBe` Just (Just (day 2028 1 1))
         it "期間の定めがなければ申出期限はない" $ do
             let
                 found =
                     findContract (cid 1)
                         <$> contractsFrom [RegisterContract (cid 1) rent {contractEndsOn = Nothing}]
             fmap (fmap noticeDeadline) found `shouldBe` Right (Just Nothing)
-    describe "paymentDaysBetween" $ do
+    describe "FR-CTR-003 paymentDaysBetween" $ do
         it "月払いの支払予定日を生成する（月末の繰り上げなし）" $
-            paymentDaysBetween (day 2026 4 1) (day 2026 7 31) registered
-                `shouldBe` [day 2026 4 30, day 2026 5 30, day 2026 6 30, day 2026 7 30]
+            fmap (paymentDaysBetween (day 2026 4 1) (day 2026 7 31)) registered
+                `shouldBe` Just [day 2026 4 30, day 2026 5 30, day 2026 6 30, day 2026 7 30]
         it "期間の境界を含む" $
-            paymentDaysBetween (day 2026 4 30) (day 2026 4 30) registered
-                `shouldBe` [day 2026 4 30]
+            fmap (paymentDaysBetween (day 2026 4 30) (day 2026 4 30)) registered
+                `shouldBe` Just [day 2026 4 30]
         it "契約終了日を過ぎた支払予定は含めない" $ do
             let
-                days = paymentDaysBetween (day 2028 1 1) (day 2028 12 31) registered
-            days `shouldBe` [day 2028 1 30, day 2028 2 29, day 2028 3 30]
+                days = paymentDaysBetween (day 2028 1 1) (day 2028 12 31) <$> registered
+            days `shouldBe` Just [day 2028 1 30, day 2028 2 29, day 2028 3 30]
         it "支払条件がなければ空" $ do
             let
                 found =

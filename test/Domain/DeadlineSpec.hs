@@ -1,43 +1,44 @@
 module Domain.DeadlineSpec (spec) where
 
-import Data.Maybe (fromJust)
+import Data.Time.Calendar (Day)
 import Test.Hspec
 
 import Domain.Contract
 import Domain.Deadline
-import Domain.LegalRule (TaxpayerType (..), mkRuleSetVersion)
+import Domain.LegalRule (TaxpayerType (..))
 import Domain.Period.FiscalYear (FiscalYearId (..))
-import Domain.Shared.DateRange (mkDateRange)
 import Domain.Taxpayer.Profile
 import Support.Fixtures
+import Support.TaxpayerFixtures (bundledVersion, periodId, rangeOf)
 
 
-profile :: TaxpayerType -> ConsumptionTaxStatus -> PeriodProfile
-profile taxpayerType consumption =
-    PeriodProfile
-        { profilePeriod = fromJust (mkTaxPeriodId "TP2026")
-        , profileRange = fromJust (mkDateRange (day 2026 4 1) (day 2027 3 31))
-        , profileTaxpayerType = taxpayerType
-        , profileFiling = BlueReturn
-        , profileConsumptionTax = consumption
-        , profileInvoice = NotRegistered
-        , profileFiscalYear = FiscalYearId "FY2026-04"
-        , profileRules = fromJust (mkRuleSetVersion "jp-2026.12")
-        , profileBaseTaxableSales = Nothing
-        , profileBaseSales = Nothing
-        , profileFilingExtension = 0
-        }
+profile :: MonadFail m => TaxpayerType -> ConsumptionTaxStatus -> Day -> Day -> m PeriodProfile
+profile taxpayerType consumption from to = do
+    period <- periodId "TP2026"
+    range <- rangeOf from to
+    version <- bundledVersion
+    pure
+        PeriodProfile
+            { profilePeriod = period
+            , profileRange = range
+            , profileTaxpayerType = taxpayerType
+            , profileFiling = BlueReturn
+            , profileConsumptionTax = consumption
+            , profileInvoice = NotRegistered
+            , profileFiscalYear = FiscalYearId "FY2026-04"
+            , profileRules = version
+            , profileBaseTaxableSales = Nothing
+            , profileBaseSales = Nothing
+            , profileFilingExtension = 0
+            }
 
 
-corpProfile :: PeriodProfile
-corpProfile = profile Corporation TaxableBusiness
+corpProfile :: MonadFail m => m PeriodProfile
+corpProfile = profile Corporation TaxableBusiness (day 2026 4 1) (day 2027 3 31)
 
 
-individualProfile :: PeriodProfile
-individualProfile =
-    (profile IndividualBusiness ExemptBusiness)
-        { profileRange = fromJust (mkDateRange (day 2026 1 1) (day 2026 12 31))
-        }
+individualProfile :: MonadFail m => m PeriodProfile
+individualProfile = profile IndividualBusiness ExemptBusiness (day 2026 1 1) (day 2026 12 31)
 
 
 corpFilingRule :: DeadlineRule
@@ -66,10 +67,12 @@ consumptionRule =
         }
 
 
-rentContract :: Contract
-rentContract = case decide (ContractContext (const True)) (RegisterContract (mkId 1) input) emptyContracts of
-    Right events -> maybe (error "not found") id (findContract (mkId 1) (foldl' applyEvent emptyContracts events))
-    Left es -> error (show es)
+rentContract :: Maybe Contract
+rentContract =
+    either
+        (const Nothing)
+        (\events -> findContract (mkId 1) (foldl' applyEvent emptyContracts events))
+        (decide (ContractContext (const True)) (RegisterContract (mkId 1) input) emptyContracts)
     where
         input =
             ContractInput
@@ -87,6 +90,9 @@ rentContract = case decide (ContractContext (const True)) (RegisterContract (mkI
 
 spec :: Spec
 spec = do
+    corpProfile <- runIO corpProfile
+    individualProfile <- runIO individualProfile
+    rentContract <- runIO (maybe (fail "rent contract fixture") pure rentContract)
     describe "deriveTaxDeadlines（FR-DLN-001）" $ do
         it "法人: 事業年度末の2か月後の月末が期限になる" $ do
             let
@@ -136,6 +142,11 @@ spec = do
             validateRule bad2 `shouldNotBe` []
             deriveTaxDeadlines (day 2026 1 1) (day 2027 12 31) [bad1, bad2] [corpProfile]
                 `shouldBe` []
+        it "空の題名の規則も導出に使わず、正当な規則は拒否しない（完全性）" $ do
+            validateRule corpFilingRule `shouldBe` []
+            validateRule corpFilingRule {ruleTitle = "  "} `shouldNotBe` []
+            deriveTaxDeadlines (day 2026 1 1) (day 2027 12 31) [corpFilingRule {ruleTitle = ""}] [corpProfile]
+                `shouldBe` []
         it "複数の期限は期限日の順に並ぶ" $ do
             let
                 early = corpFilingRule {ruleKey = "a.early", ruleOffset = MonthsAfterPeriodStart 2, ruleUseFilingExtension = False}
@@ -154,12 +165,18 @@ spec = do
             map deadlineAmount result `shouldBe` [Just (yen 120000), Nothing, Just (yen 120000)]
         it "解約済みの契約からは導出しない" $ do
             let
-                terminated = case decide (ContractContext (const True)) (TerminateContract (mkId 1) (day 2027 6 1) why) state of
-                    Right events -> maybe (error "not found") id (findContract (mkId 1) (foldl' applyEvent state events))
-                    Left es -> error (show es)
-                state = foldl' applyEvent emptyContracts (either (error . show) id (decide (ContractContext (const True)) (RegisterContract (mkId 1) (contractContent rentContract)) emptyContracts))
-            deriveContractDeadlines (day 2027 7 1) (day 2028 12 31) [terminated] `shouldBe` []
-    describe "deriveDeadlines" $ do
+                terminated =
+                    either
+                        (const Nothing)
+                        (\events -> findContract (mkId 1) (foldl' applyEvent state events))
+                        (decide (ContractContext (const True)) (TerminateContract (mkId 1) (day 2027 6 1) why) state)
+                state =
+                    either
+                        (const emptyContracts)
+                        (foldl' applyEvent emptyContracts)
+                        (decide (ContractContext (const True)) (RegisterContract (mkId 1) (contractContent rentContract)) emptyContracts)
+            fmap (deriveContractDeadlines (day 2027 7 1) (day 2028 12 31) . pure) terminated `shouldBe` Just []
+    describe "FR-DLN-003 deriveDeadlines" $ do
         it "税務系と契約系を合わせて期限日の順に返す" $ do
             let
                 result =

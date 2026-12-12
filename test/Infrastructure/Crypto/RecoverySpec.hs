@@ -7,10 +7,10 @@ import Infrastructure.Crypto.Recovery (dictionaryCandidates)
 
 
 spec :: Spec
-spec = describe "dictionaryCandidates" $ do
+spec = describe "T6-02 dictionaryCandidates" $ do
     it "puts the installed data file first" $
-        head (dictionaryCandidates "/usr/share/owl/data/bip39-english.txt" "/repo/dist/owl" "/repo")
-            `shouldBe` "/usr/share/owl/data/bip39-english.txt"
+        take 1 (dictionaryCandidates "/usr/share/owl/data/bip39-english.txt" "/repo/dist/owl" "/repo")
+            `shouldBe` ["/usr/share/owl/data/bip39-english.txt"]
     it "searches ancestors of the executable and the working directory" $ do
         let candidates = dictionaryCandidates "/none/data/bip39-english.txt" "/repo/dist-newstyle/build/owl" "/repo/work"
         candidates `shouldContain` ["/repo/data/bip39-english.txt"]

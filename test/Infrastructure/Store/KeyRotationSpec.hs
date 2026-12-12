@@ -44,7 +44,7 @@ setupBook keys root = do
     captured <- newIORef Nothing
     initializeBook keys root testPeer (\code -> True <$ writeIORef captured (Just code))
         >>= either (fail . show) pure
-    code <- fromMaybe (error "復旧コードが捕まえられていない") <$> readIORef captured
+    code <- readIORef captured >>= maybe (fail "復旧コードが捕まえられていない") pure
     opened <- openBook keys testPeer (User "owner") root >>= either (fail . show) pure
     created <- ran (runUseCase opened \env st -> createBook env st createRequest)
     recorded <- ran (runUseCase created \env st -> recordTransaction env st purchase)
@@ -96,7 +96,7 @@ spec = describe "Phase 6 鍵と移行" do
             loaded <- loadBook fresh root otherPeer >>= either (fail . show) pure
             Map.size (storedTxs loaded) `shouldBe` 3
             storedState loaded `shouldNotBe` openedState recorded
-    it "P-20 rejects a tampered or swapped stored object instead of reading it" $
+    it "CR1 P-20 rejects a tampered or swapped stored object instead of reading it" $
         withTempDir \root -> do
             keys <- memoryKeyStore
             _ <- setupBook keys root

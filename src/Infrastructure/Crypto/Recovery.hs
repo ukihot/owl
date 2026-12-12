@@ -235,7 +235,7 @@ openPackage repo code package = do
                 let
                     countBytes = BA.convert (BA.take 4 bundle) :: ByteString
                     count =
-                        foldl (\n b -> n * 256 + fromIntegral b) 0 (BS.unpack countBytes) :: Int
+                        foldl' (\n b -> n * 256 + fromIntegral b) 0 (BS.unpack countBytes) :: Int
                 unless' (count >= 1 && count <= 10000 && BA.length bundle == 68 + 64 * count) "復旧パッケージの形式が違う"
                 pure
                     ( at 4
