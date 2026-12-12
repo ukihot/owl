@@ -124,6 +124,15 @@ parameters ~0.2 µs, locale resolution ~3 ns (once, not per message).
 Japanese; other locales can supply categories and a rule function
 through settings.
 
+## Inspiration
+
+Haraglide is inspired by, and named in homage to,
+[Paraglide JS](https://paraglidejs.com/en), the compiler-first i18n
+library for JavaScript. The core idea — translators edit JSON,
+developers call typed message functions — comes from there;
+haraglide rethinks the architecture for Haskell and Template
+Haskell. Respect to the Paraglide and inlang teams.
+
 ## License
 
 BSD-3-Clause.
