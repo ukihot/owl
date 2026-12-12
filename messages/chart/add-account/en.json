@@ -1,0 +1,16 @@
+{
+  "title": { "text": "Add an account" },
+  "field": {
+    "code": { "text": "Code" },
+    "name": { "text": "Name" },
+    "parent": { "text": "Parent (summary account code)" },
+    "postable": { "text": "Postable" },
+    "contra": { "text": "Contra account" },
+    "openItem": { "text": "Track open items" },
+    "reconcilable": { "text": "Reconcile with statements" }
+  },
+  "done": {
+    "$params": { "account": "Text" },
+    "text": "Added account {account}."
+  }
+}

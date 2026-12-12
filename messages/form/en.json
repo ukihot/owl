@@ -1,0 +1,19 @@
+{
+  "choiceSeparator": { "text": ", " },
+  "missing": {
+    "$params": { "label": "Text" },
+    "text": "{label}: required"
+  },
+  "notADate": {
+    "$params": { "label": "Text" },
+    "text": "{label}: not a date (YYYY-MM-DD)"
+  },
+  "notAnAmount": {
+    "$params": { "label": "Text" },
+    "text": "{label}: not an amount (digits, with or without commas)"
+  },
+  "notOneOf": {
+    "$params": { "choices": "Text", "label": "Text" },
+    "text": "{label}: choose one of {choices}"
+  }
+}

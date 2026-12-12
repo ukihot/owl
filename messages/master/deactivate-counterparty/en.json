@@ -1,0 +1,11 @@
+{
+  "title": { "text": "Stop using a counterparty" },
+  "field": {
+    "deactivateCounterpartyCounterparty": { "text": "Counterparty" },
+    "deactivateCounterpartyReason": { "text": "Reason" }
+  },
+  "done": {
+    "$params": { "counterparty": "Text" },
+    "text": "Stopped using counterparty {counterparty}."
+  }
+}

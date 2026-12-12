@@ -1,0 +1,12 @@
+{
+  "title": { "text": "拠点の変更" },
+  "field": {
+    "changeOfficeOffice": { "text": "拠点" },
+    "changeOfficeName": { "text": "名称" },
+    "changeOfficePostalCode": { "text": "郵便番号（任意）" },
+    "changeOfficeAddress": { "text": "所在地" },
+    "changeOfficeOpenedOn": { "text": "開設日" },
+    "changeOfficeReason": { "text": "理由" }
+  },
+  "done": { "text": "拠点 {office} を変更しました。" }
+}

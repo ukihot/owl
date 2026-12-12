@@ -1,0 +1,172 @@
+{
+  "entryNotFound": {
+    "what": { "text": "仕訳 {entry} はこの帳簿にありません。" },
+    "why": { "text": "記録済みの仕訳だけを参照できます。" },
+    "fix": { "text": "仕訳の一覧で ID を確かめてください。" }
+  },
+  "duplicateEntryId": {
+    "what": { "text": "仕訳 {entry} は既にあります。" },
+    "why": { "text": "仕訳の ID は一つずつ異なります。" },
+    "fix": { "text": "もう一度試してください（ID は毎回新しく発行します）。" }
+  },
+  "notDraft": {
+    "what": { "text": "仕訳 {entry} は下書きではありません。" },
+    "why": { "text": "変更できるのは下書きだけです。転記済みの仕訳は新しい仕訳で訂正します。" },
+    "fix": { "text": "取消か訂正を使ってください。" }
+  },
+  "lineNotFound": {
+    "what": { "text": "仕訳 {entry} に明細 {line} はありません。" },
+    "why": { "text": "変更できるのは既にある明細だけです。" },
+    "fix": { "text": "仕訳の明細の番号を確かめてください。" }
+  },
+  "reversalOnlyViaReverse": {
+    "what": { "text": "取消の仕訳を通常の仕訳として送りました。" },
+    "why": { "text": "取消は元の仕訳と結び付けるため、取消の操作でだけ記録します。" },
+    "fix": { "text": "元の仕訳に取消の操作を使ってください。" }
+  },
+  "originKindMismatch": {
+    "what": { "text": "仕訳の由来が操作と合いません。" },
+    "why": { "text": "操作ごとに、記録できる仕訳の種類が決まっています。" },
+    "fix": { "text": "この種類の仕訳のための操作を使ってください。" }
+  },
+  "noDebitLine": {
+    "what": { "text": "借方の明細がありません。" },
+    "why": { "text": "仕訳には借方と貸方の明細が少なくとも一つずつ必要です。" },
+    "fix": { "text": "借方の科目を入力してください。" }
+  },
+  "noCreditLine": {
+    "what": { "text": "貸方の明細がありません。" },
+    "why": { "text": "仕訳には借方と貸方の明細が少なくとも一つずつ必要です。" },
+    "fix": { "text": "貸方の科目を入力してください。" }
+  },
+  "unbalanced": {
+    "what": { "text": "借方の合計 {debitTotal} と貸方の合計 {creditTotal} が一致しません。" },
+    "why": { "text": "転記する仕訳は、借方と貸方の合計が等しくなければなりません（J1）。" },
+    "fix": { "text": "両方の合計が等しくなるよう金額を直してください。" }
+  },
+  "unknownAccountOnLine": {
+    "what": { "text": "明細 {line} の勘定科目 {account} は科目表にありません。" },
+    "why": { "text": "明細には帳簿の科目表にある科目だけを使えます（J4）。" },
+    "fix": { "text": "科目表から科目を選んでください。" }
+  },
+  "aggregateAccountOnLine": {
+    "what": { "text": "明細 {line} の勘定科目 {account} は集計用の科目です。" },
+    "why": { "text": "明細には転記できる科目だけを使えます。集計用の科目は下位の科目を合計するためのものです（A3）。" },
+    "fix": { "text": "その下位にある転記できる科目（ふつうはコードの桁が多い科目）を選んでください。" }
+  },
+  "inactiveAccountOnLine": {
+    "what": { "text": "明細 {line} の勘定科目 {account} は無効にしてあります。" },
+    "why": { "text": "無効にした科目には新しく転記できません（J4）。" },
+    "fix": { "text": "有効な科目を選ぶか、先にこの科目を有効に戻してください。" }
+  },
+  "subaccountAccountMismatch": {
+    "what": { "text": "明細 {line} の補助科目 {subaccount} は {account} の補助科目ではありません。" },
+    "why": { "text": "補助科目は、それが属する勘定科目とだけ使えます（A9）。" },
+    "fix": { "text": "この勘定科目の補助科目を選んでください。" }
+  },
+  "inactiveSubaccountOnLine": {
+    "what": { "text": "明細 {line} の補助科目 {subaccount} は無効にしてあります。" },
+    "why": { "text": "無効にした補助科目には新しく転記できません。" },
+    "fix": { "text": "有効な補助科目を選ぶか、先に有効に戻してください。" }
+  },
+  "requiredSubaccountMissing": {
+    "what": { "text": "明細 {line} の勘定科目 {account} に補助科目がありません。" },
+    "why": { "text": "この科目は、どの明細にも補助科目の指定が必要です（A9）。" },
+    "fix": { "text": "この科目の補助科目を指定してください。" }
+  },
+  "counterpartyUnknownOnLine": {
+    "what": { "text": "明細 {line} の取引先 {counterparty} は登録されていません。" },
+    "why": { "text": "明細には登録済みの取引先だけを使えます（J13）。" },
+    "fix": { "text": "先に取引先を登録するか、取引先を空にしてください。" }
+  },
+  "counterpartyInactiveOnLine": {
+    "what": { "text": "明細 {line} の取引先 {counterparty} は無効にしてあります。" },
+    "why": { "text": "無効にした取引先は新しく参照できません（MS4）。" },
+    "fix": { "text": "有効な取引先を選ぶか、先に有効に戻してください。" }
+  },
+  "outsideFiscalYears": {
+    "what": { "text": "日付 {date} は帳簿のどの会計年度にも入りません。" },
+    "why": { "text": "仕訳の日付は会計年度の中になければなりません（PR3）。" },
+    "fix": { "text": "日付を直すか、先にその会計年度を追加してください。" }
+  },
+  "periodClosed": {
+    "what": { "text": "会計期間 {period} は締めてあります。" },
+    "why": { "text": "締めた期間には新しく転記できません（J5）。" },
+    "fix": { "text": "開いている期間の日付を使うか、期間を再び開いてください。" }
+  },
+  "duplicatePostingKey": {
+    "what": { "text": "転記のキー {postingKey} は仕訳 {entry} で使われています。" },
+    "why": { "text": "同じ転記は一度だけ記録します（J7）。" },
+    "fix": { "text": "既に記録していないか確かめてください。" }
+  },
+  "possibleDuplicate": {
+    "what": { "text": "よく似た仕訳が既にあります：{entries}。" },
+    "why": { "text": "日付・科目・金額が同じ仕訳は、二重の記録の可能性があります。" },
+    "fix": { "text": "その仕訳を確かめ、別の取引なら明示的に確認して記録してください。" }
+  },
+  "openingNotOnFirstDay": {
+    "what": { "text": "開始仕訳の日付が {date} です。" },
+    "why": { "text": "開始仕訳は会計年度の初日に記録します。" },
+    "fix": { "text": "会計年度の初日を使ってください。" }
+  },
+  "openingExists": {
+    "what": { "text": "開始仕訳は既にあります：{entry}。" },
+    "why": { "text": "会計年度の開始仕訳は一つです。" },
+    "fix": { "text": "既にある開始仕訳を訂正してください。" }
+  },
+  "notPosted": {
+    "what": { "text": "仕訳 {entry} は転記されていません。" },
+    "why": { "text": "取消・訂正できるのは転記済みの仕訳だけです。" },
+    "fix": { "text": "先に転記するか、下書きを直してください。" }
+  },
+  "alreadyReversed": {
+    "what": { "text": "仕訳 {entry} は仕訳 {reversal} で取消済みです。" },
+    "why": { "text": "仕訳の取消は一度だけです（J8）。" },
+    "fix": { "text": "必要なら、取消の仕訳のほうを訂正してください。" }
+  },
+  "cannotReverseReversal": {
+    "what": { "text": "仕訳 {entry} は取消の仕訳です。" },
+    "why": { "text": "取消の仕訳はさらに取り消しません。新しい仕訳で記録します。" },
+    "fix": { "text": "正しい内容を新しい仕訳として記録してください。" }
+  },
+  "reversalBeforeOriginal": {
+    "what": { "text": "取消の日付 {date} が元の仕訳より前です。" },
+    "why": { "text": "取消は元の仕訳より前の日付にできません。" },
+    "fix": { "text": "元の仕訳の日付以降を使ってください。" }
+  },
+  "hasActiveClearings": {
+    "what": { "text": "仕訳 {entry} には有効な消込が {count} 件あります。" },
+    "why": { "text": "消込のある仕訳は、消込と一緒に取り消します（J10）。" },
+    "fix": { "text": "消込ごと取り消すか、先に消込を取り消してください。" }
+  },
+  "hasActiveAdjustments": {
+    "what": { "text": "仕訳 {entry} には差額修正があります：{entries}。" },
+    "why": { "text": "差額修正のある仕訳は、差額修正と一緒に訂正します。" },
+    "fix": { "text": "先に差額修正を訂正するか、まとめて訂正してください。" }
+  },
+  "cannotAmendAdjustment": {
+    "what": { "text": "仕訳 {entry} は差額修正の仕訳です。" },
+    "why": { "text": "差額修正をさらに修正せず、元の仕訳を修正します。" },
+    "fix": { "text": "元の仕訳を修正してください。" }
+  },
+  "amendmentBeforeOriginal": {
+    "what": { "text": "修正の日付 {date} が元の仕訳より前です。" },
+    "why": { "text": "修正は元の仕訳より前の日付にできません。" },
+    "fix": { "text": "元の仕訳の日付以降を使ってください。" }
+  },
+  "amendmentOnlyViaCommand": {
+    "what": { "text": "修正の仕訳を通常の仕訳として送りました。" },
+    "why": { "text": "修正は元の仕訳と結び付けるため、訂正の操作でだけ記録します。" },
+    "fix": { "text": "元の仕訳に訂正の操作を使ってください。" }
+  },
+  "correctionGroupMismatch": {
+    "what": { "text": "一つの訂正にまとまらない仕訳です：{entries}。" },
+    "why": { "text": "訂正は、一つの元の仕訳とその差額修正にだけ適用します。" },
+    "fix": { "text": "元の仕訳ごとに分けて訂正してください。" }
+  },
+  "noEffectiveChange": {
+    "what": { "text": "訂正しても何も変わりません。" },
+    "why": { "text": "訂正では、金額・科目・日付のどれかを変える必要があります。" },
+    "fix": { "text": "直したい箇所を変えるか、取りやめてください。" }
+  }
+}

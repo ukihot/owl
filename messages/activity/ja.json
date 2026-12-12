@@ -1,0 +1,10 @@
+{
+  "activity": {
+    "creatingBook": { "text": "帳簿を作成中" },
+    "recordingTransaction": { "text": "取引を記録中" },
+    "reversingJournal": { "text": "仕訳を取消中" },
+    "savingSettings": { "text": "設定を保存中" },
+    "savingMaster": { "text": "マスタを保存中" }
+  },
+  "elapsed": { "text": " · {seconds} 秒" }
+}

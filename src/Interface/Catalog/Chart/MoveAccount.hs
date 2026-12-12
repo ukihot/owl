@@ -1,4 +1,8 @@
--- | 文言：科目の移動（FR-ACC-003 FR-MST-002）。
+{-# LANGUAGE TemplateHaskell #-}
+
+{- | 文言：科目の移動（FR-ACC-003 FR-MST-002）。
+文言の正本は @messages/chart/move-account/@ の JSON 定義。
+-}
 module Interface.Catalog.Chart.MoveAccount
     ( moveAccountTitle
     , moveAccountFieldLabel
@@ -7,30 +11,31 @@ module Interface.Catalog.Chart.MoveAccount
 where
 
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language, localeOf)
 import Interface.Controller.Chart.MoveAccount (MoveAccountField (..))
 
 
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/chart/move-account"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
+
+
 moveAccountTitle :: Language -> Text
-moveAccountTitle = \case
-    English -> "Move an account"
-    Japanese -> "科目の移動"
+moveAccountTitle lang = title (localeOf lang)
 
 
 moveAccountFieldLabel :: Language -> MoveAccountField -> Text
-moveAccountFieldLabel = \case
-    English -> \case
-        MoveAccountAccount -> "Account"
-        MoveAccountNewParent -> "New parent (summary account code)"
-        MoveAccountReason -> "Reason"
-    Japanese -> \case
-        MoveAccountAccount -> "科目"
-        MoveAccountNewParent -> "新しい親の科目（集計用の科目のコード）"
-        MoveAccountReason -> "理由"
+moveAccountFieldLabel lang = \case
+    MoveAccountAccount -> fieldAccount (localeOf lang)
+    MoveAccountNewParent -> fieldNewParent (localeOf lang)
+    MoveAccountReason -> fieldReason (localeOf lang)
 
 
 moveAccountDoneText :: Language -> Text -> Text
-moveAccountDoneText = \case
-    English -> \x -> "Moved account " <> x <> "."
-    Japanese -> \x -> "科目 " <> x <> " を移動しました。"
+moveAccountDoneText lang = done (localeOf lang)

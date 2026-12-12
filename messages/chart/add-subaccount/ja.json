@@ -1,0 +1,11 @@
+{
+  "title": { "text": "補助科目の追加" },
+  "field": {
+    "account": { "text": "科目" },
+    "code": { "text": "コード" },
+    "name": { "text": "名称" }
+  },
+  "done": {
+    "text": "補助科目 {subaccount} を追加しました。"
+  }
+}

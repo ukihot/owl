@@ -1,0 +1,10 @@
+{
+  "title": { "text": "科目の使用再開" },
+  "field": {
+    "account": { "text": "科目" },
+    "reason": { "text": "理由" }
+  },
+  "done": {
+    "text": "科目 {account} の使用を再開しました。"
+  }
+}

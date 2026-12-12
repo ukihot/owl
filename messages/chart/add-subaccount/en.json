@@ -1,0 +1,12 @@
+{
+  "title": { "text": "Add a sub-account" },
+  "field": {
+    "account": { "text": "Account" },
+    "code": { "text": "Code" },
+    "name": { "text": "Name" }
+  },
+  "done": {
+    "$params": { "subaccount": "Text" },
+    "text": "Added sub-account {subaccount}."
+  }
+}

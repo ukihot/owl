@@ -1,0 +1,12 @@
+{
+  "title": { "text": "取引先の変更" },
+  "field": {
+    "changeCounterpartyCounterparty": { "text": "取引先" },
+    "changeCounterpartyName": { "text": "名称" },
+    "changeCounterpartyKana": { "text": "フリガナ（任意）" },
+    "changeCounterpartyRegistration": { "text": "登録番号（任意）" },
+    "changeCounterpartyRoles": { "text": "取引の区分（customer・supplier・other）" },
+    "changeCounterpartyReason": { "text": "理由" }
+  },
+  "done": { "text": "取引先 {counterparty} を変更しました。" }
+}

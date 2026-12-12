@@ -1,0 +1,12 @@
+{
+  "title": { "text": "Move an account" },
+  "field": {
+    "account": { "text": "Account" },
+    "newParent": { "text": "New parent (summary account code)" },
+    "reason": { "text": "Reason" }
+  },
+  "done": {
+    "$params": { "account": "Text" },
+    "text": "Moved account {account}."
+  }
+}

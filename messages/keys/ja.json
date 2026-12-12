@@ -1,0 +1,52 @@
+{
+  "form": {
+    "cancel": { "text": "取消" },
+    "chooseSuggestion": { "text": "候補を選ぶ" },
+    "nextField": { "text": "次の欄" },
+    "openMaster": { "text": "マスタを開く" },
+    "previousField": { "text": "前の欄" },
+    "submit": { "text": "送信" }
+  },
+  "journal": {
+    "masterData": { "text": "マスタ" },
+    "newTransaction": { "text": "取引の記録" },
+    "next": { "text": "次へ" },
+    "previous": { "text": "前へ" },
+    "quit": { "text": "終了" },
+    "reverseSelected": { "text": "選んだ仕訳の取消" },
+    "settings": { "text": "設定" }
+  },
+  "lookup": {
+    "close": { "text": "閉じる" },
+    "fillIn": { "text": "入れる" },
+    "fillInNextField": { "text": "入れて次の欄" },
+    "fillInPreviousField": { "text": "入れて前の欄" },
+    "next": { "text": "次へ" },
+    "previous": { "text": "前へ" }
+  },
+  "master": {
+    "add": { "text": "追加" },
+    "addSubAccount": { "text": "補助科目の追加" },
+    "back": { "text": "戻る" },
+    "change": { "text": "変更" },
+    "makePrimary": { "text": "主たる拠点にする" },
+    "move": { "text": "移動" },
+    "next": { "text": "次へ" },
+    "nextTab": { "text": "次のタブ" },
+    "previous": { "text": "前へ" },
+    "previousTab": { "text": "前のタブ" },
+    "quit": { "text": "終了" },
+    "subAccountRequired": { "text": "補助科目の指定" },
+    "toggleClose": { "text": "閉鎖" },
+    "toggleStopResume": { "text": "使用の停止・再開" }
+  },
+  "settings": {
+    "cancel": { "text": "取消" },
+    "masterDataDiscardChanges": { "text": "マスタ（変更を破棄）" },
+    "next": { "text": "次へ" },
+    "nextValue": { "text": "次の値" },
+    "previous": { "text": "前へ" },
+    "previousValue": { "text": "前の値" },
+    "save": { "text": "保存" }
+  }
+}

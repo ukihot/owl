@@ -1,0 +1,12 @@
+{
+  "title": { "text": "Sub-account requirement" },
+  "field": {
+    "account": { "text": "Account" },
+    "required": { "text": "Require a sub-account" },
+    "reason": { "text": "Reason" }
+  },
+  "done": {
+    "$params": { "account": "Text" },
+    "text": "Changed whether account {account} requires a sub-account."
+  }
+}

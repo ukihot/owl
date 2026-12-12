@@ -1,0 +1,17 @@
+{
+  "cancelledClearing": {
+    "$params": { "clearing": "Text" },
+    "text": "Also cancelled clearing {clearing}."
+  },
+  "field": {
+    "cancelClearings": { "text": "Cancel clearings" },
+    "date": { "text": "Date" },
+    "entry": { "text": "Entry" },
+    "reason": { "text": "Reason" }
+  },
+  "reversed": {
+    "$params": { "entry": "Text" },
+    "text": "Reversed by journal entry {entry}."
+  },
+  "title": { "text": "Reverse a journal entry" }
+}

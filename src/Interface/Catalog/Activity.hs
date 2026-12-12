@@ -1,4 +1,8 @@
--- | 文言：画面の遷移を待つ間に右下へ出す処理中の表示（設計書 11.7.1）。
+{-# LANGUAGE TemplateHaskell #-}
+
+{- | 文言：画面の遷移を待つ間に右下へ出す処理中の表示（設計書 11.7.1）。
+文言の正本は @messages/activity/@ の JSON 定義。
+-}
 module Interface.Catalog.Activity
     ( Activity (..)
     , activityText
@@ -7,10 +11,18 @@ module Interface.Catalog.Activity
 where
 
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
-import Data.Text qualified as T
+import Interface.Catalog.Language (Language, localeOf)
 
-import Interface.Catalog.Language (Language (..))
+
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/activity"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
 
 
 -- | 待っている処理。
@@ -24,23 +36,14 @@ data Activity
 
 
 activityText :: Language -> Activity -> Text
-activityText = \case
-    English -> \case
-        CreatingBook -> "creating the book"
-        RecordingTransaction -> "recording the transaction"
-        ReversingJournal -> "reversing the journal"
-        SavingSettings -> "saving settings"
-        SavingMaster -> "saving master data"
-    Japanese -> \case
-        CreatingBook -> "帳簿を作成中"
-        RecordingTransaction -> "取引を記録中"
-        ReversingJournal -> "仕訳を取消中"
-        SavingSettings -> "設定を保存中"
-        SavingMaster -> "マスタを保存中"
+activityText lang = \case
+    CreatingBook -> activityCreatingBook (localeOf lang)
+    RecordingTransaction -> activityRecordingTransaction (localeOf lang)
+    ReversingJournal -> activityReversingJournal (localeOf lang)
+    SavingSettings -> activitySavingSettings (localeOf lang)
+    SavingMaster -> activitySavingMaster (localeOf lang)
 
 
 -- | 待った秒数（1 秒以上のときだけ添える）。
 elapsedText :: Language -> Int -> Text
-elapsedText = \case
-    English -> \s -> " · " <> T.show s <> "s"
-    Japanese -> \s -> " · " <> T.show s <> " 秒"
+elapsedText lang = elapsed (localeOf lang)

@@ -1,0 +1,11 @@
+{
+  "cancelledClearing": { "text": "消込 {clearing} も取り消しました。" },
+  "field": {
+    "cancelClearings": { "text": "消込も取り消す" },
+    "date": { "text": "取消の日付" },
+    "entry": { "text": "仕訳" },
+    "reason": { "text": "理由" }
+  },
+  "reversed": { "text": "仕訳 {entry} で取り消しました。" },
+  "title": { "text": "仕訳の取消" }
+}

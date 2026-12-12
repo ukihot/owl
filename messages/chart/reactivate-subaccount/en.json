@@ -1,0 +1,12 @@
+{
+  "title": { "text": "Use a sub-account again" },
+  "field": {
+    "account": { "text": "Account" },
+    "code": { "text": "Sub-account" },
+    "reason": { "text": "Reason" }
+  },
+  "done": {
+    "$params": { "subaccount": "Text" },
+    "text": "Sub-account {subaccount} is in use again."
+  }
+}

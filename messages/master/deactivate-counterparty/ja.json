@@ -1,0 +1,8 @@
+{
+  "title": { "text": "取引先の使用停止" },
+  "field": {
+    "deactivateCounterpartyCounterparty": { "text": "取引先" },
+    "deactivateCounterpartyReason": { "text": "理由" }
+  },
+  "done": { "text": "取引先 {counterparty} の使用を停止しました。" }
+}

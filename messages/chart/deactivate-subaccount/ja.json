@@ -1,0 +1,11 @@
+{
+  "title": { "text": "補助科目の使用停止" },
+  "field": {
+    "account": { "text": "科目" },
+    "code": { "text": "補助科目" },
+    "reason": { "text": "理由" }
+  },
+  "done": {
+    "text": "補助科目 {subaccount} の使用を停止しました。"
+  }
+}

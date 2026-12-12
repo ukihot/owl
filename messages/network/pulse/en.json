@@ -1,0 +1,161 @@
+{
+  "check": {
+    "chainVerified": {
+      "$params": { "count": "Int" },
+      "text": "verified {count} tx: every TxDigest and parent link matches"
+    },
+    "integrityBroken": {
+      "$params": { "count": "Int" },
+      "text": "{count} mismatch(es) with the manifest: view only"
+    },
+    "leftoversFound": {
+      "$params": { "count": "Int" },
+      "text": "{count} file(s) left by an interrupted save"
+    },
+    "manifestMatched": {
+      "$params": { "manifest": "Integer", "tips": "Int" },
+      "text": "manifest #{manifest} matches: {tips} tip(s) and the tx count"
+    },
+    "noRollback": { "text": "no rollback: the manifest is not older than one seen before" },
+    "pendingFound": {
+      "$params": { "count": "Int" },
+      "text": "{count} tx saved before the manifest: included on the next save"
+    },
+    "rollbackSuspected": {
+      "$params": { "before": "Integer", "now": "Integer" },
+      "text": "manifest #{now} is older than #{before} seen before: rolled back?"
+    },
+    "rollbackUndetectable": { "text": "cannot check for rollback: the record of seen manifests is unreadable" },
+    "signaturesVerified": {
+      "$params": { "count": "Int" },
+      "text": "signatures verified: {count} tx decrypted and checked against the signer key"
+    },
+    "txSealed": {
+      "$params": { "digest": "Text", "manifest": "Integer" },
+      "text": "tx sealed sha256:{digest}… · manifest #{manifest}"
+    },
+    "unreachableFound": {
+      "$params": { "count": "Int" },
+      "text": "{count} stored tx not in the book: left out"
+    }
+  },
+  "failure": {
+    "connectionReset": { "text": "connection reset" },
+    "hostUnreachable": { "text": "host unreachable" },
+    "networkDown": { "text": "network down" },
+    "networkUnreachable": { "text": "network unreachable" },
+    "other": { "text": "i/o error" }
+  },
+  "reject": {
+    "localDeclined": { "text": "owl declined to authenticate" },
+    "localOutOfOrder": { "text": "owl answered out of order" },
+    "localRefused": { "text": "we refused the peer's proof" },
+    "peerRefused": { "text": "the peer refused our proof" },
+    "protocolViolation": { "text": "peer broke the auth protocol" }
+  },
+  "status": {
+    "demoPrefix": { "text": "[demo]" },
+    "listening": { "text": "listening" },
+    "listeningOn": {
+      "$params": { "address": "Text" },
+      "text": "listening on {address}"
+    },
+    "notRunning": { "text": "not running" },
+    "offline": { "text": "bookkeeping continues offline" },
+    "peersOne": {
+      "$params": { "peers": "Int" },
+      "text": "{peers} peer"
+    },
+    "peersOther": {
+      "$params": { "peers": "Int" },
+      "text": "{peers} peers"
+    }
+  },
+  "stop": {
+    "engineCrashed": { "text": "stopped" },
+    "engineMissing": { "text": "not available" },
+    "engineUntrusted": { "text": "refused: the handshake failed" },
+    "listenFailed": {
+      "$params": { "reason": "Text" },
+      "text": "cannot listen: {reason}"
+    },
+    "listenFailure": {
+      "addressInUse": { "text": "address in use" },
+      "addressNotAvailable": { "text": "address not available" },
+      "other": { "text": "unknown failure" },
+      "permissionDenied": { "text": "permission denied" },
+      "tlsFailure": { "text": "tls setup failed" }
+    },
+    "peerIdUnreadable": { "text": "device id unreadable" }
+  },
+  "telemetry": {
+    "announcedOne": {
+      "$params": { "manifest": "Integer", "peers": "Int" },
+      "text": "announced manifest #{manifest} to {peers} peer"
+    },
+    "announcedOther": {
+      "$params": { "manifest": "Integer", "peers": "Int" },
+      "text": "announced manifest #{manifest} to {peers} peers"
+    },
+    "authenticated": {
+      "$params": { "conn": "Text", "peer": "Text" },
+      "text": "{conn} peer {peer} authenticated"
+    },
+    "closed": {
+      "$params": { "conn": "Text" },
+      "text": "{conn} closed"
+    },
+    "dialFailed": {
+      "$params": { "address": "Text" },
+      "text": "could not dial {address}"
+    },
+    "dialing": {
+      "$params": { "address": "Text" },
+      "text": "dialing {address}"
+    },
+    "establishedDialer": {
+      "$params": { "conn": "Text" },
+      "text": "{conn} quic up as dialer"
+    },
+    "establishedListener": {
+      "$params": { "conn": "Text" },
+      "text": "{conn} quic up as listener"
+    },
+    "gossipHeard": {
+      "$params": { "conn": "Text", "manifest": "Integer", "peer": "Text" },
+      "text": "{conn} peer {peer} announced manifest #{manifest}"
+    },
+    "gossipRefused": {
+      "$params": { "conn": "Text" },
+      "text": "{conn} closed: unreadable gossip"
+    },
+    "incoming": {
+      "$params": { "address": "Text" },
+      "text": "incoming from {address}"
+    },
+    "listening": {
+      "$params": { "address": "Text" },
+      "text": "listening on {address}"
+    },
+    "receiveFailed": {
+      "$params": { "reason": "Text" },
+      "text": "receive failed: {reason}"
+    },
+    "sendFailed": {
+      "$params": { "reason": "Text" },
+      "text": "send failed: {reason}"
+    },
+    "streamBlocked": {
+      "$params": { "conn": "Text", "stream": "Integer" },
+      "text": "{conn} closed: stream {stream} blocked"
+    },
+    "streamRefused": {
+      "$params": { "conn": "Text", "stream": "Integer" },
+      "text": "{conn} closed: stream {stream} before auth"
+    },
+    "tooManyConnections": {
+      "$params": { "address": "Text" },
+      "text": "turned away {address}: too many connections"
+    }
+  }
+}

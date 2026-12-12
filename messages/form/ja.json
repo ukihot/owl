@@ -1,0 +1,7 @@
+{
+  "choiceSeparator": { "text": "、" },
+  "missing": { "text": "{label}：入力が必要です" },
+  "notADate": { "text": "{label}：日付として読めません（YYYY-MM-DD）" },
+  "notAnAmount": { "text": "{label}：金額として読めません（数字。カンマで区切ってもよい）" },
+  "notOneOf": { "text": "{label}：次のどれかを入力してください：{choices}" }
+}

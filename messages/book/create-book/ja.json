@@ -1,0 +1,17 @@
+{
+  "createdBook": { "text": "帳簿 {book} を作成しました。" },
+  "field": {
+    "bookName": { "text": "帳簿の名前" },
+    "currency": { "text": "通貨" },
+    "entityKind": { "text": "事業者の種類" },
+    "entityName": { "text": "事業者の名前" },
+    "officeAddress": { "text": "拠点の所在地" },
+    "officeName": { "text": "拠点の名前" },
+    "officeOpenedOn": { "text": "拠点の開設日" },
+    "officePostalCode": { "text": "拠点の郵便番号（任意）" },
+    "timeZone": { "text": "時間帯" },
+    "yearEnd": { "text": "会計年度の終了日" },
+    "yearStart": { "text": "会計年度の開始日" }
+  },
+  "title": { "text": "帳簿の作成" }
+}

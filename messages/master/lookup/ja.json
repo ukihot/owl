@@ -1,0 +1,9 @@
+{
+  "title": {
+    "postableAccounts": { "text": " 科目 " },
+    "summaryAccounts": { "text": " 集計用の科目 " },
+    "counterparties": { "text": " 取引先 " },
+    "offices": { "text": " 拠点 " }
+  },
+  "noMatch": { "text": "当てはまる項目がありません。" }
+}

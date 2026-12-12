@@ -1,0 +1,60 @@
+{
+  "AlreadyStoredMessage": { "text": "A transaction with the same id is already stored; nothing was overwritten. Try again." },
+  "BookAlreadyThere": {
+    "$params": { "path": "Text" },
+    "text": "This folder already holds a book, so a new one was not created: {path}"
+  },
+  "BookRefused": { "text": "The book refused the change; nothing was recorded:" },
+  "CannotReplay": {
+    "$params": { "name": "Text" },
+    "text": "The stored transactions cannot be replayed: {name}"
+  },
+  "CheckFolder": { "text": "Check the folder's permissions and free space." },
+  "ChooseAnotherFolder": { "text": "Open that book, or start OWL in another folder to create a new one." },
+  "CorrectAndRetry": { "text": "Correct the input and try again." },
+  "CorruptFile": {
+    "$params": { "path": "Text" },
+    "text": "A file of the book cannot be read or was replaced: {path}"
+  },
+  "DivergedMessage": { "text": "The book has diverged into branches, so nothing was recorded." },
+  "FixLabel": { "text": "Fix: " },
+  "IdentityMissing": {
+    "$params": { "path": "Text" },
+    "text": "owl.toml is missing although the book has records: {path}"
+  },
+  "IntegrityFailed": {
+    "$params": { "names": "Text" },
+    "text": "The book failed the integrity check, so it can be viewed but not changed: {names}"
+  },
+  "KeyStoreHint": { "text": "On Linux, start a Secret Service provider (e.g. gnome-keyring or kwallet) in your desktop session; in headless or WSL environments, run OWL where such a provider is available." },
+  "KeyStoreUnavailableMessage": { "text": "The OS credential store is unavailable, so nothing was recorded (E-CRY-001). OWL does not fall back to a plaintext key file." },
+  "LockedMessage": { "text": "Another process is writing the book; nothing was recorded. Try again." },
+  "MergeFirst": { "text": "Merge the branches before recording again." },
+  "NewerFormat": {
+    "$params": { "path": "Text", "version": "Int" },
+    "text": "The book was written in a newer format ({version}) than this OWL reads: {path}. Update OWL."
+  },
+  "NotOneHistory": {
+    "$params": { "names": "Text" },
+    "text": "The stored transactions do not form one history: {names}"
+  },
+  "NothingToRecordMessage": { "text": "There is nothing to record." },
+  "ReopenToSeeLatest": { "text": "Quit and reopen owl to see the latest book." },
+  "RequestUnreadable": { "text": "The request could not be read; nothing was recorded:" },
+  "RestoreFromBackup": { "text": "Restore it from a backup." },
+  "StaleMessage": { "text": "The book changed on disk since it was opened; nothing was recorded." },
+  "TransactionNotApplied": {
+    "$params": { "name": "Text" },
+    "text": "The transaction could not be applied: {name}"
+  },
+  "TwoContents": {
+    "$params": { "transaction": "Text" },
+    "text": "Two different contents share one transaction id: {transaction}"
+  },
+  "UnlockHint": { "text": "If no other owl is running, the lock was left by an interruption: release it with owl unlock --force." },
+  "WhyLabel": { "text": "Why: " },
+  "WriteFailed": {
+    "$params": { "reason": "Text" },
+    "text": "The book could not be written: {reason}"
+  }
+}

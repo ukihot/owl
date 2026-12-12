@@ -1,0 +1,15 @@
+{
+  "title": { "text": "Change an office" },
+  "field": {
+    "changeOfficeOffice": { "text": "Office" },
+    "changeOfficeName": { "text": "Name" },
+    "changeOfficePostalCode": { "text": "Postal code (optional)" },
+    "changeOfficeAddress": { "text": "Address" },
+    "changeOfficeOpenedOn": { "text": "Opened on" },
+    "changeOfficeReason": { "text": "Reason" }
+  },
+  "done": {
+    "$params": { "office": "Text" },
+    "text": "Changed office {office}."
+  }
+}

@@ -61,6 +61,7 @@ import Interface.Catalog.Keys
     )
 import Interface.Catalog.Language (Language)
 import Interface.Catalog.Launch (deviceUnusableText, launchErrorText, usageText)
+import Interface.Catalog.Token (defaultActorName)
 import Interface.Cli (LaunchError)
 import Interface.Controller.Book.CreateBook (bookFields, bookUseCase)
 import Interface.Controller.Book.Recovery (recoveryFields)
@@ -87,8 +88,8 @@ import Interface.Controller.Transaction.RecordTransaction (transactionFields)
 import Interface.Forms
 import Interface.Preferences
     ( Preferences (..)
-    , defaultPreferences
-    , loadPreferences
+    , loadChosenPreferences
+    , loadLanguage
     , preferencesFile
     , savePreferences
     )
@@ -566,8 +567,7 @@ data NetworkFeed = NetworkFeed {
 -- | 起動の引数の誤りを、利用者が選んだ言語で示して終わる。
 failLaunch :: LaunchError -> IO a
 failLaunch e = do
-    lang <-
-        prefLanguage . either (const defaultPreferences) id <$> (preferencesFile >>= loadPreferences)
+    lang <- loadLanguage
     mapM_ (hPutStrLn stderr . T.unpack) [launchErrorText lang e, usageText lang]
     exitWith (ExitFailure 2)
 
@@ -575,8 +575,7 @@ failLaunch e = do
 -- | この端末の ID を使えないことを示して終わる（終了コード 4：環境の失敗）。
 failDevice :: FilePath -> IO a
 failDevice path = do
-    lang <-
-        prefLanguage . either (const defaultPreferences) id <$> (preferencesFile >>= loadPreferences)
+    lang <- loadLanguage
     hPutStrLn stderr (T.unpack (deviceUnusableText lang path))
     exitWith (ExitFailure 4)
 
@@ -584,15 +583,14 @@ failDevice path = do
 -- | 帳簿のフォルダ @root@ を、この端末（@peer@、鍵の置き場 @keys@）として開く。
 runTui :: NetworkFeed -> KeyStore -> UUID -> FilePath -> IO ()
 runTui feed keys peer root = do
-    name <- maybe "owner" T.pack <$> firstJust [lookupEnv "USERNAME", lookupEnv "USER"]
+    name <- maybe defaultActorName T.pack <$> firstJust [lookupEnv "USERNAME", lookupEnv "USER"]
     actor <- either (\e -> failWith [T.show e]) pure (mkUser name)
     day <- localDay . zonedTimeToLocalTime <$> getZonedTime
     opened <- openBook keys peer actor root
     now <- getCurrentTime
     file <- preferencesFile
-    loaded <- loadPreferences file
+    (chosen, loaded) <- loadChosenPreferences
     let
-        chosen = either (const defaultPreferences) id loaded
         warning = either (Just . presentPreferencesError (prefLanguage chosen)) (const Nothing) loaded
     case opened of
         Left e -> failWith (noticeLines (presentFailure (prefLanguage chosen) plainLabels (NotSaved e)))

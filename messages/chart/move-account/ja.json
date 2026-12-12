@@ -1,0 +1,11 @@
+{
+  "title": { "text": "科目の移動" },
+  "field": {
+    "account": { "text": "科目" },
+    "newParent": { "text": "新しい親の科目（集計用の科目のコード）" },
+    "reason": { "text": "理由" }
+  },
+  "done": {
+    "text": "科目 {account} を移動しました。"
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "unknownAccountCode": {
+    "what": { "text": "コード {code} の勘定科目はありません。" },
+    "why": { "text": "勘定科目は科目表のコードで入力します。" },
+    "fix": { "text": "科目表でコードを確かめてください。" }
+  },
+  "unknownSubaccountCode": {
+    "what": { "text": "勘定科目 {accountCode} に補助科目 {subaccountCode} はありません。" },
+    "why": { "text": "補助科目は、属する勘定科目の中のコードで入力します。" },
+    "fix": { "text": "その科目の補助科目を確かめてください。" }
+  },
+  "unknownReference": {
+    "what": { "text": "ID {reference} の記録はこの帳簿にありません。" },
+    "why": { "text": "記録は ID で指定します。" },
+    "fix": { "text": "一覧で ID を確かめてください。" }
+  },
+  "ambiguousReference": {
+    "what": { "text": "ID {reference} に当てはまる記録が複数あります：{candidates}。" },
+    "why": { "text": "短縮 ID は一つの記録だけを指す必要があります。" },
+    "fix": { "text": "ID をもう少し長く入力してください。" }
+  },
+  "wrongReferenceKind": {
+    "what": { "text": "ID {reference} は、この欄で指定する種類の記録ではありません。" },
+    "why": { "text": "欄ごとに指定できる記録の種類が決まっています。" },
+    "fix": { "text": "ID の接頭辞（仕訳なら JE- など）を確かめてください。" }
+  },
+  "malformedReference": {
+    "what": { "text": "ID {reference} を読み取れません。" },
+    "why": { "text": "ID は接頭辞と 16 進の数字でできています。" },
+    "fix": { "text": "一覧から ID を写してください。" }
+  },
+  "tooShortReference": {
+    "what": { "text": "ID {reference} が短すぎます。" },
+    "why": { "text": "短縮 ID には、確かめられるだけの桁数が必要です。" },
+    "fix": { "text": "ID をもう少し長く入力してください。" }
+  },
+  "emptyReason": {
+    "what": { "text": "理由（{field}）が空です。" },
+    "why": { "text": "後から説明できるよう、変更にはすべて理由を残します。" },
+    "fix": { "text": "理由を書いてください。" }
+  },
+  "nonPositiveAmount": {
+    "what": { "text": "金額 {amount} が正ではありません。" },
+    "why": { "text": "明細の金額は 0 より大きく、向きは借方・貸方で決まります。" },
+    "fix": { "text": "0 より大きい金額を入力してください。" }
+  },
+  "unsupportedCurrencyCode": {
+    "what": { "text": "通貨 {currency} には対応していません。" },
+    "why": { "text": "帳簿は対応する通貨でだけ金額を記録します。" },
+    "fix": { "text": "帳簿の通貨（JPY など）を使ってください。" }
+  },
+  "invalidContentHash": {
+    "what": { "text": "内容のハッシュを読み取れません。" },
+    "why": { "text": "ハッシュはアルゴリズムの名前と 16 進の数字でできています。" },
+    "fix": { "text": "表示されたとおりに写してください。" }
+  },
+  "invalidDateRange": {
+    "what": { "text": "期間の開始 {fromDate} が終了 {toDate} より後です。" },
+    "why": { "text": "期間の開始は終了以前でなければなりません。" },
+    "fix": { "text": "日付を入れ替えるか直してください。" }
+  },
+  "invalidRegistrationNumber": {
+    "what": { "text": "適格請求書発行事業者の登録番号の形式が違います。" },
+    "why": { "text": "登録番号は T と 13 桁の数字です。" },
+    "fix": { "text": "請求書の番号を確かめてください。" }
+  },
+  "ambiguousCounterpartyName": {
+    "what": { "text": "この名前の有効な取引先が複数あります：{candidates}。" },
+    "why": { "text": "名前で指定する取引先は一つに決まる必要があります。" },
+    "fix": { "text": "取引先の ID で指定してください。" }
+  }
+}

@@ -1,4 +1,8 @@
--- | 文言：補助科目の使用再開（FR-MST-003 AC-096）。
+{-# LANGUAGE TemplateHaskell #-}
+
+{- | 文言：補助科目の使用再開（FR-MST-003 AC-096）。
+文言の正本は @messages/chart/reactivate-subaccount/@ の JSON 定義。
+-}
 module Interface.Catalog.Chart.ReactivateSubaccount
     ( reactivateSubaccountTitle
     , reactivateSubaccountFieldLabel
@@ -7,30 +11,31 @@ module Interface.Catalog.Chart.ReactivateSubaccount
 where
 
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language, localeOf)
 import Interface.Controller.Chart.ReactivateSubaccount (ReactivateSubaccountField (..))
 
 
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/chart/reactivate-subaccount"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
+
+
 reactivateSubaccountTitle :: Language -> Text
-reactivateSubaccountTitle = \case
-    English -> "Use a sub-account again"
-    Japanese -> "補助科目の使用再開"
+reactivateSubaccountTitle lang = title (localeOf lang)
 
 
 reactivateSubaccountFieldLabel :: Language -> ReactivateSubaccountField -> Text
-reactivateSubaccountFieldLabel = \case
-    English -> \case
-        ReactivateSubaccountAccount -> "Account"
-        ReactivateSubaccountCode -> "Sub-account"
-        ReactivateSubaccountReason -> "Reason"
-    Japanese -> \case
-        ReactivateSubaccountAccount -> "科目"
-        ReactivateSubaccountCode -> "補助科目"
-        ReactivateSubaccountReason -> "理由"
+reactivateSubaccountFieldLabel lang = \case
+    ReactivateSubaccountAccount -> fieldAccount (localeOf lang)
+    ReactivateSubaccountCode -> fieldCode (localeOf lang)
+    ReactivateSubaccountReason -> fieldReason (localeOf lang)
 
 
 reactivateSubaccountDoneText :: Language -> Text -> Text
-reactivateSubaccountDoneText = \case
-    English -> \x -> "Sub-account " <> x <> " is in use again."
-    Japanese -> \x -> "補助科目 " <> x <> " の使用を再開しました。"
+reactivateSubaccountDoneText lang = done (localeOf lang)

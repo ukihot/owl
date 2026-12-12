@@ -1,0 +1,18 @@
+{
+  "field": {
+    "amount": { "text": "金額" },
+    "counterparty": { "text": "取引先" },
+    "credit": { "text": "貸方の科目" },
+    "date": { "text": "日付" },
+    "debit": { "text": "借方の科目" },
+    "description": { "text": "摘要" },
+    "kind": { "text": "種類" },
+    "manualReason": { "text": "手入力の理由" },
+    "post": { "text": "確定する" },
+    "reason": { "text": "処理の理由" },
+    "treatment": { "text": "会計処理" }
+  },
+  "recordedDraft": { "text": "事実 {fact}・判断 {decision}・仕訳 {entry} を記録しました（下書き。確定していません）。" },
+  "recordedPosted": { "text": "事実 {fact}・判断 {decision}・仕訳 {entry} を記録しました（確定済み）。" },
+  "title": { "text": "取引の記録" }
+}

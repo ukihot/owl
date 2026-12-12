@@ -1,0 +1,94 @@
+{
+  "AlreadyThere": {
+    "$params": { "path": "Text" },
+    "text": "Already exists and is not overwritten: {path}"
+  },
+  "AlteredItem": {
+    "$params": { "path": "Text" },
+    "text": "altered: {path}"
+  },
+  "BackupHandling": { "text": "The stored objects in the backup are encrypted and signed, but it also contains the recovery package; keep it as private as the book." },
+  "BackupIntact": {
+    "$params": { "count": "Int" },
+    "text": "The backup matches its manifest: {count} objects."
+  },
+  "BackupMismatch": { "text": "The backup does not match its manifest:" },
+  "BackupWritten": {
+    "$params": { "folder": "Text", "objects": "Int", "transactions": "Int" },
+    "text": "Backup written to {folder}: {objects} objects, {transactions} transactions."
+  },
+  "BookChecked": {
+    "$params": { "tips": "Int", "transactions": "Int" },
+    "text": "The book was read and replayed: {transactions} transactions, {tips} tip(s)."
+  },
+  "BookUnreadable": { "text": "The book cannot be read, so nothing was backed up." },
+  "CheckLimits": { "text": "Note: every stored object was decrypted and its signature verified. Someone with the keys can still rewrite the book, and deleting or rolling back the whole folder is only detected against this device's record or a backup." },
+  "ForeignBookIdentity": { "text": "owl.toml names another book" },
+  "IntegrityErrors": {
+    "$params": { "names": "Text" },
+    "text": "Error: the stored records do not match the manifest: {names}"
+  },
+  "Leftover": {
+    "$params": { "path": "Text" },
+    "text": "Warning: a file left by an interrupted save: {path}"
+  },
+  "LinkedItem": {
+    "$params": { "path": "Text" },
+    "text": "a link to another place (not followed): {path}"
+  },
+  "LockReleased": {
+    "$params": { "peer": "Text", "pid": "Text", "since": "Text" },
+    "text": "Released the lock of process {pid} on device {peer} taken at {since}."
+  },
+  "MaintenanceFailed": {
+    "$params": { "reason": "Text" },
+    "text": "The files could not be read or written: {reason}"
+  },
+  "MissingItem": {
+    "$params": { "path": "Text" },
+    "text": "missing: {path}"
+  },
+  "NoBookYet": { "text": "This folder has no book yet." },
+  "NoLock": { "text": "The book is not locked." },
+  "NotABackupFolder": {
+    "$params": { "path": "Text", "reason": "Text" },
+    "text": "Not a readable backup: {path} ({reason})"
+  },
+  "NotABookFolder": {
+    "$params": { "path": "Text" },
+    "text": "Not a book folder (owl.toml is missing): {path}"
+  },
+  "OriginalsLeft": {
+    "$params": { "count": "Int" },
+    "text": "Not included: {count} evidence original(s). They stay where they are stored; back them up separately."
+  },
+  "OriginalsNotSupported": { "text": "--with-originals needs a storage provider, which this OWL does not have yet. Nothing was written." },
+  "PendingTxs": {
+    "$params": { "count": "Int" },
+    "text": "Info: {count} transaction(s) were saved before the manifest was updated; the next save includes them."
+  },
+  "RegisterBeforeSync": { "text": "Register this device again before syncing the restored book." },
+  "RemoveLeftovers": { "text": "It is not a record. Delete it after checking." },
+  "Restored": {
+    "$params": { "folder": "Text", "transactions": "Int" },
+    "text": "Restored {transactions} transactions to {folder} and replayed them."
+  },
+  "RestoredBookUnreadable": { "text": "The restored book cannot be read:" },
+  "RestoredDiffers": { "text": "Error: the restored book does not match the book at the time of the backup." },
+  "RestoredMatches": { "text": "The restored book matches the book at the time of the backup." },
+  "RolledBack": {
+    "$params": { "current": "Int", "seen": "Int" },
+    "text": "Warning: this device's manifest is number {current}, older than number {seen} seen before. The book folder may have been replaced by an older copy."
+  },
+  "SeenUnreadable": { "text": "Warning: the record of manifest numbers seen on this device is unreadable, so a rollback of the book folder cannot be detected." },
+  "SyncToCheck": { "text": "Compare with another device or a backup." },
+  "UnlistedItem": {
+    "$params": { "path": "Text" },
+    "text": "not listed: {path}"
+  },
+  "UnreachableTxs": {
+    "$params": { "count": "Int" },
+    "text": "Warning: {count} stored transaction(s) are not part of the book and were left out."
+  },
+  "ViewOnly": { "text": "The book can be viewed but not changed until it is restored from a backup or another device." }
+}

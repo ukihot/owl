@@ -1,0 +1,9 @@
+{
+  "title": {
+    "postableAccounts": { "text": " Accounts " },
+    "summaryAccounts": { "text": " Summary accounts " },
+    "counterparties": { "text": " Counterparties " },
+    "offices": { "text": " Offices " }
+  },
+  "noMatch": { "text": "Nothing matches." }
+}

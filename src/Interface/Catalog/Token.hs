@@ -13,6 +13,7 @@ module Interface.Catalog.Token
     , defaultTreatment
     , defaultEntityKind
     , defaultCurrency
+    , defaultActorName
     , defaultTimeZone
     , defaultPost
     , defaultCancelClearings
@@ -119,6 +120,11 @@ defaultEntityKind = SoleProprietor
 
 defaultCurrency :: Text
 defaultCurrency = "JPY"
+
+
+-- | 行為者名が環境から取れないときの既定値（言語によらない）。
+defaultActorName :: Text
+defaultActorName = "owner"
 
 
 defaultTimeZone :: Text

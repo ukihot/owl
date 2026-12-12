@@ -1,4 +1,8 @@
--- | 文言：設定の画面（設計書 11.7.2）。言語の名前は、どの言語の画面でもその言語自身の表記で示す。
+{-# LANGUAGE TemplateHaskell #-}
+
+{- | 文言：設定の画面（設計書 11.7.2）。言語の名前は、どの言語の画面でもその言語自身の表記で示す。
+文言の正本は @messages/preferences/settings/@ の JSON 定義。
+-}
 module Interface.Catalog.Preferences.Settings
     ( SettingsText (..)
     , settingsText
@@ -6,11 +10,21 @@ module Interface.Catalog.Preferences.Settings
 where
 
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
 import Data.Text qualified as T
 
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language (..), localeOf)
 import Interface.Preferences (Theme (..))
+
+
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/preferences/settings"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
 
 
 data SettingsText
@@ -28,35 +42,19 @@ data SettingsText
 
 
 settingsText :: Language -> SettingsText -> Text
-settingsText = \case
-    English -> \case
-        SettingsTitle -> "Settings"
-        LanguageLabel -> "Language"
-        ThemeLabel -> "Color theme"
-        PulseLabel -> "Network lines last"
-        LanguageName l -> native l
-        ThemeName Phosphor -> "phosphor green"
-        ThemeName Amber -> "amber"
-        ThemeName Monochrome -> "monochrome"
-        Seconds n -> T.show n <> " s"
-        SettingsSaved -> "Settings saved."
-        SettingsUnreadable path -> "The settings file cannot be read: " <> T.pack path <> ". Using the defaults."
-        SettingsNotSaved path ->
-            "The settings could not be saved: " <> T.pack path <> ". They apply until owl quits."
-    Japanese -> \case
-        SettingsTitle -> "設定"
-        LanguageLabel -> "言語"
-        ThemeLabel -> "カラーテーマ"
-        PulseLabel -> "通信の表示の秒数"
-        LanguageName l -> native l
-        ThemeName Phosphor -> "燐光グリーン"
-        ThemeName Amber -> "アンバー"
-        ThemeName Monochrome -> "モノクロ"
-        Seconds n -> T.show n <> " 秒"
-        SettingsSaved -> "設定を保存しました。"
-        SettingsUnreadable path -> "設定ファイルを読めません：" <> T.pack path <> "。既定の設定を使います。"
-        SettingsNotSaved path -> "設定を保存できませんでした：" <> T.pack path <> "。owl を終了するまで有効です。"
+settingsText lang = \case
+    SettingsTitle -> title locale
+    LanguageLabel -> languageLabel locale
+    ThemeLabel -> themeLabel locale
+    PulseLabel -> pulseLabel locale
+    LanguageName English -> languageNameEnglish locale
+    LanguageName Japanese -> languageNameJapanese locale
+    ThemeName Phosphor -> themePhosphor locale
+    ThemeName Amber -> themeAmber locale
+    ThemeName Monochrome -> themeMonochrome locale
+    Seconds n -> seconds locale n
+    SettingsSaved -> saved locale
+    SettingsUnreadable path -> unreadable locale (T.pack path)
+    SettingsNotSaved path -> notSaved locale (T.pack path)
     where
-        native = \case
-            English -> "English"
-            Japanese -> "日本語"
+        locale = localeOf lang

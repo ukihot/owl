@@ -1,4 +1,8 @@
--- | 文言：拠点の変更（FR-MST-001）。
+{-# LANGUAGE TemplateHaskell #-}
+
+{- | 文言：拠点の変更（FR-MST-001）。
+文言の正本は @messages/master/change-office/@ の JSON 定義。
+-}
 module Interface.Catalog.Master.ChangeOffice
     ( changeOfficeTitle
     , changeOfficeFieldLabel
@@ -7,36 +11,34 @@ module Interface.Catalog.Master.ChangeOffice
 where
 
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language, localeOf)
 import Interface.Controller.Master.ChangeOffice (ChangeOfficeField (..))
 
 
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/master/change-office"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
+
+
 changeOfficeTitle :: Language -> Text
-changeOfficeTitle = \case
-    English -> "Change an office"
-    Japanese -> "拠点の変更"
+changeOfficeTitle lang = title (localeOf lang)
 
 
 changeOfficeFieldLabel :: Language -> ChangeOfficeField -> Text
-changeOfficeFieldLabel = \case
-    English -> \case
-        ChangeOfficeOffice -> "Office"
-        ChangeOfficeName -> "Name"
-        ChangeOfficePostalCode -> "Postal code (optional)"
-        ChangeOfficeAddress -> "Address"
-        ChangeOfficeOpenedOn -> "Opened on"
-        ChangeOfficeReason -> "Reason"
-    Japanese -> \case
-        ChangeOfficeOffice -> "拠点"
-        ChangeOfficeName -> "名称"
-        ChangeOfficePostalCode -> "郵便番号（任意）"
-        ChangeOfficeAddress -> "所在地"
-        ChangeOfficeOpenedOn -> "開設日"
-        ChangeOfficeReason -> "理由"
+changeOfficeFieldLabel lang = \case
+    ChangeOfficeOffice -> fieldChangeOfficeOffice (localeOf lang)
+    ChangeOfficeName -> fieldChangeOfficeName (localeOf lang)
+    ChangeOfficePostalCode -> fieldChangeOfficePostalCode (localeOf lang)
+    ChangeOfficeAddress -> fieldChangeOfficeAddress (localeOf lang)
+    ChangeOfficeOpenedOn -> fieldChangeOfficeOpenedOn (localeOf lang)
+    ChangeOfficeReason -> fieldChangeOfficeReason (localeOf lang)
 
 
 changeOfficeDoneText :: Language -> Text -> Text
-changeOfficeDoneText = \case
-    English -> \x -> "Changed office " <> x <> "."
-    Japanese -> \x -> "拠点 " <> x <> " を変更しました。"
+changeOfficeDoneText lang = done (localeOf lang)

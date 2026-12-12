@@ -1,4 +1,8 @@
--- | 文言：科目の追加（FR-ACC-001 FR-MST-002）。
+{-# LANGUAGE TemplateHaskell #-}
+
+{- | 文言：科目の追加（FR-ACC-001 FR-MST-002）。
+文言の正本は @messages/chart/add-account/@ の JSON 定義。
+-}
 module Interface.Catalog.Chart.AddAccount
     ( addAccountTitle
     , addAccountFieldLabel
@@ -7,38 +11,35 @@ module Interface.Catalog.Chart.AddAccount
 where
 
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language, localeOf)
 import Interface.Controller.Chart.AddAccount (AddAccountField (..))
 
 
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/chart/add-account"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
+
+
 addAccountTitle :: Language -> Text
-addAccountTitle = \case
-    English -> "Add an account"
-    Japanese -> "科目の追加"
+addAccountTitle lang = title (localeOf lang)
 
 
 addAccountFieldLabel :: Language -> AddAccountField -> Text
-addAccountFieldLabel = \case
-    English -> \case
-        AddAccountCode -> "Code"
-        AddAccountName -> "Name"
-        AddAccountParent -> "Parent (summary account code)"
-        AddAccountPostable -> "Postable"
-        AddAccountContra -> "Contra account"
-        AddAccountOpenItem -> "Track open items"
-        AddAccountReconcilable -> "Reconcile with statements"
-    Japanese -> \case
-        AddAccountCode -> "コード"
-        AddAccountName -> "名称"
-        AddAccountParent -> "親の科目（集計用の科目のコード）"
-        AddAccountPostable -> "転記できる"
-        AddAccountContra -> "評価勘定"
-        AddAccountOpenItem -> "未消込を管理する"
-        AddAccountReconcilable -> "明細と照合する"
+addAccountFieldLabel lang = \case
+    AddAccountCode -> fieldCode (localeOf lang)
+    AddAccountName -> fieldName (localeOf lang)
+    AddAccountParent -> fieldParent (localeOf lang)
+    AddAccountPostable -> fieldPostable (localeOf lang)
+    AddAccountContra -> fieldContra (localeOf lang)
+    AddAccountOpenItem -> fieldOpenItem (localeOf lang)
+    AddAccountReconcilable -> fieldReconcilable (localeOf lang)
 
 
 addAccountDoneText :: Language -> Text -> Text
-addAccountDoneText = \case
-    English -> \x -> "Added account " <> x <> "."
-    Japanese -> \x -> "科目 " <> x <> " を追加しました。"
+addAccountDoneText lang = done (localeOf lang)

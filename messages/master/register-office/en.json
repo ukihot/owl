@@ -1,0 +1,13 @@
+{
+  "title": { "text": "Add an office" },
+  "field": {
+    "registerOfficeName": { "text": "Name" },
+    "registerOfficePostalCode": { "text": "Postal code (optional)" },
+    "registerOfficeAddress": { "text": "Address" },
+    "registerOfficeOpenedOn": { "text": "Opened on" }
+  },
+  "done": {
+    "$params": { "office": "Text" },
+    "text": "Added office {office}."
+  }
+}

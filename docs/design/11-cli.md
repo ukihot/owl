@@ -8,7 +8,7 @@
 - 状態は必ず語で示し、色は補助とする（`PASSED`/`INFO`/`WARNING`/`ERROR`/`NOT CHECKED`/`N/A`）。`NO_COLOR` 環境変数、`--no-color`、非端末出力では色を使わない（UX-009）。
 - `--json` は機械可読な安定した出力を返す（UX-011）。
 - 対話と非対話（DEC-003）：必須項目が不足し、端末が対話可能で `--no-input` がない場合は質問で補う（`owl add` 等）。非対話時は不足項目を列挙して `E-CLI-001` とする。確認（10.2）も同じ規則に従う。
-- 表示言語は英語と日本語（DEC-020）。`--lang`、`OWL_LANG`、`.owl/config.toml` の `ui.language` の順で決め、既定は英語とする。文言は `Interface.Messages` の言語別の表にだけ置き、`--json` の出力とエラーコードは言語によらず同一とする。
+- 表示言語は英語と日本語（DEC-020）。保存済み設定、`OWL_LANG`、`LANG`、`LC_ALL` の順で決め、既定は英語とする（11.7.2）。文言は `messages/` の JSON 定義にだけ置き（DEC-040）、`--json` の出力とエラーコードは言語によらず同一とする。
 - 標準出力・標準エラーは UTF-8 に固定する（Windows コンソールを含む）。
 
 ## 11.2. コマンド体系
@@ -206,12 +206,14 @@ EVD-5b7c20d9  Invoice (electronic transaction)            NEEDS REVIEW
 - 設定のファイルを読めなければ、そのことを知らせてから既定の設定を使う（NFR-REL-005）。保存に失敗したら、そのことを知らせ、選んだ設定は owl を終えるまで使う。
 - 設定の画面は機能ごとのモジュールに分ける：`Controller.Preferences.Settings`（キー操作 → 設定の変更。値は端で反対の端に戻り、項目の選択は端で止まる）・`Presenter.Preferences.Settings`・`View.Preferences.Settings`。
 
-**表示の言語（i18n）**：外部のライブラリを使わず、文言を型付きのメッセージと言語ごとの全域関数で持つ。
+**表示の言語（i18n）**：haraglide（DEC-040）を使う。文言の正本は JSON 定義で、型付きメッセージ関数をコンパイル時に生成する。生成コードはリポジトリに置かない。
 
-- 文言は `Interface.Catalog.<コンテキスト>.<機能>` に置き、言語（`Interface.Catalog.Language`）ごとに `\case` で書く。`-Wall` の網羅性の検査により、訳し漏れは警告（警告ゼロの規則のもとではビルドの失敗）になる。ある言語に文言がないとき、黙って別の言語で表示することはない。
-- **Controller・Presenter・View には文字列・文字のリテラルを書かない。** 文言は Catalog から、入力する語（`yes`・`purchase` などの選択肢と既定値）は `Interface.Catalog.Token` から取る。この規則はテスト（`Interface.LiteralSpec`）で検査する。
-- 入力する語・識別子・記録の内容は言語に依存させない。言語を変えても同じ語で入力でき、帳簿の記録は変わらない。入力欄は表示名ではなく機能ごとの型（`BookField`・`TransactionField`・`ReversalField`）で識別する。
-- 採らなかった方式：shakespeare-i18n（文言がない言語を別の言語に黙って置き換える。依存が重い）、hgettext（C の libintl に依存し、Windows での導入が重い。メッセージが型付きでない）、i18n（実行時に .po を読む。型付きでない）。
+- 文言は `messages/<コンテキスト>/<機能>/{en,ja}.json` に置き（ベースは英語）、`Interface.Catalog.<コンテキスト>.<機能>` のラッパーが haraglide の dispatcher 生成関数を言語（`Interface.Catalog.Language`）で引く。訳し漏れ・余分なキー・パラメータ不一致は生成時のエラーになる。ある言語に文言がないとき、黙って別の言語で表示することはない（未訳は `$fallback` の明示宣言だけを許すが、現行カタログでは使わない）。
+- **Controller・Presenter・View と Interface 直下の Forms・Maintenance・Tui には文字列・文字のリテラルを書かない。** 文言は Catalog ラッパーから、入力する語（`yes`・`purchase` などの選択肢と既定値）は `Interface.Catalog.Token` から取る。CLI オプション名・環境変数名の構文リテラルだけ許容する。この規則はテスト（`Interface.LiteralSpec`）で検査する。Catalog 配下（生成スプライスとラッパー）と Cli（構文の定義）・Preferences（保存形式のキー）は検査対象外。
+- 言語決定は入口で一度だけ行う：保存済み設定があればそれを優先し、なければ環境（`OWL_LANG`、`LANG`、`LC_ALL`）から haraglide の `resolveLocale` で解決し、最後は英語（`Interface.Preferences.resolveLanguage`）。CLI・TUI・起動失敗の表示はすべて同じ経路を通る。設定ファイルが読めないときは知らせてから既定値（言語は環境由来）を使う。
+- 入力する語・識別子・記録の内容は言語に依存させない。言語を変えても同じ語で入力でき、帳簿の記録は変わらない。入力欄は表示名ではなく機能ごとの型（`BookField`・`TransactionField`・`ReversalField`）で識別する。エラーコード・規則名・CLI 書式も言語によらない。
+- 金額・日付・短縮 ID 等の整形は表示層の責務で、整形済み文字列（または数値）を型付きパラメータとして渡す。ドメイン層に haraglide 依存を持ち込まない。
+- 採らなかった方式：shakespeare-i18n（文言がない言語を別の言語に黙って置き換える。依存が重い）、hgettext（C の libintl に依存し、Windows での導入が重い。メッセージが型付きでない）、i18n（実行時に .po を読む。型付きでない）、言語ごとの全域関数の手書き（訳し漏れ検出が `-Wall` 警告止まりで、翻訳者がコードを触る必要がある）。
 
 ### 11.7.3. 処理時間の表示
 

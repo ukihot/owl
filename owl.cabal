@@ -8,6 +8,7 @@ build-type:    Simple
 tested-with:   GHC == 9.14.1
 
 extra-doc-files: CHANGELOG.md
+extra-source-files: messages/**/*.json
 data-files: data/bip39-english.txt
 
 common shared
@@ -423,6 +424,7 @@ library
         Interface.Cli
         Interface.Maintenance
         Interface.Catalog.Book.Maintenance
+        Interface.Catalog.Cli.Maintenance
         Interface.Presenter.Book.Maintenance
         Interface.Tui
         Interface.Utf8
@@ -442,6 +444,7 @@ library
         directory,
         entropy,
         filepath,
+        haraglide ==0.1.*,
         hasskey ==1.1.*,
         mtl,
         process,

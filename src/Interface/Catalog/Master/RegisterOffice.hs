@@ -1,4 +1,8 @@
--- | 文言：拠点の追加（FR-MST-001）。
+{-# LANGUAGE TemplateHaskell #-}
+
+{- | 文言：拠点の追加（FR-MST-001）。
+文言の正本は @messages/master/register-office/@ の JSON 定義。
+-}
 module Interface.Catalog.Master.RegisterOffice
     ( registerOfficeTitle
     , registerOfficeFieldLabel
@@ -7,32 +11,32 @@ module Interface.Catalog.Master.RegisterOffice
 where
 
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language, localeOf)
 import Interface.Controller.Master.RegisterOffice (RegisterOfficeField (..))
 
 
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/master/register-office"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
+
+
 registerOfficeTitle :: Language -> Text
-registerOfficeTitle = \case
-    English -> "Add an office"
-    Japanese -> "拠点の追加"
+registerOfficeTitle lang = title (localeOf lang)
 
 
 registerOfficeFieldLabel :: Language -> RegisterOfficeField -> Text
-registerOfficeFieldLabel = \case
-    English -> \case
-        RegisterOfficeName -> "Name"
-        RegisterOfficePostalCode -> "Postal code (optional)"
-        RegisterOfficeAddress -> "Address"
-        RegisterOfficeOpenedOn -> "Opened on"
-    Japanese -> \case
-        RegisterOfficeName -> "名称"
-        RegisterOfficePostalCode -> "郵便番号（任意）"
-        RegisterOfficeAddress -> "所在地"
-        RegisterOfficeOpenedOn -> "開設日"
+registerOfficeFieldLabel lang = \case
+    RegisterOfficeName -> fieldRegisterOfficeName (localeOf lang)
+    RegisterOfficePostalCode -> fieldRegisterOfficePostalCode (localeOf lang)
+    RegisterOfficeAddress -> fieldRegisterOfficeAddress (localeOf lang)
+    RegisterOfficeOpenedOn -> fieldRegisterOfficeOpenedOn (localeOf lang)
 
 
 registerOfficeDoneText :: Language -> Text -> Text
-registerOfficeDoneText = \case
-    English -> \x -> "Added office " <> x <> "."
-    Japanese -> \x -> "拠点 " <> x <> " を追加しました。"
+registerOfficeDoneText lang = done (localeOf lang)

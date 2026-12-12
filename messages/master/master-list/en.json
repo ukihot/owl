@@ -1,0 +1,52 @@
+{
+  "masterTitle": { "text": " Master data " },
+  "tabName": {
+    "officesTab": { "text": "Offices" },
+    "accountsTab": { "text": "Accounts" },
+    "counterpartiesTab": { "text": "Counterparties" },
+    "templatesTab": { "text": "Journal templates" }
+  },
+  "elementName": {
+    "asset": { "text": "Assets" },
+    "liability": { "text": "Liabilities" },
+    "equity": { "text": "Equity" },
+    "income": { "text": "Income" },
+    "expense": { "text": "Expenses" }
+  },
+  "column": {
+    "codeColumn": { "text": "Code" },
+    "nameColumn": { "text": "Name" },
+    "kindColumn": { "text": "Kind" },
+    "subaccountColumn": { "text": "Sub-accounts" },
+    "statusColumn": { "text": "Status" },
+    "openedColumn": { "text": "Opened" },
+    "closedColumn": { "text": "Closed" },
+    "primaryColumn": { "text": "Primary" },
+    "kanaColumn": { "text": "Reading" },
+    "registrationColumn": { "text": "Invoice registration" },
+    "rolesColumn": { "text": "Roles" }
+  },
+  "value": {
+    "summaryKind": { "text": "summary" },
+    "postableKind": { "text": "postable" },
+    "subaccountKind": { "text": "sub-account" },
+    "subaccountRequired": { "text": "required" },
+    "subaccountOptional": { "text": "optional" },
+    "activeStatus": { "text": "active" },
+    "inactiveStatus": { "text": "inactive" },
+    "primaryMark": { "text": "primary" },
+    "noValue": { "text": "—" }
+  },
+  "roleName": {
+    "customer": { "text": "customer" },
+    "supplier": { "text": "supplier" },
+    "other": { "text": "other" }
+  },
+  "empty": {
+    "noCounterpartiesYet": { "text": "No counterparties yet." },
+    "noOfficesYet": { "text": "No offices yet." },
+    "noAccountsYet": { "text": "No accounts yet." },
+    "templatesUnavailable": { "text": "Journal templates are not available yet." }
+  },
+  "listedSeparator": { "text": ", " }
+}

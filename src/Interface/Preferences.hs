@@ -12,13 +12,18 @@ module Interface.Preferences
     , loadPreferences
     , savePreferences
     , preferencesFile
+    , resolveLanguage
+    , loadLanguage
+    , loadChosenPreferences
     )
 where
 
 import Control.Exception (IOException, try)
 import Data.Aeson (FromJSON (..), ToJSON (..), object, withObject, (.:), (.=))
 import Data.Aeson.Types (Parser)
+import Data.Maybe (mapMaybe)
 import Data.Text (Text)
+import Haraglide.Locale (LocalePreference (..), mkLocale, resolveLocale)
 import System.Directory
     ( XdgDirectory (..)
     , createDirectoryIfMissing
@@ -26,13 +31,15 @@ import System.Directory
     , getXdgDirectory
     , renameFile
     )
+import System.Environment (lookupEnv)
 import System.FilePath (takeDirectory, (</>))
 
 import Data.Aeson qualified as Aeson
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as LBS
+import Data.Text qualified as T
 
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language (..), languageOfLocale, localeOf)
 
 
 -- | 画面の色の組。
@@ -146,3 +153,53 @@ themeCode = \case
     Phosphor -> "phosphor"
     Amber -> "amber"
     Monochrome -> "monochrome"
+
+
+{- | 言語決定の一元化（設計書 11.7.2）：保存済み設定があればそれを優先し、
+なければ環境（@OWL_LANG@、@LANG@、@LC_ALL@ の順）から解決し、最後は英語。
+解決は haraglide の 'resolveLocale' で入口に一度だけ行う。
+-}
+resolveLanguage :: Maybe Language -> [Text] -> Language
+resolveLanguage saved environment =
+    languageOfLocale
+        ( resolveLocale
+            [localeOf English, localeOf Japanese]
+            LocalePreference {
+                preferredExplicit = localeOf <$> saved
+                , preferredEnvironment = mapMaybe environmentLocale environment
+                , preferredFallback = localeOf English
+                }
+        )
+    where
+        environmentLocale raw =
+            mkLocale (T.replace "_" "-" (T.takeWhile (/= '.') raw))
+
+
+-- | 設定ファイルと環境から言語を決める（CLI・起動失敗の表示用）。
+loadLanguage :: IO Language
+loadLanguage = prefLanguage . fst <$> loadChosenPreferences
+
+
+{- | 設定を読み、言語を一元化した規則で決めて返す。
+設定ファイルがまだなければ環境から言語を決める。読めなければ既定値に
+環境由来の言語を当て、エラーをそのまま返す（呼び出し側が知らせる）。
+-}
+loadChosenPreferences :: IO (Preferences, Either PreferencesError Preferences)
+loadChosenPreferences = do
+    file <- preferencesFile
+    exists <- doesFileExist file
+    loaded <- loadPreferences file
+    environment <-
+        mapMaybe id
+            <$> traverse lookupEnv ["OWL_LANG", "LANG", "LC_ALL"]
+    let
+        saved = case loaded of
+            Right p | exists -> Just (prefLanguage p)
+            _ -> Nothing
+        base = either (const defaultPreferences) id loaded
+        chosen =
+            base {
+                prefLanguage =
+                    resolveLanguage saved (map T.pack environment)
+                }
+    pure (chosen, loaded)

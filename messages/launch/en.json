@@ -1,0 +1,30 @@
+{
+  "deviceUnusable": {
+    "$params": { "path": "Text" },
+    "text": "This device's id cannot be read or created: {path}. Check the file; it is not recreated silently."
+  },
+  "error": {
+    "badAddress": {
+      "$params": { "address": "Text" },
+      "text": "not an address with a port, such as 192.168.1.20:4433 or [2001:db8::1]:4433: {address}"
+    },
+    "commandUsage": {
+      "$params": { "usage": "Text" },
+      "text": "usage: {usage}"
+    },
+    "conflictingOptions": { "text": "--offline, --network-demo and --listen/--dial cannot be combined, and --listen is given once" },
+    "extraArgument": {
+      "$params": { "argument": "Text" },
+      "text": "only one book folder can be opened: {argument}"
+    },
+    "missingValue": {
+      "$params": { "option": "Text" },
+      "text": "{option} needs an address such as 192.168.1.20:4433 or [2001:db8::1]:4433"
+    },
+    "unknownOption": {
+      "$params": { "option": "Text" },
+      "text": "unknown option: {option}"
+    }
+  },
+  "usageHeading": { "text": "usage: owl [--offline | --network-demo] [--listen ADDR] [--dial ADDR]... [BOOK_FOLDER]" }
+}

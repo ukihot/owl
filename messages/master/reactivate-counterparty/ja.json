@@ -1,0 +1,8 @@
+{
+  "title": { "text": "取引先の使用再開" },
+  "field": {
+    "reactivateCounterpartyCounterparty": { "text": "取引先" },
+    "reactivateCounterpartyReason": { "text": "理由" }
+  },
+  "done": { "text": "取引先 {counterparty} の使用を再開しました。" }
+}

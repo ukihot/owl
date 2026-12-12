@@ -1,0 +1,24 @@
+{
+  "field": {
+    "amount": { "text": "Amount" },
+    "counterparty": { "text": "Counterparty" },
+    "credit": { "text": "Credit account" },
+    "date": { "text": "Date" },
+    "debit": { "text": "Debit account" },
+    "description": { "text": "Description" },
+    "kind": { "text": "Kind" },
+    "manualReason": { "text": "Why entered by hand" },
+    "post": { "text": "Post" },
+    "reason": { "text": "Reason" },
+    "treatment": { "text": "Treatment" }
+  },
+  "recordedDraft": {
+    "$params": { "decision": "Text", "entry": "Text", "fact": "Text" },
+    "text": "Recorded fact {fact}, decision {decision} and journal entry {entry} (draft, not posted)."
+  },
+  "recordedPosted": {
+    "$params": { "decision": "Text", "entry": "Text", "fact": "Text" },
+    "text": "Recorded fact {fact}, decision {decision} and journal entry {entry} (posted)."
+  },
+  "title": { "text": "Record a transaction" }
+}

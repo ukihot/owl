@@ -1,4 +1,8 @@
--- | 文言：単純な取引の一括記録（要件 7.1）。
+{-# LANGUAGE TemplateHaskell #-}
+
+{- | 文言：単純な取引の一括記録（要件 7.1）。
+文言の正本は @messages/transaction/record-transaction/@ の JSON 定義。
+-}
 module Interface.Catalog.Transaction.RecordTransaction
     ( recordTransactionTitle
     , transactionFieldLabel
@@ -7,61 +11,46 @@ module Interface.Catalog.Transaction.RecordTransaction
 where
 
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language, localeOf)
 import Interface.Controller.Transaction.RecordTransaction (TransactionField (..))
 
 
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/transaction/record-transaction"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
+
+
 recordTransactionTitle :: Language -> Text
-recordTransactionTitle = \case
-    English -> "Record a transaction"
-    Japanese -> "取引の記録"
+recordTransactionTitle lang = title (localeOf lang)
 
 
 transactionFieldLabel :: Language -> TransactionField -> Text
-transactionFieldLabel = \case
-    English -> \case
-        KindField -> "Kind"
-        DateField -> "Date"
-        DescriptionField -> "Description"
-        CounterpartyField -> "Counterparty"
-        AmountField -> "Amount"
-        DebitField -> "Debit account"
-        CreditField -> "Credit account"
-        TreatmentField -> "Treatment"
-        ReasonField -> "Reason"
-        ManualReasonField -> "Why entered by hand"
-        PostField -> "Post"
-    Japanese -> \case
-        KindField -> "種類"
-        DateField -> "日付"
-        DescriptionField -> "摘要"
-        CounterpartyField -> "取引先"
-        AmountField -> "金額"
-        DebitField -> "借方の科目"
-        CreditField -> "貸方の科目"
-        TreatmentField -> "会計処理"
-        ReasonField -> "処理の理由"
-        ManualReasonField -> "手入力の理由"
-        PostField -> "確定する"
+transactionFieldLabel lang = \case
+    KindField -> fieldKind locale
+    DateField -> fieldDate locale
+    DescriptionField -> fieldDescription locale
+    CounterpartyField -> fieldCounterparty locale
+    AmountField -> fieldAmount locale
+    DebitField -> fieldDebit locale
+    CreditField -> fieldCredit locale
+    TreatmentField -> fieldTreatment locale
+    ReasonField -> fieldReason locale
+    ManualReasonField -> fieldManualReason locale
+    PostField -> fieldPost locale
+    where
+        locale = localeOf lang
 
 
 -- | 別々に作られた事実・判断・仕訳の短縮 ID と、仕訳を確定したか（UX-006）。
 recordedText :: Language -> Text -> Text -> Text -> Bool -> Text
-recordedText = \case
-    English -> \fact decision entry posted ->
-        "Recorded fact "
-            <> fact
-            <> ", decision "
-            <> decision
-            <> " and journal entry "
-            <> entry
-            <> if posted then " (posted)." else " (draft, not posted)."
-    Japanese -> \fact decision entry posted ->
-        "事実 "
-            <> fact
-            <> "・判断 "
-            <> decision
-            <> "・仕訳 "
-            <> entry
-            <> if posted then " を記録しました（確定済み）。" else " を記録しました（下書き。確定していません）。"
+recordedText lang fact decision entry posted
+    | posted = recordedPosted locale decision entry fact
+    | otherwise = recordedDraft locale decision entry fact
+    where
+        locale = localeOf lang

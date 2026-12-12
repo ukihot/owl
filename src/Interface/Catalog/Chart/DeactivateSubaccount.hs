@@ -1,4 +1,8 @@
--- | 文言：補助科目の使用停止（FR-MST-003 AC-096）。
+{-# LANGUAGE TemplateHaskell #-}
+
+{- | 文言：補助科目の使用停止（FR-MST-003 AC-096）。
+文言の正本は @messages/chart/deactivate-subaccount/@ の JSON 定義。
+-}
 module Interface.Catalog.Chart.DeactivateSubaccount
     ( deactivateSubaccountTitle
     , deactivateSubaccountFieldLabel
@@ -7,30 +11,31 @@ module Interface.Catalog.Chart.DeactivateSubaccount
 where
 
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language, localeOf)
 import Interface.Controller.Chart.DeactivateSubaccount (DeactivateSubaccountField (..))
 
 
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/chart/deactivate-subaccount"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
+
+
 deactivateSubaccountTitle :: Language -> Text
-deactivateSubaccountTitle = \case
-    English -> "Stop using a sub-account"
-    Japanese -> "補助科目の使用停止"
+deactivateSubaccountTitle lang = title (localeOf lang)
 
 
 deactivateSubaccountFieldLabel :: Language -> DeactivateSubaccountField -> Text
-deactivateSubaccountFieldLabel = \case
-    English -> \case
-        DeactivateSubaccountAccount -> "Account"
-        DeactivateSubaccountCode -> "Sub-account"
-        DeactivateSubaccountReason -> "Reason"
-    Japanese -> \case
-        DeactivateSubaccountAccount -> "科目"
-        DeactivateSubaccountCode -> "補助科目"
-        DeactivateSubaccountReason -> "理由"
+deactivateSubaccountFieldLabel lang = \case
+    DeactivateSubaccountAccount -> fieldAccount (localeOf lang)
+    DeactivateSubaccountCode -> fieldCode (localeOf lang)
+    DeactivateSubaccountReason -> fieldReason (localeOf lang)
 
 
 deactivateSubaccountDoneText :: Language -> Text -> Text
-deactivateSubaccountDoneText = \case
-    English -> \x -> "Stopped using sub-account " <> x <> "."
-    Japanese -> \x -> "補助科目 " <> x <> " の使用を停止しました。"
+deactivateSubaccountDoneText lang = done (localeOf lang)
