@@ -29,6 +29,12 @@ is ever committed.
 For very large catalogs, split generation across modules by
 namespace with 'settingsNamespace', so no single module carries tens
 of thousands of declarations.
+
+Message definitions are trusted build input, like source code: the
+splice reads them at compile time and message text becomes part of
+the program. Catalog strings are emitted only as literals and
+validated identifiers, never as code; translator notes are
+discarded. See the README security model for the full statement.
 -}
 module Haraglide.TH
     ( Settings (..)
@@ -46,6 +52,7 @@ import Language.Haskell.TH
 import Language.Haskell.TH.Syntax (addDependentFile)
 
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text qualified as T
 
 import Haraglide.Internal.Load (catalogPath, readCatalogFile)
@@ -111,6 +118,7 @@ module.
 haraglideLocale :: Settings -> Q [Dec]
 haraglideLocale settings = do
     (base, target) <- loadPair settings (settingsLocale settings)
+    checkPluralRule settings (settingsLocale settings) target
     let
         resolved = resolveForGeneration base target
         selected = selectNamespace settings resolved
@@ -121,13 +129,11 @@ haraglideLocale settings = do
             , settingsNamespace settings `isPrefixOf` messagePath msg
             ]
     messageDecs <- concat <$> traverse (messageDecsFor settings) (Map.elems selected)
-    pure
-        ( messageDecs
-            <> fallbackDecs fallbacks
-            <> if settingsGenerateCatalog settings
-                then catalogDecs settings selected
-                else []
-        )
+    catalog <-
+        if settingsGenerateCatalog settings
+            then catalogDecs settings selected
+            else pure []
+    pure (messageDecs <> fallbackDecs fallbacks <> catalog)
     where
         isFallback msg = case messageBody msg of
             FallbackBody _ -> True
@@ -147,6 +153,7 @@ haraglideDispatcher settings locales = do
         traverse
             ( \locale -> do
                 target <- loadTarget settings base locale
+                checkPluralRule settings locale target
                 pure (locale, resolveForGeneration base target)
             )
             locales
@@ -215,12 +222,54 @@ customCategories settings =
                     )
 
 
+{- | A locale with custom plural categories needs a rule function;
+without one, generation would silently use the @other@ form for
+every count. Fail instead.
+-}
+checkPluralRule :: Settings -> Text -> CatalogDef -> Q ()
+checkPluralRule settings locale catalog =
+    unless
+        ( not (usesCustomRuleFor settings locale)
+            || settingsPluralRuleFunction settings /= Nothing
+            || not (any hasPlural (Map.elems (catalogMessages catalog)))
+        )
+        ( fail
+            ( "haraglide: locale "
+                <> show locale
+                <> " uses settingsPluralCategories but no \
+                   \settingsPluralRuleFunction is set; plural messages \
+                   \would silently use the \"other\" form for every count"
+            )
+        )
+    where
+        hasPlural msg = case messageBody msg of
+            PluralBody _ _ -> True
+            _ -> False
+
+
+usesCustomRuleFor :: Settings -> Text -> Bool
+usesCustomRuleFor settings locale =
+    locale `elem` map fst (settingsPluralCategories settings)
+
+
+{- | Render validation errors, capped: a catalog with a hundred
+thousand bad keys must not produce a hundred thousand lines of
+build log.
+-}
 renderErrors :: [CatalogError] -> String
 renderErrors errs =
     "haraglide: "
         <> show (length errs)
         <> " problem(s) in message definitions:\n"
-        <> T.unpack (T.intercalate "\n" (map renderCatalogError errs))
+        <> T.unpack (T.intercalate "\n" (map renderCatalogError shown))
+        <> hiddenNote
+    where
+        shown = take 50 errs
+        hidden = length errs - length shown
+        hiddenNote
+            | hidden > 0 =
+                "\n  ... and " <> show hidden <> " more problem(s) not shown"
+            | otherwise = ""
 
 
 selectNamespace :: Settings -> Map Text MessageDef -> Map Text MessageDef
@@ -242,8 +291,20 @@ messageDecsFor settings msg = do
     let
         fnName = mkName (T.unpack (functionNameFor (relativePath settings msg)))
         params = Map.toList (messageParams msg)
-        argNames = map (argName msg . fst) params
         sig = SigD fnName (functionType params)
+    -- Argument binders are fresh names, never derived by string
+    -- surgery on parameter names: a parameter "x" omitted by a
+    -- translation and a parameter "_x" must not collide, and no
+    -- parameter name may shadow a generated binder.
+    let
+        used = usedHoles (messageBody msg)
+        binderName name
+            | name `Set.member` used = T.unpack name
+            | otherwise = "_" <> T.unpack name
+    argNames <- traverse (newName . binderName . fst) params
+    let
+        argMap = Map.fromList (zip (map fst params) argNames)
+        argFor name = VarE (Map.findWithDefault (mkName (T.unpack name)) name argMap)
         fun =
             FunD
                 fnName
@@ -252,7 +313,6 @@ messageDecsFor settings msg = do
                     (NormalB (bodyExpr settings msg argFor))
                     []
                 ]
-        argFor name = VarE (argName msg name)
     segmentDecs <-
         if settingsGenerateSegments settings
             then do
@@ -275,12 +335,6 @@ messageDecsFor settings msg = do
                     ]
             else pure []
     pure (sig : fun : segmentDecs)
-
-
-argName :: MessageDef -> Text -> Name
-argName msg param
-    | param `elem` usedHoles (messageBody msg) = mkName (T.unpack param)
-    | otherwise = mkName ("_" <> T.unpack param)
 
 
 functionType :: [(Text, ParamType)] -> Type
@@ -311,7 +365,7 @@ bodyExpr :: Settings -> MessageDef -> (Text -> Exp) -> Exp
 bodyExpr settings msg argFor = case messageBody msg of
     TextBody parts -> renderParts argFor parts
     PluralBody param forms ->
-        pluralExpr settings msg param forms (renderParts argFor)
+        pluralExpr settings argFor param forms (renderParts argFor)
     SelectBody param forms -> selectExpr argFor param forms
     FallbackBody _ -> LitE (StringL "")
 
@@ -320,7 +374,7 @@ segmentsExpr :: Settings -> MessageDef -> (Text -> Exp) -> Exp
 segmentsExpr settings msg argFor = case messageBody msg of
     TextBody parts -> segmentParts argFor parts
     PluralBody param forms ->
-        pluralExpr settings msg param forms (segmentParts argFor)
+        pluralExpr settings argFor param forms (segmentParts argFor)
     SelectBody param forms -> selectExprWith argFor param forms segmentParts
     FallbackBody _ -> ListE []
 
@@ -385,19 +439,19 @@ comparison; custom locales call the supplied rule function.
 -}
 pluralExpr
     :: Settings
-    -> MessageDef
+    -> (Text -> Exp)
     -> Text
     -> Map PluralCategory [Part]
     -> ([Part] -> Exp)
     -> Exp
-pluralExpr settings msg param forms render
+pluralExpr settings argFor param forms render
     | usesCustomRule settings =
         case settingsPluralRuleFunction settings of
             Just fn ->
                 CaseE
                     ( AppE
                         (VarE (mkName fn))
-                        (AppE (VarE 'toInteger) (VarE (argName msg param)))
+                        (AppE (VarE 'toInteger) (argFor param))
                     )
                     ( [ Match
                             (ConP (categoryConstructor category) [] [])
@@ -412,12 +466,13 @@ pluralExpr settings msg param forms render
                            ]
                     )
             Nothing ->
-                -- loadCatalog already rejected this; keep generation total.
+                -- checkPluralRule already rejected this; keep
+                -- generation total.
                 render otherParts
     | language == "en" =
         CondE
             ( InfixE
-                (Just (AppE (VarE 'abs) (VarE (argName msg param))))
+                (Just (AppE (VarE 'abs) (argFor param)))
                 (VarE '(==))
                 (Just (LitE (IntegerL 1)))
             )
@@ -433,8 +488,7 @@ pluralExpr settings msg param forms render
 
 usesCustomRule :: Settings -> Bool
 usesCustomRule settings =
-    settingsLocale settings
-        `elem` map fst (settingsPluralCategories settings)
+    usesCustomRuleFor settings (settingsLocale settings)
 
 
 categoryConstructor :: PluralCategory -> Name
@@ -462,31 +516,35 @@ fallbackDecs keys =
     ]
 
 
-catalogDecs :: Settings -> Map Text MessageDef -> [Dec]
-catalogDecs settings messages =
-    [ SigD (mkName "catalog") (ConT ''Catalog.Catalog)
-    , FunD
-        (mkName "catalog")
-        [ Clause
-            []
-            ( NormalB
-                ( AppE
-                    (VarE 'Catalog.catalogFromFunctions)
-                    (ListE (map (catalogEntry settings) (Map.elems messages)))
+catalogDecs :: Settings -> Map Text MessageDef -> Q [Dec]
+catalogDecs settings messages = do
+    entries <- traverse (catalogEntry settings) (Map.elems messages)
+    pure
+        [ SigD (mkName "catalog") (ConT ''Catalog.Catalog)
+        , FunD
+            (mkName "catalog")
+            [ Clause
+                []
+                ( NormalB
+                    ( AppE
+                        (VarE 'Catalog.catalogFromFunctions)
+                        (ListE entries)
+                    )
                 )
-            )
-            []
+                []
+            ]
         ]
-    ]
 
 
-catalogEntry :: Settings -> MessageDef -> Exp
-catalogEntry settings msg =
-    TupE
-        [ Just (LitE (StringL (T.unpack (T.intercalate "." (messagePath msg)))))
-        , Just renderer
-        ]
-    where
+catalogEntry :: Settings -> MessageDef -> Q Exp
+catalogEntry settings msg = do
+    -- Fresh binder whose name cannot be a generated function name
+    -- (those start with a letter): a message named "params" must
+    -- not be shadowed by the renderer's parameter map. A plain
+    -- newName "params" would still shadow it, because the function
+    -- reference is an unqualified mkName resolved by occurrence.
+    paramsVar <- newName "_params"
+    let
         fnName = mkName (T.unpack (functionNameFor (relativePath settings msg)))
         params = Map.toList (messageParams msg)
         renderer
@@ -496,7 +554,7 @@ catalogEntry settings msg =
                 LamE [WildP] (AppE (ConE 'Just) (VarE fnName))
             | otherwise =
                 LamE
-                    [VarP (mkName "params")]
+                    [VarP paramsVar]
                     ( foldl'
                         applyParam
                         (AppE (ConE 'Just) (VarE fnName))
@@ -515,7 +573,7 @@ catalogEntry settings msg =
                 lookupExpr =
                     AppE
                         (AppE (VarE 'Map.lookup) (LitE (StringL (T.unpack name))))
-                        (VarE (mkName "params"))
+                        (VarE paramsVar)
             in
                 case ty of
                     PText -> lookupExpr
@@ -534,6 +592,12 @@ catalogEntry settings msg =
                 (Just lookupExpr)
                 (VarE '(>>=))
                 (Just (VarE parser))
+    pure
+        ( TupE
+            [ Just (LitE (StringL (T.unpack (T.intercalate "." (messagePath msg)))))
+            , Just renderer
+            ]
+        )
 
 
 -- Dispatcher -------------------------------------------------------------
@@ -544,12 +608,32 @@ dispatcherDecsFor
     -> MessageDef
     -> Q [Dec]
 dispatcherDecsFor settings resolvedByLocale baseMsg = do
+    localeVar <- newName "locale"
+    argNames <- traverse (newName . T.unpack . fst) (Map.toList (messageParams baseMsg))
     let
+        argMap =
+            Map.fromList
+                (zip (map fst (Map.toList (messageParams baseMsg))) argNames)
+        argFor name =
+            VarE (Map.findWithDefault (mkName (T.unpack name)) name argMap)
+        branches =
+            [ ( locale
+              , bodyExpr settings {settingsLocale = locale} msg argFor
+              )
+            | (locale, resolved) <- resolvedByLocale
+            , Just msg <- [Map.lookup key resolved]
+            ]
+        -- The fallback body is base-locale text, so plural and
+        -- custom-rule selection must use the base locale, not
+        -- whatever settingsLocale happens to hold.
+        baseBody =
+            bodyExpr
+                settings {settingsLocale = settingsBaseLocale settings}
+                baseMsg
+                argFor
         fnName =
             mkName (T.unpack (functionNameFor (relativePath settings baseMsg)))
         params = Map.toList (messageParams baseMsg)
-        argNames = map (argName baseMsg . fst) params
-        localeVar = mkName "locale"
         sig =
             SigD
                 fnName
@@ -557,19 +641,7 @@ dispatcherDecsFor settings resolvedByLocale baseMsg = do
                     (AppT ArrowT (ConT ''Locale))
                     (functionType params)
                 )
-        branches =
-            [ ( locale
-              , bodyExpr
-                    settings {settingsLocale = locale}
-                    msg
-                    (\name -> VarE (argName baseMsg name))
-              )
-            | (locale, resolved) <- resolvedByLocale
-            , Just msg <- [Map.lookup key resolved]
-            ]
         key = T.intercalate "." (messagePath baseMsg)
-        baseBody =
-            bodyExpr settings baseMsg (\name -> VarE (argName baseMsg name))
         dispatch =
             foldr
                 branch

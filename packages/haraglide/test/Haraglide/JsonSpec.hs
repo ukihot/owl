@@ -63,6 +63,11 @@ spec = describe "JSON parser" do
             ["ns"]
             "{\"other\":\"}{\\\"\",\"ns\":{\"a\":\"b\"}}"
             `shouldBe` Right (JObj [("a", JStr "b")])
+    it "rejects duplicate namespace keys when descending" do
+        parseJsonAtPath ["ns"] "{\"ns\":{\"a\":1},\"ns\":{\"b\":2}}"
+            `shouldSatisfy` isLeft
+        parseJsonAtPath ["ns"] "{\"x\":1,\"x\":2,\"ns\":{\"a\":1}}"
+            `shouldSatisfy` isLeft
     it "round-trips arbitrary unicode strings through escaping" $
         property \(PrintableString s) -> do
             let

@@ -68,6 +68,9 @@ spec = do
                 `shouldBe` ["en"]
         it "handles empty input" do
             parseAcceptLanguage "" `shouldBe` []
+        it "drops out-of-range quality values" do
+            map localeTag (parseAcceptLanguage "fr;q=2, de;q=NaN, en;q=0.5")
+                `shouldBe` ["en"]
     describe "plural categories (FR-033)" do
         it "classifies English cardinals" do
             pluralCategory (loc "en") 1 `shouldBe` Just One

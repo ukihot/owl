@@ -196,3 +196,54 @@ spec = do
                     valid = [T.pack s | s <- segs, isValidKey (T.pack s)]
                 not (null valid) ==>
                     functionNameFor valid === functionNameFor valid
+
+    describe "security hardening (untrusted catalog input)" do
+        it "FR-025 rejects duplicate keys inside $params" do
+            errorsOf
+                "en"
+                "{\"a\":{\"$params\":{\"x\":\"Int\",\"x\":\"Text\"},\"text\":\"{x}\"}}"
+                `shouldSatisfy` any (T.isInfixOf "duplicate")
+        it "FR-025 rejects duplicate keys inside plural and select" do
+            errorsOf
+                "en"
+                "{\"a\":{\"$params\":{\"x\":\"Text\"},\"select\":{\"param\":\"x\",\"forms\":{\"$default\":\"d\",\"$default\":\"e\"}}}}"
+                `shouldSatisfy` any (T.isInfixOf "duplicate")
+            errorsOf
+                "en"
+                "{\"a\":{\"$params\":{\"n\":\"Int\"},\"plural\":{\"param\":\"n\",\"param\":\"n\",\"forms\":{\"one\":\"a\",\"other\":\"b\"}}}}"
+                `shouldSatisfy` any (T.isInfixOf "duplicate")
+            errorsOf
+                "en"
+                "{\"a\":{\"$params\":{\"n\":\"Int\"},\"plural\":{\"param\":\"n\",\"forms\":{\"one\":\"a\",\"one\":\"b\",\"other\":\"c\"}}}}"
+                `shouldSatisfy` any (T.isInfixOf "duplicate")
+        it "FR-015 rejects $fallback in the base locale itself" do
+            errorsOf "en" "{\"a\":{\"$fallback\":\"en\"}}"
+                `shouldSatisfy` any (T.isInfixOf "$fallback")
+        it "rejects custom types that are not qualified type names" do
+            errorsOf
+                "en"
+                "{\"a\":{\"$params\":{\"x\":\"custom:Foo) -> IO ()\"},\"text\":\"{x}\"}}"
+                `shouldSatisfy` (not . null)
+            errorsOf
+                "en"
+                "{\"a\":{\"$params\":{\"x\":\"custom:lowercase\"},\"text\":\"{x}\"}}"
+                `shouldSatisfy` (not . null)
+            errorsOf
+                "en"
+                "{\"a\":{\"$params\":{\"x\":\"custom:Data.Time.Day\"},\"text\":\"{x}\"}}"
+                `shouldBe` []
+        it "escapes control characters in rendered errors (no log injection)" do
+            let
+                errs =
+                    errorsOf
+                        "en"
+                        "{\"a\":{\"text\":\"hi\",\"\\u001b[31m\\nFAKE\":\"x\"}}"
+            errs `shouldSatisfy` (not . null)
+            errs `shouldSatisfy` all (not . T.any (\c -> c < ' ' || c == '\DEL'))
+        it "does not retain translator comments in the parsed model" do
+            let
+                def =
+                    mustParse
+                        "en"
+                        "{\"a\":{\"$comment\":\"SECRET-NOTE\",\"$context\":\"SECRET-CTX\",\"text\":\"hi\"}}"
+            show def `shouldSatisfy` (not . T.isInfixOf "SECRET" . T.pack)

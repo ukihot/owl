@@ -39,7 +39,7 @@ import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text qualified as T
 
-import Haraglide.Internal.Json (JVal (..), parseJson, parseJsonAtPath, renderParseError)
+import Haraglide.Internal.Json (JVal (..), parseJsonAtPath, renderParseError)
 import Haraglide.Locale (mkLocale)
 import Haraglide.Plural
     ( PluralCategory (..)
@@ -119,14 +119,39 @@ data CatalogError = CatalogError {
     deriving stock (Eq, Show)
 
 
--- | Render a catalog error for display.
+{- | Render a catalog error for display.
+
+Catalog-derived strings (key names, field names, type names) are
+echoed in errors, so control characters are escaped: a hostile or
+careless catalog must not inject terminal escapes or fake log lines
+into build output.
+-}
 renderCatalogError :: CatalogError -> Text
 renderCatalogError err =
-    errorLocale err
-        <> ".json: "
-        <> (if T.null (errorPath err) then "(root)" else errorPath err)
-        <> ": "
-        <> errorMessage err
+    escapeControls
+        ( errorLocale err
+            <> ".json: "
+            <> (if T.null (errorPath err) then "(root)" else errorPath err)
+            <> ": "
+            <> errorMessage err
+        )
+
+
+escapeControls :: Text -> Text
+escapeControls = T.concatMap escape
+    where
+        escape c
+            | c == '\n' = "\\n"
+            | c == '\r' = "\\r"
+            | c == '\t' = "\\t"
+            | c < ' ' || c == '\DEL' =
+                "\\u" <> T.pack (pad (showHex (fromEnum c)))
+            | otherwise = T.singleton c
+        pad hex = replicate (4 - length hex) '0' <> hex
+        showHex n
+            | n < 16 = [digit n]
+            | otherwise = showHex (n `div` 16) <> [digit (n `mod` 16)]
+        digit n = "0123456789abcdef" !! n
 
 
 -- | Parse a catalog with base-locale semantics and built-in plural tables.
@@ -261,15 +286,18 @@ parseCatalogWithNamespace customCategories isBase namespace locale bytes =
                 unusedErrs = case body of
                     Just b
                         | isBase && paramsDeclared ->
-                            [ errAt
-                                path
-                                ( "parameter "
-                                    <> name
-                                    <> " is declared but never used; remove it or use it"
-                                )
-                            | name <- Map.keys params
-                            , name `notElem` usedHoleNames b
-                            ]
+                            let
+                                used = usedHoles b
+                            in
+                                [ errAt
+                                    path
+                                    ( "parameter "
+                                        <> name
+                                        <> " is declared but never used; remove it or use it"
+                                    )
+                                | name <- Map.keys params
+                                , name `Set.notMember` used
+                                ]
                     _ -> []
                 errs =
                     duplicateErrs locale path obj <> unknownErrs <> commentErrs <> paramErrs <> bodyErrs <> unusedErrs
@@ -308,7 +336,10 @@ parseCatalogWithNamespace customCategories isBase namespace locale bytes =
                     params =
                         Map.fromList [(name, ty) | (name, Right ty) <- parsed]
                 in
-                    (params, True, nameErrs <> typeErrs)
+                    ( params
+                    , True
+                    , duplicateErrs locale path entries <> nameErrs <> typeErrs
+                    )
             Just _ -> (Map.empty, True, [errAt path "$params must be an object"])
 
         parseParamType :: [Text] -> Text -> JVal -> Either CatalogError ParamType
@@ -321,7 +352,7 @@ parseCatalogWithNamespace customCategories isBase namespace locale bytes =
             JStr "Bool" -> Right PBool
             JStr raw
                 | Just custom <- T.stripPrefix "custom:" raw
-                , not (T.null custom) ->
+                , isValidCustomType custom ->
                     Right (PCustom custom)
                 | otherwise ->
                     Left
@@ -350,8 +381,12 @@ parseCatalogWithNamespace customCategories isBase namespace locale bytes =
                  , lookup "plural" obj
                  , lookup "select" obj
                  ) of
-                (Just (JStr target), Nothing, Nothing, Nothing) ->
-                    (Just (FallbackBody target), [])
+                (Just (JStr target), Nothing, Nothing, Nothing)
+                    | isBase ->
+                        ( Nothing
+                        , [errAt path "the base locale cannot declare $fallback; write the base text here"]
+                        )
+                    | otherwise -> (Just (FallbackBody target), [])
                 (Just _, _, _, _) ->
                     ( Nothing
                     , [errAt path "$fallback must be a locale string and cannot be combined with text, plural, or select"]
@@ -413,7 +448,13 @@ parseCatalogWithNamespace customCategories isBase namespace locale bytes =
                                 (parsedForms, formErrs) =
                                     parseForms path params paramsDeclared forms parseCategoryKey
                                 categoryErrs = pluralCategoryErrs path parsedForms
-                                errs = unknownErrs <> paramErrs <> formErrs <> categoryErrs
+                                errs =
+                                    duplicateErrs locale path fields
+                                        <> duplicateErrs locale path forms
+                                        <> unknownErrs
+                                        <> paramErrs
+                                        <> formErrs
+                                        <> categoryErrs
                             in
                                 if null errs
                                     then
@@ -530,7 +571,12 @@ parseCatalogWithNamespace customCategories isBase namespace locale bytes =
                                     | "$default" `notElem` map fst forms
                                     ]
                                 errs =
-                                    unknownErrs <> paramErrs <> formErrs <> defaultErrs
+                                    duplicateErrs locale path fields
+                                        <> duplicateErrs locale path forms
+                                        <> unknownErrs
+                                        <> paramErrs
+                                        <> formErrs
+                                        <> defaultErrs
                             in
                                 if null errs
                                     then
@@ -939,3 +985,22 @@ functionNameFor path =
         upperFirst t = case T.uncons t of
             Just (c, rest) -> T.cons (toUpper c) rest
             Nothing -> t
+
+
+{- | A custom parameter type must be a (possibly qualified) Haskell
+type name: dot-separated segments, each starting with an uppercase
+letter. Anything else is rejected here rather than becoming an
+unresolvable or surprising name in generated code.
+-}
+isValidCustomType :: Text -> Bool
+isValidCustomType name =
+    not (T.null name) && all isTypeSegment (T.splitOn "." name)
+    where
+        isTypeSegment segment = case T.uncons segment of
+            Just (first, rest) ->
+                first >= 'A'
+                    && first <= 'Z'
+                    && T.all
+                        (\c -> isAlphaNum c || c == '_' || c == '\'')
+                        rest
+            Nothing -> False

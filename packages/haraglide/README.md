@@ -124,6 +124,45 @@ parameters ~0.2 µs, locale resolution ~3 ns (once, not per message).
 Japanese; other locales can supply categories and a rule function
 through settings.
 
+## Security model
+
+Message definitions are trusted build input, in the same sense as
+source code: the splice reads them at compile time (following
+symlinks, like any file the build reads) and the message text
+becomes part of the compiled program. Do not build catalogs from
+untrusted sources. Within that model, haraglide still treats the
+contents defensively:
+
+- Catalog strings never become code. Message text, select keys,
+  and key paths are emitted as string literals; keys and parameter
+  names are validated as identifiers; `custom:` parameter types
+  must be qualified type names and refer to types the developer
+  has in scope, as does `settingsPluralRuleFunction`.
+- A locale name becomes a file name, so it is restricted to a
+  locale-tag shape; path separators, drive-relative names, and
+  Windows device names are rejected. `settingsDirectory` is the
+  developer's choice and may point anywhere.
+- Translator notes (`$comment` / `$context`) are parsed and then
+  discarded; they never reach generated code.
+- Errors escape control characters from catalog-derived strings
+  and are capped, so a bad catalog cannot inject terminal escapes
+  or flood build logs.
+- Duplicate keys are rejected everywhere, including inside
+  `$params` and plural/select forms, so a catalog cannot mean two
+  things to two parsers.
+- Namespace-sharded generation validates the selected namespace;
+  sibling subtrees are skipped by scanning (duplicate keys on the
+  path are still reported). Validate the whole catalog in CI if
+  sibling content must be checked too.
+- There is no hard catalog-size cap: generated code is
+  proportional to catalog size, as with source code. The parser
+  itself is single-pass with a nesting-depth cap, and validation
+  is linearithmic.
+- The dynamic catalog parses parameter values strictly and with
+  bounds (no integer overflow wrap, no non-finite doubles,
+  absurdly long numerals rejected), since those values may be
+  untrusted runtime input.
+
 ## Inspiration
 
 Haraglide is inspired by, and named in homage to,

@@ -20,6 +20,7 @@ module Haraglide.Catalog
     )
 where
 
+import Data.Char (isDigit)
 import Data.Map.Strict (Map)
 import Data.Text (Text)
 
@@ -65,19 +66,51 @@ lookupMessage (Catalog table) (MessageKey key) params =
     Map.lookup key table >>= \render -> render (Map.fromList params)
 
 
--- | Parse a dynamic parameter value. Used by generated catalogs.
+{- | Parse a dynamic parameter value. Used by generated catalogs.
+
+Values are untrusted runtime input, so parsing is strict and
+bounded: no surrounding whitespace, no overflow wrap for 'Int',
+no non-finite 'Double' results, and absurdly long numerals are
+rejected instead of being fed to a quadratic bignum conversion.
+-}
 parseIntParam :: Text -> Maybe Int
-parseIntParam = parseRead
+parseIntParam raw = do
+    value <- parseIntegerParam raw
+    if value >= toInteger (minBound :: Int)
+        && value <= toInteger (maxBound :: Int)
+        then Just (fromInteger value)
+        else Nothing
 
 
 -- | Parse an integer parameter for dynamic lookup.
 parseIntegerParam :: Text -> Maybe Integer
-parseIntegerParam = parseRead
+parseIntegerParam raw
+    | T.length raw > 4096 = Nothing
+    | otherwise = case T.uncons raw of
+        Just ('-', digits) -> negate <$> unsigned digits
+        _ -> unsigned raw
+    where
+        unsigned digits
+            | T.null digits || not (T.all isDigit digits) = Nothing
+            | otherwise =
+                Just
+                    ( T.foldl'
+                        (\acc c -> acc * 10 + toInteger (fromEnum c - fromEnum '0'))
+                        0
+                        digits
+                    )
 
 
 -- | Parse a double parameter for dynamic lookup.
 parseDoubleParam :: Text -> Maybe Double
-parseDoubleParam = parseRead
+parseDoubleParam raw
+    | T.length raw > 4096 = Nothing
+    | T.any (\c -> c == ' ' || c == '\t') raw = Nothing
+    | otherwise = case reads (T.unpack raw) of
+        [(value, "")]
+            | isNaN value || isInfinite value -> Nothing
+            | otherwise -> Just value
+        _ -> Nothing
 
 
 -- | Parse a boolean parameter for dynamic lookup.
@@ -85,10 +118,4 @@ parseBoolParam :: Text -> Maybe Bool
 parseBoolParam = \case
     "true" -> Just True
     "false" -> Just False
-    _ -> Nothing
-
-
-parseRead :: Read a => Text -> Maybe a
-parseRead raw = case reads (T.unpack raw) of
-    [(value, "")] -> Just value
     _ -> Nothing

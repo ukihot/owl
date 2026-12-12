@@ -31,6 +31,7 @@ where
 import Data.Bits (shiftL, (.&.), (.|.))
 import Data.ByteString (ByteString)
 import Data.Char (chr, isDigit, isHexDigit, ord)
+import Data.Set (Set)
 import Data.Text (Text)
 import Data.Word (Word8)
 
@@ -38,6 +39,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as BB
 import Data.ByteString.Lazy qualified as BL
 import Data.ByteString.Unsafe qualified as BSU
+import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 
@@ -400,9 +402,9 @@ parseJsonAtPath path input = do
                 pos = skipWs bs pos0
             if pos >= BS.length bs || at bs pos /= 0x7B
                 then Left (ParseError pos "expected an object while looking for a namespace")
-                else members (skipWs bs (pos + 1))
+                else members Set.empty (skipWs bs (pos + 1))
             where
-                members pos
+                members seen pos
                     | pos < BS.length bs && at bs pos == 0x7D =
                         Left
                             ( ParseError
@@ -415,42 +417,62 @@ parseJsonAtPath path input = do
                         (memberKey, afterKey) <- parseString bs pos
                         let
                             colonPos = skipWs bs afterKey
-                        if colonPos >= BS.length bs || at bs colonPos /= 0x3A
-                            then Left (ParseError colonPos "expected ':' after object key")
+                        if memberKey `Set.member` seen
+                            then
+                                Left
+                                    ( ParseError
+                                        pos
+                                        ( "duplicate key "
+                                            <> T.pack (show memberKey)
+                                        )
+                                    )
                             else
-                                if memberKey == key
-                                    then do
-                                        (value, afterValue) <- descend bs rest (colonPos + 1)
-                                        after <- skipRemainingMembers bs afterValue
-                                        pure (value, after)
-                                    else do
-                                        afterValue <- skipValue bs (colonPos + 1)
-                                        let
-                                            after = skipWs bs afterValue
-                                        if after >= BS.length bs
-                                            then Left (ParseError after "unterminated object")
-                                            else case at bs after of
-                                                0x2C -> members (skipWs bs (after + 1))
-                                                0x7D ->
-                                                    Left
-                                                        ( ParseError
-                                                            after
-                                                            ( "namespace key "
-                                                                <> T.pack (show key)
-                                                                <> " not found"
-                                                            )
-                                                        )
-                                                _ ->
-                                                    Left
-                                                        ( ParseError
-                                                            after
-                                                            "expected ',' or '}' in object"
-                                                        )
+                                if colonPos >= BS.length bs || at bs colonPos /= 0x3A
+                                    then Left (ParseError colonPos "expected ':' after object key")
+                                    else
+                                        if memberKey == key
+                                            then do
+                                                (value, afterValue) <- descend bs rest (colonPos + 1)
+                                                after <-
+                                                    skipRemainingMembers
+                                                        (Set.insert memberKey seen)
+                                                        bs
+                                                        afterValue
+                                                pure (value, after)
+                                            else do
+                                                afterValue <- skipValue bs (colonPos + 1)
+                                                let
+                                                    after = skipWs bs afterValue
+                                                if after >= BS.length bs
+                                                    then Left (ParseError after "unterminated object")
+                                                    else case at bs after of
+                                                        0x2C ->
+                                                            members
+                                                                (Set.insert memberKey seen)
+                                                                (skipWs bs (after + 1))
+                                                        0x7D ->
+                                                            Left
+                                                                ( ParseError
+                                                                    after
+                                                                    ( "namespace key "
+                                                                        <> T.pack (show key)
+                                                                        <> " not found"
+                                                                    )
+                                                                )
+                                                        _ ->
+                                                            Left
+                                                                ( ParseError
+                                                                    after
+                                                                    "expected ',' or '}' in object"
+                                                                )
 
 
--- | Skip the remaining members of an object after a value.
-skipRemainingMembers :: ByteString -> Int -> Either ParseError Int
-skipRemainingMembers bs pos0 =
+{- | Skip the remaining members of an object after a value.
+Member keys are still decoded so duplicate keys are reported
+rather than silently shadowing the namespace that was read.
+-}
+skipRemainingMembers :: Set Text -> ByteString -> Int -> Either ParseError Int
+skipRemainingMembers seen bs pos0 =
     let
         pos = skipWs bs pos0
     in
@@ -464,14 +486,27 @@ skipRemainingMembers bs pos0 =
                     if keyPos >= BS.length bs || at bs keyPos /= 0x22
                         then Left (ParseError keyPos "expected an object key string")
                         else do
-                            afterKey <- skipString bs keyPos
+                            (memberKey, afterKey) <- parseString bs keyPos
                             let
                                 colonPos = skipWs bs afterKey
-                            if colonPos >= BS.length bs || at bs colonPos /= 0x3A
-                                then Left (ParseError colonPos "expected ':' after object key")
-                                else do
-                                    afterValue <- skipValue bs (colonPos + 1)
-                                    skipRemainingMembers bs afterValue
+                            if memberKey `Set.member` seen
+                                then
+                                    Left
+                                        ( ParseError
+                                            keyPos
+                                            ( "duplicate key "
+                                                <> T.pack (show memberKey)
+                                            )
+                                        )
+                                else
+                                    if colonPos >= BS.length bs || at bs colonPos /= 0x3A
+                                        then Left (ParseError colonPos "expected ':' after object key")
+                                        else do
+                                            afterValue <- skipValue bs (colonPos + 1)
+                                            skipRemainingMembers
+                                                (Set.insert memberKey seen)
+                                                bs
+                                                afterValue
                 _ -> Left (ParseError pos "expected ',' or '}' in object")
 
 
@@ -530,7 +565,6 @@ skipContainer bs = go 0
 skipString :: ByteString -> Int -> Either ParseError Int
 skipString bs pos0 = scan (pos0 + 1)
     where
-        len = BS.length bs
         scan i = case BS.elemIndex 0x22 (BS.drop i bs) of
             Nothing -> Left (ParseError pos0 "unterminated string")
             Just rel ->
@@ -543,6 +577,8 @@ skipString bs pos0 = scan (pos0 + 1)
         -- A quote preceded by an odd number of backslashes is escaped.
         escapedBackslash end =
             even (countBackslashes (end - 1))
-        countBackslashes i
-            | i > pos0 && at bs i == 0x5C = 1 + countBackslashes (i - 1)
-            | otherwise = 0
+        countBackslashes i = go (0 :: Int) i
+            where
+                go acc j
+                    | j > pos0 && at bs j == 0x5C = go (acc + 1) (j - 1)
+                    | otherwise = acc

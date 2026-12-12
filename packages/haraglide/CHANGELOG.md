@@ -18,3 +18,12 @@ Initial release.
   separate dynamic catalog lookup.
 - Single-pass JSON parser specialized for message definitions;
   validation is one map merge, so large catalogs stay linearithmic.
+- Security hardening from a pre-release review: duplicate keys
+  rejected inside `$params` and plural/select forms, `$fallback`
+  rejected in the base locale, `custom:` types must be qualified
+  type names, locale file names restricted to a locale-tag shape
+  (no path separators, drive-relative names, or Windows device
+  names), control characters escaped and error lists capped in
+  build output, generated binders hygienic against parameter-name
+  collisions, and dynamic parameter parsing strict and bounded
+  (no integer overflow wrap, no non-finite doubles).

@@ -17,6 +17,7 @@ where
 
 import Control.Exception (try)
 import Data.ByteString (ByteString)
+import Data.Char (isAlphaNum, toLower)
 import Data.Text (Text)
 import System.FilePath ((</>))
 import System.IO.Error (ioeGetErrorString, isDoesNotExistError)
@@ -37,17 +38,37 @@ catalogPath directory locale
             "haraglide: the locale is empty; \
             \set settingsLocale and settingsBaseLocale to a locale tag \
             \such as \"en\" or \"ja\""
-    | T.any (\c -> c == '/' || c == '\\' || c == '\0') locale
-        || locale == ".."
-        || locale == "." =
+    | not (isLocaleFileName locale) =
         Left
-            ( "haraglide: locale \""
-                <> T.unpack locale
-                <> "\" cannot be used as a file name; \
+            ( "haraglide: locale "
+                <> show locale
+                <> " cannot be used as a file name; \
                    \locales look like \"en\", \"ja\", or \"zh-Hant-TW\" \
-                   \(the file is <settingsDirectory>/<locale>.json)"
+                   \(letters, digits, '-' and '_', starting and ending \
+                   \with a letter or digit; the file is \
+                   \<settingsDirectory>/<locale>.json)"
             )
     | otherwise = Right (directory </> T.unpack locale <> ".json")
+
+
+{- | A locale becomes a file name, so it is restricted to a
+locale-tag shape. This rejects path separators and parent
+references, drive-relative names such as @C:ja@, other characters
+that are invalid or special in file names, and Windows device
+names (@con@, @nul@, @com1@, ...), which would otherwise name a
+device rather than a file on Windows.
+-}
+isLocaleFileName :: Text -> Bool
+isLocaleFileName locale =
+    T.all (\c -> isAlphaNum c || c == '-' || c == '_') locale
+        && maybe False (isAlphaNum . fst) (T.uncons locale)
+        && maybe False (isAlphaNum . snd) (T.unsnoc locale)
+        && T.map toLower locale `notElem` windowsDeviceNames
+    where
+        windowsDeviceNames =
+            ["con", "prn", "aux", "nul"]
+                <> ["com" <> T.singleton digit | digit <- "123456789"]
+                <> ["lpt" <> T.singleton digit | digit <- "123456789"]
 
 
 {- | Read a locale's message definitions. Failures are rendered by

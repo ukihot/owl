@@ -129,6 +129,9 @@ parseAcceptLanguage header =
     where
         parseQuality params = case T.stripPrefix ";q=" (T.strip params) of
             Nothing -> 1.0
-            Just q -> case reads (T.unpack (T.strip q)) of
-                [(value, "")] -> value :: Double
-                _ -> 0
+            Just q
+                | T.length q > 32 -> 0
+                | otherwise -> case reads (T.unpack (T.strip q)) of
+                    [(value, "")]
+                        | value > 0 && value <= 1 -> value :: Double
+                    _ -> 0

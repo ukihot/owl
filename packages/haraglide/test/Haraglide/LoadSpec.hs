@@ -33,7 +33,7 @@ spec = do
             catalogPath "messages" "en/US"
                 `shouldSatisfy` isLeftContaining "en/US"
             catalogPath "messages" "en\\US"
-                `shouldSatisfy` isLeftContaining "en\\US"
+                `shouldSatisfy` isLeftContaining "en\\\\US"
         it "reports a missing file with the locale and the path searched" do
             result <-
                 readCatalogFile
@@ -78,6 +78,24 @@ spec = do
             rendered
                 `shouldSatisfy` isInfixOf (ioeGetErrorString err)
 
+    describe "locale file-name hardening" do
+        it "rejects locales with characters outside a locale tag" do
+            catalogPath "messages" "C:ja" `shouldSatisfy` isLeft
+            catalogPath "messages" "ja:evil" `shouldSatisfy` isLeft
+            catalogPath "messages" "ja|evil" `shouldSatisfy` isLeft
+            catalogPath "messages" "-ja" `shouldSatisfy` isLeft
+            catalogPath "messages" "ja-" `shouldSatisfy` isLeft
+        it "rejects Windows device names as locales" do
+            catalogPath "messages" "con" `shouldSatisfy` isLeft
+            catalogPath "messages" "NUL" `shouldSatisfy` isLeft
+            catalogPath "messages" "com1" `shouldSatisfy` isLeft
+            catalogPath "messages" "Lpt9" `shouldSatisfy` isLeft
+        it "still accepts ordinary and underscored locales (completeness)" do
+            catalogPath "messages" "pt_BR"
+                `shouldBe` Right "messages/pt_BR.json"
+            catalogPath "messages" "zh-Hant-TW"
+                `shouldBe` Right "messages/zh-Hant-TW.json"
+
 
 isLeftContaining :: String -> Either String a -> Bool
 isLeftContaining needle = \case
@@ -89,3 +107,9 @@ isRightContaining :: String -> Either String ByteString -> Bool
 isRightContaining needle = \case
     Right bytes -> needle `isInfixOf` show bytes
     Left _ -> False
+
+
+isLeft :: Either String a -> Bool
+isLeft = \case
+    Left _ -> True
+    Right _ -> False

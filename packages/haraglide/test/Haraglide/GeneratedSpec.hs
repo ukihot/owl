@@ -4,7 +4,16 @@ import Data.Maybe (fromJust)
 import Test.Hspec
 import Test.QuickCheck
 
-import Haraglide.Catalog (lookupMessage, mkMessageKey)
+import Data.List qualified
+import Data.Text qualified
+
+import Haraglide.Catalog
+    ( lookupMessage
+    , mkMessageKey
+    , parseDoubleParam
+    , parseIntParam
+    , parseIntegerParam
+    )
 import Haraglide.Locale (mkLocale)
 import Haraglide.Segment (Segment (..), renderSegments)
 
@@ -82,3 +91,51 @@ spec = do
                 (fromJust (mkMessageKey "inbox"))
                 [("count", "many")]
                 `shouldBe` Nothing
+
+    describe "dynamic parameter parsing hardening" do
+        it "rejects Int values that would overflow and wrap" do
+            parseIntParam "18446744073709551616" `shouldBe` Nothing
+            parseIntParam "99999999999999999999999999" `shouldBe` Nothing
+            parseIntParam "42" `shouldBe` Just 42
+            parseIntParam "-42" `shouldBe` Just (-42)
+        it "rejects malformed and absurdly long integers" do
+            parseIntParam " 42" `shouldBe` Nothing
+            parseIntParam "42 " `shouldBe` Nothing
+            parseIntegerParam (replicateText 5000 '9') `shouldBe` Nothing
+            parseIntegerParam "123456789012345678901234567890"
+                `shouldBe` Just 123456789012345678901234567890
+        it "rejects non-finite doubles" do
+            parseDoubleParam "NaN" `shouldBe` Nothing
+            parseDoubleParam "Infinity" `shouldBe` Nothing
+            parseDoubleParam "1e999999" `shouldBe` Nothing
+            parseDoubleParam "1.5" `shouldBe` Just 1.5
+
+    describe "generated name hygiene" do
+        it "does not collide when a translation omits a placeholder" do
+            Ja.pair "kept" "unused" `shouldBe` "keptだけ"
+            En.pair "b" "a" `shouldBe` "a and b"
+        it "generates a message named params with a working catalog" do
+            En.params 3 `shouldBe` "3 things"
+            lookupMessage
+                En.catalog
+                (fromJust (mkMessageKey "params"))
+                [("n", "3")]
+                `shouldBe` Just "3 things"
+        it "dispatches a message whose parameter is named locale" do
+            Dispatch.helloLocale (fromJust (mkLocale "ja")) "yu"
+                `shouldBe` "yuさん"
+            Dispatch.helloLocale (fromJust (mkLocale "fr")) "yu"
+                `shouldBe` "Hello yu"
+        it "does not emit translator comments into generated values" do
+            En.greeting "yu" `shouldSatisfy` (not . Data.Text.isInfixOf "home screen")
+            show (En.greetingSegments "yu")
+                `shouldSatisfy` (not . Data.List.isInfixOf "display name")
+            lookupMessage
+                En.catalog
+                (fromJust (mkMessageKey "greeting"))
+                [("name", "yu")]
+                `shouldBe` Just "Hello, yu!"
+
+
+replicateText :: Int -> Char -> Data.Text.Text
+replicateText n c = Data.Text.replicate n (Data.Text.singleton c)
