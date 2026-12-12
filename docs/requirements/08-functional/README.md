@@ -25,3 +25,4 @@
 - [8.23. マスタ管理](23-masters.md)
 - [8.24. 管理会計](24-management.md)
 - [8.25. 利用者と本人確認](25-actors.md)
+- [8.26. 契約台帳と期限](26-contracts-deadlines.md)

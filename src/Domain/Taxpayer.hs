@@ -18,6 +18,7 @@ module Domain.Taxpayer
     , taxpayerContent
     , findProfile
     , findProfileOn
+    , currentProfiles
     , profileHistory
     , methodHistory
     , TaxpayerState

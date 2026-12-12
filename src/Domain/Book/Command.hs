@@ -20,6 +20,7 @@ import Domain.Book.Account qualified as Account
 import Domain.Clearing qualified as Clearing
 import Domain.Closing qualified as Closing
 import Domain.Correction qualified as Correction
+import Domain.Contract qualified as Contract
 import Domain.Counterparty qualified as Counterparty
 import Domain.Decision qualified as Decision
 import Domain.Evidence qualified as Evidence
@@ -56,6 +57,7 @@ data BookCommand
     | WriteAccount Account.AccountCommand
     | WriteOffice Office.OfficeCommand
     | WriteCounterparty Counterparty.CounterpartyCommand
+    | WriteContract Contract.ContractCommand
     | WriteTaxpayer Taxpayer.TaxpayerCommand
     | WritePreservation Preservation.PreservationCommand
     | WriteStorage Storage.StorageCommand
@@ -94,6 +96,7 @@ data BookError
     | BookAccountError Account.AccountError
     | BookOfficeError Office.OfficeError
     | BookCounterpartyError Counterparty.CounterpartyError
+    | BookContractError Contract.ContractError
     | BookTaxpayerError Taxpayer.TaxpayerError
     | BookPreservationError Preservation.PreservationError
     | BookStorageError Storage.StorageError

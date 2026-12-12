@@ -20,7 +20,7 @@ import Control.Monad (void)
 import Data.Foldable (for_)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Text (Text)
 import Data.Time.Calendar (fromGregorian)
 import Data.Time.Clock (UTCTime (..), nominalDay, secondsToDiffTime)
@@ -45,6 +45,7 @@ import Application.Command.Asset.RunDepreciation (runDepreciation)
 import Application.Command.Book.ChangeBookSetting (changeBookSetting)
 import Application.Command.Book.CreateBook (createBook)
 import Application.Command.Chart.AddAccount (addAccount)
+import Application.Command.Contract (changeContract, registerContract, terminateContract)
 import Application.Command.Chart.AddSubaccount (addSubaccount)
 import Application.Command.Chart.ChangeSubaccount (changeSubaccount)
 import Application.Command.Chart.DeactivateAccount (deactivateAccount)
@@ -190,6 +191,7 @@ import Application.Port.Master.ChangeOffice
 import Application.Port.Master.CloseOffice
 import Application.Port.Master.DeactivateCounterparty
 import Application.Port.Master.ReactivateCounterparty
+import Application.Port.Contract
 import Application.Port.Master.RegisterCounterparty
 import Application.Port.Master.RegisterOffice
 import Application.Port.Period.AddFiscalYear
@@ -227,6 +229,7 @@ import Domain.Book
     , BookState
     , TxHeader
     , bookAssessments
+    , bookContracts
     , bookEvidence
     , bookLedger
     , emptyBookState
@@ -234,6 +237,7 @@ import Domain.Book
     )
 import Domain.Book.Account (Side (..))
 import Domain.Closing (ClosingError (..))
+import Domain.Contract
 import Domain.Event (DomainEvent)
 import Domain.Evidence
     ( DocumentFields (..)
@@ -344,6 +348,21 @@ commit (Recorder ref) label run = do
             pure (committedResponse c)
 
 
+leaseInput :: ContractInput
+leaseInput =
+    ContractInput
+        { contractTitle = "事務所の賃貸借"
+        , contractKind = LeaseContract
+        , contractCounterparty = Nothing
+        , contractStartsOn = fromGregorian 2027 4 1
+        , contractEndsOn = Just (fromGregorian 2029 3 31)
+        , contractRenewal = AutoRenewal 24
+        , contractNoticeDays = 90
+        , contractPayment = Just (PaymentTerms (Money JPY 120000) (BillingCycle 1) (fromGregorian 2027 4 30))
+        , contractNote = Nothing
+        }
+
+
 -- | 締め：承認が必要な検証を一度ドメインに尋ね、すべてに理由を付けて実行する。
 commitWithAcks
     :: Recorder
@@ -430,6 +449,28 @@ richHistory = recording \r -> do
         deactivateCounterparty e s (DeactivateCounterpartyRequest supplier "取引停止")
     _ <- commit r "reactivate counterparty" \e s ->
         reactivateCounterparty e s (ReactivateCounterpartyRequest supplier "取引再開")
+
+    -- 契約台帳（登録・変更・解約）
+    _ <- commit r "register contract" \e s ->
+        registerContract e s (RegisterContractRequest leaseInput)
+    _ <- commit r "change contract" \e s ->
+        changeContract
+            e
+            s
+            ( ChangeContractRequest
+                (contractId (maybe (error "contract not registered") id (listToMaybe (findAllContracts (bookContracts s)))))
+                leaseInput {contractNoticeDays = 60}
+                (either (error . show) id (mkReason "申出期限の訂正"))
+            )
+    _ <- commit r "terminate contract" \e s ->
+        terminateContract
+            e
+            s
+            ( TerminateContractRequest
+                (contractId (maybe (error "contract not registered") id (listToMaybe (findAllContracts (bookContracts s)))))
+                (fromGregorian 2027 12 31)
+                (either (error . show) id (mkReason "移転のため解約"))
+            )
     _ <- commit r "add fiscal year" \e s ->
         addFiscalYear e s (AddFiscalYearRequest (fromGregorian 2028 1 1) (fromGregorian 2028 12 31))
     _ <- commit r "adopt policy" \e s ->

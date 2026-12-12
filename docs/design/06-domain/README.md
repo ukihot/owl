@@ -27,3 +27,5 @@
 - [6.23. Master（拠点・取引先・仕訳辞書）](23-master.md)
 - [6.24. Management（管理会計）](24-management.md)
 - [6.25. Actor（利用者と本人確認）](25-actor.md)
+- [6.26. Contract（契約台帳）](26-contract.md)
+- [6.27. Deadline（期限エンジン）](27-deadline.md)

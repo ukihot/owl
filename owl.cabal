@@ -35,7 +35,9 @@ library
         Domain.Shared.Change
         Domain.Shared.Epoch
         Domain.Book.Account
+        Domain.Contract
         Domain.Counterparty
+        Domain.Deadline
         Domain.Office
         Domain.Book
         Domain.Book.Command
@@ -92,6 +94,7 @@ library
         Query.History
         Query.CorrectionView
         Query.JournalView
+        Query.DeadlineView
         Query.MasterView
         Query.NetworkPulse
         Query.ReportLineageView
@@ -127,7 +130,9 @@ library
         Application.Port.Chart.SetSubaccountRequirement
         Application.Command.Master.RegisterOffice
         Application.Port.Master.RegisterOffice
+        Application.Command.Contract
         Application.Command.Master.RegisterCounterparty
+        Application.Port.Contract
         Application.Port.Master.RegisterCounterparty
         Application.Command.Master.ChangeCounterparty
         Application.Port.Master.ChangeCounterparty
@@ -589,7 +594,9 @@ test-suite owl-test
         Domain.Shared.KernelSpec
         Domain.Book.AccountSpec
         Domain.Book.SubaccountSpec
+        Domain.ContractSpec
         Domain.CounterpartySpec
+        Domain.DeadlineSpec
         Domain.OfficeSpec
         Domain.Book.AccountPropertySpec
         Domain.Period.FiscalYearSpec
@@ -619,6 +626,7 @@ test-suite owl-test
         Query.OpenItemViewSpec
         Query.SubaccountBalanceViewSpec
         Query.JournalViewSpec
+        Query.DeadlineViewSpec
         Query.MasterViewSpec
         Query.NetworkPulseSpec
         Infrastructure.Ipc.WireSpec
