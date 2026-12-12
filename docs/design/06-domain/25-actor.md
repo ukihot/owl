@@ -163,7 +163,7 @@ verifyApproval
   -> Either ActorError ApprovedBy
 ```
 
-純粋関数で、hasskey の純粋な検証（`Hasskey.WebAuthn`）を使う。次をすべて確かめる。
+純粋関数で、hasskey の純粋な検証（`Hasskey` の `verifyEvidence`）を使う。次をすべて確かめる。
 
 | 検証 | 失敗 |
 | --- | --- |

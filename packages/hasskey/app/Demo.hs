@@ -28,6 +28,8 @@ import Hasskey
     , User (..)
     , authenticate
     , defaultOptions
+    , es256KeyBytes
+    , es256KeyFromBytes
     , hasskeyTestRPId
     , loadOrCreateRealm
     , realmRPId
@@ -35,7 +37,6 @@ import Hasskey
     , rpIdText
     , verifiedSignCount
     )
-import Hasskey.CTAP (es256KeyBytes, es256KeyFromBytes)
 
 
 {- | @hasskey-demo register [--rp=test]@ creates a passkey on a phone and
@@ -125,27 +126,39 @@ credentialPath :: RPId -> IO FilePath
 credentialPath rpId = (</> ("credential-" <> T.unpack (rpIdText rpId))) <$> demoDirectory
 
 
--- | Three lines: RP ID, credential ID (hex), public key X || Y (hex).
+{- | Four lines: RP ID, credential ID (hex), public key X || Y (hex), user
+handle (hex, or @-@ when unknown). The three-line form written before the
+user handle was recorded is still read, with the handle unknown.
+-}
 encodeCredential :: StoredCredential -> ByteString
 encodeCredential credential =
     BC.unlines
         [ TE.encodeUtf8 (rpIdText (storedRPId credential))
         , convertToBase Base16 (storedCredentialId credential)
         , convertToBase Base16 (es256KeyBytes (storedKey credential))
+        , maybe "-" (convertToBase Base16) (storedUserId credential)
         ]
 
 
 decodeCredential :: RPId -> ByteString -> Maybe StoredCredential
 decodeCredential rpId bytes = case BC.lines bytes of
-    [storedRP, credentialHex, keyHex]
-        | TE.decodeUtf8Lenient storedRP == rpIdText rpId
-        , Right credentialId <- convertFromBase Base16 credentialHex
-        , Right keyBytes <- convertFromBase Base16 keyHex ->
-            StoredCredential rpId credentialId <$> es256KeyFromBytes keyBytes
+    [storedRP, credentialHex, keyHex] -> build storedRP credentialHex keyHex Nothing
+    [storedRP, credentialHex, keyHex, "-"] -> build storedRP credentialHex keyHex Nothing
+    [storedRP, credentialHex, keyHex, userHex]
+        | Right userId <- convertFromBase Base16 userHex ->
+            build storedRP credentialHex keyHex (Just userId)
     _ -> Nothing
+    where
+        build storedRP credentialHex keyHex userId
+            | TE.decodeUtf8Lenient storedRP == rpIdText rpId
+            , Right credentialId <- convertFromBase Base16 credentialHex
+            , Right keyBytes <- convertFromBase Base16 keyHex =
+                (\key -> StoredCredential rpId credentialId key userId)
+                    <$> es256KeyFromBytes keyBytes
+            | otherwise = Nothing
 
 
-{- | A credential file is three short lines (RP ID, hex credential ID of at
+{- | A credential file is four short lines (RP ID, hex credential ID of at
 most 1023 bytes, hex public key); 8 KiB is generous. Reading is capped so
 a replaced file cannot make the demo allocate without bound.
 -}

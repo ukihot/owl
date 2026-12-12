@@ -488,25 +488,45 @@ webAuthnTests = do
         stored =
             either
                 (const Nothing)
-                (either (const Nothing) Just . WebAuthn.verifyRegistration vectorRPId)
+                (either (const Nothing) Just . WebAuthn.verifyRegistration vectorRPId userHandleVector)
                 registration
     run "WebAuthn: a registration under the realm RP ID yields the ES256 credential" $
         fmap (CTAP.es256KeyBytes . WebAuthn.storedKey) stored == Just keyVector
     run "WebAuthn: a registration for another RP ID is refused" $
-        fmap (WebAuthn.verifyRegistration Realm.hasskeyTestRPId) registration
+        fmap (WebAuthn.verifyRegistration Realm.hasskeyTestRPId userHandleVector) registration
             == Right (Left WebAuthn.RPIdHashMismatch)
     run "WebAuthn: a registration without attested credential data is refused" $
         fmap
-            (\a -> WebAuthn.verifyRegistration vectorRPId (CTAP.Registration "none" (CTAP.assertionAuthData a)))
+            ( \a ->
+                WebAuthn.verifyRegistration
+                    vectorRPId
+                    userHandleVector
+                    (CTAP.Registration "none" (CTAP.assertionAuthData a))
+            )
             assertion
             == Right (Left WebAuthn.MissingAttestedCredential)
     case (stored, assertion, noUv, CTAP.es256KeyFromBytes generatorKey) of
         (Just credential, Right signed, Right unverified, Just otherKey) -> do
             run "WebAuthn: verifies the ES256 signature over authData || clientDataHash" $
                 fmap
-                    (\verified -> (WebAuthn.verifiedSignCount verified, WebAuthn.verifiedUserId verified))
+                    (\verified -> (WebAuthn.verifiedSignCount verified, WebAuthn.unauthenticatedUserId verified))
                     (WebAuthn.verifyAssertion credential cdhVector signed)
                     == Right (0, Just (BS.replicate 16 0x55))
+            run "WebAuthn: registration records the user handle in the stored credential" $
+                WebAuthn.storedUserId credential == Just userHandleVector
+            run "WebAuthn: a claimed user handle that differs from the stored one is refused" $
+                failure
+                    ( WebAuthn.verifyAssertion
+                        credential {WebAuthn.storedUserId = Just (BS.replicate 16 0x56)}
+                        cdhVector
+                        signed
+                    )
+                    == Just WebAuthn.UnexpectedUserId
+            run "WebAuthn: without a stored user handle the claimed one is reported unauthenticated" $
+                fmap
+                    WebAuthn.unauthenticatedUserId
+                    (WebAuthn.verifyAssertion credential {WebAuthn.storedUserId = Nothing} cdhVector signed)
+                    == Right (Just userHandleVector)
             run "WebAuthn: another challenge (client-data hash) fails the signature" $
                 failure (WebAuthn.verifyAssertion credential (BS.replicate 32 0) signed)
                     == Just WebAuthn.SignatureInvalid
@@ -620,7 +640,7 @@ evidenceTests = do
         credential =
             either
                 (const Nothing)
-                (either (const Nothing) Just . WebAuthn.verifyRegistration vectorRPId)
+                (either (const Nothing) Just . WebAuthn.verifyRegistration vectorRPId userHandleVector)
                 (CTAP.decodeCTAPResponse makeCredentialResponseVector >>= CTAP.decodeMakeCredentialResponse)
     case credential of
         Nothing -> run "test setup: decode the registration vector" False
@@ -672,7 +692,7 @@ securityTests = do
         stored =
             either
                 (const Nothing)
-                (either (const Nothing) Just . WebAuthn.verifyRegistration vectorRPId)
+                (either (const Nothing) Just . WebAuthn.verifyRegistration vectorRPId userHandleVector)
                 registration
     -- CBOR strictness (decodeCTAPResponse)
     run "Security CBOR: a response over the size cap is refused before parsing" $
@@ -758,6 +778,7 @@ securityTests = do
                     ( \fmt ->
                         WebAuthn.verifyRegistration
                             vectorRPId
+                            userHandleVector
                             reg {CTAP.registrationFormat = fmt}
                             == Left (WebAuthn.UnsupportedAttestationFormat fmt)
                     )
@@ -770,6 +791,7 @@ securityTests = do
                     ( \size ->
                         WebAuthn.verifyRegistration
                             vectorRPId
+                            userHandleVector
                             (withAttestedId (BS.replicate size 0x61) reg)
                             == Left (WebAuthn.InvalidCredentialIdLength size)
                     )
@@ -780,11 +802,30 @@ securityTests = do
                                 (BS.length . WebAuthn.storedCredentialId)
                                 ( WebAuthn.verifyRegistration
                                     vectorRPId
+                                    userHandleVector
                                     (withAttestedId (BS.replicate size 0x61) reg)
                                 )
                                 == Right size
                         )
                         [1, 20, 1023]
+            Left _ -> False
+    run "Security registration: user handle length must be 1..64 bytes" $
+        case registration of
+            Right reg ->
+                all
+                    ( \size ->
+                        WebAuthn.verifyRegistration vectorRPId (BS.replicate size 0x55) reg
+                            == Left (WebAuthn.InvalidUserHandleLength size)
+                    )
+                    [0, 65, 256]
+                    && all
+                        ( \size ->
+                            fmap
+                                WebAuthn.storedUserId
+                                (WebAuthn.verifyRegistration vectorRPId (BS.replicate size 0x55) reg)
+                                == Right (Just (BS.replicate size 0x55))
+                        )
+                        [1, 16, 64]
             Left _ -> False
     run "Security assertion: a credential descriptor type other than public-key is refused" $
         failure
@@ -1246,6 +1287,11 @@ vectorRPId =
 
 cdhVector :: BS.ByteString
 cdhVector = hexBytes "108a9107a11167c1d1090f07d6fd7dbf37f8cd8ad88a90fc1b3bc067c120fd23"
+
+
+-- The user handle in the getAssertion vector (16 bytes of 0x55).
+userHandleVector :: BS.ByteString
+userHandleVector = BS.replicate 16 0x55
 
 
 credentialIdVector :: BS.ByteString

@@ -12,7 +12,7 @@ module Hasskey.WebAuthn
     , VerifiedAssertion
     , verifiedCredential
     , verifiedSignCount
-    , verifiedUserId
+    , unauthenticatedUserId
     , clientDataJSON
     , escapeJSONString
     , clientDataHash
@@ -81,6 +81,13 @@ data VerifyError
       UnsupportedAttestationFormat Text
     | -- | Attested credential ID outside 1..1023 bytes (WebAuthn §6.1).
       InvalidCredentialIdLength Int
+    | -- | User handle outside 1..64 bytes (WebAuthn §6.1); the field is its length.
+      InvalidUserHandleLength Int
+    | {- | The assertion claimed a user handle different from the one stored
+      with the credential. The claimed handle is not signed, so a mismatch
+      means the authenticator is not answering for the stored account.
+      -}
+      UnexpectedUserId
     | -- | Challenge shorter than 16 bytes; the field is its length.
       ChallengeTooShort Int
     deriving stock (Eq, Show)
@@ -91,6 +98,13 @@ data StoredCredential = StoredCredential {
     storedRPId :: !RPId
     , storedCredentialId :: !ByteString
     , storedKey :: !ES256Key
+    , storedUserId :: !(Maybe ByteString)
+    {- ^ The user handle the credential was registered for, if known.
+    'register' always records it; credentials stored by older versions
+    may not have it ('Nothing'). It lets the application match a
+    credential back to its account, and 'verifyAssertion' refuses an
+    assertion claiming a different handle.
+    -}
     }
     deriving stock (Eq, Show)
 
@@ -101,12 +115,13 @@ data VerifiedAssertion = VerifiedAssertion {
     verifiedCredential :: !StoredCredential
     , verifiedSignCount :: !Word32
     -- ^ The authenticator's counter (0 for synced passkeys).
-    , verifiedUserId :: !(Maybe ByteString)
-    {- ^ The user handle, if the phone returned it. __Not authenticated:__
-    the user handle is not covered by the assertion signature, so this
-    is whatever the authenticator chose to send. Never use it to decide
-    which account signed in; that is 'verifiedCredential'. (The name is
-    kept for compatibility; it does not mean the value was verified.)
+    , unauthenticatedUserId :: !(Maybe ByteString)
+    {- ^ The user handle the phone claimed, if it returned one.
+    __Not authenticated:__ the user handle is not covered by the
+    assertion signature, so this is whatever the authenticator chose to
+    send. Never use it to decide which account signed in; that is
+    'verifiedCredential'. (When the credential has a 'storedUserId',
+    a differing claim is refused instead of reported.)
     -}
     }
     deriving stock (Eq, Show)
@@ -170,8 +185,11 @@ attestation statement. Showing the QR code is the registration
 authorization, and the credential should be activated only after a later
 assertion proves the phone holds the private key.
 -}
-verifyRegistration :: RPId -> Registration -> Either VerifyError StoredCredential
-verifyRegistration rpId registration = do
+verifyRegistration :: RPId -> ByteString -> Registration -> Either VerifyError StoredCredential
+verifyRegistration rpId userId registration = do
+    if BS.length userId >= 1 && BS.length userId <= 64
+        then Right ()
+        else Left (InvalidUserHandleLength (BS.length userId))
     if registrationFormat registration == "none"
         then Right ()
         else Left (UnsupportedAttestationFormat (registrationFormat registration))
@@ -183,7 +201,7 @@ verifyRegistration rpId registration = do
                 Left (InvalidCredentialIdLength credentialIdLength)
             | otherwise ->
                 Right
-                    (StoredCredential rpId (attestedCredentialId credential) (attestedKey credential))
+                    (StoredCredential rpId (attestedCredentialId credential) (attestedKey credential) (Just userId))
             where
                 credentialIdLength = BS.length (attestedCredentialId credential)
     where
@@ -202,6 +220,10 @@ verifyAssertion stored expectedClientDataHash assertion = do
     case assertionCredentialId assertion of
         Just credentialId
             | not (constEq credentialId (storedCredentialId stored)) -> Left UnexpectedCredential
+        _ -> Right ()
+    case (storedUserId stored, assertionUserId assertion) of
+        (Just expected, Just claimed)
+            | not (constEq claimed expected) -> Left UnexpectedUserId
         _ -> Right ()
     checkFlags (storedRPId stored) authData
     signature <-
@@ -242,7 +264,7 @@ assertionEvidence stored challenge assertion =
 {- | Check kept evidence against the stored credential and the challenge it
 should answer: the client data must be exactly the one this challenge and the
 credential's RP ID produce, then every check of 'verifyAssertion' applies.
-The user handle is not kept, so 'verifiedUserId' is 'Nothing'. A challenge
+The user handle is not kept, so 'unauthenticatedUserId' is 'Nothing'. A challenge
 shorter than 16 bytes is refused ('ChallengeTooShort'); uniqueness of the
 challenge is the caller's responsibility.
 -}

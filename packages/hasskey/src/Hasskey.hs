@@ -18,7 +18,9 @@ main = do
         Left failure -> print failure
 @
 
-Build the program with @-threaded@.
+Build the program with @-threaded@. This is the only public module:
+the CTAP, PXP, WebAuthn and realm machinery behind it is internal, so
+the verified path above is the only way in.
 
 The QR code is a bearer secret: anyone who scans it can complete the
 ceremony as the phone side, so show it only to the intended user and do
@@ -45,7 +47,7 @@ module Hasskey
     , VerifiedAssertion
     , verifiedCredential
     , verifiedSignCount
-    , verifiedUserId
+    , unauthenticatedUserId
 
       -- * Kept evidence
     , AssertionEvidence (..)
@@ -58,11 +60,29 @@ module Hasskey
     , RPId
     , rpIdText
     , LocalRealm
+    , realmApplication
+    , realmUUID
+    , mkLocalRealm
+    , newLocalRealm
     , loadOrCreateRealm
     , parseRealmRPId
     , realmRPId
     , hasskeyTestRPId
     , thirdPartyRPId
+    , RealmError (..)
+
+      -- * Showing the QR code yourself
+    , QRSession
+    , qrSessionUri
+
+      -- * Errors inside 'HasskeyError'
+    , QRPayloadError (..)
+    , QRRenderError (..)
+    , BLEScanError (..)
+    , BLEAdvertisementError (..)
+    , TunnelError (..)
+    , CTAPError (..)
+    , VerifyError (..)
     )
 where
 
@@ -75,7 +95,7 @@ import Data.Text (Text)
 import Data.ByteString qualified as BS
 
 import Hasskey.CTAP
-    ( CTAPError
+    ( CTAPError (..)
     , ES256Key
     , assertionCredentialId
     , decodeCTAPResponse
@@ -86,24 +106,31 @@ import Hasskey.CTAP
     , es256KeyBytes
     , es256KeyFromBytes
     )
-import Hasskey.PXP.BLE.Scanner (BLEScanError, ScannedAdvertisement (..), scanPXPAdvertisement)
+import Hasskey.PXP.BLE (BLEAdvertisementError (..))
+import Hasskey.PXP.BLE.Scanner (BLEScanError (..), ScannedAdvertisement (..), scanPXPAdvertisement)
 import Hasskey.PXP.QR
     ( QRChannel (WebSocketChannel)
     , QRFlow (..)
-    , QRPayloadError
+    , QRPayloadError (..)
     , QRSession
     , generateQRSession
     , mkQRConfig
+    , qrSessionUri
     )
-import Hasskey.PXP.QR.Terminal (QRRenderError, putQRSession)
-import Hasskey.PXP.Tunnel (TunnelError, shutdownTunnel, transactCTAP, withTunnel)
+import Hasskey.PXP.QR.Terminal (QRRenderError (..), putQRSession)
+import Hasskey.PXP.Tunnel (TunnelError (..), shutdownTunnel, transactCTAP, withTunnel)
 import Hasskey.Realm
     ( LocalRealm
     , RPId
+    , RealmError (..)
     , hasskeyTestRPId
     , loadOrCreateRealm
+    , mkLocalRealm
+    , newLocalRealm
     , parseRealmRPId
+    , realmApplication
     , realmRPId
+    , realmUUID
     , rpIdText
     , thirdPartyRPId
     )
@@ -112,12 +139,12 @@ import Hasskey.WebAuthn
     , Ceremony (..)
     , StoredCredential (..)
     , VerifiedAssertion
-    , VerifyError (UnexpectedCredential)
+    , VerifyError (..)
     , assertionEvidence
     , clientDataHash
+    , unauthenticatedUserId
     , verifiedCredential
     , verifiedSignCount
-    , verifiedUserId
     , verifyAssertion
     , verifyEvidence
     , verifyRegistration
@@ -224,7 +251,7 @@ register options rpId rpName user
                 firstLeft
                     AuthenticatorFailed
                     (decodeCTAPResponse response >>= decodeMakeCredentialResponse)
-            firstLeft VerificationFailed (verifyRegistration rpId registration)
+            firstLeft VerificationFailed (verifyRegistration rpId (userId user) registration)
     where
         userIdLength = BS.length (userId user)
 

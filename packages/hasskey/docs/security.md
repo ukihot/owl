@@ -12,7 +12,7 @@ It does not say who first registered the key or what that person may do. Those a
 
 Two fields are easy to over-read:
 
-- `verifiedUserId` is **not authenticated**. The user handle in a getAssertion response is not covered by the signature; it is whatever the authenticator chose to send. Despite the name (kept for compatibility), it must never decide which account signed in — that is `verifiedCredential`.
+- `unauthenticatedUserId` is **not authenticated**. The user handle in a getAssertion response is not covered by the signature; it is whatever the authenticator chose to send. It must never decide which account signed in — that is `verifiedCredential`. `StoredCredential` records the handle it was registered for (`storedUserId`), and an assertion claiming a different one is refused.
 - A successful `register` is **not proof of possession** and not attestation. Nothing in a registration response is signed by the new key, and no attestation statement is verified (format `none` is required). Whoever scans the QR code and approves on their phone becomes the credential's holder: showing the QR code *is* the registration authorization. Activate a credential only after a successful assertion with it.
 
 ## 2. Trust boundaries
@@ -58,7 +58,7 @@ hasskey itself never logs or writes these to disk; what the application does wit
 Persistent data is public by nature:
 
 - the realm file (RP ID);
-- `StoredCredential` (RP ID, credential ID, public key), which the application stores.
+- `StoredCredential` (RP ID, credential ID, public key, user handle), which the application stores.
 
 ## 5. Fail closed
 
@@ -76,8 +76,7 @@ Synced passkeys (iCloud Keychain, Google Password Manager) report a counter of 0
 
 - An independent security review before a stable public release.
 - PXP is a Working Draft; its version is pinned and re-checked against each revision.
-- `verifiedUserId` should be renamed or removed (it is unauthenticated); that is a breaking change awaiting a major release. Likewise `StoredCredential` does not record the user handle, so a credential cannot be matched back to a user handle later.
 - Attestation is not verified and low-s is not enforced (see §1 and §3).
-- The low-level modules (`Hasskey.CTAP`, `Hasskey.PXP.*`, `Hasskey.WebAuthn`, `Hasskey.Realm`) are public; hiding them behind the `Hasskey` facade would be a breaking change.
+- Only the `Hasskey` facade is public; the CTAP, PXP, WebAuthn and realm modules behind it are internal, so there is no supported way to skip the verified path. (Since 1.1.0.0.)
 - Realm file symlink/permission checks, and bounding OS scanner creation/destruction, are not implemented.
 - `TunnelIOFailed` exception text is truncated and defanged, not classified into secret-free categories.

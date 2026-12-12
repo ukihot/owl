@@ -201,6 +201,6 @@ The signature is strict DER (X.690):
 
 Any deviation is `MalformedSignature`; a well-formed signature that does not verify is `SignatureInvalid`.
 
-`VerifiedAssertion` has no exported constructor; holding one means every check passed. Its `verifiedUserId` is the exception: the user handle is not signed, so that field is unauthenticated despite the name.
+`VerifiedAssertion` has no exported constructor; holding one means every check passed. Its `unauthenticatedUserId` is the exception: the user handle is not signed, so that field is a claim by the authenticator, not a verified fact. When the stored credential records its user handle, a differing claim is refused.
 
 **Kept evidence** (`AssertionEvidence`: credential ID, authenticator data, client data JSON, signature) lets an assertion be verified again later. `verifyEvidence` requires the kept client data to equal, byte for byte, the client data that the given challenge and the credential's RP ID produce (`ClientDataMismatch` otherwise). It parses the authenticator data (`MalformedAuthenticatorData`) and then applies every assertion check above. The user handle is not kept. With `authenticateChallenge` the caller supplies the challenge (at least 16 bytes, enforced; uniqueness is the caller's responsibility) and must make it unique to what is approved; `authenticate` draws a fresh random one. `verifyEvidence` likewise refuses challenges under 16 bytes.

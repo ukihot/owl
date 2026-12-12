@@ -46,7 +46,7 @@ The library is a WebAuthn relying party and a CTAP client platform in one proces
 | `Hasskey.PXP.Tunnel` | Tunnel domain decoding, WebSocket connection, PSK and tunnel ID, message framing, CTAP transactions. |
 | `Hasskey.PXP.Noise` | `Noise_KNpsk0_P256_AESGCM_SHA256` handshake and transport cipher, as pure functions. |
 
-`Hasskey.PXP.QR.Internal` and `Hasskey.PXP.BLE.Internal` hold constructors that carry secrets; they are not exposed.
+Only `Hasskey` is exposed. Every module below it is internal (since 1.1.0.0): the facade re-exports the types a caller needs — error types, realm construction, `QRSession`/`qrSessionUri` for a custom renderer — and nothing that would let a caller assemble an unverified result.
 
 ## 3. Ceremony flow
 

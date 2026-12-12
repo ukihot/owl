@@ -1,6 +1,6 @@
 cabal-version: 3.8
 name:          hasskey
-version:       1.0.0.0
+version:       1.1.0.0
 synopsis:      Phone passkeys for native Haskell programs, without a browser or a domain
 description:
     Register and authenticate passkeys on a phone from a native program:
@@ -46,18 +46,18 @@ library
     hs-source-dirs: src
     exposed-modules:
         Hasskey
+    other-modules:
         Hasskey.CTAP
         Hasskey.PXP.BLE
+        Hasskey.PXP.BLE.Internal
         Hasskey.PXP.BLE.Scanner
         Hasskey.PXP.Noise
         Hasskey.PXP.QR
+        Hasskey.PXP.QR.Internal
         Hasskey.PXP.QR.Terminal
         Hasskey.PXP.Tunnel
         Hasskey.Realm
         Hasskey.WebAuthn
-    other-modules:
-        Hasskey.PXP.BLE.Internal
-        Hasskey.PXP.QR.Internal
     build-depends:
         cborg >=0.2.10 && <0.3,
         crypton >=2.3 && <2.4,

@@ -1,7 +1,25 @@
 # Changelog
 
-## Unreleased
+## 1.1.0.0 — 2026-12-12
 
+- **Breaking:** `verifiedUserId` is renamed `unauthenticatedUserId`. The
+  user handle in an assertion is not covered by the signature; the old
+  name claimed a verification that never happened. Migration: rename
+  the accessor; decide who signed in from `verifiedCredential`, never
+  from the claimed handle.
+- **Breaking:** `StoredCredential` gains a `storedUserId :: Maybe
+  ByteString` field. `register` records the user handle the credential
+  was created for, so a credential can be matched back to its account;
+  an assertion claiming a different handle is refused
+  (`UnexpectedUserId`). Migration: when reconstructing a stored
+  credential, supply the handle if you kept it, else `Nothing` (the
+  claimed handle is then reported unchecked, as before).
+- **Breaking:** only the `Hasskey` module is public. `Hasskey.CTAP`,
+  `Hasskey.PXP.*`, `Hasskey.WebAuthn` and `Hasskey.Realm` are internal;
+  the facade now re-exports what callers legitimately need
+  (`RealmError`, `mkLocalRealm`, `newLocalRealm`, `realmApplication`,
+  `realmUUID`, `QRSession`, `qrSessionUri`, and the error types inside
+  `HasskeyError`). Migration: import everything from `Hasskey`.
 - Security review hardening. **Breaking:** `thirdPartyRPId` now returns
   `Either RealmError RPId` and validates the name as a domain name,
   refusing whitespace, quotes, backslashes, control characters, overlong
@@ -29,7 +47,7 @@
   path, strict device-address parsing, and empty service data no longer
   reaches `memcpy`.
 - The demo refuses to overwrite a stored credential.
-- Documentation now states plainly that `verifiedUserId` is
+- Documentation now states plainly that the claimed user handle is
   unauthenticated, registration is not proof of possession, the QR URI
   is a bearer secret obtainable from the public API, BLE proximity can
   be relayed, strict DER does not impose low-s, and the tunnel domain is

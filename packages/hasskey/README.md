@@ -12,7 +12,7 @@ hasskey lets a command-line program register and verify passkeys stored on the u
 
 - **Works with the passkeys people already have.** iCloud Keychain and Google Password Manager, through the standard FIDO hybrid flow (PXP). No companion app.
 - **No infrastructure to run.** No authentication server, no local web server, no domain to buy. RP IDs like `myapp.<uuid>.hasskey.invalid` are unique without DNS.
-- **Verified in Haskell.** RP ID hash, user presence, user verification, credential ID and the ES256 signature are checked by the library. A success value cannot be built without passing them. (One exception to know: `verifiedUserId` is the user handle the phone sent, which is not covered by the signature — never use it to decide who signed in.)
+- **Verified in Haskell.** RP ID hash, user presence, user verification, credential ID and the ES256 signature are checked by the library. A success value cannot be built without passing them. (One exception to know: `unauthenticatedUserId` is the user handle the phone claimed, which is not covered by the signature — never use it to decide who signed in.)
 - **End-to-end encrypted.** BLE proximity check (relayable, like all BLE proximity), then `Noise_KNpsk0_P256_AESGCM_SHA256` over the standard tunnel service, which only relays ciphertext.
 - **Fails closed.** Every failure is a typed error; nothing is skipped on timeouts, network errors or odd responses. Inputs are size-bounded at every layer, ceremony inputs are validated before the QR code is shown, and every tunnel step has a deadline.
 - **Protocol logic in Haskell.** Native code is limited to reading BLE advertisements from the OS. Cryptography comes from `crypton`.
