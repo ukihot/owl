@@ -105,6 +105,26 @@ spec = do
                     "{\"a\":{\"text\":\"{x}\"},\"b\":{\"text\":\"{y}\"}}"
                 )
                 `shouldSatisfy` (>= 2)
+    describe "fundamental input shapes (NFR-010, NFR-030)" do
+        it "rejects an empty file" do
+            errorsOf "en" "" `shouldSatisfy` (not . null)
+        it "rejects a whitespace-only file" do
+            errorsOf "en" "  \n\t " `shouldSatisfy` (not . null)
+        it "rejects a BOM-only file" do
+            errorsOf "en" "\xEF\xBB\xBF" `shouldSatisfy` (not . null)
+        it "rejects a top-level array" do
+            errorsOf "en" "[{\"text\":\"x\"}]"
+                `shouldSatisfy` any (T.isInfixOf "top level")
+        it "rejects top-level string, number, boolean, and null" do
+            errorsOf "en" "\"hello\"" `shouldSatisfy` (not . null)
+            errorsOf "en" "42" `shouldSatisfy` (not . null)
+            errorsOf "en" "true" `shouldSatisfy` (not . null)
+            errorsOf "en" "null" `shouldSatisfy` (not . null)
+        it "accepts an empty object as an empty catalog (completeness)" do
+            errorsOf "en" "{}" `shouldBe` []
+            Map.size (catalogMessages (mustParse "en" "{}")) `shouldBe` 0
+        it "accepts a comment-only catalog (completeness)" do
+            errorsOf "en" "{\"$comment\":\"nothing yet\"}" `shouldBe` []
     describe "plural and select definitions" do
         it "FR-012 requires the locale's plural categories" do
             errorsOf

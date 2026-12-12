@@ -51,6 +51,7 @@ library
         Haraglide.Segment
         Haraglide.TH
         Haraglide.Internal.Json
+        Haraglide.Internal.Load
         Haraglide.Internal.Model
     build-depends:
         bytestring >=0.11 && <0.13,
@@ -76,6 +77,7 @@ test-suite haraglide-test
     other-modules:
         Haraglide.GeneratedSpec
         Haraglide.JsonSpec
+        Haraglide.LoadSpec
         Haraglide.LocaleSpec
         Haraglide.ModelSpec
         Messages.App

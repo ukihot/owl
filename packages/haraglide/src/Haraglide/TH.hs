@@ -44,12 +44,11 @@ import Data.Map.Strict (Map)
 import Data.Text (Text)
 import Language.Haskell.TH
 import Language.Haskell.TH.Syntax (addDependentFile)
-import System.FilePath ((</>))
 
-import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 
+import Haraglide.Internal.Load (catalogPath, readCatalogFile)
 import Haraglide.Internal.Model
 import Haraglide.Locale (Locale, localeLanguage, localeTag, mkLocale)
 import Haraglide.Plural (PluralCategory (..), parseCategory)
@@ -185,11 +184,11 @@ loadPair settings locale = do
 
 loadCatalog :: Settings -> Bool -> Text -> Q CatalogDef
 loadCatalog settings isBase locale = do
-    let
-        path =
-            settingsDirectory settings </> T.unpack locale <> ".json"
+    path <- case catalogPath (settingsDirectory settings) locale of
+        Right path -> pure path
+        Left problem -> fail problem
     addDependentFile path
-    bytes <- runIO (BS.readFile path)
+    bytes <- runIO (readCatalogFile locale path) >>= either fail pure
     categories <- customCategories settings
     case parseCatalogWithNamespace categories isBase (settingsNamespace settings) locale bytes of
         Right def -> pure def
