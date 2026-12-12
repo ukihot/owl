@@ -5,7 +5,7 @@ Haskell 向け i18n ライブラリ「ハラグライド」の要件定義書。
 汎用ライブラリとして定義する。
 
 状態: **草案**（2026-12-12 時点）。実装はまだ行わない。
-未決事項は [08-open-questions.md](08-open-questions.md) に集約する。
+初期版の範囲に関する決定は [08-open-questions.md](08-open-questions.md) に集約する。
 
 ## 一言で言うと
 
@@ -26,12 +26,12 @@ Haskell 向け i18n ライブラリ「ハラグライド」の要件定義書。
 | --- | --- |
 | [01-purpose-and-users.md](01-purpose-and-users.md) | 目的と非目的、想定利用者、ユースケース |
 | [02-architecture.md](02-architecture.md) | Paraglide の課題分析とアーキテクチャ方針 |
-| [03-message-format.md](03-message-format.md) | JSON メッセージ定義の仕様案 |
+| [03-message-format.md](03-message-format.md) | JSON メッセージ定義の仕様 |
 | [04-generated-api.md](04-generated-api.md) | 生成される API の形 |
 | [05-requirements.md](05-requirements.md) | 機能要件・非機能要件 |
 | [06-alternatives.md](06-alternatives.md) | 代替案との比較と採用理由 |
 | [07-hackage-release.md](07-hackage-release.md) | Hackage 公開を見据えた事項 |
-| [08-open-questions.md](08-open-questions.md) | 未決事項・論点リスト |
+| [08-open-questions.md](08-open-questions.md) | 初期版の範囲に関する決定と残論点 |
 
 ## 設計原則（要約）
 

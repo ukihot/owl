@@ -1,6 +1,6 @@
 # 4. 生成される API の形
 
-本章は API 案である。名前やシグネチャの確定は未決事項の判断後とする。
+本章は初期版で生成する API の形を定める。
 コード例は説明のための擬似コードであり、実装ではない。
 
 ## 4.1 ロケールごとのモジュール
@@ -11,15 +11,22 @@
 {-# LANGUAGE TemplateHaskell #-}
 module Messages.En where
 
-$(haraglideLocale "messages" "en" "en")
---                    ^dir       ^locale ^base locale
+$(haraglideLocale defaultSettings
+    { settingsDirectory = "messages"
+    , settingsLocale = "en"
+    , settingsBaseLocale = "en"
+    })
 ```
 
 ```haskell
 {-# LANGUAGE TemplateHaskell #-}
 module Messages.Ja where
 
-$(haraglideLocale "messages" "ja" "en")
+$(haraglideLocale defaultSettings
+    { settingsDirectory = "messages"
+    , settingsLocale = "ja"
+    , settingsBaseLocale = "en"
+    })
 ```
 
 - 生成されるのは、そのロケールのメッセージ関数だけである。
@@ -63,8 +70,11 @@ greetingSegments :: Text -> [Segment]
 - プレーンテキスト版はセグメント列の描画として定義できる。
 - リンク化・強調・属性付け等のリッチな描画は、セグメント列を
   受け取る呼び出し側が行う。ハラグライドは描画方法を決めない。
-- プレースホルダ値を描画済みテキストではなく元の型のまま保持する
-  形（存在型等）は、複雑さとの兼ね合いで未決事項 Q-08 とする。
+- プレースホルダ値は描画済みテキストで保持する。元の型のまま
+  保持する形（存在型等）は初期範囲外とし、需要があれば拡張する
+  （08 章 Q-08 の決定による）。
+- フォールバック宣言されたメッセージのキー一覧を、生成モジュール内の
+  定数として公開する（08 章 Q-04 の決定による）。
 
 ## 4.4 ディスパッチャ（任意）
 
@@ -74,7 +84,10 @@ greetingSegments :: Text -> [Segment]
 {-# LANGUAGE TemplateHaskell #-}
 module Messages.Dispatch where
 
-$(haraglideDispatcher "messages" "en" ["en", "ja"])
+$(haraglideDispatcher defaultSettings
+    { settingsDirectory = "messages"
+    , settingsBaseLocale = "en"
+    } ["en", "ja"])
 ```
 
 ```haskell
@@ -84,9 +97,11 @@ inbox    :: Locale -> Int -> Text
 
 - ディスパッチャは全ロケールの文言を含む。import した場合だけ
   バイナリに入る。
-- 未知のロケールに対する扱い（ベースロケールへ落とす等）は
-  仕様として明記する。暗黙のフォールバックと誤解されないよう、
-  ドキュメントと型で区別する（未決事項 Q-09）。
+- ディスパッチャは全域関数とし、生成対象に無いロケールが渡された
+  場合はベースロケールの文言を返す。これはディスパッチャを
+  import する時点で明示的に選ぶ方針であり、通常のロケール決定では
+  解決関数（4.5）で利用可能ロケールの中から選ぶことを推奨する
+  （08 章 Q-09 の決定による）。
 
 ## 4.5 ロケール解決
 
@@ -131,4 +146,5 @@ lookupMessage :: Catalog -> MessageKey -> [(Text, Text)] -> Maybe Text
   併記する。
 - 検出できた問題をまとめて報告し、一つ直すたびに再ビルドを
   強要しない。
-- エラー文言自体の言語（英語のみか、日本語併記か）は未決事項 Q-10。
+- エラー文言は英語のみとし、平易な表現と具体例を併記する
+  （08 章 Q-10 の決定による）。
