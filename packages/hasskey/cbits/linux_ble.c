@@ -24,6 +24,9 @@
 // One AD structure carries at most 254 bytes after its type byte, so the
 // service data after the shortest (2-byte) UUID is at most 252 bytes.
 #define MAX_SERVICE_DATA 252
+// Bound the device cache: a busy radio environment (or a hostile one
+// rotating random addresses) must not grow it without limit during a scan.
+#define MAX_CACHED_DEVICES 256
 
 typedef struct {
   uint8_t service_data[MAX_SERVICE_DATA];
@@ -74,7 +77,9 @@ static void set_worker_failure(HasskeyBLEScanner *scanner, int32_t result) {
 
 static void enqueue(HasskeyBLEScanner *scanner, const uint8_t *data,
                     size_t length, uint64_t address, uint8_t address_type) {
-  if (length > MAX_SERVICE_DATA) {
+  // Empty service data carries no advertisement; g_variant_get_fixed_array
+  // may also hand back NULL for it, and memcpy(NULL, ..., 0) is UB.
+  if (data == NULL || length == 0 || length > MAX_SERVICE_DATA) {
     return;
   }
   pthread_mutex_lock(&scanner->mutex);
@@ -97,24 +102,39 @@ static void enqueue(HasskeyBLEScanner *scanner, const uint8_t *data,
 }
 
 // "AA:BB:CC:DD:EE:FF" -> 0xAABBCCDDEEFF, matching the Windows bridge's
-// BluetoothAddress. Returns 0 on a malformed address.
+// BluetoothAddress. Strictly two hex digits per octet, colon-separated,
+// nothing else: no whitespace, sign, 0x prefix or single-digit octets
+// (strtol would have accepted all of those). Returns 0 on a malformed
+// address.
+static int hex_digit(char c) {
+  if (c >= '0' && c <= '9') {
+    return c - '0';
+  }
+  if (c >= 'a' && c <= 'f') {
+    return c - 'a' + 10;
+  }
+  if (c >= 'A' && c <= 'F') {
+    return c - 'A' + 10;
+  }
+  return -1;
+}
+
 static uint64_t parse_address(const char *text) {
+  if (text == NULL || strlen(text) != 17) {
+    return 0;
+  }
   uint64_t address = 0;
   for (int part = 0; part < 6; part++) {
-    char *end = NULL;
-    long octet = strtol(text, &end, 16);
-    if (end == text || octet < 0 || octet > 0xff) {
+    const char *octet = text + part * 3;
+    int high = hex_digit(octet[0]);
+    int low = hex_digit(octet[1]);
+    if (high < 0 || low < 0) {
       return 0;
     }
-    address = (address << 8) | (uint64_t)octet;
-    if (part < 5) {
-      if (*end != ':') {
-        return 0;
-      }
-      text = end + 1;
-    } else if (*end != '\0') {
+    if (part < 5 && octet[2] != ':') {
       return 0;
     }
+    address = (address << 8) | (uint64_t)(high * 16 + low);
   }
   return address;
 }
@@ -135,6 +155,16 @@ static void process_device_properties(HasskeyBLEScanner *scanner,
                                       const char *path, GVariant *props) {
   DeviceInfo *info = g_hash_table_lookup(scanner->devices, path);
   if (info == NULL) {
+    if (g_hash_table_size(scanner->devices) >= MAX_CACHED_DEVICES) {
+      // Evict an arbitrary cached device to stay within the cap. Losing
+      // one only means its address is fetched again if it reappears.
+      GHashTableIter evict_iter;
+      gpointer evict_key = NULL;
+      g_hash_table_iter_init(&evict_iter, scanner->devices);
+      if (g_hash_table_iter_next(&evict_iter, &evict_key, NULL)) {
+        g_hash_table_remove(scanner->devices, evict_key);
+      }
+    }
     info = g_new0(DeviceInfo, 1);
     g_hash_table_insert(scanner->devices, g_strdup(path), info);
   }
@@ -211,9 +241,12 @@ static void on_properties_changed(GDBusConnection *connection,
                 NULL);
   if (strcmp(changed_interface, DEVICE_INTERFACE) == 0) {
     DeviceInfo *info = g_hash_table_lookup(scanner->devices, object_path);
-    int has_service_data =
-        g_variant_lookup_value(changed, "ServiceData",
-                               G_VARIANT_TYPE("a{sv}")) != NULL;
+    GVariant *service_data = g_variant_lookup_value(
+        changed, "ServiceData", G_VARIANT_TYPE("a{sv}"));
+    int has_service_data = service_data != NULL;
+    if (service_data != NULL) {
+      g_variant_unref(service_data);
+    }
     if (has_service_data && (info == NULL || !info->known)) {
       fetch_device_properties(scanner, object_path);
     } else {
@@ -243,6 +276,35 @@ static void on_interfaces_added(GDBusConnection *connection,
   if (props != NULL) {
     process_device_properties(scanner, path, props);
     g_variant_unref(props);
+  }
+  g_variant_unref(interfaces);
+}
+
+// A device BlueZ no longer knows about leaves the cache, so a long scan
+// in a busy environment does not accumulate stale entries.
+static void on_interfaces_removed(GDBusConnection *connection,
+                                  const gchar *sender_name,
+                                  const gchar *object_path,
+                                  const gchar *interface_name,
+                                  const gchar *signal_name,
+                                  GVariant *parameters, gpointer user_data) {
+  (void)connection;
+  (void)sender_name;
+  (void)object_path;
+  (void)interface_name;
+  (void)signal_name;
+  HasskeyBLEScanner *scanner = user_data;
+  const char *path = NULL;
+  GVariant *interfaces = NULL;
+  g_variant_get(parameters, "(&o@as)", &path, &interfaces);
+  GVariantIter iter;
+  g_variant_iter_init(&iter, interfaces);
+  const char *removed = NULL;
+  while (g_variant_iter_next(&iter, "&s", &removed)) {
+    if (strcmp(removed, DEVICE_INTERFACE) == 0) {
+      g_hash_table_remove(scanner->devices, path);
+      break;
+    }
   }
   g_variant_unref(interfaces);
 }
@@ -369,6 +431,10 @@ static void *run_scanner(void *user_data) {
       scanner->connection, BLUEZ_NAME, "org.freedesktop.DBus.ObjectManager",
       "InterfacesAdded", "/", NULL, G_DBUS_SIGNAL_FLAGS_NONE,
       on_interfaces_added, scanner, NULL);
+  g_dbus_connection_signal_subscribe(
+      scanner->connection, BLUEZ_NAME, "org.freedesktop.DBus.ObjectManager",
+      "InterfacesRemoved", "/", NULL, G_DBUS_SIGNAL_FLAGS_NONE,
+      on_interfaces_removed, scanner, NULL);
 
   int32_t result = find_adapter(scanner);
   if (result == 0) {

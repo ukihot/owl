@@ -72,7 +72,7 @@ Application        hasskey                              Phone          Tunnel se
 
 `Progress` reports `WaitingForPhone`, `PhoneNearby` and `ChannelEstablished`.
 
-Timeouts: the BLE advertisement wait is `optionProximityTimeout` (default 120 s). Each tunnel step (connect, handshake, each message) has 30 s.
+Timeouts: the BLE advertisement wait is `optionProximityTimeout` (default 120 s, accepted range 1 ms..10 min; validated, with the user ID length, challenge length and candidate credentials, before any QR code is shown). Connect, handshake, the whole CTAP exchange (including at most 100 update messages) and shutdown each have a 30 s deadline. WebSocket frames/messages are capped at 256 KiB and CTAP responses at 64 KiB. Exchanges on one tunnel are serialized by a lock.
 
 ## 4. Platform boundary
 
@@ -101,6 +101,10 @@ and queueing as the Windows bridge:
   `0000fff9-…` is queued with the device address and address type
   (`public`/`random` mapped to the Windows bridge's 0/1). A device first
   seen through `PropertiesChanged` alone is completed with one `GetAll`.
+  `InterfacesRemoved` drops the device from the cache, and the cache is
+  capped at 256 devices with eviction, so a busy or hostile radio
+  environment cannot grow it without bound. Device addresses are parsed
+  strictly (two hex digits per octet); empty service data is ignored.
 - **Failure.** No system bus, no BlueZ or no powered adapter is reported
   by `create` as `BLEScannerUnavailable`, not by the first `next` call.
   The adapter's power state is never changed.

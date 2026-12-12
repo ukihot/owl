@@ -39,7 +39,7 @@ Create a new passkey for a user:
 3. Establish a secure channel to the phone.
 4. Ask the phone to verify the user and generate a key.
 5. Verify the response.
-6. Return the verified credential to the application.
+6. Return the credential to the application. Registration is not proof of possession and no attestation is verified; the application authorizes who may register and activates the credential only after a successful assertion.
 
 An existing credential is never overwritten implicitly.
 
@@ -97,8 +97,8 @@ On failure the connection and all session secrets are discarded; a retry starts 
 | SR-01 | Follow CTAP 2.3 and WebAuthn Level 3. PXP 1.0 is a Working Draft: its version is pinned and interoperability is confirmed on devices. |
 | SR-02 | Verify at least: challenge, single use of the request, credential ID, RP ID hash, client data, user presence, user verification, signature, counter. A counter alone never proves misuse (synced passkeys report 0). |
 | SR-03 | Scope passkeys per relying party. Each application sets its own RP ID explicitly. The library is not a generic client for credentials registered with third-party services. Claiming a web origin is never a security argument. |
-| SR-04 | Proximity is proven as the standard prescribes. Encryption, peer authentication and integrity are mandatory. QR secrets are never reused across sessions. |
-| SR-05 | Session keys, transient secrets and QR contents are never logged or persisted. Randomness comes from a CSPRNG. |
+| SR-04 | Proximity is checked as the standard prescribes, with its limits stated: advertisements can be relayed or cached, so it is not proof of physical presence. Encryption, peer authentication and integrity are mandatory. QR secrets are never reused across sessions, and the QR URI is a bearer secret. |
+| SR-05 | The library never logs or persists session keys, transient secrets or QR contents; the QR URI is a bearer secret exposed through the public API and the default stdout renderer, so applications must not log or persist it either. Randomness comes from a CSPRNG. |
 | SR-06 | Fail closed. When a result cannot be confirmed, authentication fails. Network errors, verification errors and unsupported environments never skip a check. |
 | SR-07 | The library proves use of the private key matching a stored public key, and user verification on the authenticator. The application vouches for who registered and what they may do. A compromised OS, executable or credential store is out of scope. |
 
@@ -108,7 +108,7 @@ On failure the connection and all session secrets are discarded; a retry starts 
 |---|---|---|
 | NFR-01 | Portability | OS-specific code limited to Bluetooth and console access. Targets: Windows, macOS, Linux, FreeBSD. |
 | NFR-02 | Usability | Scanning the QR code and confirming on the phone is all the user does. |
-| NFR-03 | Availability | No step waits forever on an external party. |
+| NFR-03 | Availability | No ceremony step waits forever on an external party: proximity, connect, handshake, the CTAP exchange and shutdown all have deadlines, and inputs from the phone, tunnel and radio are size-bounded. Creating/destroying the OS scanner can still block in the OS. |
 | NFR-04 | Maintainability | Changes to cryptography, protocol, transport or display do not leak into the public API. |
 | NFR-05 | Privacy | No telemetry, no collection of user data. |
 | NFR-06 | Independence | No dependency on a particular application, cloud identity provider or database. |
@@ -170,7 +170,7 @@ A platform is supported when all of these hold. Current results are in [testing.
 | AC-05 | Replay of an earlier response is refused. |
 | AC-06 | Tampered signatures and challenges are refused. |
 | AC-07 | Responses without user verification are refused. |
-| AC-08 | A connection without proof of proximity is refused. |
+| AC-08 | A connection without the proximity advertisement is refused (relay limits stated in security.md). |
 | AC-09 | Retry works after cancellation and timeout. |
 | AC-10 | The same stored credential authenticates on another OS. |
 | AC-11 | Several registered passkeys can be used. |

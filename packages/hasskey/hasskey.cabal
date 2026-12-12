@@ -88,9 +88,11 @@ test-suite hasskey-test
     main-is: Main.hs
     ghc-options: -threaded
     other-modules:
+        Hasskey
         Hasskey.CTAP
         Hasskey.PXP.BLE
         Hasskey.PXP.BLE.Internal
+        Hasskey.PXP.BLE.Scanner
         Hasskey.PXP.Noise
         Hasskey.PXP.QR
         Hasskey.PXP.QR.Internal
@@ -114,7 +116,14 @@ test-suite hasskey-test
         websockets >=0.13 && <0.14
     if os(windows)
         build-depends: Win32 >=2.14 && <2.15
-    else
+        cxx-sources: cbits/windows_ble.cpp
+        cxx-options: -std=c++20 -fms-extensions -Wno-nonportable-include-path -Wno-ignored-attributes
+        extra-libraries: WindowsApp
+    if os(linux)
+        c-sources: cbits/linux_ble.c
+        cc-options: -Wall -Wextra
+        pkgconfig-depends: gio-2.0
+    if !os(windows)
         build-depends: unix >=2.8 && <2.9
 
 executable hasskey-demo

@@ -13,13 +13,24 @@ module Hasskey.PXP.Tunnel
     , tunnelPostHandshake
     , tunnelHandshakeHash
     , withTunnel
+    , tunnelConnectionOptions
     , sendTunnelMessage
     , receiveTunnelMessage
     , transactCTAP
     , shutdownTunnel
+
+      -- * Exchange machinery (also used by the tests)
+    , transactCTAPWith
+    , shutdownTunnelWith
+    , UpgradeCapture
+    , emptyUpgradeCapture
+    , addUpgradeChunk
+    , upgradeCaptureBytes
+    , sanitizeTunnelErrorText
     )
 where
 
+import Control.Concurrent.MVar (MVar, newMVar, withMVar)
 import Control.Exception
     ( SomeAsyncException
     , SomeException
@@ -34,6 +45,7 @@ import Crypto.Hash (SHA256 (..), hashWith)
 import Data.Bits (shiftL, shiftR, (.&.), (.|.))
 import Data.ByteArray (convert)
 import Data.ByteString (ByteString)
+import Data.Char (isControl)
 import Data.Default (def)
 import Data.Functor (void)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
@@ -78,15 +90,30 @@ data TunnelError
     | TunnelUnexpectedTextFrame
     | TunnelHandshakeFailed NoiseError
     | TunnelMessageRejected NoiseError
-    | TunnelIOFailed String
+    | {- | A network or TLS exception, as text. The text is truncated to
+      200 characters with control characters blanked, but it is still
+      exception text: it is not guaranteed free of session details (for
+      example a connect path), so do not log it where secrets must not go.
+      -}
+      TunnelIOFailed String
     | TunnelUnexpectedMessage (Maybe Word8)
+    | {- | More than 100 type-2 update messages arrived during one CTAP
+      exchange; the exchange was abandoned.
+      -}
+      TunnelTooManyUpdates
     deriving stock (Eq, Show)
 
 
--- | An established, encrypted channel to the phone. Not thread-safe.
+{- | An established, encrypted channel to the phone. Exchanges are
+serialized by an internal lock, so concurrent 'transactCTAP' calls cannot
+interleave messages or reuse a Noise counter; they queue instead. After
+any 'TunnelError' (including a timeout) the tunnel must be discarded: the
+counter state may no longer match the phone's.
+-}
 data Tunnel = Tunnel {
     tunnelConnection :: !WS.Connection
     , tunnelCrypter :: !(IORef Crypter)
+    , tunnelLock :: !(MVar ())
     , tunnelPostHandshake :: !ByteString
     -- ^ The phone's first message: a CBOR map whose key 1 is its getInfo.
     , tunnelHandshakeHash :: !HandshakeHash
@@ -141,6 +168,10 @@ tunnelConnectPath routing tunnel =
 {- | Connect to the tunnel the phone announced, run the handshake, read the
 post-handshake message and run the action. The connection is closed when the
 action returns or throws. Requires the threaded RTS (@-threaded@).
+
+Connect and handshake each have a 30-second deadline. The tunnel domain is
+derived from the advertisement, so this connects to a host chosen, within
+the PXP algorithm, by whoever scanned the QR code.
 -}
 withTunnel
     :: QRSession
@@ -197,20 +228,29 @@ withTunnel session advertisement action =
                                         Left noiseError -> pure (Left (TunnelMessageRejected noiseError))
                                         Right (postHandshake, crypter') -> do
                                             crypterRef <- newIORef crypter'
+                                            lock <- newMVar ()
                                             pure
                                                 ( Right
                                                     Tunnel {
                                                         tunnelConnection = webSocket
                                                         , tunnelCrypter = crypterRef
+                                                        , tunnelLock = lock
                                                         , tunnelPostHandshake = postHandshake
                                                         , tunnelHandshakeHash = handshakeHash
                                                         }
                                                 )
 
 
--- | Encrypt and send one message. The first byte is the message type (§6.2).
+{- | Encrypt and send one message. The first byte is the message type
+(§6.2). Serialized with every other exchange on this tunnel.
+-}
 sendTunnelMessage :: Tunnel -> ByteString -> IO (Either TunnelError ())
-sendTunnelMessage tunnel message = do
+sendTunnelMessage tunnel message =
+    withMVar (tunnelLock tunnel) (const (sendMessageUnlocked tunnel message))
+
+
+sendMessageUnlocked :: Tunnel -> ByteString -> IO (Either TunnelError ())
+sendMessageUnlocked tunnel message = do
     crypter <- readIORef (tunnelCrypter tunnel)
     case encryptMessage crypter message of
         Left noiseError -> pure (Left (TunnelMessageRejected noiseError))
@@ -219,9 +259,17 @@ sendTunnelMessage tunnel message = do
             guarded (WS.sendBinaryData (tunnelConnection tunnel) sealed)
 
 
--- | Receive and decrypt one message. Blocks until the phone sends.
+{- | Receive and decrypt one message. Blocks until the phone sends.
+Serialized with every other exchange on this tunnel; prefer
+'transactCTAP', which also has a deadline.
+-}
 receiveTunnelMessage :: Tunnel -> IO (Either TunnelError ByteString)
 receiveTunnelMessage tunnel =
+    withMVar (tunnelLock tunnel) (const (receiveMessageUnlocked tunnel))
+
+
+receiveMessageUnlocked :: Tunnel -> IO (Either TunnelError ByteString)
+receiveMessageUnlocked tunnel =
     receiveBinary (tunnelConnection tunnel) >>= \case
         Left failure -> pure (Left failure)
         Right sealed -> do
@@ -235,35 +283,136 @@ receiveTunnelMessage tunnel =
 
 {- | Send one CTAP request (command byte and CBOR) as a type-1 message and
 return the response (status byte and CBOR). Update messages (type 2) that
-arrive meanwhile are skipped; anything else ends the exchange.
+arrive meanwhile are skipped, at most 100 of them; anything else ends the
+exchange. The whole exchange, sending included, has a 30-second deadline
+('TunnelTimedOut'), and concurrent exchanges on one tunnel are serialized
+so Noise counters cannot be reused.
 -}
 transactCTAP :: Tunnel -> ByteString -> IO (Either TunnelError ByteString)
-transactCTAP tunnel request =
-    sendTunnelMessage tunnel (BS.cons 1 request) >>= \case
-        Left failure -> pure (Left failure)
-        Right () -> awaitResponse
+transactCTAP tunnel =
+    transactCTAPWith
+        (tunnelLock tunnel)
+        tunnelStepTimeoutMicros
+        (sendMessageUnlocked tunnel)
+        (receiveMessageUnlocked tunnel)
+
+
+{- | 'transactCTAP' over explicit send/receive actions, a lock and a
+deadline in microseconds. The lock is held for the whole exchange.
+-}
+transactCTAPWith
+    :: MVar ()
+    -> Int
+    -> (ByteString -> IO (Either TunnelError ()))
+    -> IO (Either TunnelError ByteString)
+    -> ByteString
+    -> IO (Either TunnelError ByteString)
+transactCTAPWith lock timeoutMicros send receive request =
+    withMVar lock $ \() ->
+        withTimeoutMicros timeoutMicros $
+            send (BS.cons 1 request) >>= \case
+                Left failure -> pure (Left failure)
+                Right () -> awaitResponse (0 :: Int)
     where
-        awaitResponse =
-            receiveTunnelMessage tunnel >>= \case
+        awaitResponse updates =
+            receive >>= \case
                 Left failure -> pure (Left failure)
                 Right message -> case BS.uncons message of
                     Just (1, response) -> pure (Right response)
-                    Just (2, _) -> awaitResponse
+                    Just (2, _)
+                        | updates >= maxUpdateMessages ->
+                            pure (Left TunnelTooManyUpdates)
+                        | otherwise -> awaitResponse (updates + 1)
                     other -> pure (Left (TunnelUnexpectedMessage (fst <$> other)))
 
 
--- | Type-0 shutdown message (§6.2); only the client platform sends it.
+-- | Type-2 updates tolerated during one CTAP exchange.
+maxUpdateMessages :: Int
+maxUpdateMessages = 100
+
+
+{- | Type-0 shutdown message (§6.2); only the client platform sends it.
+Serialized like 'transactCTAP' and bounded by the same 30-second deadline.
+-}
 shutdownTunnel :: Tunnel -> IO (Either TunnelError ())
-shutdownTunnel tunnel = sendTunnelMessage tunnel (BS.singleton 0)
+shutdownTunnel tunnel =
+    shutdownTunnelWith
+        (tunnelLock tunnel)
+        tunnelStepTimeoutMicros
+        (sendMessageUnlocked tunnel)
+
+
+-- | 'shutdownTunnel' over an explicit send action, lock and deadline.
+shutdownTunnelWith
+    :: MVar ()
+    -> Int
+    -> (ByteString -> IO (Either TunnelError ()))
+    -> IO (Either TunnelError ())
+shutdownTunnelWith lock timeoutMicros send =
+    withMVar lock $ \() ->
+        withTimeoutMicros timeoutMicros (send (BS.singleton 0))
 
 
 {- | HTTP upgrade with the @fido.cable@ subprotocol. websockets does not
 expose the response headers, so the bytes read during the upgrade are kept
 and the selected subprotocol is checked here (§6.1.1: it must match).
 -}
+
+{- | WebSocket options with bounded frames and messages: 256 KiB each. The
+largest legitimate tunnel message is a CTAP response or the phone's
+post-handshake getInfo, both far below that; the bound stops a hostile or
+broken tunnel service (or phone) from making this process buffer without
+limit. The defaults are unlimited, so they must not be used as-is.
+-}
+tunnelConnectionOptions :: WS.ConnectionOptions
+tunnelConnectionOptions =
+    WS.defaultConnectionOptions {
+        WS.connectionFramePayloadSizeLimit = WS.SizeLimit maxTunnelMessageBytes
+        , WS.connectionMessageDataSizeLimit = WS.SizeLimit maxTunnelMessageBytes
+        }
+
+
+maxTunnelMessageBytes :: Num a => a
+maxTunnelMessageBytes = 262_144
+
+
+{- | Bytes read during the HTTP upgrade, kept only to check the selected
+subprotocol. Chunks are accumulated as a list (joined once at the end, so
+many small chunks cost linear time and memory) up to 16 KiB; beyond that
+the capture is discarded whole and the upgrade is rejected, rather than
+truncating a header block into something that might still parse. Note
+this bounds hasskey's copy; the websockets library buffers the upgrade
+response internally, and the handshake deadline bounds how long that can
+go on.
+-}
+data UpgradeCapture
+    = UpgradeCapture !Int [ByteString]
+    | UpgradeCaptureOverflow
+
+
+emptyUpgradeCapture :: UpgradeCapture
+emptyUpgradeCapture = UpgradeCapture 0 []
+
+
+addUpgradeChunk :: UpgradeCapture -> ByteString -> UpgradeCapture
+addUpgradeChunk UpgradeCaptureOverflow _ = UpgradeCaptureOverflow
+addUpgradeChunk (UpgradeCapture total chunks) chunk
+    | total + BS.length chunk > maxUpgradeCaptureBytes = UpgradeCaptureOverflow
+    | otherwise = UpgradeCapture (total + BS.length chunk) (chunk : chunks)
+
+
+upgradeCaptureBytes :: UpgradeCapture -> Maybe ByteString
+upgradeCaptureBytes UpgradeCaptureOverflow = Nothing
+upgradeCaptureBytes (UpgradeCapture _ chunks) = Just (BS.concat (reverse chunks))
+
+
+maxUpgradeCaptureBytes :: Int
+maxUpgradeCaptureBytes = 16_384
+
+
 openWebSocket :: TLS.Connection -> Text -> String -> IO (Either TunnelError WS.Connection)
 openWebSocket connection domain path = do
-    captured <- newIORef (Just BS.empty)
+    captured <- newIORef (Just emptyUpgradeCapture)
     stream <-
         Stream.makeStream
             ( do
@@ -271,7 +420,12 @@ openWebSocket connection domain path = do
                     catchIOError
                         (Just <$> TLS.connectionGetChunk connection)
                         (\e -> if isEOFError e then pure Nothing else ioError e)
-                atomicModifyIORef' captured (\seen -> ((<> chunkOrEmpty chunk) <$> seen, ()))
+                case chunk of
+                    Just bytes ->
+                        atomicModifyIORef'
+                            captured
+                            (\seen -> (flip addUpgradeChunk bytes <$> seen, ()))
+                    Nothing -> pure ()
                 pure chunk
             )
             (maybe (pure ()) (TLS.connectionPut connection . BL.toStrict))
@@ -280,15 +434,13 @@ openWebSocket connection domain path = do
             stream
             (T.unpack domain)
             path
-            WS.defaultConnectionOptions
+            tunnelConnectionOptions
             [("Sec-WebSocket-Protocol", "fido.cable")]
-    responseBytes <- readIORef captured
+    responseCapture <- readIORef captured
     writeIORef captured Nothing
-    pure $ case selectedSubprotocol =<< responseBytes of
+    pure $ case selectedSubprotocol =<< (upgradeCaptureBytes =<< responseCapture) of
         Just "fido.cable" -> Right webSocket
         other -> Left (TunnelSubprotocolRejected other)
-    where
-        chunkOrEmpty = maybe BS.empty id
 
 
 selectedSubprotocol :: ByteString -> Maybe ByteString
@@ -320,9 +472,18 @@ receiveBinary webSocket =
         Right (WS.Text _ _) -> pure (Left TunnelUnexpectedTextFrame)
 
 
--- | ponytail: one fixed limit for connect + handshake; make it a parameter when a caller needs another.
+-- | Deadline for connect, handshake, one CTAP exchange and shutdown.
+tunnelStepTimeoutMicros :: Int
+tunnelStepTimeoutMicros = 30_000_000
+
+
 withTimeout :: IO (Either TunnelError a) -> IO (Either TunnelError a)
-withTimeout = fmap (maybe (Left TunnelTimedOut) id) . timeout 30_000_000
+withTimeout = withTimeoutMicros tunnelStepTimeoutMicros
+
+
+withTimeoutMicros :: Int -> IO (Either TunnelError a) -> IO (Either TunnelError a)
+withTimeoutMicros micros =
+    fmap (maybe (Left TunnelTimedOut) id) . timeout micros
 
 
 {- | Turn synchronous network and TLS exceptions into values; never swallow
@@ -334,7 +495,18 @@ guarded io =
         Right value -> pure (Right value)
         Left (exception :: SomeException)
             | Just (_ :: SomeAsyncException) <- fromException exception -> throwIO exception
-            | otherwise -> pure (Left (TunnelIOFailed (displayException exception)))
+            | otherwise ->
+                pure (Left (TunnelIOFailed (sanitizeTunnelErrorText (displayException exception))))
+
+
+{- | Make exception text safe to carry in an error value: at most 200
+characters, control characters blanked. This bounds and defangs the text;
+it does not classify it, so session details an exception happened to
+include (a connect path, say) may still be present in truncated form.
+-}
+sanitizeTunnelErrorText :: String -> String
+sanitizeTunnelErrorText =
+    take 200 . map (\c -> if isControl c then ' ' else c)
 
 
 firstLeft :: (e -> e') -> Either e a -> Either e' a

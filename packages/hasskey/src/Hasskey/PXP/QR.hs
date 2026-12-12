@@ -1,5 +1,9 @@
 {- | FIDO URI encoding and QR payload creation for PXP.
 The QR map follows PXP 1.0 Working Draft §5.3.1.
+
+The FIDO URI is a bearer secret: anyone who scans it can complete the
+ceremony as the phone side. 'qrSessionUri' exposes it to the application
+(that is how renderers work), so do not log or persist it.
 -}
 module Hasskey.PXP.QR
     ( QRDecodeError (..)

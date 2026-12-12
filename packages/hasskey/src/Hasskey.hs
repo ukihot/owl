@@ -19,6 +19,13 @@ main = do
 @
 
 Build the program with @-threaded@.
+
+The QR code is a bearer secret: anyone who scans it can complete the
+ceremony as the phone side, so show it only to the intended user and do
+not log or persist it (the default renderer writes it to standard output,
+which may itself be captured). Registration is not proof of possession:
+showing the QR code is the registration authorization, and a credential
+should be activated only after an assertion proves the phone holds it.
 -}
 module Hasskey
     ( -- * Ceremonies
@@ -64,6 +71,8 @@ import Data.ByteArray (constEq)
 import Data.ByteString (ByteString)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
+
+import Data.ByteString qualified as BS
 
 import Hasskey.CTAP
     ( CTAPError
@@ -116,7 +125,8 @@ import Hasskey.WebAuthn
 
 
 {- | The account the passkey is created for. The ID must not identify the
-person outside this application (WebAuthn: up to 64 random bytes).
+person outside this application: 1..64 random bytes (WebAuthn). An ID
+outside that range is refused before any QR code is shown.
 -}
 data User = User {
     userId :: !ByteString
@@ -140,7 +150,10 @@ data Options = Options {
     optionShowQR :: QRSession -> IO (Either QRRenderError ())
     , optionProgress :: Progress -> IO ()
     , optionProximityTimeout :: Int
-    -- ^ Milliseconds to wait for the phone's BLE advertisement.
+    {- ^ Milliseconds to wait for the phone's BLE advertisement:
+    1..600000 (10 minutes). Outside that range the ceremony is refused
+    before any QR code is shown.
+    -}
     }
 
 
@@ -162,24 +175,58 @@ data HasskeyError
     | ChannelFailed TunnelError
     | AuthenticatorFailed CTAPError
     | VerificationFailed VerifyError
+    | {- | 'optionProximityTimeout' outside 1..600000 ms; refused before
+      the QR code is shown.
+      -}
+      InvalidProximityTimeout Int
+    | -- | 'userId' outside 1..64 bytes; refused before the QR code is shown.
+      InvalidUserIdLength Int
+    | {- | Caller-supplied challenge shorter than 16 bytes; refused before
+      the QR code is shown.
+      -}
+      InvalidChallengeLength Int
+    | {- | No stored credential matches the RP ID; refused before the QR
+      code is shown.
+      -}
+      NoMatchingCredentials
     deriving stock (Eq, Show)
 
 
 {- | Create a discoverable ES256 passkey with user verification on the phone
 and return its public part, to be stored by the application.
+
+Whoever scans the QR code and approves on their phone becomes the holder
+of this credential: showing the QR code is the registration
+authorization, and the response is not proof of possession (nothing in it
+is signed by the new key, and no attestation is verified). Activate the
+credential only after a successful 'authenticate' with it.
 -}
 register :: Options -> RPId -> Text -> User -> IO (Either HasskeyError StoredCredential)
-register options rpId rpName user = do
-    challenge <- getRandomBytes 32
-    let
-        cdh = clientDataHash Create rpId challenge
-        request = encodeMakeCredential rpId rpName (userId user) (userName user) (userDisplayName user) cdh
-    exchanged <- exchange options MakeCredential request
-    pure $ do
-        response <- exchanged
-        registration <-
-            firstLeft AuthenticatorFailed (decodeCTAPResponse response >>= decodeMakeCredentialResponse)
-        firstLeft VerificationFailed (verifyRegistration rpId registration)
+register options rpId rpName user
+    | userIdLength < 1 || userIdLength > 64 =
+        pure (Left (InvalidUserIdLength userIdLength))
+    | otherwise = do
+        challenge <- getRandomBytes 32
+        let
+            cdh = clientDataHash Create rpId challenge
+            request =
+                encodeMakeCredential
+                    rpId
+                    rpName
+                    (userId user)
+                    (userName user)
+                    (userDisplayName user)
+                    cdh
+        exchanged <- exchange options MakeCredential request
+        pure $ do
+            response <- exchanged
+            registration <-
+                firstLeft
+                    AuthenticatorFailed
+                    (decodeCTAPResponse response >>= decodeMakeCredentialResponse)
+            firstLeft VerificationFailed (verifyRegistration rpId registration)
+    where
+        userIdLength = BS.length (userId user)
 
 
 {- | Ask the phone to sign a fresh challenge with one of the credentials and
@@ -193,8 +240,11 @@ authenticate options rpId credentials = do
 
 {- | Like 'authenticate', with the challenge given by the caller (e.g. a
 digest of what the user approves) and the 'AssertionEvidence' returned for
-'verifyEvidence' to check again later. The caller must make the challenge
-unique to what is approved; a reused challenge allows replay.
+'verifyEvidence' to check again later. The challenge must be at least 16
+bytes; shorter ones are refused before any QR code is shown. Beyond that,
+freshness and uniqueness are the caller's responsibility: the challenge
+must be unique to what is approved, and a reused challenge allows replay.
+('authenticate' instead draws a fresh 32-byte challenge itself.)
 -}
 authenticateChallenge
     :: Options
@@ -202,24 +252,30 @@ authenticateChallenge
     -> ByteString
     -> [StoredCredential]
     -> IO (Either HasskeyError (VerifiedAssertion, AssertionEvidence))
-authenticateChallenge options rpId challenge credentials = do
-    let
+authenticateChallenge options rpId challenge credentials
+    | BS.length challenge < 16 =
+        pure (Left (InvalidChallengeLength (BS.length challenge)))
+    | null candidates = pure (Left NoMatchingCredentials)
+    | otherwise = do
+        exchanged <- exchange options GetAssertion request
+        pure $ do
+            response <- exchanged
+            assertion <-
+                firstLeft
+                    AuthenticatorFailed
+                    (decodeCTAPResponse response >>= decodeGetAssertionResponse)
+            credential <-
+                firstLeft VerificationFailed (pick candidates (assertionCredentialId assertion))
+            verified <- firstLeft VerificationFailed (verifyAssertion credential cdh assertion)
+            pure (verified, assertionEvidence credential challenge assertion)
+    where
         cdh = clientDataHash Get rpId challenge
         candidates = filter ((== rpId) . storedRPId) credentials
         request = encodeGetAssertion rpId cdh (map storedCredentialId candidates)
-    exchanged <- exchange options GetAssertion request
-    pure $ do
-        response <- exchanged
-        assertion <-
-            firstLeft AuthenticatorFailed (decodeCTAPResponse response >>= decodeGetAssertionResponse)
-        credential <- firstLeft VerificationFailed (pick candidates (assertionCredentialId assertion))
-        verified <- firstLeft VerificationFailed (verifyAssertion credential cdh assertion)
-        pure (verified, assertionEvidence credential challenge assertion)
-    where
         -- CTAP may omit the credential ID when the allow list had one entry.
         pick [only] Nothing = Right only
-        pick candidates (Just returned) =
-            case filter (constEq returned . storedCredentialId) candidates of
+        pick offered (Just returned) =
+            case filter (constEq returned . storedCredentialId) offered of
                 credential : _ -> Right credential
                 [] -> Left UnexpectedCredential
         pick _ Nothing = Left UnexpectedCredential
@@ -227,8 +283,11 @@ authenticateChallenge options rpId challenge credentials = do
 
 -- | QR, BLE proximity, tunnel and handshake; one CTAP request, then shutdown.
 exchange :: Options -> QRFlow -> ByteString -> IO (Either HasskeyError ByteString)
-exchange options flow request =
-    case mkQRConfig flow (WebSocketChannel :| []) of
+exchange options flow request
+    | optionProximityTimeout options < 1
+        || optionProximityTimeout options > 600_000 =
+        pure (Left (InvalidProximityTimeout (optionProximityTimeout options)))
+    | otherwise = case mkQRConfig flow (WebSocketChannel :| []) of
         Left failure -> pure (Left (QRConfigurationFailed failure))
         Right config ->
             generateQRSession config >>= \case

@@ -14,6 +14,7 @@ module Hasskey.WebAuthn
     , verifiedSignCount
     , verifiedUserId
     , clientDataJSON
+    , escapeJSONString
     , clientDataHash
     , verifyRegistration
     , verifyAssertion
@@ -32,10 +33,13 @@ import Data.Bits (shiftL, (.&.), (.|.))
 import Data.ByteArray (constEq, convert)
 import Data.ByteArray.Encoding (Base (Base64URLUnpadded), convertToBase)
 import Data.ByteString (ByteString)
+import Data.Char (ord)
+import Data.Text (Text)
 import Data.Word (Word32)
 
 import Crypto.PubKey.ECC.ECDSA qualified as ECDSA
 import Data.ByteString qualified as BS
+import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 
 import Hasskey.CTAP
@@ -70,6 +74,15 @@ data VerifyError
       ClientDataMismatch
     | -- | Kept authenticator data does not parse.
       MalformedAuthenticatorData
+    | {- | Registration attestation format other than @"none"@. hasskey asks
+      for no attestation and verifies none, so any other format is refused
+      rather than silently ignored.
+      -}
+      UnsupportedAttestationFormat Text
+    | -- | Attested credential ID outside 1..1023 bytes (WebAuthn §6.1).
+      InvalidCredentialIdLength Int
+    | -- | Challenge shorter than 16 bytes; the field is its length.
+      ChallengeTooShort Int
     deriving stock (Eq, Show)
 
 
@@ -89,12 +102,22 @@ data VerifiedAssertion = VerifiedAssertion {
     , verifiedSignCount :: !Word32
     -- ^ The authenticator's counter (0 for synced passkeys).
     , verifiedUserId :: !(Maybe ByteString)
-    -- ^ The user handle, if the phone returned it.
+    {- ^ The user handle, if the phone returned it. __Not authenticated:__
+    the user handle is not covered by the assertion signature, so this
+    is whatever the authenticator chose to send. Never use it to decide
+    which account signed in; that is 'verifiedCredential'. (The name is
+    kept for compatibility; it does not mean the value was verified.)
+    -}
     }
     deriving stock (Eq, Show)
 
 
--- | @{"type":…,"challenge":…,"origin":"hasskey:<rpId>","crossOrigin":false}@
+{- | @{"type":…,"challenge":…,"origin":"hasskey:<rpId>","crossOrigin":false}@
+
+The RP ID is JSON-escaped even though every RP ID hasskey constructs is
+already free of quotes, backslashes and control characters: the client
+data must stay exactly one JSON object whatever it is given.
+-}
 clientDataJSON :: Ceremony -> RPId -> ByteString -> ByteString
 clientDataJSON ceremony rpId challenge =
     "{\"type\":\""
@@ -102,8 +125,34 @@ clientDataJSON ceremony rpId challenge =
         <> "\",\"challenge\":\""
         <> convertToBase Base64URLUnpadded challenge
         <> "\",\"origin\":\"hasskey:"
-        <> TE.encodeUtf8 (rpIdText rpId)
+        <> TE.encodeUtf8 (escapeJSONString (rpIdText rpId))
         <> "\",\"crossOrigin\":false}"
+
+
+-- | Escape a string for inclusion inside a JSON string literal.
+escapeJSONString :: Text -> Text
+escapeJSONString = T.concatMap escape
+    where
+        escape = \case
+            '"' -> "\\\""
+            '\\' -> "\\\\"
+            '\n' -> "\\n"
+            '\r' -> "\\r"
+            '\t' -> "\\t"
+            '\b' -> "\\b"
+            '\f' -> "\\f"
+            c
+                | ord c < 0x20 -> "\\u" <> T.pack (pad (hex (ord c)))
+                | otherwise -> T.singleton c
+        hex 0 = "0"
+        hex n = go n ""
+            where
+                go 0 acc = acc
+                go m acc = go (m `div` 16) (digit (m `mod` 16) : acc)
+                digit d
+                    | d < 10 = toEnum (fromEnum '0' + d)
+                    | otherwise = toEnum (fromEnum 'a' + d - 10)
+        pad digits = replicate (4 - length digits) '0' <> digits
 
 
 -- | SHA-256 of 'clientDataJSON'; what the authenticator signs over.
@@ -111,17 +160,34 @@ clientDataHash :: Ceremony -> RPId -> ByteString -> ByteString
 clientDataHash ceremony rpId = sha256 . clientDataJSON ceremony rpId
 
 
-{- | Accept a new credential: RP ID hash, user presence and verification, and
-an ES256 key. The attestation statement is not verified (none was asked
-for); the result proves possession only after a later assertion.
+{- | Accept a new credential: attestation format @"none"@, RP ID hash, user
+presence and verification, a credential ID of 1..1023 bytes and an ES256
+key.
+
+This is not proof of possession and not attestation: nothing in a
+registration response is signed by the new key, and hasskey verifies no
+attestation statement. Showing the QR code is the registration
+authorization, and the credential should be activated only after a later
+assertion proves the phone holds the private key.
 -}
 verifyRegistration :: RPId -> Registration -> Either VerifyError StoredCredential
-verifyRegistration rpId Registration {registrationAuthData = authData} = do
+verifyRegistration rpId registration = do
+    if registrationFormat registration == "none"
+        then Right ()
+        else Left (UnsupportedAttestationFormat (registrationFormat registration))
     checkFlags rpId authData
     case authAttested authData of
         Nothing -> Left MissingAttestedCredential
-        Just credential ->
-            Right (StoredCredential rpId (attestedCredentialId credential) (attestedKey credential))
+        Just credential
+            | credentialIdLength < 1 || credentialIdLength > 1023 ->
+                Left (InvalidCredentialIdLength credentialIdLength)
+            | otherwise ->
+                Right
+                    (StoredCredential rpId (attestedCredentialId credential) (attestedKey credential))
+            where
+                credentialIdLength = BS.length (attestedCredentialId credential)
+    where
+        authData = registrationAuthData registration
 
 
 {- | Verify an assertion for a stored credential and this transaction's
@@ -176,11 +242,14 @@ assertionEvidence stored challenge assertion =
 {- | Check kept evidence against the stored credential and the challenge it
 should answer: the client data must be exactly the one this challenge and the
 credential's RP ID produce, then every check of 'verifyAssertion' applies.
-The user handle is not kept, so 'verifiedUserId' is 'Nothing'.
+The user handle is not kept, so 'verifiedUserId' is 'Nothing'. A challenge
+shorter than 16 bytes is refused ('ChallengeTooShort'); uniqueness of the
+challenge is the caller's responsibility.
 -}
 verifyEvidence
     :: StoredCredential -> ByteString -> AssertionEvidence -> Either VerifyError VerifiedAssertion
 verifyEvidence stored challenge evidence
+    | BS.length challenge < 16 = Left (ChallengeTooShort (BS.length challenge))
     | not (constEq (evidenceClientDataJSON evidence) (clientDataJSON Get (storedRPId stored) challenge)) =
         Left ClientDataMismatch
     | otherwise = do

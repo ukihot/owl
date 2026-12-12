@@ -31,13 +31,14 @@ Expected values come from implementations other than hasskey, so a self-consiste
 |---|---|
 | QR | Duplicate channels; undeclarable channels; invalid public key; wrong secret length; bad scheme, digits or remainder length on decode |
 | BLE | Wrong tag; reserved flags set; wrong lengths; suffix handled without affecting the tag |
-| Tunnel | Unassigned domain IDs; wrong subprotocol; text frames; unexpected message types |
-| Noise | Tampered response; wrong length; point off the curve; compressed point; different PSK; 31-byte PSK; replayed message; tampered message; ciphertext from our own direction |
-| CTAP | Non-zero status; malformed CBOR; missing or mistyped fields; trailing bytes; EdDSA key; point off the curve |
-| WebAuthn | Another RP ID; another challenge; another public key; tampered signature; another credential; no UV |
+| Tunnel | Unassigned domain IDs; wrong subprotocol; text frames; unexpected message types; frame/message size limits; upgrade capture over 16 KiB; the 101st update message; exchange and shutdown deadlines; concurrent exchanges serialized; error text truncated and defanged |
+| Noise | Tampered response; wrong length; point off the curve; compressed point; different PSK; 31-byte PSK; replayed message; tampered message; ciphertext from our own direction; nonzero padding; padded length not a multiple of 32; padding length ≥ 32 |
+| CTAP | Non-zero status; malformed CBOR; missing or mistyped fields; trailing bytes; EdDSA key; point off the curve; response over 64 KiB; duplicate map keys (top-level, nested, non-shortest, in extensions); indefinite-length CBOR; nesting past 32 levels; descriptor type other than `public-key` |
+| WebAuthn | Another RP ID; another challenge; another public key; tampered signature; another credential; no UV; attestation format other than `none`; credential ID of 0 or over 1023 bytes; challenge under 16 bytes |
 | Kept evidence | Another challenge; client data of another ceremony; another RP ID; another credential ID; tampered or truncated authenticator data; tampered signature |
 | DER signature | Bytes after the sequence; bytes inside the sequence; negative r; negative s; second leading zero on r or s; leading zero before a byte below `0x80`; zero r; zero-length INTEGER; long-form INTEGER length; non-INTEGER tag; INTEGER length past the sequence |
-| Realm | Invalid application names, including the 64-character boundary; non-canonical UUIDs; another application's realm file; unreadable realm file (left untouched) |
+| Realm | Invalid application names, including the 64-character boundary; non-canonical UUIDs; another application's realm file; unreadable realm file (left untouched); realm file over 4 KiB; malformed or impersonating third-party RP IDs |
+| Ceremony inputs | Proximity timeout outside 1 ms..10 min; user ID outside 1..64 bytes; challenge under 16 bytes; no candidate credentials — each refused with the QR renderer never called |
 
 Positive counterparts are tested beside them:
 

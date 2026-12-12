@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+- Security review hardening. **Breaking:** `thirdPartyRPId` now returns
+  `Either RealmError RPId` and validates the name as a domain name,
+  refusing whitespace, quotes, backslashes, control characters, overlong
+  names and `*.hasskey.invalid` / `hasskey.test` impersonation. New error
+  constructors were added to `HasskeyError`, `VerifyError`, `CTAPError`,
+  `TunnelError` and `RealmError`.
+- Ceremony inputs are validated before any QR code is shown: proximity
+  timeout 1 ms..10 min, user ID 1..64 bytes, caller challenge at least
+  16 bytes, and at least one candidate credential for the RP ID.
+  `verifyEvidence` also refuses challenges under 16 bytes.
+- Bounded input everywhere: WebSocket frame/message limits (256 KiB),
+  HTTP upgrade capture (16 KiB), CTAP responses (64 KiB, definite-length
+  CBOR only, at most 32 nesting levels, no duplicate map keys), realm
+  file reads (4 KiB), demo credential reads (8 KiB), and the Linux BLE
+  device cache (256 devices, eviction, `InterfacesRemoved`).
+- The whole CTAP exchange (including at most 100 update messages) and
+  shutdown now have deadlines; concurrent exchanges on one tunnel are
+  serialized so Noise counters cannot be reused. Noise padding is
+  verified strictly (multiple of 32, padding length under 32, zero
+  padding bytes).
+- Registration requires attestation format `none` and a credential ID of
+  1..1023 bytes; an assertion descriptor type, when present, must be
+  `public-key`. Client data JSON-escapes the RP ID.
+- Linux BLE bridge: fixed a `GVariant` leak in the `PropertiesChanged`
+  path, strict device-address parsing, and empty service data no longer
+  reaches `memcpy`.
+- The demo refuses to overwrite a stored credential.
+- Documentation now states plainly that `verifiedUserId` is
+  unauthenticated, registration is not proof of possession, the QR URI
+  is a bearer secret obtainable from the public API, BLE proximity can
+  be relayed, strict DER does not impose low-s, and the tunnel domain is
+  derived from advertisement data.
 - Linux BLE scanner: BlueZ over D-Bus (GIO), same C ABI as the Windows
   bridge. Not yet verified on a real device. Building on Linux needs the
   `gio-2.0` development files.
