@@ -97,6 +97,17 @@ spec = describe "presentPulse" $ do
                     , (StreamBlocked (ConnNo 2) 6, Bad, "#2 closed: stream 6 blocked")
                     ]
             [(tel, pulseMood r, pulseText r) | (tel, _, _) <- texts, r <- rowAt 0 tel] `shouldBe` texts
+        it "UX-019 uses the singular and plural forms correctly" $ do
+            map pulseText (rowAt 0 (Checked (LeftoversFound 1)))
+                `shouldBe` ["1 file left by an interrupted save"]
+            map pulseText (rowAt 0 (Checked (LeftoversFound 2)))
+                `shouldBe` ["2 files left by an interrupted save"]
+            map pulseText (rowAt 0 (Checked (IntegrityBroken 1)))
+                `shouldBe` ["1 mismatch with the manifest: view only"]
+            map pulseText (rowAt 0 (Checked (ManifestMatched 7 1)))
+                `shouldBe` ["manifest #7 matches: 1 tip and the tx count"]
+            map pulseText (rowAt 0 (Checked (ManifestMatched 7 2)))
+                `shouldBe` ["manifest #7 matches: 2 tips and the tx count"]
         it "shows how many times a folded event happened" $ do
             let
                 v = foldl' (flip (observe t0)) emptyPulse (replicate 3 (ReceiveFailed ConnectionReset))

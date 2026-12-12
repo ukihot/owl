@@ -6,15 +6,33 @@
     },
     "integrityBroken": {
       "$params": { "count": "Int" },
-      "text": "{count} mismatch(es) with the manifest: view only"
+      "plural": {
+        "param": "count",
+        "forms": {
+          "one": "{count} mismatch with the manifest: view only",
+          "other": "{count} mismatches with the manifest: view only"
+        }
+      }
     },
     "leftoversFound": {
       "$params": { "count": "Int" },
-      "text": "{count} file(s) left by an interrupted save"
+      "plural": {
+        "param": "count",
+        "forms": {
+          "one": "{count} file left by an interrupted save",
+          "other": "{count} files left by an interrupted save"
+        }
+      }
     },
     "manifestMatched": {
       "$params": { "manifest": "Integer", "tips": "Int" },
-      "text": "manifest #{manifest} matches: {tips} tip(s) and the tx count"
+      "plural": {
+        "param": "tips",
+        "forms": {
+          "one": "manifest #{manifest} matches: {tips} tip and the tx count",
+          "other": "manifest #{manifest} matches: {tips} tips and the tx count"
+        }
+      }
     },
     "noRollback": { "text": "no rollback: the manifest is not older than one seen before" },
     "pendingFound": {
@@ -62,13 +80,12 @@
     },
     "notRunning": { "text": "not running" },
     "offline": { "text": "bookkeeping continues offline" },
-    "peersOne": {
+    "peers": {
       "$params": { "peers": "Int" },
-      "text": "{peers} peer"
-    },
-    "peersOther": {
-      "$params": { "peers": "Int" },
-      "text": "{peers} peers"
+      "plural": {
+        "param": "peers",
+        "forms": { "one": "{peers} peer", "other": "{peers} peers" }
+      }
     }
   },
   "stop": {
@@ -89,13 +106,15 @@
     "peerIdUnreadable": { "text": "device id unreadable" }
   },
   "telemetry": {
-    "announcedOne": {
+    "announced": {
       "$params": { "manifest": "Integer", "peers": "Int" },
-      "text": "announced manifest #{manifest} to {peers} peer"
-    },
-    "announcedOther": {
-      "$params": { "manifest": "Integer", "peers": "Int" },
-      "text": "announced manifest #{manifest} to {peers} peers"
+      "plural": {
+        "param": "peers",
+        "forms": {
+          "one": "announced manifest #{manifest} to {peers} peer",
+          "other": "announced manifest #{manifest} to {peers} peers"
+        }
+      }
     },
     "authenticated": {
       "$params": { "conn": "Text", "peer": "Text" },

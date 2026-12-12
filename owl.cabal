@@ -321,6 +321,7 @@ library
         Interface.Catalog.Book.Recovery
         Interface.Catalog.Failure
         Interface.Catalog.Failure.Journal
+        Interface.Catalog.Failure.Reason
         Interface.Catalog.Failure.Request
         Interface.Catalog.Form
         Interface.Catalog.Journal.JournalList

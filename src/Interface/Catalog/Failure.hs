@@ -8,7 +8,6 @@
 module Interface.Catalog.Failure
     ( FailureMessage (..)
     , failureText
-    , isKeyStoreUnavailable
     , Explanation (..)
     , explanationLines
     , namedAccount
@@ -20,7 +19,6 @@ module Interface.Catalog.Failure
     )
 where
 
-import Data.List (isPrefixOf)
 import Data.Text (Text)
 import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
@@ -153,8 +151,3 @@ detailIndent = "  "
 -- | 中身の規則を包む構成子の名前の末尾（@…Error@）。
 wrapperSuffix :: String
 wrapperSuffix = "Error"
-
-
--- | 保存の失敗が、資格情報ストアが使えないこと（E-CRY-001）によるか。
-isKeyStoreUnavailable :: String -> Bool
-isKeyStoreUnavailable = isPrefixOf "E-CRY-001"

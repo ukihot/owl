@@ -25,9 +25,10 @@ import Application.Command.Error (AppError (..))
 import Application.Port.Resolve.Reference (displayEntryIn)
 import Domain.Book (BookError (..), BookState, bookChart, bookLedger)
 import Domain.Shared.Id (displayId)
-import Infrastructure.OpenBook (Failure (..), StoreError (..))
+import Infrastructure.OpenBook (Failure (..), StoreError (..), StoreReason (..))
 import Interface.Catalog.Failure
 import Interface.Catalog.Failure.Journal (journalExplanation)
+import Interface.Catalog.Failure.Reason (storeReasonText)
 import Interface.Catalog.Failure.Request (requestExplanation)
 import Interface.Catalog.Form (fieldErrorText)
 import Interface.Catalog.Language (Language)
@@ -102,10 +103,9 @@ presentFailure lang labels =
                 ]
             StoreLineage es -> [say (NotOneHistory (T.intercalate listSeparator (map errorName es)))]
             StoreReplay e -> [say (CannotReplay (errorName e))]
-            StoreFailed message
-                | isKeyStoreUnavailable message ->
-                    [say KeyStoreUnavailableMessage, say KeyStoreHint]
-                | otherwise -> [say (WriteFailed (T.pack message)), say CheckFolder]
+            StoreFailed KeyStoreUnavailableReason ->
+                [say KeyStoreUnavailableMessage, say KeyStoreHint]
+            StoreFailed reason -> [say (WriteFailed (storeReasonText lang reason)), say CheckFolder]
 
 
 {- | 規則の名前（構成子）だけを示す。包む構成子（@…Error@）は中身の名前まで辿る。

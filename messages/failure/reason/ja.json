@@ -1,0 +1,95 @@
+{
+  "backupCatalogSignatureMismatch": {
+    "text": "バックアップ目録の署名が一致しません"
+  },
+  "backupSealedInvalid": {
+    "text": "バックアップの暗号化区画が不正です"
+  },
+  "dataKeyMismatch": {
+    "text": "この端末のデータ鍵が復旧パッケージと違います"
+  },
+  "decryptionFailed": {
+    "text": "暗号文の認証に失敗しました"
+  },
+  "differentKeyRegistered": {
+    "text": "既に異なる鍵が登録されています"
+  },
+  "divergedKeyRotationRefused": {
+    "text": "分岐したままの帳簿では鍵を更新しません"
+  },
+  "external": {
+    "text": "{detail}"
+  },
+  "invalidKeyMaterial": {
+    "text": "鍵の形式が不正です"
+  },
+  "keyNotRegistered": {
+    "text": "帳簿の鍵がこの端末に登録されていません"
+  },
+  "keyStoreUnavailable": {
+    "text": "資格情報ストアが使えません（E-CRY-001）"
+  },
+  "migrationDestinationExists": {
+    "text": "既存の正本または退避先があります"
+  },
+  "migrationEvidenceUnsupported": {
+    "text": "旧形式の証憑原本を登録する保存先が未対応です"
+  },
+  "migrationMismatch": {
+    "text": "移行前後の帳簿が一致しません"
+  },
+  "migrationNoTransactions": {
+    "text": "移行元の Tx がありません"
+  },
+  "migrationNonTxObject": {
+    "text": "移行先に Tx 以外のオブジェクトがあります"
+  },
+  "migrationParentMissing": {
+    "text": "移行先の親参照が欠けています"
+  },
+  "migrationSourceCheckFailed": {
+    "text": "移行元の帳簿の検査でエラーが見つかりました"
+  },
+  "migrationSymlinkFound": {
+    "text": "移行元にシンボリックリンクがあります"
+  },
+  "migrationTrialMismatch": {
+    "text": "試行の移行前後で帳簿が一致しません"
+  },
+  "migrationTxMissing": {
+    "text": "移行元の Tx が欠けています"
+  },
+  "newPeerIdRequired": {
+    "text": "復旧には新しい端末 ID が必要です"
+  },
+  "recoveryCodeMalformed": {
+    "text": "復旧コードは英小文字の 24 語です"
+  },
+  "recoveryCodeNotConfirmed": {
+    "text": "復旧コードを確認できませんでした"
+  },
+  "recoveryPackageInvalid": {
+    "text": "復旧パッケージの形式または帳簿が違います"
+  },
+  "recoveryPackageSignatureInvalid": {
+    "text": "復旧パッケージの署名が不正です"
+  },
+  "recoveryWordListInvalid": {
+    "text": "復旧コードの語彙ファイルが不正です"
+  },
+  "recoveryWordListMissing": {
+    "text": "復旧コードの語彙ファイル（data/bip39-english.txt）が見つかりません。探した場所: {places}。OWLをインストールするか、cabal run で実行するか、owl_datadir を設定してください。"
+  },
+  "repositoryMismatch": {
+    "text": "初期化した帳簿と Tx の Repository ID が違います"
+  },
+  "rootKeyMismatch": {
+    "text": "この端末の Organization Root 鍵が復旧パッケージと違います"
+  },
+  "signatureMismatch": {
+    "text": "本文の署名が一致しません"
+  },
+  "storedObjectInvalid": {
+    "text": "保存オブジェクトが不正です"
+  }
+}

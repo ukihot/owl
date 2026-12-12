@@ -1,9 +1,9 @@
 {
   "check": {
     "chainVerified": { "text": "Tx {count} 件を照合：TxDigest と親の連鎖が一致" },
-    "integrityBroken": { "text": "Manifest との不一致 {count} 件：照会のみ" },
-    "leftoversFound": { "text": "中断した保存の残骸 {count} 件" },
-    "manifestMatched": { "text": "Manifest #{manifest} を照合：末端 {tips} 件と Tx の数が一致" },
+    "integrityBroken": { "plural": { "param": "count", "forms": { "other": "Manifest との不一致 {count} 件：照会のみ" } } },
+    "leftoversFound": { "plural": { "param": "count", "forms": { "other": "中断した保存の残骸 {count} 件" } } },
+    "manifestMatched": { "plural": { "param": "tips", "forms": { "other": "Manifest #{manifest} を照合：末端 {tips} 件と Tx の数が一致" } } },
     "noRollback": { "text": "巻き戻しなし：以前に受け入れた Manifest より古くない" },
     "pendingFound": { "text": "Manifest の更新前の Tx {count} 件：次の保存で含める" },
     "rollbackSuspected": { "text": "Manifest #{now} は以前の #{before} より古い：巻き戻しの疑い" },
@@ -32,8 +32,7 @@
     "listeningOn": { "text": "{address} で待受中" },
     "notRunning": { "text": "起動していません" },
     "offline": { "text": "オフラインで記帳を続けられます" },
-    "peersOne": { "text": "端末 {peers} 台" },
-    "peersOther": { "text": "端末 {peers} 台" }
+    "peers": { "plural": { "param": "peers", "forms": { "other": "端末 {peers} 台" } } }
   },
   "stop": {
     "engineCrashed": { "text": "停止しました" },
@@ -50,8 +49,7 @@
     "peerIdUnreadable": { "text": "端末 ID を読めません" }
   },
   "telemetry": {
-    "announcedOne": { "text": "Manifest #{manifest} を {peers} 台に告知" },
-    "announcedOther": { "text": "Manifest #{manifest} を {peers} 台に告知" },
+    "announced": { "plural": { "param": "peers", "forms": { "other": "Manifest #{manifest} を {peers} 台に告知" } } },
     "authenticated": { "text": "{conn} 端末 {peer} を認証" },
     "closed": { "text": "{conn} 切断" },
     "dialFailed": { "text": "{address} に接続できません" },

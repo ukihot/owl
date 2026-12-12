@@ -10,16 +10,16 @@
   "BackupHandling": { "text": "The stored objects in the backup are encrypted and signed, but it also contains the recovery package; keep it as private as the book." },
   "BackupIntact": {
     "$params": { "count": "Int" },
-    "text": "The backup matches its manifest: {count} objects."
+    "plural": { "param": "count", "forms": { "one": "The backup matches its manifest: {count} object.", "other": "The backup matches its manifest: {count} objects." } }
   },
   "BackupMismatch": { "text": "The backup does not match its manifest:" },
   "BackupWritten": {
     "$params": { "folder": "Text", "objects": "Int", "transactions": "Int" },
-    "text": "Backup written to {folder}: {objects} objects, {transactions} transactions."
+    "text": "Backup written to {folder}: objects {objects}, transactions {transactions}."
   },
   "BookChecked": {
     "$params": { "tips": "Int", "transactions": "Int" },
-    "text": "The book was read and replayed: {transactions} transactions, {tips} tip(s)."
+    "text": "The book was read and replayed: transactions {transactions}, tips {tips}."
   },
   "BookUnreadable": { "text": "The book cannot be read, so nothing was backed up." },
   "CheckLimits": { "text": "Note: every stored object was decrypted and its signature verified. Someone with the keys can still rewrite the book, and deleting or rolling back the whole folder is only detected against this device's record or a backup." },
@@ -60,18 +60,18 @@
   },
   "OriginalsLeft": {
     "$params": { "count": "Int" },
-    "text": "Not included: {count} evidence original(s). They stay where they are stored; back them up separately."
+    "plural": { "param": "count", "forms": { "one": "Not included: {count} evidence original. It stays where it is stored; back it up separately.", "other": "Not included: {count} evidence originals. They stay where they are stored; back them up separately." } }
   },
   "OriginalsNotSupported": { "text": "--with-originals needs a storage provider, which this OWL does not have yet. Nothing was written." },
   "PendingTxs": {
     "$params": { "count": "Int" },
-    "text": "Info: {count} transaction(s) were saved before the manifest was updated; the next save includes them."
+    "plural": { "param": "count", "forms": { "one": "Info: {count} transaction was saved before the manifest was updated; the next save includes it.", "other": "Info: {count} transactions were saved before the manifest was updated; the next save includes them." } }
   },
   "RegisterBeforeSync": { "text": "Register this device again before syncing the restored book." },
   "RemoveLeftovers": { "text": "It is not a record. Delete it after checking." },
   "Restored": {
     "$params": { "folder": "Text", "transactions": "Int" },
-    "text": "Restored {transactions} transactions to {folder} and replayed them."
+    "plural": { "param": "transactions", "forms": { "one": "Restored {transactions} transaction to {folder} and replayed it.", "other": "Restored {transactions} transactions to {folder} and replayed them." } }
   },
   "RestoredBookUnreadable": { "text": "The restored book cannot be read:" },
   "RestoredDiffers": { "text": "Error: the restored book does not match the book at the time of the backup." },
@@ -88,7 +88,7 @@
   },
   "UnreachableTxs": {
     "$params": { "count": "Int" },
-    "text": "Warning: {count} stored transaction(s) are not part of the book and were left out."
+    "plural": { "param": "count", "forms": { "one": "Warning: {count} stored transaction is not part of the book and was left out.", "other": "Warning: {count} stored transactions are not part of the book and were left out." } }
   },
   "ViewOnly": { "text": "The book can be viewed but not changed until it is restored from a backup or another device." }
 }

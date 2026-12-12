@@ -15,6 +15,8 @@
 -}
 module Infrastructure.Store.Layout
     ( StoreError (..)
+    , StoreReason (..)
+    , detailReason
     , IntegrityProblem (..)
     , LockOwner (..)
     , storeDir
@@ -37,7 +39,7 @@ import Data.Aeson (object, (.:), (.=))
 import Data.ByteString (ByteString)
 import Data.Data (Data)
 import Data.Foldable (traverse_)
-import Data.List (sort)
+import Data.List (find, isInfixOf, isPrefixOf, sort, stripPrefix)
 import Data.Time.Clock (UTCTime, getCurrentTime)
 import Data.UUID.Types (UUID)
 import System.Directory
@@ -96,8 +98,94 @@ data StoreError
     | StoreLineage [LineageError]
     | StoreReplay TransactionError
     | -- | ファイル操作の失敗（権限・容量など）
-      StoreFailed String
+      StoreFailed StoreReason
     deriving stock (Eq, Show)
+
+
+{- | 保存・復元の失敗の理由。文言は持たず、種類だけを返す（文言化は Interface 層）。
+外部（OS・解析器）の詳細は 'ExternalReason' にそのまま残す。
+-}
+data StoreReason
+    = KeyStoreUnavailableReason
+    | RecoveryCodeNotConfirmed
+    | DivergedKeyRotationRefused
+    | MigrationDestinationExists
+    | MigrationEvidenceUnsupported
+    | MigrationSourceCheckFailed
+    | MigrationTrialMismatch
+    | MigrationNoTransactions
+    | MigrationMismatch
+    | MigrationParentMissing
+    | MigrationTxMissing
+    | MigrationSymlinkFound
+    | MigrationNonTxObject
+    | RepositoryMismatch
+    | InvalidKeyMaterial
+    | DecryptionFailed
+    | SignatureMismatch
+    | KeyNotRegistered
+    | RecoveryPackageInvalid
+    | RecoveryPackageSignatureInvalid
+    | DifferentKeyRegistered
+    | NewPeerIdRequired
+    | RootKeyMismatch
+    | DataKeyMismatch
+    | RecoveryWordListMissing String
+    | RecoveryWordListInvalid
+    | RecoveryCodeMalformed
+    | BackupSealedInvalid
+    | BackupCatalogSignatureMismatch
+    | StoredObjectInvalid
+    | ExternalReason String
+    deriving stock (Eq, Show)
+
+
+{- | 下位層（暗号・復旧・解析器）が文字列で返した理由を種類に分類する。
+既知の理由は構成子にし、未知の詳細（OS や解析器の文）はそのまま残す。
+-}
+detailReason :: String -> StoreReason
+detailReason detail
+    | "E-CRY-001" `isPrefixOf` detail = KeyStoreUnavailableReason
+    | Just places <- wordListPlaces detail = RecoveryWordListMissing places
+    | otherwise = maybe (ExternalReason detail) snd (find ((`isInfixOf` detail) . fst) known)
+    where
+        wordListPlaces s = do
+            rest <- stripPrefix "復旧コードの語彙ファイル（data/bip39-english.txt）が見つかりません。探した場所: " s
+            pure (takeWhile (/= '。') rest)
+        known =
+            [ ("復旧コードの語彙ファイルが不正", RecoveryWordListInvalid)
+            , ("復旧コードは英小文字の 24 語", RecoveryCodeMalformed)
+            , ("バックアップ目録の署名が一致しません", BackupCatalogSignatureMismatch)
+            , ("バックアップの暗号化区画が不正", BackupSealedInvalid)
+            , ("復旧パッケージの署名が不正", RecoveryPackageSignatureInvalid)
+            , ("復旧パッケージの形式", RecoveryPackageInvalid)
+            , ("復旧元の端末 ID が不正", RecoveryPackageInvalid)
+            , ("既に異なる鍵が登録されている", DifferentKeyRegistered)
+            , ("復旧には新しい端末 ID が必要", NewPeerIdRequired)
+            , ("Organization Root 鍵が復旧パッケージと違う", RootKeyMismatch)
+            , ("データ鍵が復旧パッケージと違う", DataKeyMismatch)
+            , ("帳簿の鍵がこの端末に登録されていない", KeyNotRegistered)
+            , ("暗号文の認証に失敗", DecryptionFailed)
+            , ("本文の署名が一致しない", SignatureMismatch)
+            , ("移行元にシンボリックリンクがあります", MigrationSymlinkFound)
+            , ("移行先に Tx 以外のオブジェクトがあります", MigrationNonTxObject)
+            , ("鍵・nonce・署名の形式が不正", InvalidKeyMaterial)
+            , ("鍵交換の公開鍵が不正", InvalidKeyMaterial)
+            , ("包装する鍵の長さが不正", InvalidKeyMaterial)
+            , ("包装された鍵の長さが不正", InvalidKeyMaterial)
+            , ("復旧コードまたは salt の形式が不正", InvalidKeyMaterial)
+            , ("登録された公開鍵が不正", InvalidKeyMaterial)
+            , ("署名鍵が不正", InvalidKeyMaterial)
+            , ("鍵の形式が不正", InvalidKeyMaterial)
+            , ("Envelope", StoredObjectInvalid)
+            , ("非正規", StoredObjectInvalid)
+            , ("未知の鍵の種類", StoredObjectInvalid)
+            , ("鍵の版が不正", StoredObjectInvalid)
+            , ("鍵の版が多すぎる", StoredObjectInvalid)
+            , ("Epoch が不正", StoredObjectInvalid)
+            , ("帳簿またはオブジェクトの ID が違う", StoredObjectInvalid)
+            , ("署名者または署名方式が不正", StoredObjectInvalid)
+            ]
 
 
 -- | 目録の照合（9.4.2、CHK-INT-04）で見つかった Error。照会は続けられるが、更新は拒否する。
@@ -134,7 +222,7 @@ stateDir root = localDir root </> "state"
 
 -- | 環境の失敗（IO 例外）を 'StoreError' に変換する。非同期例外は捕捉しない。
 guarded :: IO (Either StoreError a) -> IO (Either StoreError a)
-guarded action = either (Left . StoreFailed . show) id <$> try @IOException action
+guarded action = either (Left . StoreFailed . detailReason . show) id <$> try @IOException action
 
 
 -- | @.owl/lock/@ を作って（ディレクトリの作成は原子的）保持者を書き、@action@ の後に必ず解除する。

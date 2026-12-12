@@ -45,7 +45,7 @@ initializeBookAs keys root repo peer confirm = guarded $ withLock root peer $ un
     code <- newRecoveryCode
     confirmed <- confirm code
     if not confirmed
-        then pure (Left (StoreFailed "復旧コードを確認できなかった"))
+        then pure (Left (StoreFailed RecoveryCodeNotConfirmed))
         else writeKeys keys root repo code peer
 
 
@@ -67,7 +67,7 @@ writeKeys :: KeyStore -> FilePath -> UUID -> RecoveryCode -> UUID -> IO (Either 
 writeKeys keys root repo code peer = do
     result <- initializeKeys keys repo peer code
     case result of
-        Left e -> pure (Left (StoreFailed e))
+        Left e -> pure (Left (StoreFailed (detailReason e)))
         Right package -> do
             writeDurably root False (recoveryFile root) (LBS.fromStrict package)
             saveIdentity root (Id repo)
@@ -84,7 +84,7 @@ recoverBookKeys keys root peer code = guarded do
             case identity of
                 Right (Just (Id repo)) -> do
                     bytes <- readStrict (recoveryFile root)
-                    first StoreFailed <$> recoverKeys keys repo peer code bytes
+                    first (StoreFailed . detailReason) <$> recoverKeys keys repo peer code bytes
                 Right Nothing -> pure (Left (MissingIdentity root))
                 Left e -> pure (Left e)
 
@@ -113,12 +113,12 @@ rotateBookKeys keys root peer code = guarded do
                             | not (null (reportProblems (storedReport stored))) ->
                                 pure (Left (Unhealthy (reportProblems (storedReport stored))))
                             | any isDiverged (storedLineage stored) ->
-                                pure (Left (StoreFailed "分岐したままの帳簿では鍵を更新しない"))
+                                pure (Left (StoreFailed DivergedKeyRotationRefused))
                             | otherwise -> do
                                 bytes <- readStrict (recoveryFile root)
                                 rotated <- rotateKeys keys repo peer code bytes
                                 case rotated of
-                                    Left e -> pure (Left (StoreFailed e))
+                                    Left e -> pure (Left (StoreFailed (detailReason e)))
                                     Right (version, package) -> do
                                         writeDurably root True (recoveryFile root) (LBS.fromStrict package)
                                         case storedManifest stored of

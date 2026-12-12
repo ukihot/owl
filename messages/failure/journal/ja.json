@@ -135,7 +135,7 @@
     "fix": { "text": "元の仕訳の日付以降を使ってください。" }
   },
   "hasActiveClearings": {
-    "what": { "text": "仕訳 {entry} には有効な消込が {count} 件あります。" },
+    "what": { "plural": { "param": "count", "forms": { "other": "仕訳 {entry} には有効な消込が {count} 件あります。" } } },
     "why": { "text": "消込のある仕訳は、消込と一緒に取り消します（J10）。" },
     "fix": { "text": "消込ごと取り消すか、先に消込を取り消してください。" }
   },

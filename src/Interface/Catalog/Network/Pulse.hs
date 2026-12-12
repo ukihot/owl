@@ -57,9 +57,7 @@ statusText lang demo status = prefix <> "hushway · " <> body
             ListeningWith addr peers -> listening <> " · " <> peersText
                 where
                     listening = maybe (statusListening locale) (statusListeningOn locale) addr
-                    peersText
-                        | peers == 1 = statusPeersOne locale peers
-                        | otherwise = statusPeersOther locale peers
+                    peersText = statusPeers locale peers
             UnreachableWith failure -> failureText locale failure <> offline
             NotRunning -> statusNotRunning locale <> offline
             Stopped stop -> stopText locale stop <> offline
@@ -81,9 +79,7 @@ telemetryText lang = \case
     Closed c -> telemetryClosed locale (conn c)
     SendFailed failure -> telemetrySendFailed locale (failureText locale failure)
     ReceiveFailed failure -> telemetryReceiveFailed locale (failureText locale failure)
-    Announced n peers
-        | peers == 1 -> telemetryAnnouncedOne locale (toInteger n) peers
-        | otherwise -> telemetryAnnouncedOther locale (toInteger n) peers
+    Announced n peers -> telemetryAnnounced locale (toInteger n) peers
     GossipHeard c peer n -> telemetryGossipHeard locale (conn c) (toInteger n) (short peer)
     GossipRefused c -> telemetryGossipRefused locale (conn c)
     StreamBlocked c stream -> telemetryStreamBlocked locale (conn c) (toInteger stream)

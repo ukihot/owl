@@ -206,7 +206,7 @@
   "hasActiveClearings": {
     "what": {
       "$params": { "count": "Int", "entry": "Text" },
-      "text": "Journal entry {entry} is cleared by {count} clearing(s)."
+      "plural": { "param": "count", "forms": { "one": "Journal entry {entry} is cleared by {count} clearing.", "other": "Journal entry {entry} is cleared by {count} clearings." } }
     },
     "why": { "text": "An entry with active clearings is reversed together with them (J10)." },
     "fix": { "text": "Reverse it with its clearings, or cancel the clearings first." }

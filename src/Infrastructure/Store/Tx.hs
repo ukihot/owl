@@ -17,6 +17,7 @@ ponytail: 状態キャッシュ（9.13.1）は未実装。毎回すべてを読�
 -}
 module Infrastructure.Store.Tx
     ( StoreError (..)
+    , StoreReason (..)
     , IntegrityProblem (..)
     , LockOwner (..)
     , StoredBook (..)
@@ -313,7 +314,7 @@ appendMigratedTx keys origin root peer expected header events = guarded $ withLo
         Right current
             | Just repository <- storedBookId current
             , repository /= txBook header ->
-                pure (Left (StoreFailed "初期化した帳簿と Tx の Repository ID が違う"))
+                pure (Left (StoreFailed RepositoryMismatch))
             | not (null (reportProblems (storedReport current))) ->
                 pure (Left (Unhealthy (reportProblems (storedReport current))))
             | storedTips current /= sort expected -> pure (Left (Stale (sort expected) (storedTips current)))

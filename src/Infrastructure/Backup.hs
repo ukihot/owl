@@ -74,7 +74,14 @@ import Infrastructure.Crypto.KeyStore (KeyStore)
 import Infrastructure.IdGen (newIdSupply)
 import Infrastructure.Store.Identity (identityFile, loadIdentity)
 import Infrastructure.Store.Initialize (recoveryFile)
-import Infrastructure.Store.Layout (StoreError, manifestsDir, readStrict, storeDir)
+import Infrastructure.Store.Layout
+    ( StoreError
+    , StoreReason (..)
+    , detailReason
+    , manifestsDir
+    , readStrict
+    , storeDir
+    )
 import Infrastructure.Store.Object (decodeObject, encodeObject, objectFiles, objectPath)
 import Infrastructure.Store.Tx (LoadReport, StoredBook (..), StoredTx (..), loadBook)
 
@@ -91,13 +98,13 @@ data BackupError
     | -- | 書き先が既にある（既存のバックアップ・帳簿を上書きしない。NFR-BKP-005）
       TargetExists FilePath
     | -- | バックアップの目録を読めない
-      NotABackup FilePath String
+      NotABackup FilePath StoreReason
     | -- | バックアップの中身が目録と合わない
       BackupDamaged [BackupDamage]
     | -- | 復元した帳簿が検証に通らない
       RestoredUnreadable StoreError
     | -- | ファイル操作の失敗（権限・容量など）
-      BackupFailed String
+      BackupFailed StoreReason
     deriving stock (Eq, Show)
 
 
@@ -215,7 +222,7 @@ verifyBackup :: FilePath -> IO (Either BackupError Int)
 verifyBackup dir = guardedIO do
     raw <- try @IOException (readStrict (backupManifestFile dir))
     case first show raw >>= Aeson.eitherDecodeStrict >>= Aeson.parseEither decodeBackup of
-        Left reason -> pure (Left (NotABackup dir reason))
+        Left reason -> pure (Left (NotABackup dir (detailReason reason)))
         Right (_, catalog, _) -> do
             identity <- loadIdentity dir
             objects <- forM (Map.toList (catalogObjects catalog)) \(o, expected) -> check (objectPath dir o) expected
@@ -265,14 +272,14 @@ restoreBook keys backup dir peer = guardedIO do
             raw <- readStrict (backupManifestFile temporary)
             case (recopied, Aeson.eitherDecodeStrict raw >>= Aeson.parseEither decodeBackup) of
                 (Left e, _) -> Left e <$ removeDirectoryRecursive temporary
-                (_, Left reason) -> Left (NotABackup backup reason) <$ removeDirectoryRecursive temporary
+                (_, Left reason) -> Left (NotABackup backup (detailReason reason)) <$ removeDirectoryRecursive temporary
                 (Right _, Right (catalogBody, catalog, sealed)) -> do
                     loaded <- loadBook keys temporary peer
                     summary <- decodeObject keys peer (catalogRepository catalog) Nothing sealed
                     case loaded of
                         Left e -> Left (RestoredUnreadable e) <$ removeDirectoryRecursive temporary
                         Right stored -> case summary >>= validateSummary catalogBody of
-                            Left e -> Left (NotABackup backup e) <$ removeDirectoryRecursive temporary
+                            Left e -> Left (NotABackup backup (detailReason e)) <$ removeDirectoryRecursive temporary
                             Right (tips, count) -> do
                                 removeFile (backupManifestFile temporary)
                                 when exists (removeDirectory dir)
@@ -463,4 +470,4 @@ validateSummary catalog (kind, summary) = do
 
 
 guardedIO :: IO (Either BackupError a) -> IO (Either BackupError a)
-guardedIO action = either (Left . BackupFailed . show) id <$> try @IOException action
+guardedIO action = either (Left . BackupFailed . detailReason . show) id <$> try @IOException action

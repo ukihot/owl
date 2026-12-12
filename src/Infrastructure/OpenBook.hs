@@ -9,6 +9,7 @@ module Infrastructure.OpenBook
     ( OpenBook (..)
     , Failure (..)
     , StoreError (..)
+    , StoreReason (..)
     , IntegrityProblem (..)
     , LoadReport (..)
     , openBook
@@ -89,6 +90,7 @@ import Infrastructure.Store.Tx
     , LoadReport (..)
     , LockOwner (..)
     , StoreError (..)
+    , StoreReason (..)
     , StoredBook (..)
     , appendTx
     , loadBook

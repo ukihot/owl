@@ -21,6 +21,7 @@ import Data.UUID.Types qualified as UUID
 import Infrastructure.OpenBook
 import Interface.Catalog.Book.Maintenance
 import Interface.Catalog.Failure (listSeparator)
+import Interface.Catalog.Failure.Reason (storeReasonText)
 import Interface.Catalog.Language (Language)
 import Interface.Presenter.Failure (errorName, plainLabels, presentFailure)
 import Interface.Presenter.Notice (Notice (..), Tone (..))
@@ -139,10 +140,10 @@ backupFailure lang e = Outcome (Notice Failed (lines' e)) 4
             NotABook path -> [say (NotABookFolder (T.pack path))]
             OriginalsUnsupported -> [say OriginalsNotSupported]
             TargetExists path -> [say (AlreadyThere (T.pack path))]
-            NotABackup path reason -> [say (NotABackupFolder (T.pack path) (T.pack reason))]
+            NotABackup path reason -> [say (NotABackupFolder (T.pack path) (storeReasonText lang reason))]
             BackupDamaged damage -> say BackupMismatch : map (say . damaged) damage
             RestoredUnreadable s -> say RestoredBookUnreadable : noticeLines (presentFailure lang plainLabels (NotSaved s))
-            BackupFailed reason -> [say (MaintenanceFailed (T.pack reason))]
+            BackupFailed reason -> [say (MaintenanceFailed (storeReasonText lang reason))]
         damaged = \case
             MissingFile path -> MissingItem (T.pack path)
             AlteredFile path -> AlteredItem (T.pack path)
