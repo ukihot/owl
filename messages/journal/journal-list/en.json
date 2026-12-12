@@ -1,0 +1,24 @@
+{
+  "adjusts": {
+    "$params": { "entry": "Text" },
+    "text": "adjusts {entry}"
+  },
+  "corrects": {
+    "$params": { "entry": "Text" },
+    "text": "corrects {entry}"
+  },
+  "label": { "text": " Journal " },
+  "noEntriesYet": { "text": "No journal entries yet. Press n to record a transaction." },
+  "reversedBy": {
+    "$params": { "entry": "Text" },
+    "text": "reversed by {entry}"
+  },
+  "reverses": {
+    "$params": { "entry": "Text" },
+    "text": "reverses {entry}"
+  },
+  "status": {
+    "draft": { "text": "draft" },
+    "posted": { "text": "posted" }
+  }
+}

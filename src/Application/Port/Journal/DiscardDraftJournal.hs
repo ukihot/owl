@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data DiscardDraftJournalRequest = DiscardDraftJournalRequest
-    { djEntry :: Text
+data DiscardDraftJournalRequest = DiscardDraftJournalRequest {
+    djEntry :: Text
     }
     deriving stock (Eq, Show)
 

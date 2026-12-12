@@ -8,6 +8,7 @@ build-type:    Simple
 tested-with:   GHC == 9.14.1
 
 extra-doc-files: CHANGELOG.md
+extra-source-files: messages/**/*.json
 data-files: data/bip39-english.txt
 
 common shared
@@ -35,7 +36,9 @@ library
         Domain.Shared.Change
         Domain.Shared.Epoch
         Domain.Book.Account
+        Domain.Contract
         Domain.Counterparty
+        Domain.Deadline
         Domain.Office
         Domain.Book
         Domain.Book.Command
@@ -92,6 +95,7 @@ library
         Query.History
         Query.CorrectionView
         Query.JournalView
+        Query.DeadlineView
         Query.MasterView
         Query.NetworkPulse
         Query.ReportLineageView
@@ -127,7 +131,13 @@ library
         Application.Port.Chart.SetSubaccountRequirement
         Application.Command.Master.RegisterOffice
         Application.Port.Master.RegisterOffice
+        Application.Command.Contract.RegisterContract
+        Application.Command.Contract.ChangeContract
+        Application.Command.Contract.TerminateContract
         Application.Command.Master.RegisterCounterparty
+        Application.Port.Contract.RegisterContract
+        Application.Port.Contract.ChangeContract
+        Application.Port.Contract.TerminateContract
         Application.Port.Master.RegisterCounterparty
         Application.Command.Master.ChangeCounterparty
         Application.Port.Master.ChangeCounterparty
@@ -311,6 +321,7 @@ library
         Interface.Catalog.Book.Recovery
         Interface.Catalog.Failure
         Interface.Catalog.Failure.Journal
+        Interface.Catalog.Failure.Reason
         Interface.Catalog.Failure.Request
         Interface.Catalog.Form
         Interface.Catalog.Journal.JournalList
@@ -414,8 +425,10 @@ library
         Interface.Cli
         Interface.Maintenance
         Interface.Catalog.Book.Maintenance
+        Interface.Catalog.Cli.Maintenance
         Interface.Presenter.Book.Maintenance
         Interface.Tui
+        Interface.Utf8
     other-modules:
         Domain.Book.StandardChart
         Domain.Book.Readiness
@@ -432,7 +445,8 @@ library
         directory,
         entropy,
         filepath,
-        hasskey ==1.0.*,
+        haraglide ==0.1.*,
+        hasskey ==1.1.*,
         mtl,
         process,
         text,
@@ -548,6 +562,9 @@ test-suite owl-test
         Application.Command.Chart.DeactivateSubaccountSpec
         Application.Command.Chart.SetSubaccountRequirementSpec
         Application.Command.Master.RegisterOfficeSpec
+        Application.Command.Contract.RegisterContractSpec
+        Application.Command.Contract.ChangeContractSpec
+        Application.Command.Contract.TerminateContractSpec
         Application.Command.Master.RegisterCounterpartySpec
         Application.Command.Master.ChangeCounterpartySpec
         Application.Command.Master.DeactivateCounterpartySpec
@@ -585,11 +602,14 @@ test-suite owl-test
         Infrastructure.IdGenSpec
         Infrastructure.PasskeySpec
         Infrastructure.Store.TxSpec
+        Infrastructure.Store.KeyRotationSpec
         Domain.Shared.ValidationSpec
         Domain.Shared.KernelSpec
         Domain.Book.AccountSpec
         Domain.Book.SubaccountSpec
+        Domain.ContractSpec
         Domain.CounterpartySpec
+        Domain.DeadlineSpec
         Domain.OfficeSpec
         Domain.Book.AccountPropertySpec
         Domain.Period.FiscalYearSpec
@@ -619,6 +639,7 @@ test-suite owl-test
         Query.OpenItemViewSpec
         Query.SubaccountBalanceViewSpec
         Query.JournalViewSpec
+        Query.DeadlineViewSpec
         Query.MasterViewSpec
         Query.NetworkPulseSpec
         Infrastructure.Ipc.WireSpec
@@ -666,6 +687,9 @@ test-suite owl-test
         Interface.LiteralSpec
         Interface.LayerSpec
         Interface.CliSpec
+        Interface.Utf8Spec
+        Interface.View.NoticeSpec
+        Infrastructure.Crypto.RecoverySpec
         Interface.TuiSpec
     build-depends:
         owl,

@@ -1,0 +1,101 @@
+{
+  "backupCatalogSignatureMismatch": {
+    "text": "the backup catalog signature does not match"
+  },
+  "backupSealedInvalid": {
+    "text": "the sealed section of the backup is invalid"
+  },
+  "dataKeyMismatch": {
+    "text": "this device's data key differs from the recovery package"
+  },
+  "decryptionFailed": {
+    "text": "decryption failed authentication"
+  },
+  "differentKeyRegistered": {
+    "text": "a different key is already registered"
+  },
+  "divergedKeyRotationRefused": {
+    "text": "keys are not rotated while the book is diverged"
+  },
+  "external": {
+    "$params": {
+      "detail": "Text"
+    },
+    "text": "{detail}"
+  },
+  "invalidKeyMaterial": {
+    "text": "the key material is invalid"
+  },
+  "keyNotRegistered": {
+    "text": "the book's key is not registered on this device"
+  },
+  "keyStoreUnavailable": {
+    "text": "the OS credential store is unavailable (E-CRY-001)"
+  },
+  "migrationDestinationExists": {
+    "text": "the destination or archive already exists"
+  },
+  "migrationEvidenceUnsupported": {
+    "text": "there is no storage provider yet for the old-format evidence originals"
+  },
+  "migrationMismatch": {
+    "text": "the book before and after migration does not match"
+  },
+  "migrationNoTransactions": {
+    "text": "the migration source has no transactions"
+  },
+  "migrationNonTxObject": {
+    "text": "the migration destination holds an object that is not a transaction"
+  },
+  "migrationParentMissing": {
+    "text": "a parent reference is missing in the migration destination"
+  },
+  "migrationSourceCheckFailed": {
+    "text": "the migration source book failed its checks"
+  },
+  "migrationSymlinkFound": {
+    "text": "the migration source contains a symbolic link"
+  },
+  "migrationTrialMismatch": {
+    "text": "the book before and after the trial migration does not match"
+  },
+  "migrationTxMissing": {
+    "text": "a transaction is missing from the migration source"
+  },
+  "newPeerIdRequired": {
+    "text": "recovery requires a new device id"
+  },
+  "recoveryCodeMalformed": {
+    "text": "the recovery code is 24 lowercase English words"
+  },
+  "recoveryCodeNotConfirmed": {
+    "text": "the recovery code could not be confirmed"
+  },
+  "recoveryPackageInvalid": {
+    "text": "the recovery package format or book is wrong"
+  },
+  "recoveryPackageSignatureInvalid": {
+    "text": "the recovery package signature is invalid"
+  },
+  "recoveryWordListInvalid": {
+    "text": "the recovery code word list file is invalid"
+  },
+  "recoveryWordListMissing": {
+    "$params": {
+      "places": "Text"
+    },
+    "text": "the recovery code word list (data/bip39-english.txt) was not found; looked in: {places}. Install OWL, run it with cabal run, or set owl_datadir."
+  },
+  "repositoryMismatch": {
+    "text": "the initialized book and the transaction have different repository ids"
+  },
+  "rootKeyMismatch": {
+    "text": "this device's organization root key differs from the recovery package"
+  },
+  "signatureMismatch": {
+    "text": "the body signature does not match"
+  },
+  "storedObjectInvalid": {
+    "text": "a stored object is invalid"
+  }
+}

@@ -120,9 +120,9 @@ spec = describe "P-06（科目） 任意のコマンド列の後も A1〜A3 が�
                     (c, rs) = runAll cmds
                     ratio p = fromIntegral (length (filter p rs)) / fromIntegral (length rs) :: Double
                 in
-                    cover 20 (ratio id >= 0.2) "at least 20% accepted" $
-                        cover 20 (ratio not >= 0.2) "at least 20% rejected" $
-                            invariants c
+                    cover 20 (ratio id >= 0.2) "at least 20% accepted"
+                        $ cover 20 (ratio not >= 0.2) "at least 20% rejected"
+                        $ invariants c
     it "property: every accepted AddAccount makes the account findable by id and code" $
         property $
             forAll anyCommand $ \cmd -> case (cmd, decide (const unused) cmd stdChart) of

@@ -1,0 +1,12 @@
+{
+  "adjusts": { "text": "{entry} の差額修正" },
+  "corrects": { "text": "{entry} の訂正" },
+  "label": { "text": " 仕訳帳 " },
+  "noEntriesYet": { "text": "仕訳はまだありません。n で取引を記録します。" },
+  "reversedBy": { "text": "{entry} で取消" },
+  "reverses": { "text": "{entry} の取消" },
+  "status": {
+    "draft": { "text": "下書き" },
+    "posted": { "text": "確定" }
+  }
+}

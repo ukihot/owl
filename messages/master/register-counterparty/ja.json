@@ -1,0 +1,10 @@
+{
+  "title": { "text": "取引先の追加" },
+  "field": {
+    "registerCounterpartyName": { "text": "名称" },
+    "registerCounterpartyKana": { "text": "フリガナ（任意）" },
+    "registerCounterpartyRegistration": { "text": "登録番号（任意）" },
+    "registerCounterpartyRoles": { "text": "取引の区分（customer・supplier・other）" }
+  },
+  "done": { "text": "取引先 {counterparty} を追加しました。" }
+}

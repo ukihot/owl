@@ -1,4 +1,8 @@
--- | 文言：仕訳の一覧の画面。
+{-# LANGUAGE TemplateHaskell #-}
+
+{- | 文言：仕訳の一覧の画面。
+文言の正本は @messages/journal/journal-list/@ の JSON 定義。
+-}
 module Interface.Catalog.Journal.JournalList
     ( JournalText (..)
     , journalText
@@ -9,12 +13,22 @@ module Interface.Catalog.Journal.JournalList
 where
 
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
 import Data.Text qualified as T
 
 import Domain.Ledger.Journal (EntryStatus (..))
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language, localeOf)
 import Interface.Catalog.Token (digitSeparator)
+
+
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/journal/journal-list"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
 
 
 data JournalText
@@ -29,25 +43,17 @@ data JournalText
 
 
 journalText :: Language -> JournalText -> Text
-journalText = \case
-    English -> \case
-        JournalLabel -> " Journal "
-        NoEntriesYet -> "No journal entries yet. Press n to record a transaction."
-        StatusText Posted -> "posted"
-        StatusText Draft -> "draft"
-        ReversedBy e -> "reversed by " <> e
-        Reverses e -> "reverses " <> e
-        Corrects e -> "corrects " <> e
-        Adjusts e -> "adjusts " <> e
-    Japanese -> \case
-        JournalLabel -> " 仕訳帳 "
-        NoEntriesYet -> "仕訳はまだありません。n で取引を記録します。"
-        StatusText Posted -> "確定"
-        StatusText Draft -> "下書き"
-        ReversedBy e -> e <> " で取消"
-        Reverses e -> e <> " の取消"
-        Corrects e -> e <> " の訂正"
-        Adjusts e -> e <> " の差額修正"
+journalText lang = \case
+    JournalLabel -> label locale
+    NoEntriesYet -> noEntriesYet locale
+    StatusText Posted -> statusPosted locale
+    StatusText Draft -> statusDraft locale
+    ReversedBy e -> reversedBy locale e
+    Reverses e -> reverses locale e
+    Corrects e -> corrects locale e
+    Adjusts e -> adjusts locale e
+    where
+        locale = localeOf lang
 
 
 appTitle :: Text

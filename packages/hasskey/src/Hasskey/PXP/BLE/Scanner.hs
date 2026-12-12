@@ -1,8 +1,9 @@
 {-# LANGUAGE CPP #-}
 
 {- | Receive a PXP service-data advertisement and pass it to the Haskell
-authenticator. On Windows, the OS-only scanner is provided by a small C++
-WinRT bridge; timeout, PXP decryption and every decision remain in Haskell.
+authenticator. The OS-only scanner is a small C bridge (WinRT on Windows,
+BlueZ over D-Bus on Linux); timeout, PXP decryption and every decision
+remain in Haskell.
 
 BLE is used here for proximity only. Scanning does not depend on whether the
 QR declared the BLE data channel.
@@ -17,7 +18,7 @@ module Hasskey.PXP.BLE.Scanner
 where
 
 import Data.Int (Int32)
-import Data.Word (Word64)
+import Data.Word (Word32, Word64, Word8)
 
 import Hasskey.PXP.BLE
     ( BLEAdvertisement
@@ -28,9 +29,8 @@ import Hasskey.PXP.BLE
 import Hasskey.PXP.QR (QRSession)
 
 
-#if defined(mingw32_HOST_OS)
+#if defined(mingw32_HOST_OS) || defined(linux_HOST_OS)
 import Control.Exception (SomeException, mask, throwIO, try)
-import Data.Word (Word32, Word8)
 
 import Data.ByteString qualified as BS
 import Foreign.C.Types (CInt (..), CUInt (..))
@@ -72,16 +72,16 @@ data BLEAddressType
 (L2CAP CoC, PXP 1.0 WD §6.1.2). Phones use resolvable random addresses, so
 this is only valid for the current session.
 -}
-data BLEDevice = BLEDevice
-    { bluetoothAddress :: !Word64
+data BLEDevice = BLEDevice {
+    bluetoothAddress :: !Word64
     , bluetoothAddressType :: !BLEAddressType
     }
     deriving stock (Eq, Show)
 
 
 -- | An authenticated advertisement and the device that sent it.
-data ScannedAdvertisement = ScannedAdvertisement
-    { scannedAdvertisement :: !BLEAdvertisement
+data ScannedAdvertisement = ScannedAdvertisement {
+    scannedAdvertisement :: !BLEAdvertisement
     , scannedDevice :: !BLEDevice
     }
     deriving stock (Eq, Show)
@@ -94,7 +94,7 @@ scanPXPAdvertisement
     :: QRSession
     -> Int
     -> IO (Either BLEScanError ScannedAdvertisement)
-#if defined(mingw32_HOST_OS)
+#if defined(mingw32_HOST_OS) || defined(linux_HOST_OS)
 scanPXPAdvertisement session timeoutMilliseconds
     | timeoutMilliseconds <= 0
         || toInteger timeoutMilliseconds > toInteger (maxBound :: Word32) =
@@ -130,13 +130,15 @@ scanPXPAdvertisement session timeoutMilliseconds
 scanPXPAdvertisement _ _ = pure (Left BLEScannerUnavailable)
 #endif
 
-#if defined(mingw32_HOST_OS)
+#if defined(mingw32_HOST_OS) || defined(linux_HOST_OS)
 createScanner :: IO (Either BLEScanError (Ptr ScannerHandle))
 createScanner =
     alloca $ \scannerOut -> do
         poke scannerOut nullPtr
         result <- hasskeyBLEScannerCreate scannerOut
-        if result /= 0
+        if result == scannerUnavailableCode
+            then pure (Left BLEScannerUnavailable)
+            else if result /= 0
             then pure (Left (BLEScannerCreationFailed (fromIntegral result)))
             else do
                 scanner <- peek scannerOut
@@ -227,6 +229,9 @@ nextAdvertisement scanner timeoutMilliseconds =
                                         pure (Right (Just (bytes, BLEDevice address kind)))
                         2 -> pure (Right Nothing)
                         3 -> pure (Left BLEScannerStoppedUnexpectedly)
+                        code
+                            | code == scannerUnavailableCode ->
+                                pure (Left BLEScannerUnavailable)
                         failureCode ->
                             pure (Left (BLEScannerOperationFailed (fromIntegral failureCode)))
 
@@ -238,6 +243,13 @@ toAddressType = \case
     1 -> Just RandomAddress
     2 -> Just UnspecifiedAddress
     _ -> Nothing
+
+
+-- | The Linux bridge reports "no BlueZ / no powered adapter" with this
+-- code (HASSKEY_BLE_UNAVAILABLE in cbits/linux_ble.h). The Windows bridge
+-- never returns it.
+scannerUnavailableCode :: CInt
+scannerUnavailableCode = -1001
 
 
 data ScannerHandle

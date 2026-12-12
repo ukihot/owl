@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data UnresolveObservationRequest = UnresolveObservationRequest
-    { uoObservation :: Text
+data UnresolveObservationRequest = UnresolveObservationRequest {
+    uoObservation :: Text
     , uoReason :: Text
     }
     deriving stock (Eq, Show)

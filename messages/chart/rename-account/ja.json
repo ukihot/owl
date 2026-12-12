@@ -1,0 +1,12 @@
+{
+  "title": { "text": "科目の変更" },
+  "field": {
+    "account": { "text": "科目" },
+    "newCode": { "text": "コード" },
+    "newName": { "text": "名称" },
+    "reason": { "text": "理由" }
+  },
+  "done": {
+    "text": "科目 {account} を変更しました。"
+  }
+}

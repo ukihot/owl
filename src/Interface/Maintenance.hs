@@ -27,28 +27,27 @@ import Application.Port.Resolve.Input (OfficeRequest (..))
 import Domain.Book.Settings (EntityKind (SoleProprietor))
 import Domain.Shared.Actor (Actor (User))
 import Infrastructure.OpenBook
+import Interface.Catalog.Cli.Maintenance
+import Interface.Catalog.Language (Language)
+import Interface.Catalog.Token (defaultCurrency, defaultTimeZone)
 import Interface.Cli (Invocation (..))
-import Interface.Preferences
-    ( Preferences (..)
-    , defaultPreferences
-    , loadPreferences
-    , preferencesFile
-    )
+import Interface.Preferences (loadLanguage)
 import Interface.Presenter.Book.Maintenance
+import Interface.Presenter.Failure (plainLabels, presentFailure)
 import Interface.Presenter.Notice (Notice (..), Tone (..))
 
 
 -- | この端末（@peer@、鍵の置き場 @keys@）として実行する。画面を開く起動（'OpenTui'）は何もせず成功を返す。
 runMaintenance :: KeyStore -> UUID -> Invocation -> IO ExitCode
 runMaintenance keys peer invocation = do
-    lang <-
-        prefLanguage . either (const defaultPreferences) id <$> (preferencesFile >>= loadPreferences)
+    lang <- loadLanguage
     now <- getCurrentTime
     outcome <- case invocation of
         OpenTui _ -> pure Nothing
-        InitBook book options -> Just <$> initBook keys peer book options
-        MigrateBook book dry -> Just <$> runMigration keys peer book dry
-        RecoverBook book -> Just <$> runRecovery keys peer book
+        InitBook book options -> Just <$> initBook lang keys peer book options
+        MigrateBook book dry -> Just <$> runMigration lang keys peer book dry
+        RecoverBook book -> Just <$> runRecovery lang keys peer book
+        RotateKeysBook book -> Just <$> runRotation lang keys peer book
         CheckBook book -> Just . presentCheck lang <$> checkBook keys peer book
         UnlockBook book -> Just . presentUnlock lang <$> unlockBook book
         BackupBook book dest originals -> Just . presentBackup lang <$> backupBook keys book peer originals dest now
@@ -63,24 +62,24 @@ runMaintenance keys peer invocation = do
             pure (if code == 0 then ExitSuccess else ExitFailure code)
 
 
-initBook :: KeyStore -> UUID -> FilePath -> [(String, String)] -> IO Outcome
-initBook keys peer root options = case request of
-    Nothing -> pure (failed "帳簿名、事業者名、会計年度開始日、初回拠点の情報を指定してください。")
+initBook :: Language -> KeyStore -> UUID -> FilePath -> [(String, String)] -> IO Outcome
+initBook lang keys peer root options = case request of
+    Nothing -> pure (failed (initMissingOptionsText lang))
     Just input -> do
         terminal <- (&&) <$> hIsTerminalDevice stdin <*> hIsTerminalDevice stderr
         if not terminal
-            then pure (failed "復旧コードの確認には端末が必要です。")
+            then pure (failed (terminalRequiredConfirmText lang))
             else do
                 createDirectoryIfMissing True root
-                initializeBook keys root peer confirmRecovery >>= \case
-                    Left e -> pure (failed (T.pack (show e)))
+                initializeBook keys root peer (confirmRecovery lang) >>= \case
+                    Left e -> pure (Outcome (presentFailure lang plainLabels (NotSaved e)) 1)
                     Right () ->
                         openBook keys peer (User (cbEntityName input)) root >>= \case
-                            Left e -> pure (failed (T.pack (show e)))
+                            Left e -> pure (Outcome (presentFailure lang plainLabels (NotSaved e)) 1)
                             Right opened ->
                                 runUseCase opened (\env state -> createBook env state input) >>= \case
-                                    Left _ -> pure (failed "帳簿を作成できませんでした。")
-                                    Right _ -> pure (Outcome (Notice Succeeded ["帳簿を作成しました。"]) 0)
+                                    Left _ -> pure (failed (createBookFailedText lang))
+                                    Right _ -> pure (Outcome (Notice Succeeded [bookCreatedText lang]) 0)
     where
         field key = T.pack <$> lookup key options
         request = do
@@ -95,8 +94,8 @@ initBook keys peer root options = case request of
                     name
                     entity
                     SoleProprietor
-                    "JPY"
-                    "Asia/Tokyo"
+                    defaultCurrency
+                    defaultTimeZone
                     start
                     (addDays (-1) (addGregorianYearsClip 1 start))
                     (OfficeRequest office Nothing address openedOn)
@@ -104,48 +103,78 @@ initBook keys peer root options = case request of
         failed message = Outcome (Notice Failed [message]) 1
 
 
-confirmRecovery :: RecoveryCode -> IO Bool
-confirmRecovery code = do
-    TIO.hPutStrLn stderr "復旧コードを書き留めてください。すべての端末とこのコードを失うと、帳簿を復号できません。"
+confirmRecovery :: Language -> RecoveryCode -> IO Bool
+confirmRecovery lang code = do
+    TIO.hPutStrLn stderr (recoveryWriteDownText lang)
     displayRecoveryCode stderr code
-    TIO.hPutStrLn stderr "\n6 番目と 19 番目の語を、1 行に 1 語ずつ入力してください。"
+    TIO.hPutStrLn stderr (recoveryConfirmPromptText lang)
     hFlush stderr
     first <- TE.encodeUtf8 <$> TIO.getLine
     second <- TE.encodeUtf8 <$> TIO.getLine
     pure (confirmWord 5 first code && confirmWord 18 second code)
 
 
-runMigration :: KeyStore -> UUID -> FilePath -> Bool -> IO Outcome
-runMigration keys peer root dry = do
+runMigration :: Language -> KeyStore -> UUID -> FilePath -> Bool -> IO Outcome
+runMigration lang keys peer root dry = do
     terminal <- (&&) <$> hIsTerminalDevice stdin <*> hIsTerminalDevice stderr
     if dry || terminal
         then
-            migrateBook keys root peer dry confirmRecovery >>= \case
-                Left e -> pure (Outcome (Notice Failed [T.pack (show e)]) 1)
+            migrateBook keys root peer dry (confirmRecovery lang) >>= \case
+                Left e -> pure (Outcome (presentFailure lang plainLabels (NotSaved e)) 1)
                 Right count ->
-                    let
-                        summary = if dry then "移行元を検査した Tx の数" else "移行した Tx の数"
-                    in
-                        pure (Outcome (Notice Succeeded [summary <> " " <> T.show count]) 0)
-        else pure (Outcome (Notice Failed ["復旧コードの確認には端末が必要です。"]) 1)
+                    pure
+                        ( Outcome
+                            ( Notice
+                                Succeeded
+                                [(if dry then migrationCheckedText else migrationDoneText) lang count]
+                            )
+                            0
+                        )
+        else pure (Outcome (Notice Failed [terminalRequiredConfirmText lang]) 1)
 
 
-runRecovery :: KeyStore -> UUID -> FilePath -> IO Outcome
-runRecovery keys peer root = do
+runRecovery :: Language -> KeyStore -> UUID -> FilePath -> IO Outcome
+runRecovery lang keys peer root = do
     terminal <- hIsTerminalDevice stdin
     if not terminal
-        then pure (Outcome (Notice Failed ["復旧コードの入力には端末が必要です。"]) 1)
+        then pure (Outcome (Notice Failed [terminalRequiredInputText lang]) 1)
         else do
-            TIO.hPutStrLn stderr "復旧コードの 24 語を 1 行で入力してください。"
+            TIO.hPutStrLn stderr (recoveryInputPromptText lang)
             input <- bracket (hGetEcho stdin) (hSetEcho stdin) \_ -> do
                 hSetEcho stdin False
                 BS.hGetLine stdin
             case readRecoveryCode input of
-                Left reason -> pure (Outcome (Notice Failed [T.pack reason]) 1)
+                Left _reason -> pure (Outcome (Notice Failed [recoveryCodeUnreadableText lang]) 1)
                 Right code ->
                     recoverBookKeys keys root peer code >>= \case
-                        Left e -> pure (Outcome (Notice Failed [T.pack (show e)]) 1)
+                        Left e -> pure (Outcome (presentFailure lang plainLabels (NotSaved e)) 1)
                         Right () ->
                             checkBook keys peer root >>= \case
-                                Left e -> pure (Outcome (Notice Failed [T.pack (show e)]) 1)
-                                Right checked -> pure (Outcome (Notice Succeeded ["復旧した鍵で検証した Tx の数 " <> T.show (checkedTxs checked)]) 0)
+                                Left e -> pure (Outcome (presentFailure lang plainLabels (NotSaved e)) 1)
+                                Right checked -> pure (Outcome (Notice Succeeded [recoveredVerifiedText lang (checkedTxs checked)]) 0)
+
+
+runRotation :: Language -> KeyStore -> UUID -> FilePath -> IO Outcome
+runRotation lang keys peer root = do
+    terminal <- hIsTerminalDevice stdin
+    if not terminal
+        then pure (Outcome (Notice Failed [terminalRequiredInputText lang]) 1)
+        else do
+            TIO.hPutStrLn stderr (recoveryInputPromptText lang)
+            input <- bracket (hGetEcho stdin) (hSetEcho stdin) \_ -> do
+                hSetEcho stdin False
+                BS.hGetLine stdin
+            case readRecoveryCode input of
+                Left _reason -> pure (Outcome (Notice Failed [recoveryCodeUnreadableText lang]) 1)
+                Right code ->
+                    rotateBookKeys keys root peer code >>= \case
+                        Left e -> pure (Outcome (presentFailure lang plainLabels (NotSaved e)) 1)
+                        Right version ->
+                            pure
+                                ( Outcome
+                                    ( Notice
+                                        Succeeded
+                                        [keysRotatedText lang (fromIntegral version)]
+                                    )
+                                    0
+                                )

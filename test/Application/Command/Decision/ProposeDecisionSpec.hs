@@ -45,8 +45,8 @@ spec = describe "proposeDecision" $ do
         s <- bookCreated
         let
             request =
-                (capitalize "EVT-00000000")
-                    { drOutcome = PostLines (LineRequest "9999" Debit 1 Nothing Nothing Nothing Nothing Nothing :| [])
+                (capitalize "EVT-00000000") {
+                    drOutcome = PostLines (LineRequest "9999" Debit 1 Nothing Nothing Nothing Nothing Nothing :| [])
                     , drReason = Just ""
                     }
         requestErrors (proposeDecision (envOn 2) s (ProposeDecisionRequest request))

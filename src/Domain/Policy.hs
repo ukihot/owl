@@ -105,8 +105,8 @@ data DepreciationDefaults = DepreciationDefaults DepreciationMethod Depreciation
     deriving stock (Data, Eq, Generic, Show)
 
 
-data EvidenceRule = EvidenceRule
-    { requiresManualFactEvidence :: Bool
+data EvidenceRule = EvidenceRule {
+    requiresManualFactEvidence :: Bool
     , requiresOpeningEvidence :: Bool
     , requiresManualJournalEvidence :: Bool
     }
@@ -117,8 +117,8 @@ data PolicyTransition = Prospective | Retrospective
     deriving stock (Data, Eq, Generic, Show)
 
 
-data PolicyContent = PolicyContent
-    { policyTransition :: PolicyTransition
+data PolicyContent = PolicyContent {
+    policyTransition :: PolicyTransition
     , policyRounding :: RoundingMethod
     , capitalizationThreshold :: Money
     , measurementBasis :: MeasurementBasis
@@ -132,8 +132,8 @@ data PolicyContent = PolicyContent
 
 defaultPolicyContent :: PolicyContent
 defaultPolicyContent =
-    PolicyContent
-        { policyTransition = Prospective
+    PolicyContent {
+        policyTransition = Prospective
         , policyRounding = Down
         , capitalizationThreshold = Money JPY 100_000
         , measurementBasis = HistoricalCost

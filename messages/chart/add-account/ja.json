@@ -1,0 +1,15 @@
+{
+  "title": { "text": "科目の追加" },
+  "field": {
+    "code": { "text": "コード" },
+    "name": { "text": "名称" },
+    "parent": { "text": "親の科目（集計用の科目のコード）" },
+    "postable": { "text": "転記できる" },
+    "contra": { "text": "評価勘定" },
+    "openItem": { "text": "未消込を管理する" },
+    "reconcilable": { "text": "明細と照合する" }
+  },
+  "done": {
+    "text": "科目 {account} を追加しました。"
+  }
+}

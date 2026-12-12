@@ -9,8 +9,8 @@ import Data.Text (Text)
 import Data.Time.Calendar (Day)
 
 
-data DisposeAssetRequest = DisposeAssetRequest
-    { dsResource :: Text
+data DisposeAssetRequest = DisposeAssetRequest {
+    dsResource :: Text
     , dsFact :: Text
     -- ^ 処分の経済的事実
     , dsDate :: Day
@@ -24,8 +24,8 @@ data DisposeAssetRequest = DisposeAssetRequest
     deriving stock (Eq, Show)
 
 
-data DisposeAssetResponse = DisposeAssetResponse
-    { responseDisposedResource :: Text
+data DisposeAssetResponse = DisposeAssetResponse {
+    responseDisposedResource :: Text
     , responseDisposalDecision :: Text
     , responseDisposalEntry :: Text
     }

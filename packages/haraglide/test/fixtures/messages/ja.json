@@ -1,0 +1,44 @@
+{
+  "app": {
+    "title": {
+      "text": "ハラグライド"
+    }
+  },
+  "greeting": {
+    "text": "こんにちは、{name}さん！"
+  },
+  "inbox": {
+    "plural": {
+      "param": "count",
+      "forms": {
+        "other": "{count} 件のメッセージ"
+      }
+    }
+  },
+  "status": {
+    "select": {
+      "param": "state",
+      "forms": {
+        "open": "開いています",
+        "closed": "閉じています",
+        "$default": "不明"
+      }
+    }
+  },
+  "braces": {
+    "text": "{{name}} とそのまま書く"
+  },
+  "onlyEnglish": {
+    "$fallback": "en",
+    "$comment": "Not translated yet."
+  },
+  "pair": {
+    "text": "{_x}だけ"
+  },
+  "params": {
+    "text": "{n}件"
+  },
+  "helloLocale": {
+    "text": "{locale}さん"
+  }
+}

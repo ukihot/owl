@@ -1,0 +1,13 @@
+{
+  "title": { "text": "Add a counterparty" },
+  "field": {
+    "registerCounterpartyName": { "text": "Name" },
+    "registerCounterpartyKana": { "text": "Reading (optional)" },
+    "registerCounterpartyRegistration": { "text": "Invoice registration number (optional)" },
+    "registerCounterpartyRoles": { "text": "Roles (customer, supplier, other)" }
+  },
+  "done": {
+    "$params": { "counterparty": "Text" },
+    "text": "Added counterparty {counterparty}."
+  }
+}

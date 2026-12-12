@@ -16,12 +16,15 @@
 | 3 | P0 | 証憑と法定保存のドメイン | 完了（拠点・取引先の View と画面は Phase 10） |
 | 4 | P0 | Storage Provider・検索・税務調査向けの出力 | 未着手 |
 | 5 | P0 | Canonical Store・バックアップと復元 | 完了 |
-| 6 | P0 | 暗号・鍵・データ移行 | 未着手 |
+| 6 | P0 | 暗号・鍵・データ移行 | 完了（一部は Phase 8 の Membership に依存） |
 | 7 | P0 | Rust の workspace・IPC・プロセスの監督・justfile・CI | 一部 |
 | 8 | P0 | Exporter の確認・2 台の接続・Peer の認証・ペアリング・Membership | 一部 |
 | 9 | P0 | 2 台の同期 | 一部（Gossip・再送・送信の待ち行列） |
 | 10 | P0 | CLI の全コマンド・受入・性能・公開ドキュメント | 一部（TUI の一部のみ） |
 | 11〜16 | P1 | 仕訳辞書・Full Mesh・探索エンジン・NAS/S3・スキャナ保存・インボイス・完全な税務調査向けの出力・管理会計 | 未着手 |
+| 18 | P1 | 契約台帳・期限エンジン | 一部（ドメインと導出まで） |
+| 19 | P1 | 制作資産・補助金、法人化・承継・関係当事者、源泉徴収・申告後の事象、エージェント主体・承継アクセス | 未着手（設計のみ。6.28〜6.31） |
+| 20 | P2 | ロイヤリティの変動対価、決算期変更・廃業・清算、継続企業の評価記録 | 未着手（設計のみ。6.28、6.29） |
 | 17 | P2 | 予算・費用配賦・資金繰り予測の高度なモデル | 未着手 |
 
 ## Phase 0：会計の中核（完了）
@@ -81,21 +84,21 @@
 
 | ID | 項目 | 状態 | 実装 | 残り |
 | --- | --- | --- | --- | --- |
-| T5-01 | Envelope と保存オブジェクト・用途とアルゴリズム ID を持つハッシュの型（9.2） | 完了 | `Domain/Shared/Digest`（`Digest p`・`sha256/<用途>/1`）・`Store.Object` | 暗号は T6-01。それまで Envelope の `aead` は `none/0`（T6-01 で拒否する） |
+| T5-01 | Envelope と保存オブジェクト・用途とアルゴリズム ID を持つハッシュの型（9.2） | 完了 | `Domain/Shared/Digest`（`Digest p`・`sha256/<用途>/1`）・`Store.Object` | — |
 | T5-02 | Tx DAG（親 Tx の集合、9.3） | 完了 | `Codec`（Tx 本体の形式 2：親を Tx ID と `TxDigest` で参照）・`Store.Tx` | — |
-| T5-03 | Manifest（9.4） | 完了 | `Store.Manifest`（端末ごと・seq・前の Manifest のハッシュ・末端・Tx の数）・巻き戻しの検出・`Engine.watchBook` の告知 | 署名は T6-01 |
+| T5-03 | Manifest（9.4） | 完了 | `Store.Manifest`（端末ごと・seq・前の Manifest のハッシュ・末端・Tx の数）・巻き戻しの検出・`Engine.watchBook` の告知 | — |
 | T5-04 | 原子的な書込（ロック・fsync・rename、9.5） | 完了 | `Store.Layout`（`withLock`・`writeDurably`）・`owl unlock`・9.5.3 の障害の注入 | — |
-| T5-05 | 読込・検証・再生（9.6） | 完了 | `Store.Tx.loadBook`（照合の失敗は照会のみ・Equivocation の拒否）・`owl check`・右下の確認の表示 | 状態キャッシュ（9.13）は暗号の後（Phase 6） |
+| T5-05 | 読込・検証・再生（9.6） | 完了 | `Store.Tx.loadBook`（照合の失敗は照会のみ・Equivocation の拒否）・`owl check`・右下の確認の表示 | 状態キャッシュ（9.13）は未実装（毎回すべて読む。性能の話で、正しさには影響しない） |
 | T5-06 | 形式の版（9.7） | 完了 | `owl.toml` の `book.format`・Envelope・Tx 本体・Manifest・目録の版 | — |
-| T5-07 | バックアップと復元（9.14） | 完了 | `Infrastructure/Backup`・`owl backup`・`owl backup verify`・`owl restore` | 目録の署名は T6-01。差分・遠隔・世代管理・自動のバックアップは候補（未定） |
+| T5-07 | バックアップと復元（9.14） | 完了 | `Infrastructure/Backup`・`owl backup`・`owl backup verify`・`owl restore` | 目録のハッシュと末端は署名・暗号化した要約で照合する。差分・遠隔・世代管理・自動のバックアップは候補（未定） |
 
-## Phase 6：暗号・鍵・データ移行（未着手）
+## Phase 6：暗号・鍵・データ移行（完了）
 
 | ID | 項目 | 状態 | 実装 | 残り |
 | --- | --- | --- | --- | --- |
-| T6-01 | 正規化 JSON・Ed25519 の署名・XChaCha20-Poly1305 の暗号化（9.8） | 未着手 | — | 改ざん・鍵違い・差替えの異常系（P-20） |
-| T6-02 | 鍵の保管・包装・更新・復旧コード | 未着手 | — | `owl init` で復旧コードを表示する |
-| T6-03 | データ移行（9.16、`owl migrate`） | 未着手 | — | 移行の照合がすべて一致する |
+| T6-01 | 正規化 JSON・Ed25519 の署名・XChaCha20-Poly1305 の暗号化（9.8） | 完了 | `Infrastructure.Crypto`（crypton）・`Crypto.Envelope`（RFC 8785 正規化・アルゴリズム ID・AAD に見出し）・Tx/Manifest/バックアップ要約の封印と読込時の検証。改ざん・鍵違い・差替えは拒否（P-20 テスト） | — |
+| T6-02 | 鍵の保管・包装・更新・復旧コード | 完了 | `Crypto.KeyStore`（OS 資格情報ストア、fail-closed）・鍵包装（X25519+HKDF、往復テスト）・`owl init` の復旧コード表示と確認・復旧パッケージ（全 DEK/EEK 版、Argon2id）・`owl peer recover`・`owl peer rotate-keys`（新版で以後のオブジェクトを暗号化、古い版は保持、分岐中は拒否） | 新端末への `KeyEnvelope` 配布は Membership（Phase 8、T8-04/T8-05）と一緒に。状態キャッシュ（9.13）の暗号化は未実装 |
+| T6-03 | データ移行（9.16、`owl migrate`） | 完了 | `Store.Migration`（`--dry-run`、移行前後の状態・件数・完全性の照合、一致したときだけ切替、移行元は `.migrated-v1/` に保全） | 旧形式の証憑原本（`evidence/sha256/`）がある帳簿は、Storage Provider（Phase 4）ができるまで中止する |
 
 ## Phase 7：Rust の workspace・IPC・プロセスの監督（一部）
 
@@ -166,7 +169,7 @@
 | T12-01 | 12 | 10 台規模の Full Mesh | 未着手 |
 | T12-02 | 12 | 所在の共有と Discovery Lease（6.21.5） | 未着手 |
 | T12-03 | 12 | hasskey の API の追加（呼出し側のチャレンジ・assertion の取出し・保存した assertion の再検証、6.25.10） | 完了（`authenticateChallenge`・`AssertionEvidence`・`verifyEvidence`・`es256KeyBytes`／`es256KeyFromBytes`） |
-| T12-04 | 12 | 利用者と本人確認（ActorRegistry・`ActorClaim`・承認の検証・Quarantine の「承認」・`owl actor`、6.25） | 一部（Hackage の hasskey 1.0.0.0 を依存に追加。`Infrastructure.Passkey.organizationRPId` だけ） |
+| T12-04 | 12 | 利用者と本人確認（ActorRegistry・`ActorClaim`・承認の検証・Quarantine の「承認」・`owl actor`、6.25） | 一部（Actor ドメインと承認の検証は実装済み。基盤は `Infrastructure.Passkey.organizationRPId` だけ。依存は Hackage の hasskey 1.1.0.0。登録・サインイン・承認の IO と `owl actor` は未実装） |
 | T13-01 | 13 | Rust の探索エンジン | 未着手 |
 | T13-02 | 13 | NAS（SMB・NFS）・S3 互換の Storage Provider | 未着手 |
 | T14-01 | 14 | スキャナ保存の評価 | 未着手 |
@@ -186,6 +189,19 @@
 | T17-01 | 17 | 予算と予実差異（6.24.5） | 未着手 |
 | T17-02 | 17 | 費用配賦（6.24.6。MG14・MG15） | 未着手 |
 | T17-03 | 17 | 多状態モデル・BSTS・階層ベイズ（6.24.7.3・6.24.7.5） | 未着手 |
+| T18-01 | 18 | 契約台帳（Contract集約・イベント・Codec・Book統合、6.26） | 一部（ドメイン・イベント・状態・Codec・テストまで。TUI/CLI・Application層・証憑紐付けは残り） |
+| T18-02 | 18 | 期限エンジン（Deadline導出・DeadlineView、6.27） | 一部（導出とクエリ・テストまで。規則データの同梱・休日繰り延べ・入口・完了記録は残り） |
+| T19-01 | 19 | 制作プロジェクトと制作費の資産計上（ProductionProject・判断記録・Asset連携、6.28） | 未着手（設計のみ） |
+| T19-02 | 19 | 補助金・助成金の記録と収益認識・圧縮記帳の判断（6.28） | 未着手（設計のみ） |
+| T19-03 | 19 | 法人化・事業承継・事業譲渡の承継イベントと開始残高の系譜（6.29） | 未着手（設計のみ） |
+| T19-04 | 19 | 関係当事者の登録・取引・私的利用の按分・集計（6.29） | 未着手（設計のみ） |
+| T19-05 | 19 | 源泉徴収の記録・納付・消込と期限連携（6.30） | 未着手（設計のみ） |
+| T19-06 | 19 | 申告の記録と訂正申告・更正・帳簿との差異の記録（6.30） | 未着手（設計のみ） |
+| T19-07 | 19 | エージェント主体の登録・起票と承認の分担・失効（6.31） | 未着手（設計のみ） |
+| T19-08 | 19 | 承継アクセスの方針と鍵の承継（6.31） | 未着手（設計のみ） |
+| T20-01 | 20 | ロイヤリティの変動対価の見積り・制約・報告照合（6.28） | 未着手（設計のみ） |
+| T20-02 | 20 | 決算期変更・短縮事業年度、廃業・清算（6.29） | 未着手（設計のみ） |
+| T20-03 | 20 | 継続企業の前提の評価記録（6.29） | 未着手（設計のみ） |
 
 ## 次に取り組む順
 

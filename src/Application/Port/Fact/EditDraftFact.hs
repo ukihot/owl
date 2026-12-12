@@ -10,8 +10,8 @@ import Data.Text (Text)
 import Application.Port.Resolve.Input (FactContentRequest)
 
 
-data EditDraftFactRequest = EditDraftFactRequest
-    { edFact :: Text
+data EditDraftFactRequest = EditDraftFactRequest {
+    edFact :: Text
     , edContent :: FactContentRequest
     }
     deriving stock (Eq, Show)

@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data RenameAccountRequest = RenameAccountRequest
-    { raCode :: Text
+data RenameAccountRequest = RenameAccountRequest {
+    raCode :: Text
     , raNewCode :: Text
     , raNewName :: Text
     , raReason :: Text

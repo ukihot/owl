@@ -57,3 +57,16 @@ spec = describe "Preferences" $ do
         BS.writeFile blocker "a file where the folder should be"
         savePreferences (blocker </> "settings.json") defaultPreferences
             `shouldReturn` Left (PreferencesNotSaved (blocker </> "settings.json"))
+    describe "resolveLanguage (DEC-020)" $ do
+        it "prefers the saved setting over the environment" $ do
+            resolveLanguage (Just English) ["ja_JP.UTF-8"] `shouldBe` English
+            resolveLanguage (Just Japanese) ["en_US.UTF-8"] `shouldBe` Japanese
+        it "uses the environment when nothing is saved" $ do
+            resolveLanguage Nothing ["ja"] `shouldBe` Japanese
+            resolveLanguage Nothing ["ja_JP.UTF-8"] `shouldBe` Japanese
+            resolveLanguage Nothing ["en", "ja"] `shouldBe` English
+            resolveLanguage Nothing ["fr_FR.UTF-8", "ja"] `shouldBe` Japanese
+        it "falls back to English for unknown or empty environments" $ do
+            resolveLanguage Nothing [] `shouldBe` English
+            resolveLanguage Nothing ["C", "POSIX"] `shouldBe` English
+            resolveLanguage Nothing [""] `shouldBe` English

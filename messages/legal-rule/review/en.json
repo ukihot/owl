@@ -1,0 +1,18 @@
+{
+  "check": {
+    "checked": { "text": "checked against the primary source" },
+    "checkedOn": {
+      "$params": { "date": "Text" },
+      "text": "checked against the primary source ({date})"
+    },
+    "draft": { "text": "draft rule (needs review)" }
+  },
+  "ruleRef": {
+    "$params": { "rule": "Text", "version": "Int" },
+    "text": "{rule} version {version}"
+  },
+  "source": {
+    "$params": { "authority": "Text", "provision": "Text", "title": "Text" },
+    "text": "{authority}, {title}, {provision}"
+  }
+}

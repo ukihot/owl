@@ -1,0 +1,12 @@
+{
+  "field": {
+    "nineteenthWord": { "text": "19 番目の語" },
+    "sixthWord": { "text": "6 番目の語" }
+  },
+  "mismatch": { "text": "復旧コードの語と一致しません。書き留めたものを確かめてください。" },
+  "preface": {
+    "loseEveryDevice": { "text": "すべての端末とこのコードを失うと、帳簿を復号できません。" },
+    "writeDown": { "text": "次の 24 語を書き留めてください。OWL はこの一度だけ示し、保存しません。" }
+  },
+  "title": { "text": "復旧コードの確認" }
+}

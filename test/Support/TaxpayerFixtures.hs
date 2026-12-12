@@ -56,8 +56,8 @@ individualProfile y = do
     version <- bundledVersion
     p <- periodId ("TP" <> T.show y)
     pure
-        PeriodProfile
-            { profilePeriod = p
+        PeriodProfile {
+            profilePeriod = p
             , profileRange = range
             , profileTaxpayerType = IndividualBusiness
             , profileFiling = BlueReturn
@@ -79,8 +79,8 @@ corporateProfile name from to = do
     version <- bundledVersion
     p <- periodId name
     pure
-        PeriodProfile
-            { profilePeriod = p
+        PeriodProfile {
+            profilePeriod = p
             , profileRange = range
             , profileTaxpayerType = Corporation
             , profileFiling = BlueReturn

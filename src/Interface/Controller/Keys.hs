@@ -29,8 +29,8 @@ import Data.Text qualified as T
 
 
 -- | 画面の操作ごとの既定のキーと説明。
-data ScreenKeys k = ScreenKeys
-    { keysOf :: k -> [Binding]
+data ScreenKeys k = ScreenKeys {
+    keysOf :: k -> [Binding]
     , describeKey :: k -> Text
     }
 

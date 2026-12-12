@@ -1,0 +1,52 @@
+{
+  "masterTitle": { "text": " マスタ " },
+  "tabName": {
+    "officesTab": { "text": "拠点" },
+    "accountsTab": { "text": "科目" },
+    "counterpartiesTab": { "text": "取引先" },
+    "templatesTab": { "text": "仕訳辞書" }
+  },
+  "elementName": {
+    "asset": { "text": "資産" },
+    "liability": { "text": "負債" },
+    "equity": { "text": "資本" },
+    "income": { "text": "収益" },
+    "expense": { "text": "費用" }
+  },
+  "column": {
+    "codeColumn": { "text": "コード" },
+    "nameColumn": { "text": "名称" },
+    "kindColumn": { "text": "区分" },
+    "subaccountColumn": { "text": "補助科目" },
+    "statusColumn": { "text": "状態" },
+    "openedColumn": { "text": "開設日" },
+    "closedColumn": { "text": "閉鎖日" },
+    "primaryColumn": { "text": "主たる拠点" },
+    "kanaColumn": { "text": "読み" },
+    "registrationColumn": { "text": "登録番号" },
+    "rolesColumn": { "text": "取引の区分" }
+  },
+  "value": {
+    "summaryKind": { "text": "集計" },
+    "postableKind": { "text": "転記" },
+    "subaccountKind": { "text": "補助科目" },
+    "subaccountRequired": { "text": "必須" },
+    "subaccountOptional": { "text": "任意" },
+    "activeStatus": { "text": "有効" },
+    "inactiveStatus": { "text": "無効" },
+    "primaryMark": { "text": "主" },
+    "noValue": { "text": "—" }
+  },
+  "roleName": {
+    "customer": { "text": "得意先" },
+    "supplier": { "text": "仕入先" },
+    "other": { "text": "その他" }
+  },
+  "empty": {
+    "noCounterpartiesYet": { "text": "取引先はまだありません。" },
+    "noOfficesYet": { "text": "拠点はまだありません。" },
+    "noAccountsYet": { "text": "科目はまだありません。" },
+    "templatesUnavailable": { "text": "仕訳辞書はまだ使えません。" }
+  },
+  "listedSeparator": { "text": "・" }
+}

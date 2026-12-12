@@ -44,8 +44,8 @@ reviseFact env state request = do
             )
     pure $
         respond committed $ \after ->
-            ReviseFactResponse
-                { responseRevisedFact = displayFactIn (bookFacts after) fact
+            ReviseFactResponse {
+                responseRevisedFact = displayFactIn (bookFacts after) fact
                 , responseRevision = maybe 0 (revisionNumber . currentRevision) (findFact fact (bookFacts after))
                 , responseStaleDecisions = staleDecisionsOf fact after
                 }

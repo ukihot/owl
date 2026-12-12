@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data LinkEvidenceRequest = LinkEvidenceRequest
-    { leSubject :: Text
+data LinkEvidenceRequest = LinkEvidenceRequest {
+    leSubject :: Text
     , leEvidence :: Text
     , leNote :: Maybe Text
     -- ^ 証憑のどの部分が対象に当たるかなどの注記

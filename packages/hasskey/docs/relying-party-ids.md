@@ -30,7 +30,7 @@ The UUID is created once, when the realm is initialized, and persisted. It is ne
 
 `loadOrCreateRealm path application`:
 
-- **File exists:** it is read. If it holds a realm for another application, the result is `RealmApplicationMismatch`. If it cannot be read or parsed, the result is an error. The file is never replaced.
+- **File exists:** it is read, capped at 4 KiB (`RealmFileTooLarge` beyond that). If it holds a realm for another application, the result is `RealmApplicationMismatch`. If it cannot be read or parsed, the result is an error. The file is never replaced. Symlinks are followed and permissions are not checked; keep it in a trusted directory.
 - **File absent:**
   1. A new realm is generated and its RP ID plus a newline is written in full to a uniquely named temporary file next to the target (`<path>.<16 hex digits>.tmp`).
   2. The temporary file is published under the target name by an operation that fails if the target exists: `MoveFileEx` without `MOVEFILE_REPLACE_EXISTING` (with `MOVEFILE_WRITE_THROUGH`) on Windows, `link(2)` on POSIX.
@@ -51,7 +51,7 @@ To use one realm on several machines, copy the realm file or pass its RP ID to `
 | RP ID | Use |
 |---|---|
 | `hasskey.test` (`hasskeyTestRPId`) | Tests and demonstrations. `.test` is reserved by RFC 2606. |
-| `thirdPartyRPId text` | Explicit opt-in only, for a service whose credentials the caller is entitled to use. Never a default. |
+| `thirdPartyRPId text` | Explicit opt-in only, for a service whose credentials the caller is entitled to use. Never a default. Returns `Either RealmError RPId`: the text must be a domain name (labels of 1..63 from `a-z A-Z 0-9 -`, no edge hyphens, at most 253 characters, final label not all digits, punycode for internationalized names). Whitespace, quotes, backslashes and control characters are refused, as are `hasskey.invalid`, anything under it, and `hasskey.test`, which must not be impersonated. |
 
 ## 5. Why the authenticator can accept a reserved name
 

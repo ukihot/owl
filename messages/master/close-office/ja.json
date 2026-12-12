@@ -1,0 +1,10 @@
+{
+  "title": { "text": "拠点の閉鎖" },
+  "field": {
+    "closeOfficeOffice": { "text": "拠点" },
+    "closeOfficeClosedOn": { "text": "閉鎖日" },
+    "closeOfficeSuccessor": { "text": "後継の主たる拠点（主たる拠点を閉じるとき）" },
+    "closeOfficeReason": { "text": "理由" }
+  },
+  "done": { "text": "拠点 {office} を閉鎖しました。" }
+}

@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data SetPrimaryOfficeRequest = SetPrimaryOfficeRequest
-    { spOffice :: Text
+data SetPrimaryOfficeRequest = SetPrimaryOfficeRequest {
+    spOffice :: Text
     , spReason :: Text
     }
     deriving stock (Eq, Show)

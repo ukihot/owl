@@ -12,8 +12,8 @@ import Data.Time.Calendar (Day)
 import Application.Port.Resolve.Input (FactContentRequest)
 
 
-data RecordObservedFactRequest = RecordObservedFactRequest
-    { roKnownOn :: Maybe Day
+data RecordObservedFactRequest = RecordObservedFactRequest {
+    roKnownOn :: Maybe Day
     , roObservations :: NonEmpty Text
     , roContent :: FactContentRequest
     , roReason :: Text

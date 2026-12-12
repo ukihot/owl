@@ -9,8 +9,8 @@ import Data.Text (Text)
 
 
 -- | 集計科目（親）の下に科目を追加する。親も科目コードで指定する。
-data AddAccountRequest = AddAccountRequest
-    { aaCode :: Text
+data AddAccountRequest = AddAccountRequest {
+    aaCode :: Text
     , aaName :: Text
     , aaParent :: Text
     , aaPostable :: Bool

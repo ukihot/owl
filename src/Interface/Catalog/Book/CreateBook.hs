@@ -1,4 +1,6 @@
--- | 文言：帳簿の作成（UC-001）。
+{-# LANGUAGE TemplateHaskell #-}
+
+-- | 文言：帳簿の作成（UC-001）。文言の正本は @messages/book/create-book/@ の JSON 定義。
 module Interface.Catalog.Book.CreateBook
     ( createBookTitle
     , bookFieldLabel
@@ -7,47 +9,42 @@ module Interface.Catalog.Book.CreateBook
 where
 
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language, localeOf)
 import Interface.Controller.Book.CreateBook (BookField (..))
 
 
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/book/create-book"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
+
+
 createBookTitle :: Language -> Text
-createBookTitle = \case
-    English -> "Create a book"
-    Japanese -> "帳簿の作成"
+createBookTitle lang = title (localeOf lang)
 
 
 bookFieldLabel :: Language -> BookField -> Text
-bookFieldLabel = \case
-    English -> \case
-        BookNameField -> "Book name"
-        EntityNameField -> "Entity name"
-        EntityKindField -> "Entity kind"
-        CurrencyField -> "Currency"
-        TimeZoneField -> "Time zone"
-        YearStartField -> "Year start"
-        YearEndField -> "Year end"
-        OfficeNameField -> "Office name"
-        OfficePostalCodeField -> "Office postal code (optional)"
-        OfficeAddressField -> "Office address"
-        OfficeOpenedOnField -> "Office opened on"
-    Japanese -> \case
-        BookNameField -> "帳簿の名前"
-        EntityNameField -> "事業者の名前"
-        EntityKindField -> "事業者の種類"
-        CurrencyField -> "通貨"
-        TimeZoneField -> "時間帯"
-        YearStartField -> "会計年度の開始日"
-        YearEndField -> "会計年度の終了日"
-        OfficeNameField -> "拠点の名前"
-        OfficePostalCodeField -> "拠点の郵便番号（任意）"
-        OfficeAddressField -> "拠点の所在地"
-        OfficeOpenedOnField -> "拠点の開設日"
+bookFieldLabel lang = \case
+    BookNameField -> fieldBookName loc
+    EntityNameField -> fieldEntityName loc
+    EntityKindField -> fieldEntityKind loc
+    CurrencyField -> fieldCurrency loc
+    TimeZoneField -> fieldTimeZone loc
+    YearStartField -> fieldYearStart loc
+    YearEndField -> fieldYearEnd loc
+    OfficeNameField -> fieldOfficeName loc
+    OfficePostalCodeField -> fieldOfficePostalCode loc
+    OfficeAddressField -> fieldOfficeAddress loc
+    OfficeOpenedOnField -> fieldOfficeOpenedOn loc
+    where
+        loc = localeOf lang
 
 
 -- | 作成した帳簿の短縮 ID を添える。
 createdBookText :: Language -> Text -> Text
-createdBookText = \case
-    English -> \book -> "Created book " <> book <> "."
-    Japanese -> \book -> "帳簿 " <> book <> " を作成しました。"
+createdBookText lang = createdBook (localeOf lang)

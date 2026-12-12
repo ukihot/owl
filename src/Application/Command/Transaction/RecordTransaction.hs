@@ -79,8 +79,8 @@ recordTransaction env state request = do
                 )
             (Nothing, _) -> (Nothing, [])
         line account side =
-            Journal.LineInput
-                { Journal.liAccount = account
+            Journal.LineInput {
+                Journal.liAccount = account
                 , Journal.liSubaccount = Nothing
                 , Journal.liSide = side
                 , Journal.liAmount = amount
@@ -90,8 +90,8 @@ recordTransaction env state request = do
                 , Journal.liResource = Nothing
                 }
         content =
-            Fact.FactContent
-                { Fact.kind = rtKind request
+            Fact.FactContent {
+                Fact.kind = rtKind request
                 , Fact.dates = Fact.FactDates (rtDate request) Nothing Nothing Nothing Nothing
                 , Fact.description = rtDescription request
                 , Fact.counterparty = party
@@ -100,8 +100,8 @@ recordTransaction env state request = do
                 , Fact.contract = Nothing
                 }
         decisionInput =
-            Decision.DecisionInput
-                { Decision.inputSubjects = RefFact fact :| []
+            Decision.DecisionInput {
+                Decision.inputSubjects = RefFact fact :| []
                 , Decision.inputKind = Decision.Recognition
                 , Decision.inputTreatment = rtTreatment request
                 , Decision.inputOutcome = Decision.Postings (line debit Debit :| [line credit Credit]) Nothing
@@ -118,8 +118,8 @@ recordTransaction env state request = do
                 , Decision.inputImpracticable = Nothing
                 }
         target =
-            Decision.JournalTarget
-                { Decision.targetEntry = entry
+            Decision.JournalTarget {
+                Decision.targetEntry = entry
                 , Decision.targetKind = Journal.Regular
                 , Decision.targetDescription = rtDescription request
                 , Decision.targetPost = rtPost request

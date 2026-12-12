@@ -1,10 +1,20 @@
 module Main (main) where
 
+import Codec.CBOR.Term (Term (..), encodeTerm)
+import Codec.CBOR.Write (toStrictByteString)
 import Codec.QRCode (encodeText, toMatrix)
 import Codec.QRCode.Data.ErrorLevel (ErrorLevel (M))
 import Codec.QRCode.Data.QRCodeOptions (defaultQRCodeOptions)
 import Codec.QRCode.Data.TextEncoding (TextEncoding (Iso8859_1))
-import Control.Concurrent (forkIO, newEmptyMVar, putMVar, readMVar, takeMVar)
+import Control.Concurrent
+    ( forkIO
+    , newEmptyMVar
+    , newMVar
+    , putMVar
+    , readMVar
+    , takeMVar
+    , threadDelay
+    )
 import Control.Exception (finally)
 import Control.Monad (unless)
 import Crypto.Error (CryptoFailable (..))
@@ -18,6 +28,7 @@ import Crypto.PubKey.ECC.Types
 import Crypto.Random (getRandomBytes)
 import Data.ByteArray (convert)
 import Data.Foldable (traverse_)
+import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Word (Word64, Word8)
 import System.Directory
@@ -47,12 +58,14 @@ import Crypto.PubKey.ECC.Prim qualified as ECC
 import Data.ByteString qualified as BS
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Network.WebSockets qualified as WS
 
 import Hasskey.PXP.QR
 import Hasskey.PXP.QR.Internal (QRSession (..), QRTransportPolicy (..))
 import Hasskey.PXP.QR.Terminal (QRRenderError (..), renderQRSession)
 import Test.CBORReference (CBORValue (..), decodeCBOR)
 
+import Hasskey qualified as Hasskey
 import Hasskey.CTAP qualified as CTAP
 import Hasskey.PXP.BLE qualified as BLE
 import Hasskey.PXP.BLE.Internal qualified as BLEInternal
@@ -72,6 +85,7 @@ main = do
     ctapTests
     webAuthnTests
     evidenceTests
+    securityTests
 
 
 qrTests :: IO ()
@@ -474,25 +488,45 @@ webAuthnTests = do
         stored =
             either
                 (const Nothing)
-                (either (const Nothing) Just . WebAuthn.verifyRegistration vectorRPId)
+                (either (const Nothing) Just . WebAuthn.verifyRegistration vectorRPId userHandleVector)
                 registration
     run "WebAuthn: a registration under the realm RP ID yields the ES256 credential" $
         fmap (CTAP.es256KeyBytes . WebAuthn.storedKey) stored == Just keyVector
     run "WebAuthn: a registration for another RP ID is refused" $
-        fmap (WebAuthn.verifyRegistration Realm.hasskeyTestRPId) registration
+        fmap (WebAuthn.verifyRegistration Realm.hasskeyTestRPId userHandleVector) registration
             == Right (Left WebAuthn.RPIdHashMismatch)
     run "WebAuthn: a registration without attested credential data is refused" $
         fmap
-            (\a -> WebAuthn.verifyRegistration vectorRPId (CTAP.Registration "none" (CTAP.assertionAuthData a)))
+            ( \a ->
+                WebAuthn.verifyRegistration
+                    vectorRPId
+                    userHandleVector
+                    (CTAP.Registration "none" (CTAP.assertionAuthData a))
+            )
             assertion
             == Right (Left WebAuthn.MissingAttestedCredential)
     case (stored, assertion, noUv, CTAP.es256KeyFromBytes generatorKey) of
         (Just credential, Right signed, Right unverified, Just otherKey) -> do
             run "WebAuthn: verifies the ES256 signature over authData || clientDataHash" $
                 fmap
-                    (\verified -> (WebAuthn.verifiedSignCount verified, WebAuthn.verifiedUserId verified))
+                    (\verified -> (WebAuthn.verifiedSignCount verified, WebAuthn.unauthenticatedUserId verified))
                     (WebAuthn.verifyAssertion credential cdhVector signed)
                     == Right (0, Just (BS.replicate 16 0x55))
+            run "WebAuthn: registration records the user handle in the stored credential" $
+                WebAuthn.storedUserId credential == Just userHandleVector
+            run "WebAuthn: a claimed user handle that differs from the stored one is refused" $
+                failure
+                    ( WebAuthn.verifyAssertion
+                        credential {WebAuthn.storedUserId = Just (BS.replicate 16 0x56)}
+                        cdhVector
+                        signed
+                    )
+                    == Just WebAuthn.UnexpectedUserId
+            run "WebAuthn: without a stored user handle the claimed one is reported unauthenticated" $
+                fmap
+                    WebAuthn.unauthenticatedUserId
+                    (WebAuthn.verifyAssertion credential {WebAuthn.storedUserId = Nothing} cdhVector signed)
+                    == Right (Just userHandleVector)
             run "WebAuthn: another challenge (client-data hash) fails the signature" $
                 failure (WebAuthn.verifyAssertion credential (BS.replicate 32 0) signed)
                     == Just WebAuthn.SignatureInvalid
@@ -597,8 +631,8 @@ evidenceTests = do
         ECDSA.sign authenticatorKey SHA256 (assertionAuthBytes <> sha256Bytes clientData)
     let
         evidence =
-            WebAuthn.AssertionEvidence
-                { WebAuthn.evidenceCredentialId = credentialIdVector
+            WebAuthn.AssertionEvidence {
+                WebAuthn.evidenceCredentialId = credentialIdVector
                 , WebAuthn.evidenceAuthenticatorData = assertionAuthBytes
                 , WebAuthn.evidenceClientDataJSON = clientData
                 , WebAuthn.evidenceSignature = derSignature (derIntegerContent r) (derIntegerContent s)
@@ -606,7 +640,7 @@ evidenceTests = do
         credential =
             either
                 (const Nothing)
-                (either (const Nothing) Just . WebAuthn.verifyRegistration vectorRPId)
+                (either (const Nothing) Just . WebAuthn.verifyRegistration vectorRPId userHandleVector)
                 (CTAP.decodeCTAPResponse makeCredentialResponseVector >>= CTAP.decodeMakeCredentialResponse)
     case credential of
         Nothing -> run "test setup: decode the registration vector" False
@@ -621,8 +655,8 @@ evidenceTests = do
             run "Evidence: edited client data is refused even if re-signed bytes were swapped in" $
                 failure
                     ( check
-                        evidence
-                            { WebAuthn.evidenceClientDataJSON =
+                        evidence {
+                            WebAuthn.evidenceClientDataJSON =
                                 WebAuthn.clientDataJSON WebAuthn.Create vectorRPId challenge
                             }
                     )
@@ -644,6 +678,579 @@ evidenceTests = do
                 failure
                     (check evidence {WebAuthn.evidenceSignature = flipLast (WebAuthn.evidenceSignature evidence)})
                     `elem` [Just WebAuthn.SignatureInvalid, Just WebAuthn.MalformedSignature]
+
+
+{- | Regression tests for the security review fixes: bounded and strict
+parsing, validation before the QR code is shown, and fail-closed limits.
+-}
+securityTests :: IO ()
+securityTests = do
+    let
+        registration =
+            CTAP.decodeCTAPResponse makeCredentialResponseVector
+                >>= CTAP.decodeMakeCredentialResponse
+        stored =
+            either
+                (const Nothing)
+                (either (const Nothing) Just . WebAuthn.verifyRegistration vectorRPId userHandleVector)
+                registration
+    -- CBOR strictness (decodeCTAPResponse)
+    run "Security CBOR: a response over the size cap is refused before parsing" $
+        failure (CTAP.decodeCTAPResponse (BS.cons 0 (BS.replicate 65_536 0)))
+            == Just (CTAP.ResponseTooLarge 65_537)
+    run "Security CBOR: a response exactly at the size cap still decodes" $
+        isRight
+            ( CTAP.decodeCTAPResponse
+                (BS.pack [0, 0x5a, 0, 0, 0xff, 0xfa] <> BS.replicate 65_530 0)
+            )
+    run "Security CBOR: duplicate top-level map keys are refused" $
+        failure (CTAP.decodeCTAPResponse (BS.pack [0, 0xa2, 1, 1, 1, 2]))
+            == Just CTAP.DuplicateMapKey
+    run "Security CBOR: duplicate nested map keys are refused" $
+        failure
+            (CTAP.decodeCTAPResponse (BS.pack [0, 0xa1, 1, 0xa2, 0x61, 0x61, 1, 0x61, 0x61, 2]))
+            == Just CTAP.DuplicateMapKey
+    run "Security CBOR: a duplicate key in non-shortest form is still a duplicate" $
+        failure (CTAP.decodeCTAPResponse (BS.pack [0, 0xa2, 1, 1, 0x18, 1, 2]))
+            == Just CTAP.DuplicateMapKey
+    run "Security CBOR: indefinite-length maps, arrays, bytes and text are refused" $
+        all
+            ( (== Just CTAP.IndefiniteLengthCBOR)
+                . failure
+                . CTAP.decodeCTAPResponse
+                . BS.pack
+            )
+            [ [0, 0xbf, 1, 2, 0xff]
+            , [0, 0xa1, 1, 0x9f, 1, 0xff]
+            , [0, 0x5f, 0x41, 0, 0xff]
+            , [0, 0x7f, 0x61, 0x61, 0xff]
+            ]
+    run "Security CBOR: nesting at the depth limit decodes, one more level is refused" $
+        let
+            nested levels = BS.cons 0 (BS.replicate levels 0x81 <> BS.singleton 0)
+        in
+            isRight (CTAP.decodeCTAPResponse (nested 31))
+                && failure (CTAP.decodeCTAPResponse (nested 32))
+                    == Just CTAP.CBORNestingTooDeep
+                && failure (CTAP.decodeCTAPResponse (nested 10_000))
+                    == Just CTAP.CBORNestingTooDeep
+    run "Security CBOR: reserved additional information and a lone break are refused" $
+        all
+            (not . isRight . CTAP.decodeCTAPResponse . BS.pack)
+            [[0, 0x1c], [0, 0xff], [0, 0xa1, 1], [0, 0x42, 1]]
+    run "Security CBOR: a legitimately nested duplicate-free response still decodes" $
+        isRight
+            ( CTAP.decodeCTAPResponse
+                ( BS.cons
+                    0
+                    ( toStrictByteString
+                        ( encodeTerm
+                            ( TMap
+                                [ (TInt 1, TMap [(TString "id", TBytes credentialIdVector)])
+                                , (TInt 2, TList [TMap [(TInt 1, TBool True)], TString "x"])
+                                ]
+                            )
+                        )
+                    )
+                )
+            )
+    run "Security CBOR: duplicate keys in authenticator-data extensions are refused" $
+        let
+            withExtensions extension =
+                BS.take 32 assertionAuthBytes
+                    <> BS.singleton 0x85
+                    <> BS.drop 33 assertionAuthBytes
+                    <> extension
+        in
+            failure (CTAP.parseAuthenticatorData (withExtensions (BS.pack [0xa2, 1, 1, 1, 2])))
+                == Just CTAP.DuplicateMapKey
+                && failure
+                    (CTAP.parseAuthenticatorData (withExtensions (BS.pack [0xbf, 1, 2, 0xff])))
+                    == Just CTAP.IndefiniteLengthCBOR
+    run "Security: oversized authenticator data is refused" $
+        failure (CTAP.parseAuthenticatorData (BS.replicate 65_537 0))
+            == Just (CTAP.InvalidField "authData")
+    -- Registration validation
+    run "Security registration: an attestation format other than none is refused" $
+        case registration of
+            Right reg ->
+                all
+                    ( \fmt ->
+                        WebAuthn.verifyRegistration
+                            vectorRPId
+                            userHandleVector
+                            reg {CTAP.registrationFormat = fmt}
+                            == Left (WebAuthn.UnsupportedAttestationFormat fmt)
+                    )
+                    ["packed", "", "none ", "NONE"]
+            Left _ -> False
+    run "Security registration: credential ID length must be 1..1023 bytes" $
+        case registration of
+            Right reg ->
+                all
+                    ( \size ->
+                        WebAuthn.verifyRegistration
+                            vectorRPId
+                            userHandleVector
+                            (withAttestedId (BS.replicate size 0x61) reg)
+                            == Left (WebAuthn.InvalidCredentialIdLength size)
+                    )
+                    [0, 1024, 2048]
+                    && all
+                        ( \size ->
+                            fmap
+                                (BS.length . WebAuthn.storedCredentialId)
+                                ( WebAuthn.verifyRegistration
+                                    vectorRPId
+                                    userHandleVector
+                                    (withAttestedId (BS.replicate size 0x61) reg)
+                                )
+                                == Right size
+                        )
+                        [1, 20, 1023]
+            Left _ -> False
+    run "Security registration: user handle length must be 1..64 bytes" $
+        case registration of
+            Right reg ->
+                all
+                    ( \size ->
+                        WebAuthn.verifyRegistration vectorRPId (BS.replicate size 0x55) reg
+                            == Left (WebAuthn.InvalidUserHandleLength size)
+                    )
+                    [0, 65, 256]
+                    && all
+                        ( \size ->
+                            fmap
+                                WebAuthn.storedUserId
+                                (WebAuthn.verifyRegistration vectorRPId (BS.replicate size 0x55) reg)
+                                == Right (Just (BS.replicate size 0x55))
+                        )
+                        [1, 16, 64]
+            Left _ -> False
+    run "Security assertion: a credential descriptor type other than public-key is refused" $
+        failure
+            ( CTAP.decodeCTAPResponse
+                (replaceHex "7075626c69632d6b6579" "7075626c69632d6b657a" getAssertionResponseVector)
+                >>= CTAP.decodeGetAssertionResponse
+            )
+            == Just (CTAP.InvalidField "credential.type")
+    run "Security assertion: a non-text credential descriptor type is refused" $
+        failure
+            ( CTAP.decodeCTAPResponse (descriptorResponse (Just (TInt 3)))
+                >>= CTAP.decodeGetAssertionResponse
+            )
+            == Just (CTAP.InvalidField "credential.type")
+    run "Security assertion: a descriptor without a type is accepted (CTAP may omit it)" $
+        fmap
+            CTAP.assertionCredentialId
+            ( CTAP.decodeCTAPResponse (descriptorResponse Nothing)
+                >>= CTAP.decodeGetAssertionResponse
+            )
+            == Right (Just credentialIdVector)
+    -- Challenge minimum length
+    case stored of
+        Nothing -> run "test setup: stored credential for security tests" False
+        Just credential -> do
+            let
+                evidenceFor challenge =
+                    WebAuthn.AssertionEvidence {
+                        WebAuthn.evidenceCredentialId = credentialIdVector
+                        , WebAuthn.evidenceAuthenticatorData = assertionAuthBytes
+                        , WebAuthn.evidenceClientDataJSON =
+                            WebAuthn.clientDataJSON WebAuthn.Get vectorRPId challenge
+                        , WebAuthn.evidenceSignature = BS.replicate 8 0
+                        }
+            run "Security evidence: a challenge under 16 bytes is refused" $
+                failure (WebAuthn.verifyEvidence credential BS.empty (evidenceFor BS.empty))
+                    == Just (WebAuthn.ChallengeTooShort 0)
+                    && failure
+                        ( WebAuthn.verifyEvidence
+                            credential
+                            (BS.replicate 15 1)
+                            (evidenceFor (BS.replicate 15 1))
+                        )
+                        == Just (WebAuthn.ChallengeTooShort 15)
+            run "Security evidence: a 16-byte challenge is not refused for its length" $
+                failure
+                    ( WebAuthn.verifyEvidence
+                        credential
+                        (BS.replicate 16 1)
+                        (evidenceFor (BS.replicate 16 1))
+                    )
+                    == Just WebAuthn.MalformedSignature
+            ceremonyValidationTests credential
+    -- thirdPartyRPId validation and client-data escaping
+    run "Security RP ID: ordinary third-party RP IDs are accepted unchanged" $
+        all
+            ( \rpId ->
+                fmap Realm.rpIdText (Realm.thirdPartyRPId rpId) == Right rpId
+            )
+            [ "example.com"
+            , "sub.example.co.uk"
+            , "localhost"
+            , "xn--nxasmq6b.example"
+            , "a-b.example.com"
+            , "Example.COM"
+            , T.replicate 63 "a"
+                <> "."
+                <> T.replicate 63 "b"
+                <> "."
+                <> T.replicate 63 "c"
+                <> "."
+                <> T.replicate 61 "d"
+            ]
+    run "Security RP ID: malformed or impersonating third-party RP IDs are refused" $
+        all
+            ( \rpId ->
+                Realm.thirdPartyRPId rpId == Left (Realm.InvalidThirdPartyRPId rpId)
+            )
+            [ ""
+            , " "
+            , " example.com"
+            , "example.com "
+            , "exa mple.com"
+            , "\"example.com\""
+            , "example\\.com"
+            , "example.com\n"
+            , "example.com\1"
+            , "-example.com"
+            , "example-.com"
+            , "example..com"
+            , ".example.com"
+            , "example.com."
+            , "exam_ple.com"
+            , "example.com:443"
+            , "example.com/path"
+            , "192.168.0.1"
+            , "foo.hasskey.invalid"
+            , "hasskey.invalid"
+            , "hasskey.test"
+            , "FOO.HASSKEY.INVALID"
+            , T.replicate 64 "a" <> ".example.com"
+            , T.replicate 63 "a"
+                <> "."
+                <> T.replicate 63 "b"
+                <> "."
+                <> T.replicate 63 "c"
+                <> "."
+                <> T.replicate 62 "d"
+            , "ex\228mple.com"
+            ]
+    run "Security client data: JSON string escaping covers quotes, backslash and controls" $
+        WebAuthn.escapeJSONString "a\"b\\c\nd\1e"
+            == "a\\\"b\\\\c\\nd\\u0001e"
+            && WebAuthn.escapeJSONString "plain.example.com" == "plain.example.com"
+    -- Noise padding strictness
+    run "Security Noise: well-formed padding is stripped" $
+        Noise.stripPadding (BS.pack [97, 98, 99] <> BS.replicate 28 0 <> BS.singleton 28)
+            == Right (BS.pack [97, 98, 99])
+            && Noise.stripPadding (BS.replicate 31 0 <> BS.singleton 31) == Right BS.empty
+            && Noise.stripPadding
+                (BS.replicate 32 7 <> BS.replicate 31 0 <> BS.singleton 31)
+                == Right (BS.replicate 32 7)
+    run "Security Noise: nonzero padding bytes are refused" $
+        Noise.stripPadding (BS.pack [97] <> BS.replicate 29 0 <> BS.pack [1, 30])
+            == Left Noise.InvalidMessagePadding
+    run "Security Noise: a padded length that is not a multiple of 32 is refused" $
+        all
+            ((== Left Noise.InvalidMessagePadding) . Noise.stripPadding)
+            [BS.empty, BS.replicate 31 0, BS.replicate 33 0, BS.singleton 0]
+    run "Security Noise: a padding length of 32 or more is refused" $
+        all
+            ( (== Left Noise.InvalidMessagePadding)
+                . Noise.stripPadding
+                . (\n -> BS.replicate 31 0 <> BS.singleton n)
+            )
+            [32, 100, 255]
+    -- Tunnel limits and helpers
+    run "Security tunnel: WebSocket frame and message limits are both 256 KiB" $
+        WS.connectionFramePayloadSizeLimit Tunnel.tunnelConnectionOptions
+            == WS.SizeLimit 262_144
+            && WS.connectionMessageDataSizeLimit Tunnel.tunnelConnectionOptions
+                == WS.SizeLimit 262_144
+    run "Security tunnel: the upgrade capture keeps chunks in order up to its cap" $
+        let
+            capture =
+                foldl
+                    Tunnel.addUpgradeChunk
+                    Tunnel.emptyUpgradeCapture
+                    [BS.replicate 8_000 97, BS.replicate 8_000 98, BS.replicate 384 99]
+        in
+            Tunnel.upgradeCaptureBytes capture
+                == Just
+                    ( BS.replicate 8_000 97
+                        <> BS.replicate 8_000 98
+                        <> BS.replicate 384 99
+                    )
+    run "Security tunnel: an upgrade capture over 16 KiB is discarded, not truncated" $
+        let
+            capture =
+                foldl
+                    Tunnel.addUpgradeChunk
+                    Tunnel.emptyUpgradeCapture
+                    [BS.replicate 16_384 97, BS.singleton 98]
+            manySmall =
+                foldl
+                    Tunnel.addUpgradeChunk
+                    Tunnel.emptyUpgradeCapture
+                    (replicate 200 (BS.replicate 100 97))
+        in
+            Tunnel.upgradeCaptureBytes capture == Nothing
+                && Tunnel.upgradeCaptureBytes manySmall == Nothing
+    run "Security tunnel: error text has control characters removed and a length cap" $
+        Tunnel.sanitizeTunnelErrorText "a\0b\nc\DELd\te"
+            == "a b c d e"
+            && length (Tunnel.sanitizeTunnelErrorText (replicate 500 'x')) == 200
+            && Tunnel.sanitizeTunnelErrorText "plain error" == "plain error"
+    tunnelExchangeTests
+    -- Realm file size cap
+    withTemporaryDirectory $ \directory -> do
+        let
+            rpIdText = "demo.0f8fad5b-d9cb-469f-a165-70867728950e.hasskey.invalid"
+            padded total =
+                TE.encodeUtf8 rpIdText
+                    <> BS.replicate (total - BS.length (TE.encodeUtf8 rpIdText)) 32
+            atCap = directory </> "at-cap"
+            overCap = directory </> "over-cap"
+        BS.writeFile atCap (padded 4096)
+        BS.writeFile overCap (padded 4097)
+        loaded <- Realm.loadOrCreateRealm atCap "demo"
+        refused <- Realm.loadOrCreateRealm overCap "demo"
+        after <- BS.readFile overCap
+        run "Security realm: a realm file at the 4 KiB cap loads, one byte over is refused" $
+            isRight loaded
+                && refused == Left (Realm.RealmFileTooLarge overCap 4097)
+                && after == padded 4097
+
+
+-- | Ceremony inputs are validated before the QR renderer is ever called.
+ceremonyValidationTests :: WebAuthn.StoredCredential -> IO ()
+ceremonyValidationTests credential = do
+    let
+        counting ref =
+            Hasskey.defaultOptions {
+                Hasskey.optionShowQR = \_ -> do
+                    modifyIORef' ref (+ 1)
+                    pure (Left QRDataTooLong)
+                }
+        user size = Hasskey.User (BS.replicate size 7) "alice" "Alice"
+    traverse_
+        ( \timeout -> do
+            shown <- newIORef (0 :: Int)
+            result <-
+                Hasskey.register
+                    (counting shown) {Hasskey.optionProximityTimeout = timeout}
+                    vectorRPId
+                    "demo"
+                    (user 16)
+            count <- readIORef shown
+            run
+                ("Security ceremony: proximity timeout " <> show timeout <> " is refused before the QR")
+                (result == Left (Hasskey.InvalidProximityTimeout timeout) && count == 0)
+        )
+        [0, -5, 600_001]
+    traverse_
+        ( \size -> do
+            shown <- newIORef (0 :: Int)
+            result <- Hasskey.register (counting shown) vectorRPId "demo" (user size)
+            count <- readIORef shown
+            run
+                ("Security ceremony: user ID of " <> show size <> " bytes is refused before the QR")
+                (result == Left (Hasskey.InvalidUserIdLength size) && count == 0)
+        )
+        [0, 65]
+    traverse_
+        ( \(label, options, size) -> do
+            shown <- newIORef (0 :: Int)
+            result <-
+                Hasskey.register
+                    (counting shown) {Hasskey.optionProximityTimeout = options}
+                    vectorRPId
+                    "demo"
+                    (user size)
+            count <- readIORef shown
+            run
+                ("Security ceremony: " <> label <> " reaches the QR renderer")
+                (result == Left (Hasskey.QRDisplayFailed QRDataTooLong) && count == 1)
+        )
+        [ ("a 1-byte user ID", 120_000, 1)
+        , ("a 64-byte user ID", 120_000, 64)
+        , ("a 10-minute proximity timeout", 600_000, 16)
+        ]
+    shownEmpty <- newIORef (0 :: Int)
+    emptyResult <- Hasskey.authenticate (counting shownEmpty) vectorRPId []
+    emptyCount <- readIORef shownEmpty
+    run "Security ceremony: no candidate credentials is refused before the QR" $
+        emptyResult == Left Hasskey.NoMatchingCredentials && emptyCount == 0
+    shownOther <- newIORef (0 :: Int)
+    otherResult <-
+        Hasskey.authenticate
+            (counting shownOther)
+            vectorRPId
+            [credential {WebAuthn.storedRPId = Realm.hasskeyTestRPId}]
+    otherCount <- readIORef shownOther
+    run "Security ceremony: credentials only for another RP ID are refused before the QR" $
+        otherResult == Left Hasskey.NoMatchingCredentials && otherCount == 0
+    shownShort <- newIORef (0 :: Int)
+    shortResult <-
+        Hasskey.authenticateChallenge
+            (counting shownShort)
+            vectorRPId
+            (BS.replicate 15 1)
+            [credential]
+    shortCount <- readIORef shownShort
+    run "Security ceremony: a challenge under 16 bytes is refused before the QR" $
+        shortResult == Left (Hasskey.InvalidChallengeLength 15) && shortCount == 0
+    shownLong <- newIORef (0 :: Int)
+    longResult <-
+        Hasskey.authenticateChallenge
+            (counting shownLong)
+            vectorRPId
+            (BS.replicate 16 1)
+            [credential]
+    longCount <- readIORef shownLong
+    run "Security ceremony: a 16-byte challenge reaches the QR renderer" $
+        longResult == Left (Hasskey.QRDisplayFailed QRDataTooLong) && longCount == 1
+    shownTimeout <- newIORef (0 :: Int)
+    timeoutResult <-
+        Hasskey.authenticate
+            (counting shownTimeout) {Hasskey.optionProximityTimeout = 0}
+            vectorRPId
+            [credential]
+    timeoutCount <- readIORef shownTimeout
+    run "Security ceremony: an invalid timeout is refused before the QR (authenticate)" $
+        timeoutResult == Left (Hasskey.InvalidProximityTimeout 0) && timeoutCount == 0
+
+
+{- | The CTAP exchange over fake send/receive actions: update cap, deadline,
+and serialization under the tunnel lock.
+-}
+tunnelExchangeTests :: IO ()
+tunnelExchangeTests = do
+    let
+        fakeExchange queued = do
+            queue <- newIORef queued
+            sent <- newIORef []
+            lock <- newMVar ()
+            let
+                send message = do
+                    modifyIORef' sent (<> [message])
+                    pure (Right ())
+                receive = do
+                    messages <- readIORef queue
+                    case messages of
+                        [] -> threadDelay 5_000_000 >> pure (Left Tunnel.TunnelTimedOut)
+                        message : rest -> do
+                            writeIORef queue rest
+                            pure (Right message)
+            pure (lock, sent, send, receive)
+        update = BS.pack [2, 9]
+        response = BS.pack [1, 0, 0xa0]
+    (lock1, sent1, send1, receive1) <- fakeExchange [update, update, response]
+    result1 <- Tunnel.transactCTAPWith lock1 5_000_000 send1 receive1 (BS.pack [2, 0xa0])
+    sentMessages1 <- readIORef sent1
+    run "Security tunnel: update messages are skipped until the CTAP response" $
+        result1 == Right (BS.pack [0, 0xa0])
+            && sentMessages1 == [BS.pack [1, 2, 0xa0]]
+    (lock2, _, send2, receive2) <- fakeExchange (replicate 100 update <> [response])
+    result2 <- Tunnel.transactCTAPWith lock2 5_000_000 send2 receive2 (BS.singleton 2)
+    run "Security tunnel: 100 update messages are still accepted" $
+        result2 == Right (BS.pack [0, 0xa0])
+    (lock3, _, send3, receive3) <- fakeExchange (replicate 101 update <> [response])
+    result3 <- Tunnel.transactCTAPWith lock3 5_000_000 send3 receive3 (BS.singleton 2)
+    run "Security tunnel: the 101st update message ends the exchange" $
+        result3 == Left Tunnel.TunnelTooManyUpdates
+    (lock4, _, send4, receive4) <- fakeExchange [BS.pack [3, 0]]
+    result4 <- Tunnel.transactCTAPWith lock4 5_000_000 send4 receive4 (BS.singleton 2)
+    run "Security tunnel: an unexpected message type ends the exchange" $
+        result4 == Left (Tunnel.TunnelUnexpectedMessage (Just 3))
+    (lock5, _, send5, receive5) <- fakeExchange []
+    result5 <- Tunnel.transactCTAPWith lock5 50_000 send5 receive5 (BS.singleton 2)
+    run "Security tunnel: the whole CTAP exchange has a deadline" $
+        result5 == Left Tunnel.TunnelTimedOut
+    lock6 <- newMVar ()
+    result6 <-
+        Tunnel.transactCTAPWith
+            lock6
+            5_000_000
+            (\_ -> pure (Left (Tunnel.TunnelIOFailed "boom")))
+            (pure (Right response))
+            (BS.singleton 2)
+    run "Security tunnel: a send failure ends the exchange" $
+        result6 == Left (Tunnel.TunnelIOFailed "boom")
+    lock7 <- newMVar ()
+    result7 <-
+        Tunnel.shutdownTunnelWith
+            lock7
+            50_000
+            (\_ -> threadDelay 5_000_000 >> pure (Right ()))
+    run "Security tunnel: shutdown has a deadline" $
+        result7 == Left Tunnel.TunnelTimedOut
+    -- Two concurrent exchanges on one lock must not interleave: the second
+    -- send happens only after the first exchange finished.
+    events <- newIORef ([] :: [String])
+    lock8 <- newMVar ()
+    let
+        exchange label =
+            Tunnel.transactCTAPWith
+                lock8
+                5_000_000
+                ( \_ -> do
+                    modifyIORef' events (<> ["send" <> label])
+                    pure (Right ())
+                )
+                ( do
+                    threadDelay 50_000
+                    modifyIORef' events (<> ["receive" <> label])
+                    pure (Right response)
+                )
+                (BS.singleton 2)
+    doneA <- newEmptyMVar
+    doneB <- newEmptyMVar
+    _ <- forkIO (exchange "A" >>= putMVar doneA)
+    _ <- forkIO (exchange "B" >>= putMVar doneB)
+    resultA <- takeMVar doneA
+    resultB <- takeMVar doneB
+    order <- readIORef events
+    run "Security tunnel: concurrent exchanges are serialized by the tunnel lock" $
+        isRight resultA
+            && isRight resultB
+            && order
+                `elem` [ ["sendA", "receiveA", "sendB", "receiveB"]
+                       , ["sendB", "receiveB", "sendA", "receiveA"]
+                       ]
+
+
+withAttestedId :: BS.ByteString -> CTAP.Registration -> CTAP.Registration
+withAttestedId credentialId registration =
+    registration {
+        CTAP.registrationAuthData =
+            (CTAP.registrationAuthData registration) {
+                CTAP.authAttested =
+                    fmap
+                        (\attested -> attested {CTAP.attestedCredentialId = credentialId})
+                        (CTAP.authAttested (CTAP.registrationAuthData registration))
+                }
+        }
+
+
+{- | A getAssertion response whose credential descriptor carries the given
+@type@ value, or none.
+-}
+descriptorResponse :: Maybe Term -> BS.ByteString
+descriptorResponse descriptorType =
+    BS.cons 0 . toStrictByteString . encodeTerm $
+        TMap
+            [
+                ( TInt 1
+                , TMap
+                    ( (TString "id", TBytes credentialIdVector)
+                        : maybe [] (\value -> [(TString "type", value)]) descriptorType
+                    )
+                )
+            , (TInt 2, TBytes assertionAuthBytes)
+            , (TInt 3, TBytes (BS.replicate 8 1))
+            ]
 
 
 -- | Minimal non-negative DER INTEGER contents.
@@ -680,6 +1287,11 @@ vectorRPId =
 
 cdhVector :: BS.ByteString
 cdhVector = hexBytes "108a9107a11167c1d1090f07d6fd7dbf37f8cd8ad88a90fc1b3bc067c120fd23"
+
+
+-- The user handle in the getAssertion vector (16 bytes of 0x55).
+userHandleVector :: BS.ByteString
+userHandleVector = BS.replicate 16 0x55
 
 
 credentialIdVector :: BS.ByteString
@@ -781,8 +1393,8 @@ webSocketOnly = WebSocketChannel :| []
 -- | A QR session whose secret matches the advertisement vector.
 vectorSession :: QRSession
 vectorSession =
-    QRSession
-        { qrSessionUri = ""
+    QRSession {
+        qrSessionUri = ""
         , qrSessionSecret = BS.pack [0 .. 15]
         , qrSessionPrivateKey = ECDSA.PrivateKey p256Curve 1
         , qrSessionFlow = GetAssertion
@@ -801,8 +1413,8 @@ advertPlaintext = BS.pack ([0] <> [1 .. 10] <> [11, 12, 13] <> [2, 0])
 
 expectedAdvertisement :: BS.ByteString -> BLEInternal.BLEAdvertisement
 expectedAdvertisement suffix =
-    BLEInternal.BLEAdvertisement
-        { BLEInternal.advertisementPlaintext = advertPlaintext
+    BLEInternal.BLEAdvertisement {
+        BLEInternal.advertisementPlaintext = advertPlaintext
         , BLEInternal.connectionNonce = BS.pack [1 .. 10]
         , BLEInternal.routingId = BS.pack [11, 12, 13]
         , BLEInternal.tunnelServerDomainId = 2

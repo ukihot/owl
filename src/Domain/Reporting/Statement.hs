@@ -47,8 +47,8 @@ data ReportRange = AsOfDay Day | During DateRange deriving stock (Data, Eq, Gene
 data ReportBasis = PostedOnly | IncludingDrafts deriving stock (Data, Eq, Generic, Ord, Show)
 
 
-data ReportSpec = ReportSpec
-    { reportKind :: ReportKind
+data ReportSpec = ReportSpec {
+    reportKind :: ReportKind
     , reportRange :: ReportRange
     , reportBasis :: ReportBasis
     , reportAt :: Id 'KTx
@@ -60,8 +60,8 @@ data ReportSpec = ReportSpec
 data ReportStatus = Final | Provisional | IncludesDrafts deriving stock (Data, Eq, Generic, Show)
 
 
-data Figure = Figure
-    { figureKey :: Text
+data Figure = Figure {
+    figureKey :: Text
     , figureLabel :: Text
     , figureAmount :: Money
     , figureDebit :: Money
@@ -76,8 +76,8 @@ data Figure = Figure
     deriving stock (Data, Eq, Generic, Show)
 
 
-data Statement = Statement
-    { statementStatus :: ReportStatus
+data Statement = Statement {
+    statementStatus :: ReportStatus
     , statementFigures :: [Figure]
     , statementSpec :: ReportSpec
     , statementPolicies :: [PolicyRef]
@@ -87,8 +87,8 @@ data Statement = Statement
     deriving stock (Data, Eq, Generic, Show)
 
 
-data ReportContext = ReportContext
-    { reportChart :: ChartState
+data ReportContext = ReportContext {
+    reportChart :: ChartState
     , reportLedger :: LedgerState
     , reportYears :: FiscalYearState
     , snapshotTransaction :: Id 'KTx
@@ -154,8 +154,8 @@ report context spec
                     (sortOn Account.code (Map.findWithDefault [] (Account.accountId account) childrenByParent))
                     <> extra
                 )
-            )
-                { figureAccount = Just (Account.accountId account)
+            ) {
+                figureAccount = Just (Account.accountId account)
                 }
         figuresFor = case (reportKind spec, reportRange spec) of
             (TrialBalance, _) -> Right [tree Debit root [] | root <- roots]

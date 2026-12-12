@@ -31,8 +31,8 @@ import Domain.Decision qualified as Decision
 
 expensed :: Text -> DecisionRequest
 expensed fact =
-    (capitalize fact)
-        { drTreatment = Expense
+    (capitalize fact) {
+        drTreatment = Expense
         , drOutcome =
             PostLines
                 ( LineRequest "5110" Debit 100000 Nothing Nothing Nothing Nothing Nothing

@@ -1,0 +1,11 @@
+{
+  "title": { "text": "補助科目の指定" },
+  "field": {
+    "account": { "text": "科目" },
+    "required": { "text": "補助科目を必須にする" },
+    "reason": { "text": "理由" }
+  },
+  "done": {
+    "text": "科目 {account} の補助科目の指定を変えました。"
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "check": {
+    "chainVerified": { "text": "Tx {count} 件を照合：TxDigest と親の連鎖が一致" },
+    "integrityBroken": { "plural": { "param": "count", "forms": { "other": "Manifest との不一致 {count} 件：照会のみ" } } },
+    "leftoversFound": { "plural": { "param": "count", "forms": { "other": "中断した保存の残骸 {count} 件" } } },
+    "manifestMatched": { "plural": { "param": "tips", "forms": { "other": "Manifest #{manifest} を照合：末端 {tips} 件と Tx の数が一致" } } },
+    "noRollback": { "text": "巻き戻しなし：以前に受け入れた Manifest より古くない" },
+    "pendingFound": { "text": "Manifest の更新前の Tx {count} 件：次の保存で含める" },
+    "rollbackSuspected": { "text": "Manifest #{now} は以前の #{before} より古い：巻き戻しの疑い" },
+    "rollbackUndetectable": { "text": "巻き戻しを確かめられません：受け入れた番号の記録を読めない" },
+    "signaturesVerified": { "text": "署名を検証：Tx {count} 件を復号し、署名者の鍵と照合" },
+    "txSealed": { "text": "Tx を確定 sha256:{digest}… · Manifest #{manifest}" },
+    "unreachableFound": { "text": "帳簿に含まれない Tx {count} 件：除外" }
+  },
+  "failure": {
+    "connectionReset": { "text": "接続のリセット" },
+    "hostUnreachable": { "text": "相手に届かない" },
+    "networkDown": { "text": "ネットワークが停止" },
+    "networkUnreachable": { "text": "ネットワークに届かない" },
+    "other": { "text": "入出力の失敗" }
+  },
+  "reject": {
+    "localDeclined": { "text": "owl が認証を辞退" },
+    "localOutOfOrder": { "text": "owl の応答の順序が不正" },
+    "localRefused": { "text": "相手の証明を拒否" },
+    "peerRefused": { "text": "相手がこちらの証明を拒否" },
+    "protocolViolation": { "text": "相手が認証の手順に違反" }
+  },
+  "status": {
+    "demoPrefix": { "text": "[デモ]" },
+    "listening": { "text": "待受中" },
+    "listeningOn": { "text": "{address} で待受中" },
+    "notRunning": { "text": "起動していません" },
+    "offline": { "text": "オフラインで記帳を続けられます" },
+    "peers": { "plural": { "param": "peers", "forms": { "other": "端末 {peers} 台" } } }
+  },
+  "stop": {
+    "engineCrashed": { "text": "停止しました" },
+    "engineMissing": { "text": "使えません" },
+    "engineUntrusted": { "text": "拒否：IPC の確認に失敗" },
+    "listenFailed": { "text": "待受できません：{reason}" },
+    "listenFailure": {
+      "addressInUse": { "text": "アドレスが使用中" },
+      "addressNotAvailable": { "text": "使えないアドレス" },
+      "other": { "text": "不明な失敗" },
+      "permissionDenied": { "text": "権限がありません" },
+      "tlsFailure": { "text": "TLS の準備に失敗" }
+    },
+    "peerIdUnreadable": { "text": "端末 ID を読めません" }
+  },
+  "telemetry": {
+    "announced": { "plural": { "param": "peers", "forms": { "other": "Manifest #{manifest} を {peers} 台に告知" } } },
+    "authenticated": { "text": "{conn} 端末 {peer} を認証" },
+    "closed": { "text": "{conn} 切断" },
+    "dialFailed": { "text": "{address} に接続できません" },
+    "dialing": { "text": "{address} に接続中" },
+    "establishedDialer": { "text": "{conn} QUIC 確立（接続側）" },
+    "establishedListener": { "text": "{conn} QUIC 確立（待受側）" },
+    "gossipHeard": { "text": "{conn} 端末 {peer} の Manifest #{manifest} を受信" },
+    "gossipRefused": { "text": "{conn} 切断：読めない告知" },
+    "incoming": { "text": "{address} から接続" },
+    "listening": { "text": "{address} で待受中" },
+    "receiveFailed": { "text": "受信の失敗：{reason}" },
+    "sendFailed": { "text": "送信の失敗：{reason}" },
+    "streamBlocked": { "text": "{conn} 切断：ストリーム {stream} が詰まった" },
+    "streamRefused": { "text": "{conn} 切断：認証前のストリーム {stream}" },
+    "tooManyConnections": { "text": "{address} を断りました：接続数が上限です" }
+  }
+}

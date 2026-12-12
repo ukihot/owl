@@ -25,8 +25,8 @@ at = UTCTime (fromGregorian 2026 6 1) (secondsToDiffTime 0)
 
 taxContext :: RuleSet -> PeriodProfile -> TaxContext
 taxContext set profile =
-    TaxContext
-        { subjectExists = (== subject)
+    TaxContext {
+        subjectExists = (== subject)
         , evidenceExists = (== mkId 2)
         , profileOf = \p -> if p == profilePeriod profile then Just profile else Nothing
         , ruleSetOf = \v -> if v == ruleSetVersion set then Just set else Nothing
@@ -35,8 +35,8 @@ taxContext set profile =
 
 inputFor :: PeriodProfile -> RuleId -> TaxAssessmentInput
 inputFor profile rule =
-    TaxAssessmentInput
-        { taxSubject = subject
+    TaxAssessmentInput {
+        taxSubject = subject
         , taxPeriod = profilePeriod profile
         , taxEvidence = [mkId 2]
         , taxCategory = Taxable

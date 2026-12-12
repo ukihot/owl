@@ -13,6 +13,7 @@ import System.Directory
 import System.Environment (getArgs)
 import System.Exit (die)
 import System.FilePath ((</>))
+import System.IO (IOMode (ReadMode), hClose, openBinaryFile)
 
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
@@ -27,6 +28,8 @@ import Hasskey
     , User (..)
     , authenticate
     , defaultOptions
+    , es256KeyBytes
+    , es256KeyFromBytes
     , hasskeyTestRPId
     , loadOrCreateRealm
     , realmRPId
@@ -34,7 +37,6 @@ import Hasskey
     , rpIdText
     , verifiedSignCount
     )
-import Hasskey.CTAP (es256KeyBytes, es256KeyFromBytes)
 
 
 {- | @hasskey-demo register [--rp=test]@ creates a passkey on a phone and
@@ -60,11 +62,16 @@ main = do
 
 registerDemo :: RPId -> IO ()
 registerDemo rpId = do
+    path <- credentialPath rpId
+    -- Never overwrite a stored credential: refuse before the ceremony, so
+    -- no passkey is created only to be discarded, and check again before
+    -- writing in case the file appeared meanwhile.
+    refuseOverwrite path
     putStrLn ("Registering a passkey for RP ID " <> T.unpack (rpIdText rpId))
     userId <- getRandomBytes 16
     result <- register options rpId "Hasskey demo" (User userId "hasskey-demo" "Hasskey demo user")
     credential <- either (die . ("Registration failed: " <>) . show) pure result
-    path <- credentialPath rpId
+    refuseOverwrite path
     BS.writeFile path (encodeCredential credential)
     putStrLn
         ("Registered credential " <> shortHex (storedCredentialId credential) <> "; public key in " <> path)
@@ -74,7 +81,10 @@ authenticateDemo :: RPId -> IO ()
 authenticateDemo rpId = do
     path <- credentialPath rpId
     exists <- doesFileExist path
-    stored <- if exists then decodeCredential rpId <$> BS.readFile path else pure Nothing
+    stored <-
+        if exists
+            then decodeCredential rpId <$> readBounded path maxCredentialFileBytes
+            else pure Nothing
     credential <-
         maybe (die ("No usable credential for this RP ID; run register first (" <> path <> ")")) pure stored
     putStrLn ("Authenticating with RP ID " <> T.unpack (rpIdText rpId))
@@ -116,24 +126,77 @@ credentialPath :: RPId -> IO FilePath
 credentialPath rpId = (</> ("credential-" <> T.unpack (rpIdText rpId))) <$> demoDirectory
 
 
--- | Three lines: RP ID, credential ID (hex), public key X || Y (hex).
+{- | Four lines: RP ID, credential ID (hex), public key X || Y (hex), user
+handle (hex, or @-@ when unknown). The three-line form written before the
+user handle was recorded is still read, with the handle unknown.
+-}
 encodeCredential :: StoredCredential -> ByteString
 encodeCredential credential =
     BC.unlines
         [ TE.encodeUtf8 (rpIdText (storedRPId credential))
         , convertToBase Base16 (storedCredentialId credential)
         , convertToBase Base16 (es256KeyBytes (storedKey credential))
+        , maybe "-" (convertToBase Base16) (storedUserId credential)
         ]
 
 
 decodeCredential :: RPId -> ByteString -> Maybe StoredCredential
 decodeCredential rpId bytes = case BC.lines bytes of
-    [storedRP, credentialHex, keyHex]
-        | TE.decodeUtf8Lenient storedRP == rpIdText rpId
-        , Right credentialId <- convertFromBase Base16 credentialHex
-        , Right keyBytes <- convertFromBase Base16 keyHex ->
-            StoredCredential rpId credentialId <$> es256KeyFromBytes keyBytes
+    [storedRP, credentialHex, keyHex] -> build storedRP credentialHex keyHex Nothing
+    [storedRP, credentialHex, keyHex, "-"] -> build storedRP credentialHex keyHex Nothing
+    [storedRP, credentialHex, keyHex, userHex]
+        | Right userId <- convertFromBase Base16 userHex ->
+            build storedRP credentialHex keyHex (Just userId)
     _ -> Nothing
+    where
+        build storedRP credentialHex keyHex userId
+            | TE.decodeUtf8Lenient storedRP == rpIdText rpId
+            , Right credentialId <- convertFromBase Base16 credentialHex
+            , Right keyBytes <- convertFromBase Base16 keyHex =
+                (\key -> StoredCredential rpId credentialId key userId)
+                    <$> es256KeyFromBytes keyBytes
+            | otherwise = Nothing
+
+
+{- | A credential file is four short lines (RP ID, hex credential ID of at
+most 1023 bytes, hex public key); 8 KiB is generous. Reading is capped so
+a replaced file cannot make the demo allocate without bound.
+-}
+maxCredentialFileBytes :: Int
+maxCredentialFileBytes = 8192
+
+
+refuseOverwrite :: FilePath -> IO ()
+refuseOverwrite path = do
+    exists <- doesFileExist path
+    if exists
+        then
+            die
+                ( "A credential is already stored at "
+                    <> path
+                    <> "; refusing to overwrite it. Move it away first if you "
+                    <> "really want to register a new passkey."
+                )
+        else pure ()
+
+
+{- | Read at most @limit + 1@ bytes, so an oversized file is detectable
+(and then fails to decode) without reading it whole.
+-}
+readBounded :: FilePath -> Int -> IO ByteString
+readBounded path limit = do
+    handle <- openBinaryFile path ReadMode
+    let
+        loop remaining chunks
+            | remaining <= 0 = pure (BS.concat (reverse chunks))
+            | otherwise = do
+                chunk <- BS.hGetSome handle remaining
+                if BS.null chunk
+                    then pure (BS.concat (reverse chunks))
+                    else loop (remaining - BS.length chunk) (chunk : chunks)
+    bytes <- loop (limit + 1) []
+    hClose handle
+    pure (if BS.length bytes > limit then BS.empty else bytes)
 
 
 shortHex :: ByteString -> String

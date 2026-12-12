@@ -17,7 +17,7 @@
   できるまで 'OriginalsUnsupported' で断る（未対応の操作を成功として扱わない）。
 * 端末ローカル領域（@.owl/@）・派生データ・秘密鍵は含めない。
 
-ponytail: 目録への署名（@signature@）は鍵（Phase 6）ができてから足す。
+目録そのものは平文だが、そのハッシュと末端を署名・暗号化した要約（@sealed@）を併記し、復元時に照合する。
 -}
 module Infrastructure.Backup
     ( BackupError (..)
@@ -74,7 +74,14 @@ import Infrastructure.Crypto.KeyStore (KeyStore)
 import Infrastructure.IdGen (newIdSupply)
 import Infrastructure.Store.Identity (identityFile, loadIdentity)
 import Infrastructure.Store.Initialize (recoveryFile)
-import Infrastructure.Store.Layout (StoreError, manifestsDir, readStrict, storeDir)
+import Infrastructure.Store.Layout
+    ( StoreError
+    , StoreReason (..)
+    , detailReason
+    , manifestsDir
+    , readStrict
+    , storeDir
+    )
 import Infrastructure.Store.Object (decodeObject, encodeObject, objectFiles, objectPath)
 import Infrastructure.Store.Tx (LoadReport, StoredBook (..), StoredTx (..), loadBook)
 
@@ -91,13 +98,13 @@ data BackupError
     | -- | 書き先が既にある（既存のバックアップ・帳簿を上書きしない。NFR-BKP-005）
       TargetExists FilePath
     | -- | バックアップの目録を読めない
-      NotABackup FilePath String
+      NotABackup FilePath StoreReason
     | -- | バックアップの中身が目録と合わない
       BackupDamaged [BackupDamage]
     | -- | 復元した帳簿が検証に通らない
       RestoredUnreadable StoreError
     | -- | ファイル操作の失敗（権限・容量など）
-      BackupFailed String
+      BackupFailed StoreReason
     deriving stock (Eq, Show)
 
 
@@ -114,8 +121,8 @@ data BackupDamage
     deriving stock (Eq, Show)
 
 
-data BackupReport = BackupReport
-    { backupPath :: FilePath
+data BackupReport = BackupReport {
+    backupPath :: FilePath
     , backupObjects :: Int
     , backupTxCount :: Int
     , backupOriginalsLeft :: Int
@@ -124,8 +131,8 @@ data BackupReport = BackupReport
     deriving stock (Eq, Show)
 
 
-data RestoreReport = RestoreReport
-    { restoredPath :: FilePath
+data RestoreReport = RestoreReport {
+    restoredPath :: FilePath
     , restoredTxCount :: Int
     , restoredMatches :: Bool
     -- ^ 末端の 'TxDigest' と件数が、バックアップ時の正本と一致した
@@ -143,8 +150,8 @@ backupManifestFile dir = dir </> "backup-manifest.json"
 
 
 -- | 目録。
-data Catalog = Catalog
-    { catalogRepository :: BookId
+data Catalog = Catalog {
+    catalogRepository :: BookId
     , catalogObjects :: Map UUID (ObjectHash, Int)
     , catalogManifests :: Map UUID (ObjectHash, Int)
     , catalogRecovery :: Maybe (ObjectHash, Int)
@@ -184,7 +191,7 @@ backupBook keys book peer withOriginals dest now
                             publicCatalog = encodeCatalog peer now catalog
                             signedSummary = encodeSummary peer publicCatalog catalog
                         sealed <-
-                            encodeObject keys peer objectId repository 1 "BackupSummary" signedSummary >>= either fail pure
+                            encodeObject keys peer objectId repository "BackupSummary" signedSummary >>= either fail pure
                         BS.writeFile
                             (backupManifestFile temporary)
                             ( LBS.toStrict
@@ -201,8 +208,8 @@ backupBook keys book peer withOriginals dest now
                                 renameDirectory temporary final
                                 pure
                                     ( Right
-                                        BackupReport
-                                            { backupPath = final
+                                        BackupReport {
+                                            backupPath = final
                                             , backupObjects = Map.size (catalogObjects catalog)
                                             , backupTxCount = catalogTxCount catalog
                                             , backupOriginalsLeft = length (Evidence.findAllEvidence (bookEvidence (storedState stored)))
@@ -215,7 +222,7 @@ verifyBackup :: FilePath -> IO (Either BackupError Int)
 verifyBackup dir = guardedIO do
     raw <- try @IOException (readStrict (backupManifestFile dir))
     case first show raw >>= Aeson.eitherDecodeStrict >>= Aeson.parseEither decodeBackup of
-        Left reason -> pure (Left (NotABackup dir reason))
+        Left reason -> pure (Left (NotABackup dir (detailReason reason)))
         Right (_, catalog, _) -> do
             identity <- loadIdentity dir
             objects <- forM (Map.toList (catalogObjects catalog)) \(o, expected) -> check (objectPath dir o) expected
@@ -265,22 +272,22 @@ restoreBook keys backup dir peer = guardedIO do
             raw <- readStrict (backupManifestFile temporary)
             case (recopied, Aeson.eitherDecodeStrict raw >>= Aeson.parseEither decodeBackup) of
                 (Left e, _) -> Left e <$ removeDirectoryRecursive temporary
-                (_, Left reason) -> Left (NotABackup backup reason) <$ removeDirectoryRecursive temporary
+                (_, Left reason) -> Left (NotABackup backup (detailReason reason)) <$ removeDirectoryRecursive temporary
                 (Right _, Right (catalogBody, catalog, sealed)) -> do
                     loaded <- loadBook keys temporary peer
                     summary <- decodeObject keys peer (catalogRepository catalog) Nothing sealed
                     case loaded of
                         Left e -> Left (RestoredUnreadable e) <$ removeDirectoryRecursive temporary
                         Right stored -> case summary >>= validateSummary catalogBody of
-                            Left e -> Left (NotABackup backup e) <$ removeDirectoryRecursive temporary
+                            Left e -> Left (NotABackup backup (detailReason e)) <$ removeDirectoryRecursive temporary
                             Right (tips, count) -> do
                                 removeFile (backupManifestFile temporary)
                                 when exists (removeDirectory dir)
                                 renameDirectory temporary dir
                                 pure
                                     ( Right
-                                        RestoreReport
-                                            { restoredPath = dir
+                                        RestoreReport {
+                                            restoredPath = dir
                                             , restoredTxCount = Map.size (storedTxs stored)
                                             , restoredMatches =
                                                 tipsOf stored == tips
@@ -328,8 +335,8 @@ copyBook book target repository stored = do
             then Just <$> copied True (recoveryFile book) (recoveryFile target)
             else pure Nothing
     pure
-        Catalog
-            { catalogRepository = repository
+        Catalog {
+            catalogRepository = repository
             , catalogObjects = Map.fromList copiedObjects
             , catalogManifests = Map.fromList copiedManifests
             , catalogRecovery = recovery
@@ -463,4 +470,4 @@ validateSummary catalog (kind, summary) = do
 
 
 guardedIO :: IO (Either BackupError a) -> IO (Either BackupError a)
-guardedIO action = either (Left . BackupFailed . show) id <$> try @IOException action
+guardedIO action = either (Left . BackupFailed . detailReason . show) id <$> try @IOException action

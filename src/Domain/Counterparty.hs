@@ -71,8 +71,8 @@ data CounterpartyRole = Customer | Supplier | Other
 
 
 -- | 利用者が入力する取引先の内容。
-data CounterpartyInput = CounterpartyInput
-    { counterpartyName :: Text
+data CounterpartyInput = CounterpartyInput {
+    counterpartyName :: Text
     , counterpartyKana :: Maybe Text
     , counterpartyRegistration :: Maybe InvoiceRegistrationNumber
     , counterpartyRoles :: NonEmpty CounterpartyRole
@@ -84,8 +84,8 @@ data CounterpartyStatus = Active | Inactive Reason
     deriving stock (Data, Eq, Generic, Show)
 
 
-data Counterparty = Counterparty
-    { counterpartyId :: CounterpartyId
+data Counterparty = Counterparty {
+    counterpartyId :: CounterpartyId
     , counterpartyContent :: CounterpartyInput
     , counterpartyStatus :: CounterpartyStatus
     }

@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data UnpairItemsRequest = UnpairItemsRequest
-    { unpReconciliation :: Text
+data UnpairItemsRequest = UnpairItemsRequest {
+    unpReconciliation :: Text
     , unpObservation :: Text
     , unpReason :: Text
     }

@@ -74,8 +74,8 @@ proofLimit = 1024
 
 
 -- | アドレス（IPv4 は 4 バイト、IPv6 は 16 バイト）。
-data Address = Address
-    { addressIp :: ByteString
+data Address = Address {
+    addressIp :: ByteString
     , addressPort :: Word16
     }
     deriving stock (Eq, Show)

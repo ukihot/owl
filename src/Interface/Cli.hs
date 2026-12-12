@@ -32,6 +32,7 @@ data Invocation
     | InitBook FilePath [(String, String)]
     | MigrateBook FilePath Bool
     | RecoverBook FilePath
+    | RotateKeysBook FilePath
     | CheckBook FilePath
     | UnlockBook FilePath
     | -- | 帳簿・書き先（この下に @.owlbak@ を作る）・原本を含めるか
@@ -43,12 +44,12 @@ data Invocation
 
 
 -- | 使い方を示すサブコマンド。
-data Command = Check | Unlock | Backup | Restore | Init | Migrate | Recover
+data Command = Check | Unlock | Backup | Restore | Init | Migrate | Recover | RotateKeys
     deriving stock (Bounded, Enum, Eq, Show)
 
 
-data Launch = Launch
-    { launchBook :: FilePath
+data Launch = Launch {
+    launchBook :: FilePath
     , launchNetwork :: NetworkChoice
     }
     deriving stock (Eq, Show)
@@ -82,6 +83,7 @@ parseInvocation = \case
         _ -> Left (CommandUsage Migrate)
     "migrate" : _ -> Left (CommandUsage Migrate)
     "peer" : "recover" : rest -> RecoverBook <$> bookOnly Recover rest
+    "peer" : "rotate-keys" : rest -> RotateKeysBook <$> bookOnly RotateKeys rest
     "check" : rest -> CheckBook <$> bookOnly Check rest
     "unlock" : rest -> case partition (== "--force") rest of
         ([_], others) -> UnlockBook <$> bookOnly Unlock others
@@ -156,8 +158,8 @@ defaultListen :: Text
 defaultListen = "0.0.0.0:4433"
 
 
-data Chosen = Chosen
-    { book :: Maybe FilePath
+data Chosen = Chosen {
+    book :: Maybe FilePath
     , offline :: Bool
     , demo :: Bool
     , listen :: Maybe Text

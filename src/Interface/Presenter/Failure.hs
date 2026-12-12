@@ -25,9 +25,10 @@ import Application.Command.Error (AppError (..))
 import Application.Port.Resolve.Reference (displayEntryIn)
 import Domain.Book (BookError (..), BookState, bookChart, bookLedger)
 import Domain.Shared.Id (displayId)
-import Infrastructure.OpenBook (Failure (..), StoreError (..))
+import Infrastructure.OpenBook (Failure (..), StoreError (..), StoreReason (..))
 import Interface.Catalog.Failure
 import Interface.Catalog.Failure.Journal (journalExplanation)
+import Interface.Catalog.Failure.Reason (storeReasonText)
 import Interface.Catalog.Failure.Request (requestExplanation)
 import Interface.Catalog.Form (fieldErrorText)
 import Interface.Catalog.Language (Language)
@@ -46,8 +47,8 @@ presentFieldErrors lang label = Notice Failed . map (\(FieldError key problem) -
 -- | 帳簿の科目表と仕訳から、説明に使う表示を作る。
 labelsFor :: BookState -> FailureLabels
 labelsFor state =
-    FailureLabels
-        { accountLabel = \a -> maybe (displayId a) named (Account.findAccount a chart)
+    FailureLabels {
+        accountLabel = \a -> maybe (displayId a) named (Account.findAccount a chart)
         , subaccountLabel = \s ->
             case [ sub
                  | account <- Account.findAllAccounts chart
@@ -102,7 +103,9 @@ presentFailure lang labels =
                 ]
             StoreLineage es -> [say (NotOneHistory (T.intercalate listSeparator (map errorName es)))]
             StoreReplay e -> [say (CannotReplay (errorName e))]
-            StoreFailed message -> [say (WriteFailed (T.pack message)), say CheckFolder]
+            StoreFailed KeyStoreUnavailableReason ->
+                [say KeyStoreUnavailableMessage, say KeyStoreHint]
+            StoreFailed reason -> [say (WriteFailed (storeReasonText lang reason)), say CheckFolder]
 
 
 {- | 規則の名前（構成子）だけを示す。包む構成子（@…Error@）は中身の名前まで辿る。

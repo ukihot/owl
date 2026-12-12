@@ -40,8 +40,8 @@ import Domain.Ledger.Journal qualified as Journal
 
 notRecognized :: Text -> DecisionRequest
 notRecognized fact =
-    (capitalize fact)
-        { drKind = NonRecognition
+    (capitalize fact) {
+        drKind = NonRecognition
         , drTreatment = NoEntry
         , drOutcome = NoPostingBecause (Just "見積りのみで取引は未成立")
         , drReason = Just "契約前のため認識しない"
@@ -108,8 +108,8 @@ spec = describe "recordDecision" $ do
             let
                 response = committedResponse p
                 amend state how debit credit amount =
-                    (capitalize (responseFact response))
-                        { drOutcome =
+                    (capitalize (responseFact response)) {
+                        drOutcome =
                             AmendLines
                                 (how (displayEntryIn (bookLedger state) original))
                                 ( LineRequest debit Debit amount Nothing Nothing Nothing Nothing Nothing

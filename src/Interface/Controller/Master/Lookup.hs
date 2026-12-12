@@ -16,7 +16,7 @@ data Lookup = PostableAccounts | SummaryAccounts | Counterparties | Offices
     deriving stock (Bounded, Enum, Eq, Ord, Show)
 
 
-data LookupKey = PickPrevious | PickNext | PickAccept | PickClose
+data LookupKey = PickPrevious | PickNext | PickAccept | PickAcceptNext | PickAcceptPrevious | PickClose
     deriving stock (Bounded, Enum, Eq, Ord, Show)
 
 

@@ -10,8 +10,8 @@ import Data.Text (Text)
 import Application.Port.Resolve.Input (OfficeRequest)
 
 
-data ChangeOfficeRequest = ChangeOfficeRequest
-    { coOffice :: Text
+data ChangeOfficeRequest = ChangeOfficeRequest {
+    coOffice :: Text
     , coContent :: OfficeRequest
     , coReason :: Text
     }

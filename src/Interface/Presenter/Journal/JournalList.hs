@@ -22,16 +22,16 @@ import Query.JournalView (JournalRow (..), journalView)
 
 
 -- | 一覧の 1 行。@rowRef@ は帳簿内で一意な短縮 ID（取消の対象に使う）。
-data RowView = RowView
-    { rowRef :: Text
+data RowView = RowView {
+    rowRef :: Text
     , rowCells :: [Text]
     }
     deriving stock (Eq, Show)
 
 
 -- | 一覧の画面：題・枠の名前・空のときの案内・操作の案内・行。
-data JournalScreen = JournalScreen
-    { screenTitle :: Text
+data JournalScreen = JournalScreen {
+    screenTitle :: Text
     , screenLabel :: Text
     , screenEmpty :: Text
     , screenHelp :: Text

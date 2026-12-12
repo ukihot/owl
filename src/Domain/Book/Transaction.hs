@@ -48,8 +48,8 @@ txParents = \case
     Merges (p :| ps) _ -> p : ps
 
 
-data TxHeader = TxHeader
-    { txBook :: BookId
+data TxHeader = TxHeader {
+    txBook :: BookId
     , txId :: Id 'KTx
     , txLink :: TxLink
     , txActor :: Actor
@@ -59,8 +59,8 @@ data TxHeader = TxHeader
 
 
 -- | 再生の順序と末端。末端が 2 つ以上なら分岐しており、更新を拒否する（E-STO-004）。
-data Lineage = Lineage
-    { lineageOrder :: [TxHeader]
+data Lineage = Lineage {
+    lineageOrder :: [TxHeader]
     , lineageTips :: NonEmpty (Id 'KTx)
     }
     deriving stock (Data, Eq, Generic, Show)

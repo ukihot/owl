@@ -1,0 +1,256 @@
+{
+  "entryNotFound": {
+    "what": {
+      "$params": { "entry": "Text" },
+      "text": "Journal entry {entry} does not exist in this book."
+    },
+    "why": { "text": "Only recorded entries can be referred to." },
+    "fix": { "text": "Check the entry's ID in the journal list." }
+  },
+  "duplicateEntryId": {
+    "what": {
+      "$params": { "entry": "Text" },
+      "text": "Journal entry {entry} already exists."
+    },
+    "why": { "text": "Each entry has its own ID." },
+    "fix": { "text": "Try again; a new ID is issued each time." }
+  },
+  "notDraft": {
+    "what": {
+      "$params": { "entry": "Text" },
+      "text": "Journal entry {entry} is not a draft."
+    },
+    "why": { "text": "Only drafts can be edited; posted entries are corrected by new entries." },
+    "fix": { "text": "Reverse or correct the entry instead." }
+  },
+  "lineNotFound": {
+    "what": {
+      "$params": { "entry": "Text", "line": "Int" },
+      "text": "Entry {entry} has no line {line}."
+    },
+    "why": { "text": "Only existing lines can be changed." },
+    "fix": { "text": "Check the line numbers of the entry." }
+  },
+  "reversalOnlyViaReverse": {
+    "what": { "text": "A reversing entry was submitted as an ordinary entry." },
+    "why": { "text": "Reversals are recorded only by the reverse operation, so they stay linked to the original." },
+    "fix": { "text": "Use the reverse operation on the original entry." }
+  },
+  "originKindMismatch": {
+    "what": { "text": "The entry's origin does not match the operation." },
+    "why": { "text": "Each operation records entries of its own kind." },
+    "fix": { "text": "Use the operation meant for this kind of entry." }
+  },
+  "noDebitLine": {
+    "what": { "text": "The entry has no debit line." },
+    "why": { "text": "An entry needs at least one debit and one credit line." },
+    "fix": { "text": "Enter a debit account." }
+  },
+  "noCreditLine": {
+    "what": { "text": "The entry has no credit line." },
+    "why": { "text": "An entry needs at least one debit and one credit line." },
+    "fix": { "text": "Enter a credit account." }
+  },
+  "unbalanced": {
+    "what": {
+      "$params": { "creditTotal": "Text", "debitTotal": "Text" },
+      "text": "Debits {debitTotal} and credits {creditTotal} differ."
+    },
+    "why": { "text": "A posted entry must have equal debit and credit totals (J1)." },
+    "fix": { "text": "Correct the amounts so both sides are equal." }
+  },
+  "unknownAccountOnLine": {
+    "what": {
+      "$params": { "account": "Text", "line": "Int" },
+      "text": "Line {line} uses account {account}, which is not in the chart."
+    },
+    "why": { "text": "Lines can only use accounts in the book's chart (J4)." },
+    "fix": { "text": "Choose an account from the chart." }
+  },
+  "aggregateAccountOnLine": {
+    "what": {
+      "$params": { "account": "Text", "line": "Int" },
+      "text": "Line {line} uses {account}, a summary account."
+    },
+    "why": { "text": "Only postable accounts can be used on a line; a summary account only totals the accounts below it (A3)." },
+    "fix": { "text": "Choose a postable account under it (usually a code with more digits)." }
+  },
+  "inactiveAccountOnLine": {
+    "what": {
+      "$params": { "account": "Text", "line": "Int" },
+      "text": "Line {line} uses {account}, which is deactivated."
+    },
+    "why": { "text": "Deactivated accounts take no new postings (J4)." },
+    "fix": { "text": "Choose an active account, or reactivate this one first." }
+  },
+  "subaccountAccountMismatch": {
+    "what": {
+      "$params": { "account": "Text", "line": "Int", "subaccount": "Text" },
+      "text": "Line {line} uses sub-account {subaccount}, which does not belong to {account}."
+    },
+    "why": { "text": "A sub-account can only be used with its own account (A9)." },
+    "fix": { "text": "Choose a sub-account of this account." }
+  },
+  "inactiveSubaccountOnLine": {
+    "what": {
+      "$params": { "line": "Int", "subaccount": "Text" },
+      "text": "Line {line} uses sub-account {subaccount}, which is deactivated."
+    },
+    "why": { "text": "Deactivated sub-accounts take no new postings." },
+    "fix": { "text": "Choose an active sub-account, or reactivate it first." }
+  },
+  "requiredSubaccountMissing": {
+    "what": {
+      "$params": { "account": "Text", "line": "Int" },
+      "text": "Line {line} uses {account} without a sub-account."
+    },
+    "why": { "text": "This account requires a sub-account on every line (A9)." },
+    "fix": { "text": "Add a sub-account of this account." }
+  },
+  "counterpartyUnknownOnLine": {
+    "what": {
+      "$params": { "counterparty": "Text", "line": "Int" },
+      "text": "Line {line} refers to counterparty {counterparty}, which is not registered."
+    },
+    "why": { "text": "Lines can only refer to registered counterparties (J13)." },
+    "fix": { "text": "Register the counterparty first, or leave it empty." }
+  },
+  "counterpartyInactiveOnLine": {
+    "what": {
+      "$params": { "counterparty": "Text", "line": "Int" },
+      "text": "Line {line} refers to counterparty {counterparty}, which is deactivated."
+    },
+    "why": { "text": "Deactivated counterparties take no new references (MS4)." },
+    "fix": { "text": "Choose an active counterparty, or reactivate it first." }
+  },
+  "outsideFiscalYears": {
+    "what": {
+      "$params": { "date": "Text" },
+      "text": "The date {date} is outside every fiscal year of the book."
+    },
+    "why": { "text": "An entry must fall in a fiscal year (PR3)." },
+    "fix": { "text": "Correct the date, or add the fiscal year first." }
+  },
+  "periodClosed": {
+    "what": {
+      "$params": { "period": "Text" },
+      "text": "The period {period} is closed."
+    },
+    "why": { "text": "A closed period takes no new postings (J5)." },
+    "fix": { "text": "Use a date in an open period, or reopen the period." }
+  },
+  "duplicatePostingKey": {
+    "what": {
+      "$params": { "entry": "Text", "postingKey": "Text" },
+      "text": "The posting key {postingKey} was already used by {entry}."
+    },
+    "why": { "text": "The same posting is recorded only once (J7)." },
+    "fix": { "text": "Check that this is not already recorded." }
+  },
+  "possibleDuplicate": {
+    "what": {
+      "$params": { "entries": "Text" },
+      "text": "A similar entry already exists: {entries}."
+    },
+    "why": { "text": "Entries with the same date, accounts and amount are likely duplicates." },
+    "fix": { "text": "Check those entries; confirm explicitly if this one is different." }
+  },
+  "openingNotOnFirstDay": {
+    "what": {
+      "$params": { "date": "Text" },
+      "text": "The opening entry is dated {date}."
+    },
+    "why": { "text": "An opening entry falls on the first day of the fiscal year." },
+    "fix": { "text": "Use the first day of the fiscal year." }
+  },
+  "openingExists": {
+    "what": {
+      "$params": { "entry": "Text" },
+      "text": "An opening entry already exists: {entry}."
+    },
+    "why": { "text": "A fiscal year has one opening entry." },
+    "fix": { "text": "Correct the existing opening entry instead." }
+  },
+  "notPosted": {
+    "what": {
+      "$params": { "entry": "Text" },
+      "text": "Journal entry {entry} is not posted."
+    },
+    "why": { "text": "Only posted entries can be reversed or corrected." },
+    "fix": { "text": "Post the entry first, or edit the draft." }
+  },
+  "alreadyReversed": {
+    "what": {
+      "$params": { "entry": "Text", "reversal": "Text" },
+      "text": "Journal entry {entry} is already reversed by {reversal}."
+    },
+    "why": { "text": "An entry is reversed only once (J8)." },
+    "fix": { "text": "Nothing to do; correct the reversal if needed." }
+  },
+  "cannotReverseReversal": {
+    "what": {
+      "$params": { "entry": "Text" },
+      "text": "Journal entry {entry} is itself a reversal."
+    },
+    "why": { "text": "A reversal is not reversed again; record a new entry instead." },
+    "fix": { "text": "Record the correct entry as a new one." }
+  },
+  "reversalBeforeOriginal": {
+    "what": {
+      "$params": { "date": "Text" },
+      "text": "The reversal is dated {date}, before the original entry."
+    },
+    "why": { "text": "A reversal cannot precede the entry it reverses." },
+    "fix": { "text": "Use a date on or after the original entry." }
+  },
+  "hasActiveClearings": {
+    "what": {
+      "$params": { "count": "Int", "entry": "Text" },
+      "plural": { "param": "count", "forms": { "one": "Journal entry {entry} is cleared by {count} clearing.", "other": "Journal entry {entry} is cleared by {count} clearings." } }
+    },
+    "why": { "text": "An entry with active clearings is reversed together with them (J10)." },
+    "fix": { "text": "Reverse it with its clearings, or cancel the clearings first." }
+  },
+  "hasActiveAdjustments": {
+    "what": {
+      "$params": { "entries": "Text", "entry": "Text" },
+      "text": "Journal entry {entry} has adjustments: {entries}."
+    },
+    "why": { "text": "An entry with adjustments is corrected together with them." },
+    "fix": { "text": "Correct the adjustments first, or correct them together." }
+  },
+  "cannotAmendAdjustment": {
+    "what": {
+      "$params": { "entry": "Text" },
+      "text": "Journal entry {entry} is an adjustment."
+    },
+    "why": { "text": "An adjustment is not amended again; amend the original entry." },
+    "fix": { "text": "Amend the original entry instead." }
+  },
+  "amendmentBeforeOriginal": {
+    "what": {
+      "$params": { "date": "Text" },
+      "text": "The amendment is dated {date}, before the original entry."
+    },
+    "why": { "text": "An amendment cannot precede the entry it amends." },
+    "fix": { "text": "Use a date on or after the original entry." }
+  },
+  "amendmentOnlyViaCommand": {
+    "what": { "text": "An amendment was submitted as an ordinary entry." },
+    "why": { "text": "Amendments are recorded only by the correction operation, so they stay linked to the original." },
+    "fix": { "text": "Use the correction operation on the original entry." }
+  },
+  "correctionGroupMismatch": {
+    "what": {
+      "$params": { "entries": "Text" },
+      "text": "The entries do not form one correction: {entries}."
+    },
+    "why": { "text": "A correction applies to one original entry and its own adjustments." },
+    "fix": { "text": "Correct the entries one original at a time." }
+  },
+  "noEffectiveChange": {
+    "what": { "text": "The correction changes nothing." },
+    "why": { "text": "A correction must change an amount, account or date." },
+    "fix": { "text": "Change what needs correcting, or cancel." }
+  }
+}

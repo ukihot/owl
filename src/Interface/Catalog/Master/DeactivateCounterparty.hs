@@ -1,4 +1,8 @@
--- | 文言：取引先の使用停止（FR-MST-004 AC-096）。
+{-# LANGUAGE TemplateHaskell #-}
+
+{- | 文言：取引先の使用停止（FR-MST-004 AC-096）。
+文言の正本は @messages/master/deactivate-counterparty/@ の JSON 定義。
+-}
 module Interface.Catalog.Master.DeactivateCounterparty
     ( deactivateCounterpartyTitle
     , deactivateCounterpartyFieldLabel
@@ -7,28 +11,30 @@ module Interface.Catalog.Master.DeactivateCounterparty
 where
 
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language, localeOf)
 import Interface.Controller.Master.DeactivateCounterparty (DeactivateCounterpartyField (..))
 
 
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/master/deactivate-counterparty"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
+
+
 deactivateCounterpartyTitle :: Language -> Text
-deactivateCounterpartyTitle = \case
-    English -> "Stop using a counterparty"
-    Japanese -> "取引先の使用停止"
+deactivateCounterpartyTitle lang = title (localeOf lang)
 
 
 deactivateCounterpartyFieldLabel :: Language -> DeactivateCounterpartyField -> Text
-deactivateCounterpartyFieldLabel = \case
-    English -> \case
-        DeactivateCounterpartyCounterparty -> "Counterparty"
-        DeactivateCounterpartyReason -> "Reason"
-    Japanese -> \case
-        DeactivateCounterpartyCounterparty -> "取引先"
-        DeactivateCounterpartyReason -> "理由"
+deactivateCounterpartyFieldLabel lang = \case
+    DeactivateCounterpartyCounterparty -> fieldDeactivateCounterpartyCounterparty (localeOf lang)
+    DeactivateCounterpartyReason -> fieldDeactivateCounterpartyReason (localeOf lang)
 
 
 deactivateCounterpartyDoneText :: Language -> Text -> Text
-deactivateCounterpartyDoneText = \case
-    English -> \x -> "Stopped using counterparty " <> x <> "."
-    Japanese -> \x -> "取引先 " <> x <> " の使用を停止しました。"
+deactivateCounterpartyDoneText lang = done (localeOf lang)

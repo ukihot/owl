@@ -91,8 +91,8 @@ data Amends = AmendsByCorrection Journal.EntryId | AmendsByAdjustment Journal.En
     deriving stock (Data, Eq, Generic, Show)
 
 
-data EstimateBasis = EstimateBasis
-    { estimateName :: Text
+data EstimateBasis = EstimateBasis {
+    estimateName :: Text
     , estimateValue :: Rational
     , estimateUnit :: Text
     , estimateAssumptions :: [Text]
@@ -101,8 +101,8 @@ data EstimateBasis = EstimateBasis
     deriving stock (Data, Eq, Generic, Show)
 
 
-data Calculation = Calculation
-    { calculationMethod :: Text
+data Calculation = Calculation {
+    calculationMethod :: Text
     , calculationInputs :: [(Text, Rational)]
     , calculationSteps :: [Text]
     , calculationResult :: Money
@@ -111,8 +111,8 @@ data Calculation = Calculation
     deriving stock (Data, Eq, Generic, Show)
 
 
-data DecisionInput = DecisionInput
-    { inputSubjects :: NonEmpty EntityRef
+data DecisionInput = DecisionInput {
+    inputSubjects :: NonEmpty EntityRef
     , inputKind :: DecisionKind
     , inputTreatment :: Policy.Treatment
     , inputOutcome :: Outcome
@@ -135,8 +135,8 @@ data DecisionInput = DecisionInput
 
 
 -- | 影響を帰属させる過年度と科目、その年度内の増減（借方を正とする）。
-data PeriodEffect = PeriodEffect
-    { effectYear :: Year.FiscalYearId
+data PeriodEffect = PeriodEffect {
+    effectYear :: Year.FiscalYearId
     , effectAccount :: AccountId
     , effectAmount :: Money
     , effectCalculation :: Maybe Calculation
@@ -144,8 +144,8 @@ data PeriodEffect = PeriodEffect
     deriving stock (Data, Eq, Generic, Show)
 
 
-data JournalTarget = JournalTarget
-    { targetEntry :: Journal.EntryId
+data JournalTarget = JournalTarget {
+    targetEntry :: Journal.EntryId
     , targetKind :: Journal.EntryKind
     , targetDescription :: Text
     , targetPost :: Bool
@@ -160,8 +160,8 @@ data DecisionStatus = Proposed | Confirmed | Superseded DecisionId Reason | With
     deriving stock (Data, Eq, Generic, Show)
 
 
-data AccountingDecision = AccountingDecision
-    { decisionKey :: DecisionId
+data AccountingDecision = AccountingDecision {
+    decisionKey :: DecisionId
     , recordedInput :: DecisionInput
     , recordedReason :: Reason
     , appliedPolicy :: Maybe PolicyRef
@@ -275,8 +275,8 @@ staleDecisions facts isConfirmedError (DecisionState decisions) =
            ]
 
 
-data DecisionContext = DecisionContext
-    { decisionFacts :: Fact.FactState
+data DecisionContext = DecisionContext {
+    decisionFacts :: Fact.FactState
     , decisionPolicies :: Policy.PolicyState
     , otherSubjectExists :: EntityRef -> Bool
     , decisionPostingContext :: Journal.PostingContext
@@ -587,8 +587,8 @@ draftFrom
     -> Journal.Origin
     -> Journal.DraftInput
 draftFrom decision target lines' source =
-    Journal.DraftInput
-        { Journal.diKind = targetKind target
+    Journal.DraftInput {
+        Journal.diKind = targetKind target
         , Journal.diDate = inputEffectiveOn (decisionInput decision)
         , Journal.diDescription = targetDescription target
         , Journal.diLines = toList lines'

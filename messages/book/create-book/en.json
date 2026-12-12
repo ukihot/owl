@@ -1,0 +1,20 @@
+{
+  "createdBook": {
+    "$params": { "book": "Text" },
+    "text": "Created book {book}."
+  },
+  "field": {
+    "bookName": { "text": "Book name" },
+    "currency": { "text": "Currency" },
+    "entityKind": { "text": "Entity kind" },
+    "entityName": { "text": "Entity name" },
+    "officeAddress": { "text": "Office address" },
+    "officeName": { "text": "Office name" },
+    "officeOpenedOn": { "text": "Office opened on" },
+    "officePostalCode": { "text": "Office postal code (optional)" },
+    "timeZone": { "text": "Time zone" },
+    "yearEnd": { "text": "Year end" },
+    "yearStart": { "text": "Year start" }
+  },
+  "title": { "text": "Create a book" }
+}

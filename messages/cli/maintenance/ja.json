@@ -1,0 +1,15 @@
+{
+  "initMissingOptions": { "text": "帳簿名、事業者名、会計年度開始日、初回拠点の情報を指定してください。" },
+  "terminalRequiredConfirm": { "text": "復旧コードの確認には端末が必要です。" },
+  "terminalRequiredInput": { "text": "復旧コードの入力には端末が必要です。" },
+  "createBookFailed": { "text": "帳簿を作成できませんでした。" },
+  "bookCreated": { "text": "帳簿を作成しました。" },
+  "recoveryWriteDown": { "text": "復旧コードを書き留めてください。すべての端末とこのコードを失うと、帳簿を復号できません。" },
+  "recoveryConfirmPrompt": { "text": "\n6 番目と 19 番目の語を、1 行に 1 語ずつ入力してください。" },
+  "recoveryInputPrompt": { "text": "復旧コードの 24 語を 1 行で入力してください。" },
+  "recoveryCodeUnreadable": { "text": "復旧コードは英小文字の 24 語" },
+  "migrationChecked": { "text": "移行元を検査した Tx の数 {count}" },
+  "migrationDone": { "text": "移行した Tx の数 {count}" },
+  "recoveredVerified": { "text": "復旧した鍵で検証した Tx の数 {count}" },
+  "keysRotated": { "text": "データ暗号化鍵を更新しました（新しい版 {version}）。古い記録は古い版の鍵でそのまま読めます。" }
+}

@@ -15,8 +15,8 @@ newtype AdoptRuleSetRequest = AdoptRuleSetRequest {arRuleSet :: RuleSet}
     deriving stock (Eq, Show)
 
 
-data AdoptRuleSetResponse = AdoptRuleSetResponse
-    { responseRuleSetVersion :: Text
+data AdoptRuleSetResponse = AdoptRuleSetResponse {
+    responseRuleSetVersion :: Text
     , responseRuleCount :: Int
     }
     deriving stock (Eq, Show)

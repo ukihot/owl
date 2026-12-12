@@ -89,9 +89,9 @@ spec = do
         it "never crashes, and what it reads re-encodes to the same bytes" $
             checkCoverage $
                 forAll (oneof [validFields, garbage]) \input ->
-                    cover 30 (decodeFields input /= Nothing) "readable" $
-                        cover 10 (decodeFields input == Nothing) "refused" $
-                            maybe True ((== input) . run . foldMap reencode) (decodeFields input) === True
+                    cover 30 (decodeFields input /= Nothing) "readable"
+                        $ cover 10 (decodeFields input == Nothing) "refused"
+                        $ maybe True ((== input) . run . foldMap reencode) (decodeFields input) === True
 
 
 reencode :: (Int, Value) -> Builder

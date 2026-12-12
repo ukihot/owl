@@ -1,0 +1,108 @@
+{
+  "unknownAccountCode": {
+    "what": {
+      "$params": { "code": "Text" },
+      "text": "There is no account with code {code}."
+    },
+    "why": { "text": "Accounts are entered by their code in the chart." },
+    "fix": { "text": "Check the code in the chart of accounts." }
+  },
+  "unknownSubaccountCode": {
+    "what": {
+      "$params": { "accountCode": "Text", "subaccountCode": "Text" },
+      "text": "Account {accountCode} has no sub-account {subaccountCode}."
+    },
+    "why": { "text": "A sub-account is entered by its code under its own account." },
+    "fix": { "text": "Check the account's sub-accounts." }
+  },
+  "unknownReference": {
+    "what": {
+      "$params": { "reference": "Text" },
+      "text": "Nothing in this book has the ID {reference}."
+    },
+    "why": { "text": "Records are referred to by their ID." },
+    "fix": { "text": "Check the ID in the list." }
+  },
+  "ambiguousReference": {
+    "what": {
+      "$params": { "candidates": "Text", "reference": "Text" },
+      "text": "The ID {reference} matches several records: {candidates}."
+    },
+    "why": { "text": "A short ID must point to exactly one record." },
+    "fix": { "text": "Type more characters of the ID." }
+  },
+  "wrongReferenceKind": {
+    "what": {
+      "$params": { "reference": "Text" },
+      "text": "The ID {reference} is not the kind of record asked for here."
+    },
+    "why": { "text": "Each field takes one kind of record." },
+    "fix": { "text": "Check the ID's prefix (for example JE- for a journal entry)." }
+  },
+  "malformedReference": {
+    "what": {
+      "$params": { "reference": "Text" },
+      "text": "The ID {reference} is not in a readable form."
+    },
+    "why": { "text": "An ID is a prefix and hexadecimal digits." },
+    "fix": { "text": "Copy the ID from the list." }
+  },
+  "tooShortReference": {
+    "what": {
+      "$params": { "reference": "Text" },
+      "text": "The ID {reference} is too short."
+    },
+    "why": { "text": "A short ID needs enough digits to be checked." },
+    "fix": { "text": "Type more characters of the ID." }
+  },
+  "emptyReason": {
+    "what": {
+      "$params": { "field": "Text" },
+      "text": "The reason ({field}) is empty."
+    },
+    "why": { "text": "Every change keeps its reason so it can be explained later." },
+    "fix": { "text": "Write the reason." }
+  },
+  "nonPositiveAmount": {
+    "what": {
+      "$params": { "amount": "Integer" },
+      "text": "The amount {amount} is not positive."
+    },
+    "why": { "text": "A line's amount is more than zero; the side decides its direction." },
+    "fix": { "text": "Enter an amount above zero." }
+  },
+  "unsupportedCurrencyCode": {
+    "what": {
+      "$params": { "currency": "Text" },
+      "text": "The currency {currency} is not supported."
+    },
+    "why": { "text": "The book records amounts in supported currencies only." },
+    "fix": { "text": "Use the book's currency (for example JPY)." }
+  },
+  "invalidContentHash": {
+    "what": { "text": "The content hash is not in a readable form." },
+    "why": { "text": "A hash is an algorithm name and hexadecimal digits." },
+    "fix": { "text": "Copy the hash as shown." }
+  },
+  "invalidDateRange": {
+    "what": {
+      "$params": { "fromDate": "Text", "toDate": "Text" },
+      "text": "The range starts {fromDate}, after its end {toDate}."
+    },
+    "why": { "text": "A range starts on or before its end." },
+    "fix": { "text": "Swap or correct the dates." }
+  },
+  "invalidRegistrationNumber": {
+    "what": { "text": "The invoice registration number is not in the right form." },
+    "why": { "text": "It is T followed by 13 digits." },
+    "fix": { "text": "Check the number on the invoice." }
+  },
+  "ambiguousCounterpartyName": {
+    "what": {
+      "$params": { "candidates": "Text" },
+      "text": "Several active counterparties have this name: {candidates}."
+    },
+    "why": { "text": "A counterparty entered by name must be one." },
+    "fix": { "text": "Enter the counterparty's ID instead." }
+  }
+}

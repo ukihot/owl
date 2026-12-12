@@ -36,10 +36,12 @@ where
 import Control.Exception (IOException, finally, try)
 import Crypto.Random (getRandomBytes)
 import Data.Bits (shiftR, (.&.), (.|.))
+import Data.Char (toLower)
 import Data.Text (Text)
 import Data.Word (Word8)
 import System.Directory (createDirectoryIfMissing, doesFileExist, removeFile)
 import System.FilePath (takeDirectory)
+import System.IO (IOMode (ReadMode), hClose, openBinaryFile)
 
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
@@ -66,9 +68,9 @@ rpIdText (RPId text) = text
 
 
 -- | A named, persistent local authentication realm.
-data LocalRealm = LocalRealm
-    { realmApplication :: !Text
-    -- ^ One lower-case DNS label.
+data LocalRealm = LocalRealm {
+    -- One lower-case DNS label.
+    realmApplication :: !Text
     , realmUUID :: !Text
     -- ^ Canonical lower-case UUID, fixed when the realm was created.
     }
@@ -82,6 +84,12 @@ data RealmError
     | InvalidRealmRPId Text
     | RealmApplicationMismatch Text Text
     | RealmFileUnreadable FilePath String
+    | {- | The realm file is longer than 4 KiB; the fields are its path and
+      the length read (capped at 4097, so a huge file reports 4097).
+      -}
+      RealmFileTooLarge FilePath Int
+    | -- | Not a valid third-party RP ID (see 'thirdPartyRPId').
+      InvalidThirdPartyRPId Text
     deriving stock (Eq, Show)
 
 
@@ -102,9 +110,57 @@ hasskeyTestRPId = RPId "hasskey.test"
 
 {- | An RP ID owned by someone else. Never the default: use it only for a
 service whose credentials the caller is entitled to use.
+
+The text must be a domain name: dot-separated labels of 1..63 characters
+from @a-z@, @A-Z@, @0-9@ and @-@ (not starting or ending with @-@), at most
+253 characters in total, with a final label that is not all digits (so an
+IP address is refused). Internationalized names must be given in punycode
+(@xn--…@). Whitespace, quotes, backslashes, control characters and other
+punctuation are refused, as are @hasskey.invalid@, anything under it and
+@hasskey.test@: those names belong to local realms and tests, and a
+third-party RP ID must not impersonate them. The text is kept as given
+(case included), because the RP ID hash is over the exact string; lower
+case is recommended.
 -}
-thirdPartyRPId :: Text -> RPId
-thirdPartyRPId = RPId
+thirdPartyRPId :: Text -> Either RealmError RPId
+thirdPartyRPId text
+    | isThirdPartyRPId text = Right (RPId text)
+    | otherwise = Left (InvalidThirdPartyRPId text)
+
+
+isThirdPartyRPId :: Text -> Bool
+isThirdPartyRPId text =
+    T.length text >= 1
+        && T.length text <= 253
+        && all isDomainLabel labels
+        && not (allDigits (lastLabel labels))
+        && lowered /= "hasskey.invalid"
+        && not (T.isSuffixOf ".hasskey.invalid" lowered)
+        && lowered /= "hasskey.test"
+    where
+        labels = T.splitOn "." text
+        lowered = T.map toLower text
+        lastLabel [] = ""
+        lastLabel [label] = label
+        lastLabel (_ : rest) = lastLabel rest
+        allDigits label =
+            not (T.null label) && T.all (\c -> c >= '0' && c <= '9') label
+
+
+-- | One DNS label, either case: 1..63 of @a-z A-Z 0-9 -@, no edge hyphens.
+isDomainLabel :: Text -> Bool
+isDomainLabel label =
+    T.length label >= 1
+        && T.length label <= 63
+        && T.all isLabelChar label
+        && not (T.isPrefixOf "-" label)
+        && not (T.isSuffixOf "-" label)
+    where
+        isLabelChar c =
+            (c >= 'a' && c <= 'z')
+                || (c >= 'A' && c <= 'Z')
+                || (c >= '0' && c <= '9')
+                || c == '-'
 
 
 {- | Validate an application name (one lower-case DNS label) and a UUID in
@@ -138,6 +194,10 @@ newLocalRealm application = do
 file does not exist. A stored realm for another application is an error, and
 an existing file, readable or not, is never replaced.
 
+Reading an existing file is capped at 4 KiB ('RealmFileTooLarge');
+symlinks are followed and permissions are not checked, so keep the file
+in a trusted directory.
+
 Creation is safe against concurrent initializers and crashes: the RP ID is
 written in full to a uniquely named temporary file next to the target, then
 published under the target name by an operation that fails if the target
@@ -152,17 +212,22 @@ loadOrCreateRealm path application = do
     if exists then readRealm else create
     where
         readRealm =
-            try (BS.readFile path) >>= \case
+            try (readBounded path (maxRealmFileBytes + 1)) >>= \case
                 Left (e :: IOException) -> pure (Left (RealmFileUnreadable path (show e)))
-                Right bytes -> pure $ do
-                    stored <-
-                        either
-                            (const (Left (InvalidRealmRPId (T.pack path))))
-                            (parseRealmRPId . T.strip)
-                            (TE.decodeUtf8' bytes :: Either TE.UnicodeException Text)
-                    if realmApplication stored == application
-                        then Right stored
-                        else Left (RealmApplicationMismatch application (realmApplication stored))
+                Right bytes
+                    | BS.length bytes > maxRealmFileBytes ->
+                        pure (Left (RealmFileTooLarge path (BS.length bytes)))
+                    | otherwise -> pure $ do
+                        stored <-
+                            either
+                                (const (Left (InvalidRealmRPId (T.pack path))))
+                                (parseRealmRPId . T.strip)
+                                (TE.decodeUtf8' bytes :: Either TE.UnicodeException Text)
+                        if realmApplication stored == application
+                            then Right stored
+                            else
+                                Left
+                                    (RealmApplicationMismatch application (realmApplication stored))
         create =
             newLocalRealm application >>= \case
                 Left failure -> pure (Left failure)
@@ -184,6 +249,30 @@ loadOrCreateRealm path application = do
                             -- Lost the race (or the target appeared meanwhile): use the winner's.
                             appeared <- doesFileExist path
                             if appeared then readRealm else pure (Left (RealmFileUnreadable path (show e)))
+
+
+{- | A realm file holds one RP ID and a newline (well under 200 bytes);
+4 KiB is generous. Reading is capped so a replaced or hostile file cannot
+make this process allocate without bound. Note the file is still followed
+through symlinks and its permissions are not checked.
+-}
+maxRealmFileBytes :: Int
+maxRealmFileBytes = 4096
+
+
+-- | Read at most @limit@ bytes of a file.
+readBounded :: FilePath -> Int -> IO BS.ByteString
+readBounded path limit = do
+    handle <- openBinaryFile path ReadMode
+    let
+        loop remaining chunks
+            | remaining <= 0 = pure (BS.concat (reverse chunks))
+            | otherwise = do
+                chunk <- BS.hGetSome handle remaining
+                if BS.null chunk
+                    then pure (BS.concat (reverse chunks))
+                    else loop (remaining - BS.length chunk) (chunk : chunks)
+    loop limit [] `finally` hClose handle
 
 
 {- | Give the complete file @from@ the name @to@, failing if @to@ exists.

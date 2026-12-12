@@ -1,0 +1,11 @@
+{
+  "title": { "text": "Use a counterparty again" },
+  "field": {
+    "reactivateCounterpartyCounterparty": { "text": "Counterparty" },
+    "reactivateCounterpartyReason": { "text": "Reason" }
+  },
+  "done": {
+    "$params": { "counterparty": "Text" },
+    "text": "Counterparty {counterparty} is in use again."
+  }
+}

@@ -45,8 +45,8 @@ type ObligationId = Id 'KObligation
 
 
 -- | 保存義務ごとに利用者が与える値。納税者の属性は課税期間の記録から取る。
-data ObligationInput = ObligationInput
-    { obligationCategory :: DocumentCategory
+data ObligationInput = ObligationInput {
+    obligationCategory :: DocumentCategory
     , obligationBaseDay :: Maybe Day
     , obligationDeductionClaimed :: Maybe Bool
     , obligationLossYear :: Maybe Bool
@@ -55,8 +55,8 @@ data ObligationInput = ObligationInput
 
 
 -- | 保存期間の計算の記録（入力・規則の組の版・結果・再計算の理由）。
-data RetentionRecord = RetentionRecord
-    { recordedInput :: RetentionInput
+data RetentionRecord = RetentionRecord {
+    recordedInput :: RetentionInput
     , recordedRuleSet :: RuleSetVersion
     , recordedResult :: RetentionResult
     , recordedReason :: Maybe Reason
@@ -68,8 +68,8 @@ data ObligationStatus = ActiveObligation | Released Reason [LegalRuleRef]
     deriving stock (Data, Eq, Generic, Show)
 
 
-data PreservationObligation = PreservationObligation
-    { storedObligationId :: ObligationId
+data PreservationObligation = PreservationObligation {
+    storedObligationId :: ObligationId
     , storedEvidence :: Id 'KEvidence
     , storedPeriod :: TaxPeriodId
     , storedInput :: ObligationInput
@@ -126,8 +126,8 @@ establishObligation i e p input record = PreservationObligation i e p input (rec
 -- | 課税期間の属性と事業年度から、保存期間の計算の入力を作る（登録日は使わない）。
 retentionInputFor :: PeriodProfile -> DateRange -> ObligationInput -> RetentionInput
 retentionInputFor profile year input =
-    RetentionInput
-        { retentionTaxpayer = profileTaxpayerType profile
+    RetentionInput {
+        retentionTaxpayer = profileTaxpayerType profile
         , retentionFiling = profileFiling profile
         , retentionCategory = obligationCategory input
         , retentionBaseDay = obligationBaseDay input

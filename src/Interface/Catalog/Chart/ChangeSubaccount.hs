@@ -1,4 +1,8 @@
--- | 文言：補助科目の変更（FR-MST-003）。
+{-# LANGUAGE TemplateHaskell #-}
+
+{- | 文言：補助科目の変更（FR-MST-003）。
+文言の正本は @messages/chart/change-subaccount/@ の JSON 定義。
+-}
 module Interface.Catalog.Chart.ChangeSubaccount
     ( changeSubaccountTitle
     , changeSubaccountFieldLabel
@@ -7,34 +11,33 @@ module Interface.Catalog.Chart.ChangeSubaccount
 where
 
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language, localeOf)
 import Interface.Controller.Chart.ChangeSubaccount (ChangeSubaccountField (..))
 
 
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/chart/change-subaccount"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
+
+
 changeSubaccountTitle :: Language -> Text
-changeSubaccountTitle = \case
-    English -> "Change a sub-account"
-    Japanese -> "補助科目の変更"
+changeSubaccountTitle lang = title (localeOf lang)
 
 
 changeSubaccountFieldLabel :: Language -> ChangeSubaccountField -> Text
-changeSubaccountFieldLabel = \case
-    English -> \case
-        ChangeSubaccountAccount -> "Account"
-        ChangeSubaccountCode -> "Sub-account"
-        ChangeSubaccountNewCode -> "Code"
-        ChangeSubaccountNewName -> "Name"
-        ChangeSubaccountReason -> "Reason"
-    Japanese -> \case
-        ChangeSubaccountAccount -> "科目"
-        ChangeSubaccountCode -> "補助科目"
-        ChangeSubaccountNewCode -> "コード"
-        ChangeSubaccountNewName -> "名称"
-        ChangeSubaccountReason -> "理由"
+changeSubaccountFieldLabel lang = \case
+    ChangeSubaccountAccount -> fieldAccount (localeOf lang)
+    ChangeSubaccountCode -> fieldCode (localeOf lang)
+    ChangeSubaccountNewCode -> fieldNewCode (localeOf lang)
+    ChangeSubaccountNewName -> fieldNewName (localeOf lang)
+    ChangeSubaccountReason -> fieldReason (localeOf lang)
 
 
 changeSubaccountDoneText :: Language -> Text -> Text
-changeSubaccountDoneText = \case
-    English -> \x -> "Changed sub-account " <> x <> "."
-    Japanese -> \x -> "補助科目 " <> x <> " を変更しました。"
+changeSubaccountDoneText lang = done (localeOf lang)

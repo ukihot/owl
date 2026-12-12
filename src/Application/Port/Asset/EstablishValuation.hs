@@ -10,8 +10,8 @@ import Data.Text (Text)
 import Application.Port.Resolve.Input (EstimateRequest)
 
 
-data EstablishValuationRequest = EstablishValuationRequest
-    { evResource :: Text
+data EstablishValuationRequest = EstablishValuationRequest {
+    evResource :: Text
     , evRecognition :: Text
     -- ^ 資産計上の会計判断
     , evAssetAccount :: Text
@@ -24,8 +24,8 @@ data EstablishValuationRequest = EstablishValuationRequest
     deriving stock (Eq, Show)
 
 
-data EstablishValuationResponse = EstablishValuationResponse
-    { responseValuedResource :: Text
+data EstablishValuationResponse = EstablishValuationResponse {
+    responseValuedResource :: Text
     , responseEstimateDecision :: Text
     -- ^ 見積りを記録した会計判断
     }

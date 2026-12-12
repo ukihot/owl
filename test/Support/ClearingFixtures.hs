@@ -139,8 +139,8 @@ clearingCtx = clearingCtxClosing [P.PeriodId "2027-01"]
 
 clearingCtxClosing :: [P.PeriodId] -> ClearingContext
 clearingCtxClosing closed =
-    ClearingContext
-        { chartState = clearingChart
+    ClearingContext {
+        chartState = clearingChart
         , ledgerState = ledger0
         , findPeriodOfDay = \d -> P.findPeriod (Set.fromList closed) d fy2027
         }
@@ -199,8 +199,8 @@ correctionCtx = correctionCtxClosing [P.PeriodId "2027-01"]
 
 correctionCtxClosing :: [P.PeriodId] -> CorrectionContext
 correctionCtxClosing closed =
-    CorrectionContext
-        { correctionChart = clearingChart
+    CorrectionContext {
+        correctionChart = clearingChart
         , correctionPeriodOf = \d -> P.findPeriod (Set.fromList closed) d fy2027
         , correctionBookStart = P.findFirstDay fy2027
         , correctionCounterparties = emptyCounterparties

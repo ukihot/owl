@@ -1,4 +1,8 @@
--- | 文言：右下に流す通信の表示（設計書 11.7.1）。記号は言語によらない。
+{-# LANGUAGE TemplateHaskell #-}
+
+{- | 文言：右下に流す通信の表示（設計書 11.7.1）。記号は言語によらない。
+文言の正本は @messages/network/pulse/@ の JSON 定義。
+-}
 module Interface.Catalog.Network.Pulse
     ( telemetryText
     , telemetryGlyph
@@ -14,12 +18,23 @@ where
 
 import Data.Text (Text)
 import Data.UUID.Types (UUID)
+import Haraglide.Locale (Locale)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
 import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
 
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language, localeOf)
 import Query.NetworkPulse
+
+
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/network/pulse"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
 
 
 -- | 状態の行。
@@ -32,128 +47,45 @@ data StatusText
 
 
 statusText :: Language -> Bool -> StatusText -> Text
-statusText = \case
-    English -> \demo status ->
-        (if demo then "[demo] " else mempty) <> "hushway · " <> case status of
-            ListeningWith addr peers ->
-                maybe "listening" ("listening on " <>) addr <> " · " <> case peers of
-                    1 -> "1 peer"
-                    n -> T.show n <> " peers"
-            UnreachableWith failure -> failureEn failure <> offlineEn
-            NotRunning -> "not running" <> offlineEn
-            Stopped stop -> stopEn stop <> offlineEn
-    Japanese -> \demo status ->
-        (if demo then "[デモ] " else mempty) <> "hushway · " <> case status of
-            ListeningWith addr peers ->
-                maybe "待受中" (<> " で待受中") addr <> " · 端末 " <> T.show peers <> " 台"
-            UnreachableWith failure -> failureJa failure <> offlineJa
-            NotRunning -> "起動していません" <> offlineJa
-            Stopped stop -> stopJa stop <> offlineJa
+statusText lang demo status = prefix <> "hushway · " <> body
     where
-        stopEn = \case
-            EngineMissing -> "not available"
-            ListenFailed failure ->
-                "cannot listen: " <> case failure of
-                    AddressInUse -> "address in use"
-                    AddressNotAvailable -> "address not available"
-                    PermissionDenied -> "permission denied"
-                    TlsFailure -> "tls setup failed"
-                    OtherListenFailure -> "unknown failure"
-            EngineCrashed -> "stopped"
-            EngineUntrusted -> "refused: the handshake failed"
-            PeerIdUnreadable -> "device id unreadable"
-        stopJa = \case
-            EngineMissing -> "使えません"
-            ListenFailed failure ->
-                "待受できません：" <> case failure of
-                    AddressInUse -> "アドレスが使用中"
-                    AddressNotAvailable -> "使えないアドレス"
-                    PermissionDenied -> "権限がありません"
-                    TlsFailure -> "TLS の準備に失敗"
-                    OtherListenFailure -> "不明な失敗"
-            EngineCrashed -> "停止しました"
-            EngineUntrusted -> "拒否：IPC の確認に失敗"
-            PeerIdUnreadable -> "端末 ID を読めません"
-        offlineEn = " — bookkeeping continues offline"
-        offlineJa = " — オフラインで記帳を続けられます"
+        locale = localeOf lang
+        prefix
+            | demo = statusDemoPrefix locale <> " "
+            | otherwise = mempty
+        body = case status of
+            ListeningWith addr peers -> listening <> " · " <> peersText
+                where
+                    listening = maybe (statusListening locale) (statusListeningOn locale) addr
+                    peersText = statusPeers locale peers
+            UnreachableWith failure -> failureText locale failure <> offline
+            NotRunning -> statusNotRunning locale <> offline
+            Stopped stop -> stopText locale stop <> offline
+        offline = " — " <> statusOffline locale
 
 
 telemetryText :: Language -> Telemetry -> Text
-telemetryText = \case
-    English -> \case
-        Listening addr -> "listening on " <> addr
-        Dialing _ addr -> "dialing " <> addr
-        Incoming _ addr -> "incoming from " <> addr
-        DialFailed addr -> "could not dial " <> addr
-        TooManyConnections addr -> "turned away " <> addr <> ": too many connections"
-        Established c Dialer -> conn c <> " quic up as dialer"
-        Established c Listener -> conn c <> " quic up as listener"
-        Authenticated c peer -> conn c <> " peer " <> short peer <> " authenticated"
-        AuthRejected c reason ->
-            conn c <> " " <> case reason of
-                ProtocolViolation -> "peer broke the auth protocol"
-                LocalOutOfOrder -> "owl answered out of order"
-                LocalRefused -> "we refused the peer's proof"
-                PeerRefused -> "the peer refused our proof"
-                LocalDeclined -> "owl declined to authenticate"
-        StreamRefused c stream -> conn c <> " closed: stream " <> T.show stream <> " before auth"
-        Closed c -> conn c <> " closed"
-        SendFailed failure -> "send failed: " <> failureEn failure
-        ReceiveFailed failure -> "receive failed: " <> failureEn failure
-        Announced n 1 -> "announced manifest #" <> T.show n <> " to 1 peer"
-        Announced n peers -> "announced manifest #" <> T.show n <> " to " <> T.show peers <> " peers"
-        GossipHeard c peer n -> conn c <> " peer " <> short peer <> " announced manifest #" <> T.show n
-        GossipRefused c -> conn c <> " closed: unreadable gossip"
-        StreamBlocked c stream -> conn c <> " closed: stream " <> T.show stream <> " blocked"
-        Checked check -> case check of
-            ChainVerified n -> "verified " <> T.show n <> " tx: every TxDigest and parent link matches"
-            ManifestMatched n tips -> "manifest #" <> T.show n <> " matches: " <> T.show tips <> " tip(s) and the tx count"
-            NoRollback -> "no rollback: the manifest is not older than one seen before"
-            RollbackSuspected now before ->
-                "manifest #" <> T.show now <> " is older than #" <> T.show before <> " seen before: rolled back?"
-            RollbackUndetectable -> "cannot check for rollback: the record of seen manifests is unreadable"
-            IntegrityBroken n -> T.show n <> " mismatch(es) with the manifest: view only"
-            PendingFound n -> T.show n <> " tx saved before the manifest: included on the next save"
-            UnreachableFound n -> T.show n <> " stored tx not in the book: left out"
-            LeftoversFound n -> T.show n <> " file(s) left by an interrupted save"
-            NotSignedYet -> "not signed or encrypted yet: only accidental damage is detected"
-            TxSealed n digest -> "tx sealed sha256:" <> digest <> "… · manifest #" <> T.show n
-    Japanese -> \case
-        Listening addr -> addr <> " で待受中"
-        Dialing _ addr -> addr <> " に接続中"
-        Incoming _ addr -> addr <> " から接続"
-        DialFailed addr -> addr <> " に接続できません"
-        TooManyConnections addr -> addr <> " を断りました：接続数が上限です"
-        Established c Dialer -> conn c <> " QUIC 確立（接続側）"
-        Established c Listener -> conn c <> " QUIC 確立（待受側）"
-        Authenticated c peer -> conn c <> " 端末 " <> short peer <> " を認証"
-        AuthRejected c reason ->
-            conn c <> " " <> case reason of
-                ProtocolViolation -> "相手が認証の手順に違反"
-                LocalOutOfOrder -> "owl の応答の順序が不正"
-                LocalRefused -> "相手の証明を拒否"
-                PeerRefused -> "相手がこちらの証明を拒否"
-                LocalDeclined -> "owl が認証を辞退"
-        StreamRefused c stream -> conn c <> " 切断：認証前のストリーム " <> T.show stream
-        Closed c -> conn c <> " 切断"
-        SendFailed failure -> "送信の失敗：" <> failureJa failure
-        ReceiveFailed failure -> "受信の失敗：" <> failureJa failure
-        Announced n peers -> "Manifest #" <> T.show n <> " を " <> T.show peers <> " 台に告知"
-        GossipHeard c peer n -> conn c <> " 端末 " <> short peer <> " の Manifest #" <> T.show n <> " を受信"
-        GossipRefused c -> conn c <> " 切断：読めない告知"
-        StreamBlocked c stream -> conn c <> " 切断：ストリーム " <> T.show stream <> " が詰まった"
-        Checked check -> case check of
-            ChainVerified n -> "Tx " <> T.show n <> " 件を照合：TxDigest と親の連鎖が一致"
-            ManifestMatched n tips -> "Manifest #" <> T.show n <> " を照合：末端 " <> T.show tips <> " 件と Tx の数が一致"
-            NoRollback -> "巻き戻しなし：以前に受け入れた Manifest より古くない"
-            RollbackSuspected now before -> "Manifest #" <> T.show now <> " は以前の #" <> T.show before <> " より古い：巻き戻しの疑い"
-            RollbackUndetectable -> "巻き戻しを確かめられません：受け入れた番号の記録を読めない"
-            IntegrityBroken n -> "Manifest との不一致 " <> T.show n <> " 件：照会のみ"
-            PendingFound n -> "Manifest の更新前の Tx " <> T.show n <> " 件：次の保存で含める"
-            UnreachableFound n -> "帳簿に含まれない Tx " <> T.show n <> " 件：除外"
-            LeftoversFound n -> "中断した保存の残骸 " <> T.show n <> " 件"
-            NotSignedYet -> "未署名・未暗号化：検出できるのは偶発的な破損だけ"
-            TxSealed n digest -> "Tx を確定 sha256:" <> digest <> "… · Manifest #" <> T.show n
+telemetryText lang = \case
+    Listening addr -> telemetryListening locale addr
+    Dialing _ addr -> telemetryDialing locale addr
+    Incoming _ addr -> telemetryIncoming locale addr
+    DialFailed addr -> telemetryDialFailed locale addr
+    TooManyConnections addr -> telemetryTooManyConnections locale addr
+    Established c Dialer -> telemetryEstablishedDialer locale (conn c)
+    Established c Listener -> telemetryEstablishedListener locale (conn c)
+    Authenticated c peer -> telemetryAuthenticated locale (conn c) (short peer)
+    AuthRejected c reason -> conn c <> " " <> rejectText locale reason
+    StreamRefused c stream -> telemetryStreamRefused locale (conn c) (toInteger stream)
+    Closed c -> telemetryClosed locale (conn c)
+    SendFailed failure -> telemetrySendFailed locale (failureText locale failure)
+    ReceiveFailed failure -> telemetryReceiveFailed locale (failureText locale failure)
+    Announced n peers -> telemetryAnnounced locale (toInteger n) peers
+    GossipHeard c peer n -> telemetryGossipHeard locale (conn c) (toInteger n) (short peer)
+    GossipRefused c -> telemetryGossipRefused locale (conn c)
+    StreamBlocked c stream -> telemetryStreamBlocked locale (conn c) (toInteger stream)
+    Checked check -> checkText locale check
+    where
+        locale = localeOf lang
 
 
 -- | 同じ出来事をまとめた回数。
@@ -185,7 +117,7 @@ telemetryGlyph = \case
         NoRollback -> "✓"
         TxSealed _ _ -> "✓"
         PendingFound _ -> "·"
-        NotSignedYet -> "!"
+        SignaturesVerified _ -> "✓"
         RollbackUndetectable -> "!"
         LeftoversFound _ -> "!"
         UnreachableFound _ -> "!"
@@ -203,22 +135,55 @@ unreachableGlyph = "↯"
 lostGlyph = "✗"
 
 
-failureEn :: IoFailure -> Text
-failureEn = \case
-    NetworkDown -> "network down"
-    NetworkUnreachable -> "network unreachable"
-    HostUnreachable -> "host unreachable"
-    ConnectionReset -> "connection reset"
-    OtherIoFailure -> "i/o error"
+stopText :: Locale -> EngineStop -> Text
+stopText locale = \case
+    EngineMissing -> stopEngineMissing locale
+    ListenFailed failure -> stopListenFailed locale (listenFailureText locale failure)
+    EngineCrashed -> stopEngineCrashed locale
+    EngineUntrusted -> stopEngineUntrusted locale
+    PeerIdUnreadable -> stopPeerIdUnreadable locale
 
 
-failureJa :: IoFailure -> Text
-failureJa = \case
-    NetworkDown -> "ネットワークが停止"
-    NetworkUnreachable -> "ネットワークに届かない"
-    HostUnreachable -> "相手に届かない"
-    ConnectionReset -> "接続のリセット"
-    OtherIoFailure -> "入出力の失敗"
+listenFailureText :: Locale -> ListenFailure -> Text
+listenFailureText locale = \case
+    AddressInUse -> stopListenFailureAddressInUse locale
+    AddressNotAvailable -> stopListenFailureAddressNotAvailable locale
+    PermissionDenied -> stopListenFailurePermissionDenied locale
+    TlsFailure -> stopListenFailureTlsFailure locale
+    OtherListenFailure -> stopListenFailureOther locale
+
+
+rejectText :: Locale -> RejectKind -> Text
+rejectText locale = \case
+    ProtocolViolation -> rejectProtocolViolation locale
+    LocalOutOfOrder -> rejectLocalOutOfOrder locale
+    LocalRefused -> rejectLocalRefused locale
+    PeerRefused -> rejectPeerRefused locale
+    LocalDeclined -> rejectLocalDeclined locale
+
+
+checkText :: Locale -> TrustCheck -> Text
+checkText locale = \case
+    ChainVerified n -> checkChainVerified locale n
+    ManifestMatched n tips -> checkManifestMatched locale (toInteger n) tips
+    NoRollback -> checkNoRollback locale
+    RollbackSuspected now before -> checkRollbackSuspected locale (toInteger before) (toInteger now)
+    RollbackUndetectable -> checkRollbackUndetectable locale
+    IntegrityBroken n -> checkIntegrityBroken locale n
+    PendingFound n -> checkPendingFound locale n
+    UnreachableFound n -> checkUnreachableFound locale n
+    LeftoversFound n -> checkLeftoversFound locale n
+    SignaturesVerified n -> checkSignaturesVerified locale n
+    TxSealed n digest -> checkTxSealed locale digest (toInteger n)
+
+
+failureText :: Locale -> IoFailure -> Text
+failureText locale = \case
+    NetworkDown -> failureNetworkDown locale
+    NetworkUnreachable -> failureNetworkUnreachable locale
+    HostUnreachable -> failureHostUnreachable locale
+    ConnectionReset -> failureConnectionReset locale
+    OtherIoFailure -> failureOther locale
 
 
 conn :: ConnNo -> Text

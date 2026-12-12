@@ -9,8 +9,8 @@ import Data.Text (Text)
 import Data.Time.Calendar (Day)
 
 
-data EditJournalHeaderRequest = EditJournalHeaderRequest
-    { ehEntry :: Text
+data EditJournalHeaderRequest = EditJournalHeaderRequest {
+    ehEntry :: Text
     , ehDate :: Day
     , ehDescription :: Text
     }

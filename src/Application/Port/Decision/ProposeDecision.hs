@@ -10,8 +10,8 @@ import Data.Text (Text)
 import Application.Port.Resolve.Input (DecisionRequest)
 
 
-data ProposeDecisionRequest = ProposeDecisionRequest
-    { pdDecision :: DecisionRequest
+data ProposeDecisionRequest = ProposeDecisionRequest {
+    pdDecision :: DecisionRequest
     }
     deriving stock (Eq, Show)
 

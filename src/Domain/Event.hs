@@ -21,6 +21,7 @@ import Domain.Book.Account (AccountEvent)
 import Domain.Book.Settings (BookEvent)
 import Domain.Clearing.Clearing (ClearingEvent)
 import Domain.Closing (ClosingEvent)
+import Domain.Contract (ContractEvent)
 import Domain.Counterparty (CounterpartyEvent)
 import Domain.Decision (DecisionEvent)
 import Domain.Evidence (EvidenceEvent)
@@ -60,6 +61,7 @@ data DomainEvent
     | ReportEvent ReportEvent
     | OfficeEvent OfficeEvent
     | CounterpartyEvent CounterpartyEvent
+    | ContractEvent ContractEvent
     | TaxpayerEvent TaxpayerEvent
     | PreservationEvent PreservationEvent
     | StorageEvent StorageEvent

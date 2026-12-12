@@ -1,0 +1,10 @@
+{
+  "title": { "text": "拠点の追加" },
+  "field": {
+    "registerOfficeName": { "text": "名称" },
+    "registerOfficePostalCode": { "text": "郵便番号（任意）" },
+    "registerOfficeAddress": { "text": "所在地" },
+    "registerOfficeOpenedOn": { "text": "開設日" }
+  },
+  "done": { "text": "拠点 {office} を追加しました。" }
+}

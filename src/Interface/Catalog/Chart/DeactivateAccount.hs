@@ -1,4 +1,8 @@
--- | 文言：科目の使用停止（FR-ACC-004 AC-096）。
+{-# LANGUAGE TemplateHaskell #-}
+
+{- | 文言：科目の使用停止（FR-ACC-004 AC-096）。
+文言の正本は @messages/chart/deactivate-account/@ の JSON 定義。
+-}
 module Interface.Catalog.Chart.DeactivateAccount
     ( deactivateAccountTitle
     , deactivateAccountFieldLabel
@@ -7,28 +11,30 @@ module Interface.Catalog.Chart.DeactivateAccount
 where
 
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language, localeOf)
 import Interface.Controller.Chart.DeactivateAccount (DeactivateAccountField (..))
 
 
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/chart/deactivate-account"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
+
+
 deactivateAccountTitle :: Language -> Text
-deactivateAccountTitle = \case
-    English -> "Stop using an account"
-    Japanese -> "科目の使用停止"
+deactivateAccountTitle lang = title (localeOf lang)
 
 
 deactivateAccountFieldLabel :: Language -> DeactivateAccountField -> Text
-deactivateAccountFieldLabel = \case
-    English -> \case
-        DeactivateAccountAccount -> "Account"
-        DeactivateAccountReason -> "Reason"
-    Japanese -> \case
-        DeactivateAccountAccount -> "科目"
-        DeactivateAccountReason -> "理由"
+deactivateAccountFieldLabel lang = \case
+    DeactivateAccountAccount -> fieldAccount (localeOf lang)
+    DeactivateAccountReason -> fieldReason (localeOf lang)
 
 
 deactivateAccountDoneText :: Language -> Text -> Text
-deactivateAccountDoneText = \case
-    English -> \x -> "Stopped using account " <> x <> "."
-    Japanese -> \x -> "科目 " <> x <> " の使用を停止しました。"
+deactivateAccountDoneText lang = done (localeOf lang)

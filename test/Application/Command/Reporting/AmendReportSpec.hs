@@ -173,8 +173,8 @@ issuedThenFound judgement = do
 -- | FY2028 に資本で訂正し、FY2027 に消耗品費 +5000・未払金 -5000 の期間別影響額を付ける。
 correction :: Text -> Text -> DecisionRequest
 correction fact assessment =
-    DecisionRequest
-        { drSubjects = fact :| []
+    DecisionRequest {
+        drSubjects = fact :| []
         , drKind = Recognition
         , drTreatment = Expense
         , drOutcome = PostLines (line "3001" Debit 5000 :| [line "2012" Credit 5000])

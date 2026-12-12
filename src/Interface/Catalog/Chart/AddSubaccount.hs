@@ -1,4 +1,8 @@
--- | 文言：補助科目の追加（FR-MST-003）。
+{-# LANGUAGE TemplateHaskell #-}
+
+{- | 文言：補助科目の追加（FR-MST-003）。
+文言の正本は @messages/chart/add-subaccount/@ の JSON 定義。
+-}
 module Interface.Catalog.Chart.AddSubaccount
     ( addSubaccountTitle
     , addSubaccountFieldLabel
@@ -7,30 +11,31 @@ module Interface.Catalog.Chart.AddSubaccount
 where
 
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language, localeOf)
 import Interface.Controller.Chart.AddSubaccount (AddSubaccountField (..))
 
 
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/chart/add-subaccount"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
+
+
 addSubaccountTitle :: Language -> Text
-addSubaccountTitle = \case
-    English -> "Add a sub-account"
-    Japanese -> "補助科目の追加"
+addSubaccountTitle lang = title (localeOf lang)
 
 
 addSubaccountFieldLabel :: Language -> AddSubaccountField -> Text
-addSubaccountFieldLabel = \case
-    English -> \case
-        AddSubaccountAccount -> "Account"
-        AddSubaccountCode -> "Code"
-        AddSubaccountName -> "Name"
-    Japanese -> \case
-        AddSubaccountAccount -> "科目"
-        AddSubaccountCode -> "コード"
-        AddSubaccountName -> "名称"
+addSubaccountFieldLabel lang = \case
+    AddSubaccountAccount -> fieldAccount (localeOf lang)
+    AddSubaccountCode -> fieldCode (localeOf lang)
+    AddSubaccountName -> fieldName (localeOf lang)
 
 
 addSubaccountDoneText :: Language -> Text -> Text
-addSubaccountDoneText = \case
-    English -> \x -> "Added sub-account " <> x <> "."
-    Japanese -> \x -> "補助科目 " <> x <> " を追加しました。"
+addSubaccountDoneText lang = done (localeOf lang)

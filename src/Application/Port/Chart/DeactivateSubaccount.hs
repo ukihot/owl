@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data DeactivateSubaccountRequest = DeactivateSubaccountRequest
-    { dsAccount :: Text
+data DeactivateSubaccountRequest = DeactivateSubaccountRequest {
+    dsAccount :: Text
     , dsCode :: Text
     , dsReason :: Text
     }

@@ -10,8 +10,8 @@ import Data.Text (Text)
 import Domain.Evidence (WaiverKind)
 
 
-data WaiveEvidenceRequest = WaiveEvidenceRequest
-    { weSubject :: Text
+data WaiveEvidenceRequest = WaiveEvidenceRequest {
+    weSubject :: Text
     , weKind :: WaiverKind
     , weReason :: Text
     }

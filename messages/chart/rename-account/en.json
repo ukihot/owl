@@ -1,0 +1,13 @@
+{
+  "title": { "text": "Change an account" },
+  "field": {
+    "account": { "text": "Account" },
+    "newCode": { "text": "Code" },
+    "newName": { "text": "Name" },
+    "reason": { "text": "Reason" }
+  },
+  "done": {
+    "$params": { "account": "Text" },
+    "text": "Changed account {account}."
+  }
+}

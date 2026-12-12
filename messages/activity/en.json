@@ -1,0 +1,13 @@
+{
+  "activity": {
+    "creatingBook": { "text": "creating the book" },
+    "recordingTransaction": { "text": "recording the transaction" },
+    "reversingJournal": { "text": "reversing the journal" },
+    "savingSettings": { "text": "saving settings" },
+    "savingMaster": { "text": "saving master data" }
+  },
+  "elapsed": {
+    "$params": { "seconds": "Int" },
+    "text": " · {seconds}s"
+  }
+}

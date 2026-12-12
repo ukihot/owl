@@ -9,8 +9,8 @@ import Data.Text (Text)
 import Data.Time.Calendar (Day)
 
 
-data MarkAvailableRequest = MarkAvailableRequest
-    { avResource :: Text
+data MarkAvailableRequest = MarkAvailableRequest {
+    avResource :: Text
     , avDate :: Day
     , avReason :: Text
     }

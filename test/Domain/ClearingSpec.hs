@@ -44,22 +44,22 @@ spec = do
                 `shouldSatisfy` \case
                     Right [ClearingRecorded c] -> clearingId c == cid 1 && clearingStatus c == Active && replaces c == Nothing
                     _ -> False
-        it "UC-005 accepts the second settlement up to the remaining amount" $
-            shouldAccept $
-                runClearing
-                    (clearingsFrom [RecordClearing (cid 1) (clearing (day 2027 2 28) [alloc debt1M pay600L 600000])])
-                    (RecordClearing (cid 2) (clearing (day 2027 3 31) [alloc debt1M pay400L 400000]))
-        it "UC-006 accepts one payment allocated to three debts" $
-            shouldAccept $
-                runClearing
-                    emptyClearingState
-                    ( RecordClearing
-                        (cid 1)
-                        ( clearing
-                            (day 2027 3 10)
-                            [alloc debtAL bulkL 300000, alloc debtBL bulkL 200000, alloc debtCL bulkL 50000]
-                        )
+        it "UC-005 accepts the second settlement up to the remaining amount"
+            $ shouldAccept
+            $ runClearing
+                (clearingsFrom [RecordClearing (cid 1) (clearing (day 2027 2 28) [alloc debt1M pay600L 600000])])
+                (RecordClearing (cid 2) (clearing (day 2027 3 31) [alloc debt1M pay400L 400000]))
+        it "UC-006 accepts one payment allocated to three debts"
+            $ shouldAccept
+            $ runClearing
+                emptyClearingState
+                ( RecordClearing
+                    (cid 1)
+                    ( clearing
+                        (day 2027 3 10)
+                        [alloc debtAL bulkL 300000, alloc debtBL bulkL 200000, alloc debtCL bulkL 50000]
                     )
+                )
         it "FR-CLR-007 accepts leaving part of a payment unapplied" $
             shouldAccept
                 ( runClearing
@@ -127,15 +127,15 @@ spec = do
         it "accepts exactly the remaining amount" $
             shouldAccept
                 (runClearing s1 (RecordClearing (cid 2) (clearing (day 2027 3 31) [alloc debt1M pay400L 400000])))
-        it "a cancelled clearing no longer counts toward the limit" $
-            shouldAccept $
-                runClearing
-                    ( clearingsFrom
-                        [ RecordClearing (cid 1) (clearing (day 2027 2 28) [alloc debt1M pay600L 600000])
-                        , CancelClearing (cid 1) why
-                        ]
-                    )
-                    (RecordClearing (cid 2) (clearing (day 2027 4 5) [alloc debt1M over700L 700000]))
+        it "a cancelled clearing no longer counts toward the limit"
+            $ shouldAccept
+            $ runClearing
+                ( clearingsFrom
+                    [ RecordClearing (cid 1) (clearing (day 2027 2 28) [alloc debt1M pay600L 600000])
+                    , CancelClearing (cid 1) why
+                    ]
+                )
+                (RecordClearing (cid 2) (clearing (day 2027 4 5) [alloc debt1M over700L 700000]))
 
     describe "C1 FR-TRC-007 会計上成立しない関係の拒否" $ do
         let

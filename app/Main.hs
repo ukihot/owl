@@ -34,11 +34,13 @@ import Interface.Cli
 import Interface.Maintenance (runMaintenance)
 import Interface.Presenter.Network.Pulse (Source (..))
 import Interface.Tui (NetworkFeed (..), failDevice, failLaunch, runTui)
+import Interface.Utf8 (forceUtf8)
 import Query.NetworkPulse (EngineStop, Telemetry)
 
 
 main :: IO ()
 main = do
+    forceUtf8
     invocation <- either failLaunch pure . parseInvocation =<< getArgs
     peer <-
         deviceFile >>= loadPeerId >>= \case

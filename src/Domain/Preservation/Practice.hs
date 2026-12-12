@@ -31,8 +31,8 @@ data SearchArrangement
     deriving stock (Data, Eq, Generic, Show)
 
 
-data PracticeDeclaration = PracticeDeclaration
-    { declaredArrangement :: SearchArrangement
+data PracticeDeclaration = PracticeDeclaration {
+    declaredArrangement :: SearchArrangement
     , declaredAnswers :: Map Condition Bool
     }
     deriving stock (Data, Eq, Generic, Show)

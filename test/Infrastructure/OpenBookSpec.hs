@@ -73,7 +73,7 @@ spec = describe "OpenBook" $ do
         it "reports what was verified on opening" $ withTempDir \root -> do
             _ <- twoTxs root
             openedChecks <$> opened root
-                `shouldReturn` [ChainVerified 2, ManifestMatched 2 1, NoRollback]
+                `shouldReturn` [ChainVerified 2, SignaturesVerified 2, ManifestMatched 2 1, NoRollback]
         it "reports each save with the new manifest number and the start of its TxDigest" $ withTempDir \root -> do
             recorded <- twoTxs root
             case openedChecks recorded of
@@ -83,7 +83,7 @@ spec = describe "OpenBook" $ do
             _ <- twoTxs root
             saveSeen root (Map.fromList [(testPeer, 9)])
             openedChecks <$> opened root
-                `shouldReturn` [ChainVerified 2, ManifestMatched 2 1, RollbackSuspected 2 9]
+                `shouldReturn` [ChainVerified 2, SignaturesVerified 2, ManifestMatched 2 1, RollbackSuspected 2 9]
         it "FR-SYN-007 does not claim no rollback when the record of seen manifests is unreadable" $ withTempDir \root -> do
             _ <- twoTxs root
             BS.writeFile (seenFile root) "broken = ["

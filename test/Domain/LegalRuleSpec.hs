@@ -32,8 +32,8 @@ setVer = fromMaybe (error "fixture set version") (mkRuleSetVersion "test-2027.1"
 
 checkedSource :: Source
 checkedSource =
-    Source
-        { authority = "国税庁"
+    Source {
+        authority = "国税庁"
         , title = "検証用の資料"
         , url = "https://www.nta.go.jp/example"
         , publishedOn = day 2025 4 1
@@ -45,8 +45,8 @@ checkedSource =
 -- | 2026-10-01 から適用される、一次資料で確認済みの規則（版 1）。
 rule :: LegalRule
 rule =
-    LegalRule
-        { ruleId = rid "test.rate"
+    LegalRule {
+        ruleId = rid "test.rate"
         , ruleVersion = ver 1
         , appliesTo = anyone
         , effective = EffectivePeriod (day 2026 4 1) (day 2026 10 1) Nothing
@@ -63,8 +63,8 @@ rule =
 amended :: [LegalRule]
 amended =
     [ firstVersion
-    , rule
-        { ruleVersion = ver 2
+    , rule {
+        ruleVersion = ver 2
         , effective = EffectivePeriod (day 2027 4 1) (day 2027 10 1) Nothing
         , value = Percentage 0.3
         }
@@ -136,8 +136,8 @@ spec = do
                 ]
         it "keeps a draft from any site (it is never used to judge)" $
             validateRule
-                rule
-                    { review = Draft
+                rule {
+                    review = Draft
                     , source = checkedSource {url = "https://tax-blog.example.com/", verifiedOn = Nothing}
                     }
                 `shouldBe` []
@@ -146,8 +146,8 @@ spec = do
                 `shouldBe` [MissingVerification (rid "test.rate") (ver 1)]
         it "requires the authority, title, URL and provision" $
             validateRule
-                rule
-                    { review = Draft
+                rule {
+                    review = Draft
                     , source = checkedSource {authority = "", title = " ", url = "", provision = ""}
                     }
                 `shouldBe` map (EmptySourceField (rid "test.rate") (ver 1)) ["authority", "title", "url", "provision"]
@@ -179,8 +179,8 @@ spec = do
         it "reports every problem at once" $
             length
                 ( validateRule
-                    rule
-                        { source = checkedSource {verifiedOn = Nothing, title = ""}
+                    rule {
+                        source = checkedSource {verifiedOn = Nothing, title = ""}
                         , value = Percentage 2
                         }
                 )
@@ -225,8 +225,8 @@ spec = do
             let
                 set =
                     setOf
-                        [ rule
-                            { appliesTo =
+                        [ rule {
+                            appliesTo =
                                 anyone {forTaxpayers = [IndividualBusiness], forAcquisitions = [EmailAttachment, WebDownload]}
                             }
                         ]
@@ -249,18 +249,18 @@ spec = do
                 let
                     d = addDays offset (day 2026 9 1)
                     later =
-                        rule
-                            { ruleVersion = ver 3
+                        rule {
+                            ruleVersion = ver 3
                             , effective = EffectivePeriod (day 2028 4 1) (day 2028 10 1) Nothing
                             , review = status
                             }
                     old = selectRule (setOf amended) (rid "test.rate") individual d
                     new = selectRule (setOf (amended <> [later])) (rid "test.rate") individual d
                 in
-                    cover 3 (isGap old) "no rule yet" $
-                        cover 30 (fmap (ruleVersionNumber . ruleVersion) old == Right 1) "version 1" $
-                            cover 30 (fmap (ruleVersionNumber . ruleVersion) old == Right 2) "version 2" $
-                                new === old
+                    cover 3 (isGap old) "no rule yet"
+                        $ cover 30 (fmap (ruleVersionNumber . ruleVersion) old == Right 1) "version 1"
+                        $ cover 30 (fmap (ruleVersionNumber . ruleVersion) old == Right 2) "version 2"
+                        $ new === old
 
     describe "6.19.1 FR-RUL-004 FR-RUL-005 規則の組の採用（正本に写しを記録する）" $ do
         let

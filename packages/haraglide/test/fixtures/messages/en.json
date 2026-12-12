@@ -1,0 +1,66 @@
+{
+  "$comment": "Base locale.",
+  "app": {
+    "title": {
+      "text": "Haraglide"
+    }
+  },
+  "greeting": {
+    "$comment": "Shown on the home screen.",
+    "$context": "name is the user's display name.",
+    "$params": {
+      "name": "Text"
+    },
+    "text": "Hello, {name}!"
+  },
+  "inbox": {
+    "$params": {
+      "count": "Int"
+    },
+    "plural": {
+      "param": "count",
+      "forms": {
+        "one": "{count} message",
+        "other": "{count} messages"
+      }
+    }
+  },
+  "status": {
+    "$params": {
+      "state": "Text"
+    },
+    "select": {
+      "param": "state",
+      "forms": {
+        "open": "Open",
+        "closed": "Closed",
+        "$default": "Unknown"
+      }
+    }
+  },
+  "braces": {
+    "text": "Use {{name}} literally"
+  },
+  "onlyEnglish": {
+    "text": "Not translated yet"
+  },
+  "pair": {
+    "$params": {
+      "x": "Text",
+      "_x": "Text"
+    },
+    "text": "{x} and {_x}"
+  },
+  "params": {
+    "$params": {
+      "n": "Int"
+    },
+    "text": "{n} things"
+  },
+  "helloLocale": {
+    "$params": {
+      "locale": "Text"
+    },
+    "text": "Hello {locale}"
+  }
+}

@@ -9,8 +9,8 @@ import Data.Text (Text)
 import Data.Time.Calendar (Day)
 
 
-data AddFiscalYearRequest = AddFiscalYearRequest
-    { afStart :: Day
+data AddFiscalYearRequest = AddFiscalYearRequest {
+    afStart :: Day
     , afEnd :: Day
     }
     deriving stock (Eq, Show)

@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data ReactivateSubaccountRequest = ReactivateSubaccountRequest
-    { rsAccount :: Text
+data ReactivateSubaccountRequest = ReactivateSubaccountRequest {
+    rsAccount :: Text
     , rsCode :: Text
     , rsReason :: Text
     }

@@ -58,6 +58,7 @@ data Kind
     | KActor
     | KSession
     | KInvitation
+    | KContract
 
 
 newtype Id (k :: Kind) = Id UUID
@@ -155,6 +156,9 @@ instance HasPrefix 'KSubaccount where prefix _ = "SUB"
 
 
 instance HasPrefix 'KCounterparty where prefix _ = "CP"
+
+
+instance HasPrefix 'KContract where prefix _ = "CTR"
 
 
 instance HasPrefix 'KTaxpayer where prefix _ = "TXP"

@@ -70,8 +70,8 @@ spec = describe "startReconciliation" $ do
             ( startReconciliation
                 (envOn 6)
                 (ssState ss)
-                (startRequest ss)
-                    { stBalance = Just (StatementBalanceRequest (read "2027-02-28") 940001 "EVD-00000000")
+                (startRequest ss) {
+                    stBalance = Just (StatementBalanceRequest (read "2027-02-28") 940001 "EVD-00000000")
                     }
             )
             `shouldBe` [UnknownReference "EVD-00000000"]

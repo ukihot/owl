@@ -74,9 +74,9 @@ spec = do
                         Just ('T', digits) -> T.length digits == 13 && T.all (`elem` ['0' .. '9']) digits
                         _ -> False
                 in
-                    cover 20 wellFormed "形式どおり" $
-                        cover 20 (not wellFormed) "形式違い" $
-                            isJust (mkInvoiceRegistrationNumber raw) === wellFormed
+                    cover 20 wellFormed "形式どおり"
+                        $ cover 20 (not wellFormed) "形式違い"
+                        $ isJust (mkInvoiceRegistrationNumber raw) === wellFormed
 
     describe "RegisterCounterparty（FR-MST-004）" $ do
         it "登録した取引先は有効で、内容を保持する" $ do

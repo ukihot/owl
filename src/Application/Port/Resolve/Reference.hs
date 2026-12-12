@@ -19,6 +19,7 @@ module Application.Port.Resolve.Reference
     , resolveReconciliation
     , resolveResource
     , resolveOffice
+    , resolveContract
     , resolveCounterparty
     , findCounterpartyByName
     , resolveStatementItem
@@ -42,6 +43,7 @@ module Application.Port.Resolve.Reference
     , displayReconciliationIn
     , displayResourceIn
     , displayOfficeIn
+    , displayContractIn
     , displayCounterpartyIn
     , displayObservationIn
     , displayImportIn
@@ -68,6 +70,7 @@ import Domain.Book
     )
 import Domain.Clearing (ClearingId, ClearingState, clearingId, findAllClearings)
 import Domain.Closing (CloseId, ClosingState, allCloses, closeId)
+import Domain.Contract (ContractId, ContractState, contractId, findAllContracts)
 import Domain.Counterparty
     ( CounterpartyId
     , CounterpartyInput (..)
@@ -180,6 +183,10 @@ resolveOffice = resolveAmong . officeIds
 
 resolveCounterparty :: CounterpartyState -> Text -> Either [RequestError] CounterpartyId
 resolveCounterparty = resolveAmong . counterpartyIds
+
+
+resolveContract :: ContractState -> Text -> Either [RequestError] ContractId
+resolveContract = resolveAmong . contractIds
 
 
 {- | 名称（前後の空白を除いて完全一致）が同じ有効な取引先。なければ 'Nothing'、複数あれば曖昧として拒否する。
@@ -297,6 +304,10 @@ displayCounterpartyIn :: CounterpartyState -> CounterpartyId -> Text
 displayCounterpartyIn = displayIdAmong . counterpartyIds
 
 
+displayContractIn :: ContractState -> ContractId -> Text
+displayContractIn = displayIdAmong . contractIds
+
+
 displayCloseIn :: ClosingState -> CloseId -> Text
 displayCloseIn = displayIdAmong . closeIds
 
@@ -368,6 +379,10 @@ officeIds = map officeId . findAllOffices
 
 counterpartyIds :: CounterpartyState -> [CounterpartyId]
 counterpartyIds = map counterpartyId . findAllCounterparties
+
+
+contractIds :: ContractState -> [ContractId]
+contractIds = map contractId . findAllContracts
 
 
 closeIds :: ClosingState -> [CloseId]

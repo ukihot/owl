@@ -58,8 +58,8 @@ data OfficeInput = OfficeInput {officeName :: Text, officeAddress :: OfficeAddre
     deriving stock (Data, Eq, Generic, Show)
 
 
-data Office = Office
-    { officeId :: OfficeId
+data Office = Office {
+    officeId :: OfficeId
     , officeContent :: OfficeInput
     , closedOn :: Maybe Day
     , isPrimary :: Bool

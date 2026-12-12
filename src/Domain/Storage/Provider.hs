@@ -104,8 +104,8 @@ data RetentionFeature = RetentionFeature RetentionFeatureKind FeatureCheck
     deriving stock (Data, Eq, Generic, Show)
 
 
-data StorageInput = StorageInput
-    { providerType :: ProviderType
+data StorageInput = StorageInput {
+    providerType :: ProviderType
     , identity :: StorageIdentity
     , capabilities :: Set StorageOperation
     , retentionFeatures :: [RetentionFeature]
@@ -113,8 +113,8 @@ data StorageInput = StorageInput
     deriving stock (Data, Eq, Generic, Show)
 
 
-data StorageProvider = StorageProvider
-    { storedStorageId :: StorageId
+data StorageProvider = StorageProvider {
+    storedStorageId :: StorageId
     , storedStorageInput :: StorageInput
     }
     deriving stock (Data, Eq, Generic, Show)

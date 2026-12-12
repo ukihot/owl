@@ -1,4 +1,8 @@
--- | 文言：補助科目の指定（FR-MST-003）。
+{-# LANGUAGE TemplateHaskell #-}
+
+{- | 文言：補助科目の指定（FR-MST-003）。
+文言の正本は @messages/chart/set-subaccount-requirement/@ の JSON 定義。
+-}
 module Interface.Catalog.Chart.SetSubaccountRequirement
     ( setSubaccountRequirementTitle
     , setSubaccountRequirementFieldLabel
@@ -7,30 +11,31 @@ module Interface.Catalog.Chart.SetSubaccountRequirement
 where
 
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language, localeOf)
 import Interface.Controller.Chart.SetSubaccountRequirement (SetSubaccountRequirementField (..))
 
 
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/chart/set-subaccount-requirement"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
+
+
 setSubaccountRequirementTitle :: Language -> Text
-setSubaccountRequirementTitle = \case
-    English -> "Sub-account requirement"
-    Japanese -> "補助科目の指定"
+setSubaccountRequirementTitle lang = title (localeOf lang)
 
 
 setSubaccountRequirementFieldLabel :: Language -> SetSubaccountRequirementField -> Text
-setSubaccountRequirementFieldLabel = \case
-    English -> \case
-        SetSubaccountRequirementAccount -> "Account"
-        SetSubaccountRequirementRequired -> "Require a sub-account"
-        SetSubaccountRequirementReason -> "Reason"
-    Japanese -> \case
-        SetSubaccountRequirementAccount -> "科目"
-        SetSubaccountRequirementRequired -> "補助科目を必須にする"
-        SetSubaccountRequirementReason -> "理由"
+setSubaccountRequirementFieldLabel lang = \case
+    SetSubaccountRequirementAccount -> fieldAccount (localeOf lang)
+    SetSubaccountRequirementRequired -> fieldRequired (localeOf lang)
+    SetSubaccountRequirementReason -> fieldReason (localeOf lang)
 
 
 setSubaccountRequirementDoneText :: Language -> Text -> Text
-setSubaccountRequirementDoneText = \case
-    English -> \x -> "Changed whether account " <> x <> " requires a sub-account."
-    Japanese -> \x -> "科目 " <> x <> " の補助科目の指定を変えました。"
+setSubaccountRequirementDoneText lang = done (localeOf lang)

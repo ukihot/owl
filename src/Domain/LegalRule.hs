@@ -68,8 +68,8 @@ data TaxpayerType = IndividualBusiness | Corporation
 
 
 -- | 規則の対象。空のリストは「限定しない」。
-data Applicability = Applicability
-    { forTaxpayers :: [TaxpayerType]
+data Applicability = Applicability {
+    forTaxpayers :: [TaxpayerType]
     , forDocuments :: [DocumentKind]
     , forAcquisitions :: [AcquisitionMethod]
     }
@@ -81,8 +81,8 @@ anyone = Applicability [] [] []
 
 
 -- | 規則を当てはめる対象の属性。分からない属性は 'Nothing'（限定のある規則には当てはまらない）。
-data Subject = Subject
-    { subjectTaxpayer :: Maybe TaxpayerType
+data Subject = Subject {
+    subjectTaxpayer :: Maybe TaxpayerType
     , subjectDocument :: Maybe DocumentKind
     , subjectAcquisition :: Maybe AcquisitionMethod
     }
@@ -90,8 +90,8 @@ data Subject = Subject
 
 
 -- | 施行日と適用期間（終了日を含む。終了日のないものは改正まで）。
-data EffectivePeriod = EffectivePeriod
-    { enactedOn :: Day
+data EffectivePeriod = EffectivePeriod {
+    enactedOn :: Day
     , appliesFrom :: Day
     , appliesUntil :: Maybe Day
     }
@@ -143,8 +143,8 @@ data PeriodBasis = BusinessYear | ConsumptionTaxPeriod
 {- | 出典（FR-RUL-002）。施行日・適用期間・規則の版は規則そのものが持つ。
 確認日は一次資料で値を確かめた日（下書きにはない）。
 -}
-data Source = Source
-    { authority :: Text
+data Source = Source {
+    authority :: Text
     , title :: Text
     , url :: Text
     , publishedOn :: Day
@@ -156,8 +156,8 @@ data Source = Source
 
 
 -- | 規則（不変。改正は新しい版）。
-data LegalRule = LegalRule
-    { ruleId :: RuleId
+data LegalRule = LegalRule {
+    ruleId :: RuleId
     , ruleVersion :: RuleVersion
     , appliesTo :: Applicability
     , effective :: EffectivePeriod
@@ -250,8 +250,8 @@ mkRuleSetVersion t
     | otherwise = Just (RuleSetVersion (T.strip t))
 
 
-data RuleSet = RuleSet
-    { storedSetVersion :: RuleSetVersion
+data RuleSet = RuleSet {
+    storedSetVersion :: RuleSetVersion
     , storedRules :: [LegalRule]
     }
     deriving stock (Data, Eq, Generic, Show)
@@ -333,8 +333,8 @@ appliesToSubject a s =
 
 
 -- | 帳簿が採用した規則の組（写し）。過去の判定は、その判定で使った版で再現する（FR-RUL-005）。
-data LegalRuleState = LegalRuleState
-    { adoptedSets :: Map.Map RuleSetVersion RuleSet
+data LegalRuleState = LegalRuleState {
+    adoptedSets :: Map.Map RuleSetVersion RuleSet
     , adoptedRules :: Map.Map (RuleId, RuleVersion) LegalRule
     -- ^ 採用した規則の版の索引（組をまたいで、同じ版は同じ内容）
     }
@@ -389,8 +389,8 @@ decide (AdoptRuleSet set) state =
 
 applyEvent :: LegalRuleState -> LegalRuleEvent -> LegalRuleState
 applyEvent state (RuleSetAdopted set) =
-    LegalRuleState
-        { adoptedSets = Map.insert (ruleSetVersion set) set (adoptedSets state)
+    LegalRuleState {
+        adoptedSets = Map.insert (ruleSetVersion set) set (adoptedSets state)
         , adoptedRules =
             Map.union
                 (adoptedRules state)

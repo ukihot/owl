@@ -112,8 +112,8 @@ data ReportStage = Finalized | Approved | Issued
     deriving stock (Data, Eq, Generic, Ord, Show)
 
 
-data AffectedPeriod = AffectedPeriod
-    { affectedPeriod :: PeriodId
+data AffectedPeriod = AffectedPeriod {
+    affectedPeriod :: PeriodId
     , closedBy :: Maybe (Id 'KClose)
     , reportedIn :: [(Id 'KReport, ReportStage)]
     }
@@ -207,8 +207,7 @@ allAssessments :: AssessmentState -> [Assessment]
 allAssessments (AssessmentState m) = Map.elems m
 
 
-data AssessmentContext = AssessmentContext
-    {periodFor :: EntityRef -> Maybe AffectedPeriod, policyOn :: Day -> Maybe PolicyRef}
+data AssessmentContext = AssessmentContext {periodFor :: EntityRef -> Maybe AffectedPeriod, policyOn :: Day -> Maybe PolicyRef}
 
 
 data AssessmentCommand

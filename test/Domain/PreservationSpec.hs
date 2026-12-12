@@ -96,8 +96,8 @@ tamperRecord m =
 -- | すべての要件を満たした電子取引データの評価の入力。
 compliant :: RuleSet -> PeriodProfile -> PreservationObligation -> ComplianceInput
 compliant set profile obligation =
-    ComplianceInput
-        { ciClassification = Just ElectronicTransactionPreservation
+    ComplianceInput {
+        ciClassification = Just ElectronicTransactionPreservation
         , ciObligations = [obligation]
         , ciRecords = [tamperRecord TimestampReceived]
         , ciTaxProfile = Just profile
@@ -119,8 +119,8 @@ findingsOf set input = let (_, _, fs) = assessCompliance set input in fs
 
 prsContext :: RuleSet -> PeriodProfile -> [LocationFact] -> PreservationContext
 prsContext set profile facts =
-    PreservationContext
-        { evidenceFacts = \e ->
+    PreservationContext {
+        evidenceFacts = \e ->
             if e == evidence
                 then Just (EvidenceFacts EmailAttachment txDay)
                 else if e == regulation then Just (EvidenceFacts PaperOriginal txDay) else Nothing
@@ -140,8 +140,8 @@ run ctx = foldl' step (Right emptyPreservation)
 
 
 -- | P-22 の入力：各要件を満たすかどうかの組。
-data Gaps = Gaps
-    { withRules :: Bool
+data Gaps = Gaps {
+    withRules :: Bool
     , withAnswers :: Bool
     , freshCheck :: Bool
     , withTamper :: Bool
@@ -212,8 +212,8 @@ spec = do
         it "FR-ETX-004 does not grant the exemption by an export feature when its precondition is denied" $ do
             let
                 denied =
-                    (declaredYes set OrganizedPaperOutput)
-                        { declaredAnswers =
+                    (declaredYes set OrganizedPaperOutput) {
+                        declaredAnswers =
                             Map.insert
                                 (Condition "etx.download-on-request")
                                 False
@@ -279,8 +279,8 @@ spec = do
                 forAll gaps \g ->
                     let
                         input =
-                            ok
-                                { ciDeclaration =
+                            ok {
+                                ciDeclaration =
                                     Just
                                         ( if withAnswers g
                                             then declaredYes set SalesThresholdExemption
@@ -293,9 +293,9 @@ spec = do
                                 }
                         result = resultOf (if withRules g then Just set else Nothing) input
                     in
-                        cover 30 (isComplete g) "complete" $
-                            cover 30 (not (isComplete g)) "with a gap" $
-                                (result == Compliant) === isComplete g
+                        cover 30 (isComplete g) "complete"
+                            $ cover 30 (not (isComplete g)) "with a gap"
+                            $ (result == Compliant) === isComplete g
 
     describe "FR-PRS-001〜004 分類・保存義務・保存措置（decide）" $ do
         let

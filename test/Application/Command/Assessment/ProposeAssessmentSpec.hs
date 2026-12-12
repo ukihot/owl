@@ -44,8 +44,8 @@ spec = describe "proposeAssessment" $ do
             request = errorAssessment (scPurchase sc)
             contradicting = case asContent request of
                 ErrorRequest subjects known _ obtainable reasonable conclusion ->
-                    request
-                        { asContent = ErrorRequest subjects known (NoBecause "後から判明") obtainable reasonable conclusion
+                    request {
+                        asContent = ErrorRequest subjects known (NoBecause "後から判明") obtainable reasonable conclusion
                         }
                 other -> request {asContent = other}
         proposeAssessment (envOn 4) (scState sc) (ProposeAssessmentRequest contradicting)

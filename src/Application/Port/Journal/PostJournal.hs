@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data PostJournalRequest = PostJournalRequest
-    { pjEntry :: Text
+data PostJournalRequest = PostJournalRequest {
+    pjEntry :: Text
     , pjAcknowledgedDuplicates :: [Text]
     }
     deriving stock (Eq, Show)

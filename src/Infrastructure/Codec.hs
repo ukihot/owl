@@ -78,6 +78,7 @@ import Domain.Book.Account qualified as Account
 import Domain.Book.Settings qualified as Settings
 import Domain.Clearing.Clearing qualified as Clearing
 import Domain.Closing qualified as Closing
+import Domain.Contract qualified as Contract
 import Domain.Counterparty qualified as Counterparty
 import Domain.Decision qualified as Decision
 import Domain.Evidence qualified as Evidence
@@ -129,8 +130,8 @@ eventVersion = 1
 
 
 -- | 保存した Tx の body：ヘッダ・作成した端末・親の 'TxDigest'・イベント。
-data TxBody = TxBody
-    { bodyHeader :: TxHeader
+data TxBody = TxBody {
+    bodyHeader :: TxHeader
     , bodyPeer :: UUID
     , bodyParents :: Map (Id 'KTx) TxDigest
     , bodyEvents :: [DomainEvent]
@@ -1098,6 +1099,24 @@ instance Stored Counterparty.CounterpartyInput
 
 
 instance Stored Counterparty.CounterpartyEvent
+
+
+instance Stored Contract.ContractKind
+
+
+instance Stored Contract.BillingCycle
+
+
+instance Stored Contract.PaymentTerms
+
+
+instance Stored Contract.RenewalTerms
+
+
+instance Stored Contract.ContractInput
+
+
+instance Stored Contract.ContractEvent
 
 
 -- * 納税者・法定保存・保存先・税務・例外的な削除

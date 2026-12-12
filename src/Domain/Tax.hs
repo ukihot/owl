@@ -83,8 +83,8 @@ data TaxBasis = RuleBasis LegalRuleRef | NoRuleBasis RuleGap
 
 
 -- | 判定の内容。金額は書類の記載事項や利用者の判断から与える（計算の自動化は P1）。
-data TaxAssessmentInput = TaxAssessmentInput
-    { taxSubject :: EntityRef
+data TaxAssessmentInput = TaxAssessmentInput {
+    taxSubject :: EntityRef
     , taxPeriod :: TaxPeriodId
     , taxEvidence :: [Id 'KEvidence]
     , taxCategory :: TaxCategory
@@ -101,8 +101,8 @@ data TaxAssessmentStatus = CurrentAssessment | Superseded TaxAssessmentId Reason
     deriving stock (Data, Eq, Generic, Show)
 
 
-data TaxAssessment = TaxAssessment
-    { storedId :: TaxAssessmentId
+data TaxAssessment = TaxAssessment {
+    storedId :: TaxAssessmentId
     , storedInput :: TaxAssessmentInput
     , storedBasis :: TaxBasis
     , storedRules :: RuleSetVersion
@@ -144,8 +144,8 @@ needsReview t = case storedBasis t of
     _ -> True
 
 
-data TaxState = TaxState
-    { assessments :: Map TaxAssessmentId TaxAssessment
+data TaxState = TaxState {
+    assessments :: Map TaxAssessmentId TaxAssessment
     , bySubject :: Map EntityRef [TaxAssessmentId]
     -- ^ 新しい判定が先頭
     }
@@ -165,8 +165,8 @@ findTaxAssessmentsOf :: EntityRef -> TaxState -> [TaxAssessment]
 findTaxAssessmentsOf ref s = [a | i <- Map.findWithDefault [] ref (bySubject s), Just a <- [Map.lookup i (assessments s)]]
 
 
-data TaxContext = TaxContext
-    { subjectExists :: EntityRef -> Bool
+data TaxContext = TaxContext {
+    subjectExists :: EntityRef -> Bool
     , evidenceExists :: Id 'KEvidence -> Bool
     , profileOf :: TaxPeriodId -> Maybe PeriodProfile
     , ruleSetOf :: RuleSetVersion -> Maybe RuleSet
@@ -244,14 +244,14 @@ applyEvent s = \case
     TaxReassessed a previous r ->
         insert
             a
-            s
-                { assessments =
+            s {
+                assessments =
                     Map.adjust (\old -> old {storedStatus = Superseded (taxAssessmentId a) r}) previous (assessments s)
                 }
     where
         insert a st =
-            st
-                { assessments = Map.insert (taxAssessmentId a) a (assessments st)
+            st {
+                assessments = Map.insert (taxAssessmentId a) a (assessments st)
                 , bySubject =
                     Map.insertWith (<>) (taxSubject (taxAssessmentInput a)) [taxAssessmentId a] (bySubject st)
                 }

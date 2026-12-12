@@ -25,8 +25,8 @@ registerResource env state request = do
     facts <- requested (traverse (resolved . resolveFact (bookFacts state)) (rgFacts request))
     let
         input =
-            ResourceInput
-                { resourceName = rgName request
+            ResourceInput {
+                resourceName = rgName request
                 , acquiredOn = rgAcquiredOn request
                 , availableOn = rgAvailableOn request
                 , serialNumber = rgSerialNumber request

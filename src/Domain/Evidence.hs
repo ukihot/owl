@@ -158,8 +158,8 @@ data AcquisitionMethod
     deriving stock (Data, Eq, Generic, Show)
 
 
-data Acquisition = Acquisition
-    { acquisitionMethod :: AcquisitionMethod
+data Acquisition = Acquisition {
+    acquisitionMethod :: AcquisitionMethod
     , acquiredAt :: UTCTime
     , acquiredBy :: Actor
     , acquisitionSource :: Maybe Text
@@ -169,8 +169,8 @@ data Acquisition = Acquisition
 
 
 -- | 取得した原本。ハッシュ・大きさ・種類は Infrastructure がファイルから求めて渡す。
-data EvidenceInput = EvidenceInput
-    { eiArtifact :: ArtifactId
+data EvidenceInput = EvidenceInput {
+    eiArtifact :: ArtifactId
     , eiHash :: ContentHash
     , eiSize :: Integer
     , eiMediaType :: Text
@@ -183,8 +183,8 @@ data EvidenceInput = EvidenceInput
 
 
 -- | 取得したままの原本（子エンティティ）。構成子は公開せず、証憑の取得でだけ作る。
-data OriginalArtifact = OriginalArtifact
-    { storedArtifactId :: ArtifactId
+data OriginalArtifact = OriginalArtifact {
+    storedArtifactId :: ArtifactId
     , storedArtifactHash :: ContentHash
     , storedArtifactSize :: Integer
     , storedArtifactMediaType :: Text
@@ -196,8 +196,8 @@ data OriginalArtifact = OriginalArtifact
 
 
 -- | 書類の記載事項（FR-EVD-010）。記載のないものは 'Nothing'。
-data DocumentFields = DocumentFields
-    { dfTransactionDate :: Maybe Day
+data DocumentFields = DocumentFields {
+    dfTransactionDate :: Maybe Day
     , dfIssueDate :: Maybe Day
     , dfAmount :: Maybe Money
     , dfCounterpartyName :: Maybe Text
@@ -222,8 +222,8 @@ data EvidenceStatus = Current | Superseded EvidenceId Reason | Withdrawn Reason
     deriving stock (Data, Eq, Generic, Show)
 
 
-data Evidence = Evidence
-    { storedEvidenceId :: EvidenceId
+data Evidence = Evidence {
+    storedEvidenceId :: EvidenceId
     , storedKind :: DocumentKind
     , storedNote :: Maybe Text
     , storedCounterparty :: Maybe CounterpartyId
@@ -241,8 +241,8 @@ data LinkStatus = Linked | Unlinked Reason
     deriving stock (Data, Eq, Generic, Show)
 
 
-data EvidenceLink = EvidenceLink
-    { storedLinkId :: LinkId
+data EvidenceLink = EvidenceLink {
+    storedLinkId :: LinkId
     , storedLinkSubject :: EntityRef
     , storedLinkedEvidence :: EvidenceId
     , storedLinkStatus :: LinkStatus
@@ -266,8 +266,8 @@ data WaiverStatus = InEffect | Revoked Reason
     deriving stock (Data, Eq, Generic, Show)
 
 
-data EvidenceWaiver = EvidenceWaiver
-    { storedWaiverId :: LinkId
+data EvidenceWaiver = EvidenceWaiver {
+    storedWaiverId :: LinkId
     , storedWaiverSubject :: EntityRef
     , storedWaiverKind :: WaiverKind
     , storedWaiverReason :: Reason
@@ -393,16 +393,16 @@ data SubjectEvidenceStatus
     deriving stock (Data, Eq, Generic, Show)
 
 
-data EvidenceState = EvidenceState
-    { evidences :: Map EvidenceId Evidence
+data EvidenceState = EvidenceState {
+    evidences :: Map EvidenceId Evidence
     , links :: Map LinkId EvidenceLink
     , waivers :: Map LinkId EvidenceWaiver
     }
     deriving stock (Data, Eq, Generic, Show)
 
 
-data EvidenceContext = EvidenceContext
-    { subjectExists :: EntityRef -> Bool
+data EvidenceContext = EvidenceContext {
+    subjectExists :: EntityRef -> Bool
     , adoptedRuleRef :: RuleId -> RuleVersion -> Maybe LegalRuleRef
     -- ^ 帳簿が採用した規則の版（6.19.1）
     , evidenceCounterparties :: CounterpartyState
@@ -623,14 +623,14 @@ acquireEvidence
     :: EvidenceState -> EvidenceId -> EvidenceInput -> Validation [EvidenceError] EvidenceEvent
 acquireEvidence state i input =
     EvidenceAcquired
-        ( Evidence
-            { storedEvidenceId = i
+        ( Evidence {
+            storedEvidenceId = i
             , storedKind = eiKind input
             , storedNote = eiNote input
             , storedCounterparty = Nothing
             , storedArtifact =
-                OriginalArtifact
-                    { storedArtifactId = eiArtifact input
+                OriginalArtifact {
+                    storedArtifactId = eiArtifact input
                     , storedArtifactHash = eiHash input
                     , storedArtifactSize = eiSize input
                     , storedArtifactMediaType = eiMediaType input
@@ -768,8 +768,8 @@ applyEvent state = \case
     EvidenceWaived waiver -> state {waivers = Map.insert (waiverId waiver) waiver (waivers state)}
     EvidenceCounterpartyChanged i c _ -> onEvidence i \e -> e {storedCounterparty = c}
     EvidenceWaiverRevoked i reason ->
-        state
-            { waivers = Map.adjust (\waiver -> waiver {storedWaiverStatus = Revoked reason}) i (waivers state)
+        state {
+            waivers = Map.adjust (\waiver -> waiver {storedWaiverStatus = Revoked reason}) i (waivers state)
             }
     where
         setEvidenceStatus i status = onEvidence i \e -> e {storedEvidenceStatus = status}

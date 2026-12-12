@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data CancelClearingRequest = CancelClearingRequest
-    { ccClearing :: Text
+data CancelClearingRequest = CancelClearingRequest {
+    ccClearing :: Text
     , ccReason :: Text
     }
     deriving stock (Eq, Show)

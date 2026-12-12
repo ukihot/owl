@@ -20,7 +20,7 @@ import Control.Monad (void)
 import Data.Foldable (for_)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Text (Text)
 import Data.Time.Calendar (fromGregorian)
 import Data.Time.Clock (UTCTime (..), nominalDay, secondsToDiffTime)
@@ -60,6 +60,9 @@ import Application.Command.Clearing.RecordClearing (recordClearing)
 import Application.Command.Closing.ClosePeriod (closePeriod)
 import Application.Command.Closing.CloseYear (closeYear)
 import Application.Command.Closing.ReopenClose (reopenClose)
+import Application.Command.Contract.ChangeContract (changeContract)
+import Application.Command.Contract.RegisterContract (registerContract)
+import Application.Command.Contract.TerminateContract (terminateContract)
 import Application.Command.Decision.ConfirmDecision (confirmDecision)
 import Application.Command.Decision.ProposeDecision (proposeDecision)
 import Application.Command.Decision.RecordDecision (recordDecision)
@@ -146,6 +149,9 @@ import Application.Port.Clearing.RecordClearing (RecordClearingResponse (..))
 import Application.Port.Closing.ClosePeriod
 import Application.Port.Closing.CloseYear
 import Application.Port.Closing.ReopenClose
+import Application.Port.Contract.ChangeContract
+import Application.Port.Contract.RegisterContract
+import Application.Port.Contract.TerminateContract
 import Application.Port.Decision.ConfirmDecision
 import Application.Port.Decision.ProposeDecision
 import Application.Port.Decision.RecordDecision
@@ -227,6 +233,7 @@ import Domain.Book
     , BookState
     , TxHeader
     , bookAssessments
+    , bookContracts
     , bookEvidence
     , bookLedger
     , emptyBookState
@@ -234,6 +241,7 @@ import Domain.Book
     )
 import Domain.Book.Account (Side (..))
 import Domain.Closing (ClosingError (..))
+import Domain.Contract
 import Domain.Event (DomainEvent)
 import Domain.Evidence
     ( DocumentFields (..)
@@ -289,8 +297,8 @@ type Recorded = (TxHeader, NonEmpty DomainEvent)
 
 
 -- | 記録した Tx（記録順）と、最後の状態。
-data History = History
-    { historyState :: BookState
+data History = History {
+    historyState :: BookState
     , historyTxs :: [Recorded]
     }
 
@@ -300,8 +308,8 @@ data History = History
 -}
 historyEnv :: Word64 -> CommandEnv
 historyEnv seed =
-    CommandEnv
-        { envActor = User "owner"
+    CommandEnv {
+        envActor = User "owner"
         , envRecordedAt = UTCTime (fromGregorian 2027 3 1) (secondsToDiffTime (fromIntegral seed))
         , envBookZone = minutesToTimeZone 540
         , envIds =
@@ -342,6 +350,21 @@ commit (Recorder ref) label run = do
         Right c -> do
             modifyIORef' ref \_ -> History (committedState c) (txs <> [(committedTx c, committedEvents c)])
             pure (committedResponse c)
+
+
+leaseInput :: ContractInput
+leaseInput =
+    ContractInput {
+        contractTitle = "事務所の賃貸借"
+        , contractKind = LeaseContract
+        , contractCounterparty = Nothing
+        , contractStartsOn = fromGregorian 2027 4 1
+        , contractEndsOn = Just (fromGregorian 2029 3 31)
+        , contractRenewal = AutoRenewal 24
+        , contractNoticeDays = 90
+        , contractPayment = Just (PaymentTerms (Money JPY 120000) (BillingCycle 1) (fromGregorian 2027 4 30))
+        , contractNote = Nothing
+        }
 
 
 -- | 締め：承認が必要な検証を一度ドメインに尋ね、すべてに理由を付けて実行する。
@@ -430,6 +453,21 @@ richHistory = recording \r -> do
         deactivateCounterparty e s (DeactivateCounterpartyRequest supplier "取引停止")
     _ <- commit r "reactivate counterparty" \e s ->
         reactivateCounterparty e s (ReactivateCounterpartyRequest supplier "取引再開")
+
+    -- 契約台帳（登録・変更・解約）
+    lease <-
+        responseContract <$> commit r "register contract" \e s ->
+            registerContract e s (RegisterContractRequest leaseInput)
+    _ <- commit r "change contract" \e s ->
+        changeContract
+            e
+            s
+            (ChangeContractRequest lease leaseInput {contractNoticeDays = 60} "申出期限の訂正")
+    _ <- commit r "terminate contract" \e s ->
+        terminateContract
+            e
+            s
+            (TerminateContractRequest lease (fromGregorian 2027 12 31) "移転のため解約")
     _ <- commit r "add fiscal year" \e s ->
         addFiscalYear e s (AddFiscalYearRequest (fromGregorian 2028 1 1) (fromGregorian 2028 12 31))
     _ <- commit r "adopt policy" \e s ->
@@ -534,8 +572,8 @@ richHistory = recording \r -> do
             s
             ( SupersedeDecisionRequest
                 proposal
-                (capitalize equipment)
-                    { drTreatment = Expense
+                (capitalize equipment) {
+                    drTreatment = Expense
                     , drOutcome = PostLines (line "5110" Debit 100000 :| [line "2012" Credit 100000])
                     , drReason = Just "少額のため費用処理"
                     , drChange = Just ChangeNone
@@ -549,8 +587,8 @@ richHistory = recording \r -> do
     -- 仕訳の訂正方式（誤謬の訂正として）
     let
         amend how lines' s =
-            (capitalize equipment)
-                { drOutcome = AmendLines (how (displayEntryIn (bookLedger s) acquired)) lines'
+            (capitalize equipment) {
+                drOutcome = AmendLines (how (displayEntryIn (bookLedger s) acquired)) lines'
                 , drEffectiveOn = fromGregorian 2027 2 25
                 , drReason = Just "請求書の金額に合わせる"
                 , drChange = Just (ChangeErrorCorrection (displayAssessmentIn (bookAssessments s) assessed :| []))
@@ -597,8 +635,8 @@ richHistory = recording \r -> do
     paid <- commit r "record payment" \e s -> recordTransaction e s payment
     let
         allocation amount =
-            ClearingRequest
-                { crAccount = "2012"
+            ClearingRequest {
+                crAccount = "2012"
                 , crDate = fromGregorian 2027 2 28
                 , crAllocations =
                     [AllocationRequest (responseEntry bought <> "/2") (responseEntry paid <> "/1") amount]
@@ -672,8 +710,8 @@ richHistory = recording \r -> do
                 e
                 s
                 -- 摘要の表記が異なるため、自動では重複と判定されない
-                (statementRequest [RawRow ["受取利息", "2027/02/28", "940,001", "1"]])
-                    { isFile = (evidenceRequest 'e') {efKind = BankStatement, efMediaType = "text/csv"}
+                (statementRequest [RawRow ["受取利息", "2027/02/28", "940,001", "1"]]) {
+                    isFile = (evidenceRequest 'e') {efKind = BankStatement, efMediaType = "text/csv"}
                     }
     repeated <- case responseObservations again of
         [b] -> pure b
@@ -737,8 +775,8 @@ richHistory = recording \r -> do
                 e
                 s
                 ( RecordDecisionRequest
-                    (capitalize acquisition)
-                        { drOutcome =
+                    (capitalize acquisition) {
+                        drOutcome =
                             PostLines
                                 ( LineRequest "1111" Debit 100000 Nothing Nothing Nothing (Just resource) Nothing
                                     :| [LineRequest "2012" Credit 100000 Nothing Nothing Nothing Nothing Nothing]

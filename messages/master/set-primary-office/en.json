@@ -1,0 +1,11 @@
+{
+  "title": { "text": "Make the primary office" },
+  "field": {
+    "setPrimaryOfficeOffice": { "text": "Office" },
+    "setPrimaryOfficeReason": { "text": "Reason" }
+  },
+  "done": {
+    "$params": { "office": "Text" },
+    "text": "Office {office} is now the primary office."
+  }
+}

@@ -10,16 +10,16 @@ import Data.Text (Text)
 import Application.Port.Resolve.Input (JournalRequest)
 
 
-data ConfirmDecisionRequest = ConfirmDecisionRequest
-    { cdDecision :: Text
+data ConfirmDecisionRequest = ConfirmDecisionRequest {
+    cdDecision :: Text
     , cdJournal :: Maybe JournalRequest
     -- ^ 仕訳を伴う判断では必須（伴わない判断では指定できない）
     }
     deriving stock (Eq, Show)
 
 
-data ConfirmDecisionResponse = ConfirmDecisionResponse
-    { responseConfirmedDecision :: Text
+data ConfirmDecisionResponse = ConfirmDecisionResponse {
+    responseConfirmedDecision :: Text
     , responseConfirmedEntry :: Maybe Text
     }
     deriving stock (Eq, Show)

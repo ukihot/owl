@@ -1,6 +1,6 @@
 cabal-version: 3.8
 name:          hasskey
-version:       1.0.0.0
+version:       1.1.0.0
 synopsis:      Phone passkeys for native Haskell programs, without a browser or a domain
 description:
     Register and authenticate passkeys on a phone from a native program:
@@ -9,7 +9,8 @@ description:
     every response verified in Haskell. Needs no browser, no web server and
     no domain: relying-party IDs default to a persistent local realm under
     the reserved name @hasskey.invalid@. BLE scanning is implemented for
-    Windows; build programs with @-threaded@.
+    Windows and for Linux (BlueZ over D-Bus, needs @gio-2.0@); build
+    programs with @-threaded@.
 category:      Security
 license:       Apache-2.0
 license-file:  LICENSE
@@ -23,6 +24,7 @@ extra-doc-files:
     docs/*.md
 extra-source-files:
     cbits/windows_ble.h
+    cbits/linux_ble.h
 
 common shared
     default-language: GHC2024
@@ -44,18 +46,18 @@ library
     hs-source-dirs: src
     exposed-modules:
         Hasskey
+    other-modules:
         Hasskey.CTAP
         Hasskey.PXP.BLE
+        Hasskey.PXP.BLE.Internal
         Hasskey.PXP.BLE.Scanner
         Hasskey.PXP.Noise
         Hasskey.PXP.QR
+        Hasskey.PXP.QR.Internal
         Hasskey.PXP.QR.Terminal
         Hasskey.PXP.Tunnel
         Hasskey.Realm
         Hasskey.WebAuthn
-    other-modules:
-        Hasskey.PXP.BLE.Internal
-        Hasskey.PXP.QR.Internal
     build-depends:
         cborg >=0.2.10 && <0.3,
         crypton >=2.3 && <2.4,
@@ -72,7 +74,11 @@ library
         cxx-sources: cbits/windows_ble.cpp
         cxx-options: -std=c++20 -fms-extensions -Wno-nonportable-include-path -Wno-ignored-attributes
         extra-libraries: WindowsApp
-    else
+    if os(linux)
+        c-sources: cbits/linux_ble.c
+        cc-options: -Wall -Wextra
+        pkgconfig-depends: gio-2.0
+    if !os(windows)
         build-depends: unix >=2.8 && <2.9
 
 test-suite hasskey-test
@@ -82,9 +88,11 @@ test-suite hasskey-test
     main-is: Main.hs
     ghc-options: -threaded
     other-modules:
+        Hasskey
         Hasskey.CTAP
         Hasskey.PXP.BLE
         Hasskey.PXP.BLE.Internal
+        Hasskey.PXP.BLE.Scanner
         Hasskey.PXP.Noise
         Hasskey.PXP.QR
         Hasskey.PXP.QR.Internal
@@ -108,7 +116,14 @@ test-suite hasskey-test
         websockets >=0.13 && <0.14
     if os(windows)
         build-depends: Win32 >=2.14 && <2.15
-    else
+        cxx-sources: cbits/windows_ble.cpp
+        cxx-options: -std=c++20 -fms-extensions -Wno-nonportable-include-path -Wno-ignored-attributes
+        extra-libraries: WindowsApp
+    if os(linux)
+        c-sources: cbits/linux_ble.c
+        cc-options: -Wall -Wextra
+        pkgconfig-depends: gio-2.0
+    if !os(windows)
         build-depends: unix >=2.8 && <2.9
 
 executable hasskey-demo

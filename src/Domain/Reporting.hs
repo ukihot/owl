@@ -89,8 +89,8 @@ data IssueChannel = Publication | Submission | Delivery
     deriving stock (Data, Eq, Generic, Show)
 
 
-data Issuance = Issuance
-    { issuedOn :: Day
+data Issuance = Issuance {
+    issuedOn :: Day
     , channel :: IssueChannel
     , recipient :: Text
     , externalRef :: Maybe Text
@@ -112,8 +112,8 @@ data ReportLineage
     deriving stock (Data, Eq, Generic, Show)
 
 
-data ReportEdition = ReportEdition
-    { reportTitle :: Text
+data ReportEdition = ReportEdition {
+    reportTitle :: Text
     , reportNotes :: [Text]
     , reportLineage :: ReportLineage
     }
@@ -133,8 +133,8 @@ finalizedEdition :: FinalizedReport -> ReportEdition
 finalizedEdition = savedEdition
 
 
-data FinalizedReport = FinalizedReport
-    { savedId :: ReportId
+data FinalizedReport = FinalizedReport {
+    savedId :: ReportId
     , savedSpec :: ReportSpec
     , savedStatement :: Statement
     , savedEdition :: ReportEdition

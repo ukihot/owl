@@ -10,8 +10,8 @@ import Data.Text (Text)
 import Application.Port.Resolve.Input (AssessmentRequest)
 
 
-data SupersedeAssessmentRequest = SupersedeAssessmentRequest
-    { saOld :: Text
+data SupersedeAssessmentRequest = SupersedeAssessmentRequest {
+    saOld :: Text
     , saAssessment :: AssessmentRequest
     , saReason :: Text
     }

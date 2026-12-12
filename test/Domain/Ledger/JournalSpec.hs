@@ -144,25 +144,25 @@ spec = do
             whenRun (given [CreateDraft (eid 1) purchase]) (Post (eid 1) [])
                 `shouldBe` Right [JournalPosted (eid 1)]
             (entryStatus <$> findEntry (eid 1) (given (posted (eid 1) purchase))) `shouldBe` Just (Posted)
-        it "accepts a compound entry (FR-JNL-002)" $
-            shouldAccept $
-                whenRun
-                    ( given
-                        [ CreateDraft
-                            (eid 1)
-                            ( draft
-                                (day 2027 2 1)
-                                "複合"
-                                [line supplies Debit 300, line equipment Debit 700, line bank Credit 400, line payable Credit 600]
-                            )
-                        ]
-                    )
-                    (Post (eid 1) [])
+        it "accepts a compound entry (FR-JNL-002)"
+            $ shouldAccept
+            $ whenRun
+                ( given
+                    [ CreateDraft
+                        (eid 1)
+                        ( draft
+                            (day 2027 2 1)
+                            "複合"
+                            [line supplies Debit 300, line equipment Debit 700, line bank Credit 400, line payable Credit 600]
+                        )
+                    ]
+                )
+                (Post (eid 1) [])
         it "FR-BOOK-004 J11 posts an Opening entry on the book's first day" $ do
             let
                 o =
-                    (draft (day 2027 1 1) "期首" [line bank Debit 5, line ownerDraw Credit 5])
-                        { diKind = Opening
+                    (draft (day 2027 1 1) "期首" [line bank Debit 5, line ownerDraw Credit 5]) {
+                        diKind = Opening
                         , diOrigin = OpeningBalance
                         }
             decide ctxOpen (Post (eid 1) []) (givenWith ctxOpen [CreateDraft (eid 1) o])
@@ -257,8 +257,8 @@ spec = do
                 ( given
                     [ CreateDraft
                         (eid 1)
-                        (draft (day 2027 2 1) "期首" [line bank Debit 5, line ownerDraw Credit 5])
-                            { diKind = Opening
+                        (draft (day 2027 2 1) "期首" [line bank Debit 5, line ownerDraw Credit 5]) {
+                            diKind = Opening
                             , diOrigin = OpeningBalance
                             }
                     ]
@@ -268,8 +268,8 @@ spec = do
         it "J11 rejects a second active Opening entry" $ do
             let
                 o =
-                    (draft (day 2027 1 1) "期首" [line bank Debit 5, line ownerDraw Credit 5])
-                        { diKind = Opening
+                    (draft (day 2027 1 1) "期首" [line bank Debit 5, line ownerDraw Credit 5]) {
+                        diKind = Opening
                         , diOrigin = OpeningBalance
                         }
                 l = givenWith ctxOpen (posted (eid 1) o <> [CreateDraft (eid 2) o])

@@ -30,9 +30,9 @@ spec = do
         it "income is credit" $ side sales `shouldBe` Just Credit
         it "expense is debit" $ side supplies `shouldBe` Just Debit
 
-    describe "A2 子は親の accountType を継承する" $
-        it "leaf under PPE is an asset" $
-            accountType <$> findAccount accumDep stdChart `shouldBe` Just Asset
+    describe "A2 子は親の accountType を継承する"
+        $ it "leaf under PPE is an asset"
+        $ accountType <$> findAccount accumDep stdChart `shouldBe` Just Asset
 
     describe "AddAccount 正常系" $ do
         it "adds a leaf under an aggregate" $

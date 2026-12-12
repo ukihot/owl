@@ -62,8 +62,8 @@ importStatement env state request = do
                 ingestion = bookIngestion after
                 imported = findImport batch ingestion
             in
-                ImportStatementResponse
-                    { responseImport = displayImportIn ingestion batch
+                ImportStatementResponse {
+                    responseImport = displayImportIn ingestion batch
                     , responseImportEvidence = foldMap (displayEvidenceIn (bookEvidence after) . batchSource) imported
                     , responseImportResult = maybe (ImportResult 0 0 0 0 0 []) batchResult imported
                     , responseObservations =

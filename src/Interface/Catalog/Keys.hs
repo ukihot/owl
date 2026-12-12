@@ -1,4 +1,7 @@
+{-# LANGUAGE TemplateHaskell #-}
+
 {- | 文言：画面ごとの既定のキーと操作の説明（設計書 11.7）。下部の案内の書式も持つ。
+文言の正本は @messages/keys/@ の JSON 定義。
 
 マスタ画面を開く @m@ は、文字を入力する画面（入力欄）を除くすべての画面で受け付ける。
 -}
@@ -15,11 +18,12 @@ where
 import Brick.Keybindings (Binding, bind, ctrl, ppBinding)
 import Data.Containers.ListUtils (nubOrd)
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
 import Data.Text qualified as T
 import Graphics.Vty qualified as Vty
 
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language, localeOf)
 import Interface.Controller.Form (FormKey (..))
 import Interface.Controller.Journal.JournalList (JournalKey (..))
 import Interface.Controller.Keys (ScreenKeys (..))
@@ -28,13 +32,23 @@ import Interface.Controller.Master.MasterList (MasterKey (..), MasterTab (..))
 import Interface.Controller.Preferences.Settings (SettingsKey (..))
 
 
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/keys"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
+
+
 masterKey :: Binding
 masterKey = bind 'm'
 
 
 journalKeys :: Language -> ScreenKeys JournalKey
-journalKeys lang = ScreenKeys keys (say lang)
+journalKeys lang = ScreenKeys keys say
     where
+        locale = localeOf lang
         keys = \case
             JournalPrevious -> [bind Vty.KUp]
             JournalNext -> [bind Vty.KDown]
@@ -44,27 +58,19 @@ journalKeys lang = ScreenKeys keys (say lang)
             OpenSettings -> [bind 's']
             Quit -> [bind 'q', bind Vty.KEsc]
         say = \case
-            English -> \case
-                JournalPrevious -> "previous"
-                JournalNext -> "next"
-                NewTransaction -> "new transaction"
-                ReverseSelected -> "reverse selected"
-                OpenMasterFromJournal -> "master data"
-                OpenSettings -> "settings"
-                Quit -> "quit"
-            Japanese -> \case
-                JournalPrevious -> "前へ"
-                JournalNext -> "次へ"
-                NewTransaction -> "取引の記録"
-                ReverseSelected -> "選んだ仕訳の取消"
-                OpenMasterFromJournal -> "マスタ"
-                OpenSettings -> "設定"
-                Quit -> "終了"
+            JournalPrevious -> journalPrevious locale
+            JournalNext -> journalNext locale
+            NewTransaction -> journalNewTransaction locale
+            ReverseSelected -> journalReverseSelected locale
+            OpenMasterFromJournal -> journalMasterData locale
+            OpenSettings -> journalSettings locale
+            Quit -> journalQuit locale
 
 
 settingsKeys :: Language -> ScreenKeys SettingsKey
-settingsKeys lang = ScreenKeys keys (say lang)
+settingsKeys lang = ScreenKeys keys say
     where
+        locale = localeOf lang
         keys = \case
             SettingsPrevious -> [bind Vty.KUp]
             SettingsNext -> [bind Vty.KDown]
@@ -74,30 +80,22 @@ settingsKeys lang = ScreenKeys keys (say lang)
             CancelSettings -> [bind Vty.KEsc]
             OpenMasterFromSettings -> [masterKey]
         say = \case
-            English -> \case
-                SettingsPrevious -> "previous"
-                SettingsNext -> "next"
-                ValuePrevious -> "previous value"
-                ValueNext -> "next value"
-                SaveSettings -> "save"
-                CancelSettings -> "cancel"
-                OpenMasterFromSettings -> "master data (discard changes)"
-            Japanese -> \case
-                SettingsPrevious -> "前へ"
-                SettingsNext -> "次へ"
-                ValuePrevious -> "前の値"
-                ValueNext -> "次の値"
-                SaveSettings -> "保存"
-                CancelSettings -> "取消"
-                OpenMasterFromSettings -> "マスタ（変更を破棄）"
+            SettingsPrevious -> settingsPrevious locale
+            SettingsNext -> settingsNext locale
+            ValuePrevious -> settingsPreviousValue locale
+            ValueNext -> settingsNextValue locale
+            SaveSettings -> settingsSave locale
+            CancelSettings -> settingsCancel locale
+            OpenMasterFromSettings -> settingsMasterDataDiscardChanges locale
 
 
 {- | マスタ画面のキー。編集の操作はタブごとに使えるものだけを受け付け、案内にも出す
 （仕訳辞書は未実装なので編集の操作を出さない）。
 -}
 masterKeys :: Language -> MasterTab -> ScreenKeys MasterKey
-masterKeys lang tab = ScreenKeys keys (say lang)
+masterKeys lang tab = ScreenKeys keys say
     where
+        locale = localeOf lang
         keys = \case
             NextTab -> [bind Vty.KRight, bind '\t']
             PreviousTab -> [bind Vty.KLeft, bind Vty.KBackTab]
@@ -114,46 +112,30 @@ masterKeys lang tab = ScreenKeys keys (say lang)
             QuitFromMaster -> [bind 'q']
         on tabs c = [bind c | tab `elem` tabs]
         say = \case
-            English -> \case
-                NextTab -> "next tab"
-                PreviousTab -> "previous tab"
-                MasterPrevious -> "previous"
-                MasterNext -> "next"
-                AddItem -> "add"
-                EditItem -> "change"
-                ToggleItem
-                    | tab == OfficesTab -> "close"
-                    | otherwise -> "stop/resume using"
-                MakePrimary -> "make primary"
-                MoveItem -> "move"
-                AddSubItem -> "add sub-account"
-                RequirementItem -> "sub-account required?"
-                CloseMaster -> "back"
-                QuitFromMaster -> "quit"
-            Japanese -> \case
-                NextTab -> "次のタブ"
-                PreviousTab -> "前のタブ"
-                MasterPrevious -> "前へ"
-                MasterNext -> "次へ"
-                AddItem -> "追加"
-                EditItem -> "変更"
-                ToggleItem
-                    | tab == OfficesTab -> "閉鎖"
-                    | otherwise -> "使用の停止・再開"
-                MakePrimary -> "主たる拠点にする"
-                MoveItem -> "移動"
-                AddSubItem -> "補助科目の追加"
-                RequirementItem -> "補助科目の指定"
-                CloseMaster -> "戻る"
-                QuitFromMaster -> "終了"
+            NextTab -> masterNextTab locale
+            PreviousTab -> masterPreviousTab locale
+            MasterPrevious -> masterPrevious locale
+            MasterNext -> masterNext locale
+            AddItem -> masterAdd locale
+            EditItem -> masterChange locale
+            ToggleItem
+                | tab == OfficesTab -> masterToggleClose locale
+                | otherwise -> masterToggleStopResume locale
+            MakePrimary -> masterMakePrimary locale
+            MoveItem -> masterMove locale
+            AddSubItem -> masterAddSubAccount locale
+            RequirementItem -> masterSubAccountRequired locale
+            CloseMaster -> masterBack locale
+            QuitFromMaster -> masterQuit locale
 
 
 {- | 入力欄の画面のキー。@withLookup@ は選んだ欄がマスタの項目（科目・取引先・拠点）を受けるか。
 そのときだけ、候補を選ぶ @↓@ とマスタを開く @Ctrl+Space@ を受け付ける（FR-MST-007）。
 -}
 formKeys :: Language -> Bool -> ScreenKeys FormKey
-formKeys lang withLookup = ScreenKeys keys (say lang)
+formKeys lang withLookup = ScreenKeys keys say
     where
+        locale = localeOf lang
         keys = \case
             NextField -> [bind '\t']
             PreviousField -> [bind Vty.KBackTab]
@@ -163,42 +145,33 @@ formKeys lang withLookup = ScreenKeys keys (say lang)
             -- 端末によって Ctrl+Space は Ctrl+@ として届く
             BrowseMaster -> concat [[ctrl ' ', ctrl '@'] | withLookup]
         say = \case
-            English -> \case
-                NextField -> "next field"
-                PreviousField -> "previous field"
-                SubmitForm -> "submit"
-                CancelForm -> "cancel"
-                ChooseSuggestion -> "choose a suggestion"
-                BrowseMaster -> "open the master"
-            Japanese -> \case
-                NextField -> "次の欄"
-                PreviousField -> "前の欄"
-                SubmitForm -> "送信"
-                CancelForm -> "取消"
-                ChooseSuggestion -> "候補を選ぶ"
-                BrowseMaster -> "マスタを開く"
+            NextField -> formNextField locale
+            PreviousField -> formPreviousField locale
+            SubmitForm -> formSubmit locale
+            CancelForm -> formCancel locale
+            ChooseSuggestion -> formChooseSuggestion locale
+            BrowseMaster -> formOpenMaster locale
 
 
 -- | 候補・マスタの一覧から選ぶ（FR-MST-007）。
 lookupKeys :: Language -> ScreenKeys LookupKey
-lookupKeys lang = ScreenKeys keys (say lang)
+lookupKeys lang = ScreenKeys keys say
     where
+        locale = localeOf lang
         keys = \case
             PickPrevious -> [bind Vty.KUp]
             PickNext -> [bind Vty.KDown]
             PickAccept -> [bind Vty.KEnter]
+            PickAcceptNext -> [bind '\t']
+            PickAcceptPrevious -> [bind Vty.KBackTab]
             PickClose -> [bind Vty.KEsc]
         say = \case
-            English -> \case
-                PickPrevious -> "previous"
-                PickNext -> "next"
-                PickAccept -> "fill in"
-                PickClose -> "close"
-            Japanese -> \case
-                PickPrevious -> "前へ"
-                PickNext -> "次へ"
-                PickAccept -> "入れる"
-                PickClose -> "閉じる"
+            PickPrevious -> lookupPrevious locale
+            PickNext -> lookupNext locale
+            PickAccept -> lookupFillIn locale
+            PickAcceptNext -> lookupFillInNextField locale
+            PickAcceptPrevious -> lookupFillInPreviousField locale
+            PickClose -> lookupClose locale
 
 
 -- | 下部の案内の 1 行：キー（複数なら @/@ で区切る）と説明を並べる。

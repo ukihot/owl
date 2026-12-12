@@ -8,8 +8,8 @@ import Data.Text (Text)
 import Data.Time.Calendar (Day)
 
 
-data ApproveReportRequest = ApproveReportRequest
-    { reportReference :: Text
+data ApproveReportRequest = ApproveReportRequest {
+    reportReference :: Text
     , approvalDay :: Day
     }
     deriving stock (Eq, Show)

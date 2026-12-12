@@ -60,7 +60,7 @@ The plaintext layout:
 
 The full 16-byte plaintext is kept as the PSK salt. The suffix is kept raw; it is unauthenticated, so a PSM taken from it can be trusted only after the Noise handshake succeeds.
 
-**Proximity is separate from data transfer.** The advertisement proves the phone is near the terminal and carries the routing information. It is received and decrypted whichever data channel the QR declared; the channel declaration only selects how data flows.
+**Proximity is separate from data transfer.** The advertisement is the proximity check and carries the routing information; it can be relayed or cached, so it does not prove the phone is physically near (see [security.md](./security.md) §3). It is received and decrypted whichever data channel the QR declared; the channel declaration only selects how data flows.
 
 ## 3. Tunnel service (§6.1.1)
 
@@ -86,6 +86,8 @@ Connection:
 - Subprotocol: `fido.cable`. `websockets` does not expose response headers, so the bytes read during the upgrade are kept and `Sec-WebSocket-Protocol` must be exactly `fido.cable`; otherwise `TunnelSubprotocolRejected`.
 - TLS: `crypton-connection` defaults, validated against the OS certificate store. Verification cannot be disabled.
 - Binary frames only (`TunnelUnexpectedTextFrame` otherwise).
+- Frame and message size limits are both 256 KiB (the `websockets` defaults are unlimited and are not used). The bytes read during the upgrade are captured only up to 16 KiB, in chunks joined once; a larger upgrade response is rejected rather than truncated.
+- The domain is derived from the advertisement, so the terminal connects to a host chosen (within the PXP algorithm) by whoever scanned the QR code; see [security.md](./security.md) §3.
 - HTTP redirects are not followed; a redirect response is a connection failure.
 
 The tunnel service sees the routing ID, tunnel ID, ciphertext and connection times. It never sees plaintext or keys.
@@ -122,10 +124,10 @@ Further details:
 
 - AES-256-GCM with empty associated data.
 - Nonce: 8 zero bytes followed by a 32-bit big-endian counter, kept per direction. A counter reaching 2²⁴ − 1 ends the session (`SequenceExhausted`).
-- Padding: the plaintext is padded to a multiple of 32 bytes. The last byte holds the padding length; anything inconsistent is `InvalidMessagePadding`.
+- Padding: the plaintext is padded to a multiple of 32 bytes. The last byte holds the padding length (under 32) and every padding byte before it is zero. A padded length that is not a multiple of 32, a padding length of 32 or more, or a nonzero padding byte is `InvalidMessagePadding`, even when the AEAD tag verified.
 - **First message from the phone [Chromium]:** the post-handshake message is a bare CBOR map with no type byte. Key 1 is the phone's getInfo.
 - After that, every message starts with a type byte: `0` shutdown, `1` CTAP, `2` update, `3` JSON.
-- A CTAP transaction sends `0x01 ‖ command ‖ CBOR` and waits for a type-1 reply. Type-2 updates that arrive meanwhile are skipped; any other type is `TunnelUnexpectedMessage`. The session ends with a type-0 shutdown.
+- A CTAP transaction sends `0x01 ‖ command ‖ CBOR` and waits for a type-1 reply. Type-2 updates that arrive meanwhile are skipped, at most 100 of them (`TunnelTooManyUpdates` beyond that); any other type is `TunnelUnexpectedMessage`. The whole exchange has a 30-second deadline, as do connect, handshake and the type-0 shutdown that ends the session. Exchanges on one tunnel are serialized by a lock, so concurrent calls cannot reuse a Noise counter.
 
 ## 6. CTAP2
 
@@ -152,7 +154,7 @@ Attestation is neither requested nor verified.
 | 3 | allow list `[{id, type: "public-key"}]`, when credentials are given |
 | 5 | `{up: true, uv: true}` |
 
-**Responses** start with a status byte, and only `0x00` carries a body (`CTAPStatus` otherwise). Responses are untrusted. Types, lengths and trailing bytes are checked (`MalformedCBOR`, `MissingField`, `InvalidField`, `TrailingBytes`).
+**Responses** start with a status byte, and only `0x00` carries a body (`CTAPStatus` otherwise). Responses are untrusted and capped at 64 KiB including the status byte (`ResponseTooLarge`). The body must be definite-length CBOR (`IndefiniteLengthCBOR` otherwise), nested at most 32 levels (`CBORNestingTooDeep`), with no duplicate map keys at any level (`DuplicateMapKey`, including differently-encoded equal keys). Types, lengths and trailing bytes are checked (`MalformedCBOR`, `MissingField`, `InvalidField`, `TrailingBytes`). A getAssertion credential descriptor whose `type` is present must say `"public-key"`; an omitted type is accepted, as CTAP allows.
 
 authData is parsed into:
 
@@ -175,9 +177,12 @@ There is no browser, so client data is produced by hasskey in WebAuthn field ord
 
 **Registration** (`verifyRegistration`) requires:
 
+- attestation format `none` (`UnsupportedAttestationFormat` otherwise; no attestation is verified);
 - the RP ID hash to equal `SHA-256(RP ID)` (constant-time comparison);
 - UP and UV to be set;
-- attested credential data to be present, with an ES256 key.
+- attested credential data to be present, with a credential ID of 1..1023 bytes and an ES256 key.
+
+Registration is not proof of possession: activate the credential only after an assertion.
 
 **Assertion** (`verifyAssertion`) requires:
 
@@ -196,6 +201,6 @@ The signature is strict DER (X.690):
 
 Any deviation is `MalformedSignature`; a well-formed signature that does not verify is `SignatureInvalid`.
 
-`VerifiedAssertion` has no exported constructor; holding one means every check passed.
+`VerifiedAssertion` has no exported constructor; holding one means every check passed. Its `unauthenticatedUserId` is the exception: the user handle is not signed, so that field is a claim by the authenticator, not a verified fact. When the stored credential records its user handle, a differing claim is refused.
 
-**Kept evidence** (`AssertionEvidence`: credential ID, authenticator data, client data JSON, signature) lets an assertion be verified again later. `verifyEvidence` requires the kept client data to equal, byte for byte, the client data that the given challenge and the credential's RP ID produce (`ClientDataMismatch` otherwise). It parses the authenticator data (`MalformedAuthenticatorData`) and then applies every assertion check above. The user handle is not kept. With `authenticateChallenge` the caller supplies the challenge and must make it unique to what is approved; `authenticate` draws a fresh random one.
+**Kept evidence** (`AssertionEvidence`: credential ID, authenticator data, client data JSON, signature) lets an assertion be verified again later. `verifyEvidence` requires the kept client data to equal, byte for byte, the client data that the given challenge and the credential's RP ID produce (`ClientDataMismatch` otherwise). It parses the authenticator data (`MalformedAuthenticatorData`) and then applies every assertion check above. The user handle is not kept. With `authenticateChallenge` the caller supplies the challenge (at least 16 bytes, enforced; uniqueness is the caller's responsibility) and must make it unique to what is approved; `authenticate` draws a fresh random one. `verifyEvidence` likewise refuses challenges under 16 bytes.

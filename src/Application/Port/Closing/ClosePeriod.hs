@@ -11,9 +11,9 @@ import Application.Port.Resolve.Input (AckRequest)
 import Domain.Book (CheckInputs)
 
 
-data ClosePeriodRequest = ClosePeriodRequest
-    { cpPeriod :: Text
-    -- ^ 会計期間（例：@2027-01@）
+data ClosePeriodRequest = ClosePeriodRequest {
+    -- 会計期間（例：@2027-01@）
+    cpPeriod :: Text
     , cpAcknowledgements :: [AckRequest]
     -- ^ 承認する警告・未実施の検証と、その理由
     , cpInputs :: CheckInputs
@@ -22,8 +22,8 @@ data ClosePeriodRequest = ClosePeriodRequest
     deriving stock (Eq, Show)
 
 
-data ClosePeriodResponse = ClosePeriodResponse
-    { responseClose :: Text
+data ClosePeriodResponse = ClosePeriodResponse {
+    responseClose :: Text
     , responseCloseReports :: [Text]
     -- ^ 締めで確定した試算表・貸借対照表・損益計算書
     }

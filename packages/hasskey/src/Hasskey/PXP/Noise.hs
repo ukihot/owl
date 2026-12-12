@@ -20,6 +20,7 @@ module Hasskey.PXP.Noise
     , completeHandshake
     , encryptMessage
     , decryptMessage
+    , stripPadding
     , uncompressedPoint
     )
 where
@@ -65,8 +66,8 @@ newtype HandshakeHash = HandshakeHash ByteString
 
 
 -- | State between sending the initial message and reading the response.
-data Initiator = Initiator
-    { initiatorChainingKey :: !ByteString
+data Initiator = Initiator {
+    initiatorChainingKey :: !ByteString
     , initiatorHash :: !ByteString
     , initiatorEphemeral :: !P256.Scalar
     , initiatorIdentity :: !P256.Scalar
@@ -74,8 +75,8 @@ data Initiator = Initiator
 
 
 -- | Per-direction keys and counters of the post-handshake channel.
-data Crypter = Crypter
-    { crypterReadKey :: !ByteString
+data Crypter = Crypter {
+    crypterReadKey :: !ByteString
     , crypterWriteKey :: !ByteString
     , crypterReadSequence :: !Word32
     , crypterWriteSequence :: !Word32
@@ -119,8 +120,8 @@ initiateHandshake identity psk ephemeral
             h4 = mixHash h3 ciphertext
         pure
             ( ephemeralPoint <> ciphertext
-            , Initiator
-                { initiatorChainingKey = ck2
+            , Initiator {
+                initiatorChainingKey = ck2
                 , initiatorHash = h4
                 , initiatorEphemeral = ephemeral
                 , initiatorIdentity = identity
@@ -132,8 +133,8 @@ initiateHandshake identity psk ephemeral
 completeHandshake
     :: Initiator -> ByteString -> Either NoiseError (Crypter, HandshakeHash)
 completeHandshake
-    Initiator
-        { initiatorChainingKey
+    Initiator {
+        initiatorChainingKey
         , initiatorHash
         , initiatorEphemeral
         , initiatorIdentity
@@ -160,8 +161,8 @@ completeHandshake
                         h2 = mixHash h1 ciphertext
                         (writeKey, readKey) = hkdf2 ck3 BS.empty
                     pure
-                        ( Crypter
-                            { crypterReadKey = readKey
+                        ( Crypter {
+                            crypterReadKey = readKey
                             , crypterWriteKey = writeKey
                             , crypterReadSequence = 0
                             , crypterWriteSequence = 0
@@ -192,14 +193,26 @@ decryptMessage crypter ciphertext = do
     padded <-
         maybe (Left MessageAuthenticationFailed) Right
             =<< open (crypterReadKey crypter) (transportNonce sequenceNumber) BS.empty ciphertext
-    case BS.unsnoc padded of
-        Just (body, paddingLength)
-            | fromIntegral paddingLength <= BS.length body ->
-                pure
-                    ( BS.take (BS.length body - fromIntegral paddingLength) body
-                    , crypter {crypterReadSequence = sequenceNumber + 1}
-                    )
-        _ -> Left InvalidMessagePadding
+    message <- stripPadding padded
+    pure (message, crypter {crypterReadSequence = sequenceNumber + 1})
+
+
+{- | Strip §6.2 padding, strictly: the padded plaintext is a non-empty
+multiple of 32 bytes, the last byte is a padding length under 32, and
+every padding byte before it is zero. Anything else is
+'InvalidMessagePadding', even if the AEAD tag verified: a peer that pads
+differently is not speaking this protocol.
+-}
+stripPadding :: ByteString -> Either NoiseError ByteString
+stripPadding padded = case BS.unsnoc padded of
+    Just (body, paddingLength)
+        | not (BS.null padded)
+        , BS.length padded `mod` 32 == 0
+        , paddingLength < 32
+        , fromIntegral paddingLength <= BS.length body
+        , BS.all (== 0) (BS.drop (BS.length body - fromIntegral paddingLength) body) ->
+            Right (BS.take (BS.length body - fromIntegral paddingLength) body)
+    _ -> Left InvalidMessagePadding
 
 
 -- | Chromium stops at 2^24 - 1; the WD allows terminating beyond 24 bits.

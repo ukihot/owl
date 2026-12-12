@@ -57,8 +57,8 @@ foreign import ccall safe "owl_key_write" nativeWrite :: CString -> Ptr Word8 ->
 
 
 -- | 鍵の置き場：名前（'target'）ごとに 32 バイトの値を読み書きする。未登録は @Right Nothing@。
-data KeyStore = KeyStore
-    { fetchSecret :: String -> IO (Either KeyStoreError (Maybe ScrubbedBytes))
+data KeyStore = KeyStore {
+    fetchSecret :: String -> IO (Either KeyStoreError (Maybe ScrubbedBytes))
     , storeSecret :: String -> ScrubbedBytes -> IO (Either KeyStoreError ())
     }
 
@@ -66,8 +66,8 @@ data KeyStore = KeyStore
 -- | OS の資格情報ストア（Windows の資格情報マネージャー・macOS のキーチェーン・Secret Service）。
 osKeyStore :: KeyStore
 osKeyStore =
-    KeyStore
-        { fetchSecret = \name -> withCString name \c -> do
+    KeyStore {
+        fetchSecret = \name -> withCString name \c -> do
             (status, bytes) <- BA.allocRet 32 (nativeRead c)
             pure case status of
                 1 -> Right (Just bytes)

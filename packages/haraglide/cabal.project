@@ -1,0 +1,6 @@
+packages: .
+with-compiler: ghc-9.14.1
+index-state: hackage.haskell.org 2026-12-11T00:23:21Z
+
+tests: True
+benchmarks: True

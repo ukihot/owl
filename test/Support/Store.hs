@@ -43,8 +43,8 @@ memoryKeyStore :: IO KeyStore
 memoryKeyStore = do
     secrets <- newIORef Map.empty
     pure
-        KeyStore
-            { fetchSecret = \name -> Right . Map.lookup name <$> readIORef secrets
+        KeyStore {
+            fetchSecret = \name -> Right . Map.lookup name <$> readIORef secrets
             , storeSecret = \name bytes -> Right <$> atomicModifyIORef' secrets (\m -> (Map.insert name bytes m, ()))
             }
 

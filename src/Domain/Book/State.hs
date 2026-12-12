@@ -21,6 +21,7 @@ module Domain.Book.State
     , bookReports
     , bookOffices
     , bookCounterparties
+    , bookContracts
     , bookTaxpayer
     , bookPreservation
     , bookStorage
@@ -53,6 +54,7 @@ import Domain.Book.Account qualified as Account
 import Domain.Book.Settings qualified as Settings
 import Domain.Clearing qualified as Clearing
 import Domain.Closing qualified as Closing
+import Domain.Contract qualified as Contract
 import Domain.Counterparty qualified as Counterparty
 import Domain.Decision qualified as Decision
 import Domain.Evidence qualified as Evidence
@@ -72,8 +74,8 @@ import Domain.Tax qualified as Tax
 import Domain.Taxpayer qualified as Taxpayer
 
 
-data BookState = BookState
-    { identityState :: Maybe Book
+data BookState = BookState {
+    identityState :: Maybe Book
     , accountState :: Account.ChartState
     , periodState :: Period.FiscalYearState
     , policyState :: Policy.PolicyState
@@ -91,6 +93,7 @@ data BookState = BookState
     , reportState :: Report.ReportState
     , officeState :: Office.OfficeState
     , counterpartyState :: Counterparty.CounterpartyState
+    , contractState :: Contract.ContractState
     , taxpayerState :: Taxpayer.TaxpayerState
     , preservationState :: Preservation.PreservationState
     , storageState :: Storage.StorageState
@@ -123,6 +126,7 @@ emptyBookState =
         Report.emptyReports
         Office.emptyOffices
         Counterparty.emptyCounterparties
+        Contract.emptyContracts
         Taxpayer.emptyTaxpayers
         Preservation.emptyPreservation
         Storage.emptyStorage
@@ -209,6 +213,10 @@ bookCounterparties :: BookState -> Counterparty.CounterpartyState
 bookCounterparties = counterpartyState
 
 
+bookContracts :: BookState -> Contract.ContractState
+bookContracts = contractState
+
+
 bookTaxpayer :: BookState -> Taxpayer.TaxpayerState
 bookTaxpayer = taxpayerState
 
@@ -232,8 +240,8 @@ bookRedactions = redactionState
 -- | Tx を記録し、末端にする。
 recordTransaction :: TxHeader -> BookState -> BookState
 recordTransaction header state =
-    state
-        { headState = Just (txId header)
+    state {
+        headState = Just (txId header)
         , transactions = Map.insert (txId header) header (transactions state)
         }
 
@@ -289,6 +297,7 @@ applyEvent state = \case
     OfficeEvent event -> state {officeState = Office.applyEvent (bookOffices state) event}
     CounterpartyEvent event ->
         state {counterpartyState = Counterparty.applyEvent (bookCounterparties state) event}
+    ContractEvent event -> state {contractState = Contract.applyEvent (bookContracts state) event}
     TaxpayerEvent event -> state {taxpayerState = Taxpayer.applyEvent (bookTaxpayer state) event}
     PreservationEvent event ->
         state {preservationState = Preservation.applyEvent (bookPreservation state) event}

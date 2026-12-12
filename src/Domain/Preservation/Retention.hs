@@ -73,8 +73,8 @@ data DocumentCategory
 
 基準日は、帳簿なら閉鎖の日、書類なら作成又は受領の日。
 -}
-data RetentionInput = RetentionInput
-    { retentionTaxpayer :: TaxpayerType
+data RetentionInput = RetentionInput {
+    retentionTaxpayer :: TaxpayerType
     , retentionFiling :: Filing
     , retentionCategory :: DocumentCategory
     , retentionBaseDay :: Maybe Day
@@ -93,8 +93,8 @@ data RetentionInput = RetentionInput
 
 
 -- | 一つの保存義務の保存期間。
-data RetentionComponent = RetentionComponent
-    { componentStart :: Day
+data RetentionComponent = RetentionComponent {
+    componentStart :: Day
     , componentUntil :: Day
     -- ^ 保存期限（この日を含む）
     , componentBasis :: LegalRuleRef
@@ -112,8 +112,8 @@ data RetentionGap
     deriving stock (Data, Eq, Generic, Show)
 
 
-data RetentionResult = RetentionResult
-    { retentionComponents :: [RetentionComponent]
+data RetentionResult = RetentionResult {
+    retentionComponents :: [RetentionComponent]
     , retentionGaps :: [RetentionGap]
     }
     deriving stock (Data, Eq, Generic, Show)

@@ -10,8 +10,8 @@ import Data.Text (Text)
 import Domain.Fact (FactRelationKind)
 
 
-data LinkFactsRequest = LinkFactsRequest
-    { lfFrom :: Text
+data LinkFactsRequest = LinkFactsRequest {
+    lfFrom :: Text
     , lfTo :: Text
     , lfKind :: FactRelationKind
     , lfAmount :: Maybe Integer

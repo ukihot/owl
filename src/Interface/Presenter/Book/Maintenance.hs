@@ -1,6 +1,6 @@
 {- | プレゼンター：帳簿の検査・ロックの解除・バックアップ・復元の結果を、示す行と終了コード（11.6）にする。
 
-検査は Error（終了コード 1）・Warning（3）・Info を分け、署名がまだないことによる限界を必ず示す（9.4.3、NFR-SEC-009）。
+検査は Error（終了コード 1）・Warning（3）・Info を分け、署名検証の範囲と限界を必ず示す（9.4.3、NFR-SEC-009）。
 環境の失敗は 4。
 -}
 module Interface.Presenter.Book.Maintenance
@@ -21,14 +21,15 @@ import Data.UUID.Types qualified as UUID
 import Infrastructure.OpenBook
 import Interface.Catalog.Book.Maintenance
 import Interface.Catalog.Failure (listSeparator)
+import Interface.Catalog.Failure.Reason (storeReasonText)
 import Interface.Catalog.Language (Language)
 import Interface.Presenter.Failure (errorName, plainLabels, presentFailure)
 import Interface.Presenter.Notice (Notice (..), Tone (..))
 
 
 -- | 示す知らせと、終了コード。
-data Outcome = Outcome
-    { outcomeNotice :: Notice
+data Outcome = Outcome {
+    outcomeNotice :: Notice
     , outcomeExit :: Int
     }
     deriving stock (Eq, Show)
@@ -92,7 +93,7 @@ presentBackup lang = \case
             lang
             [ BackupWritten (T.pack (backupPath r)) (backupObjects r) (backupTxCount r)
             , OriginalsLeft (backupOriginalsLeft r)
-            , NotEncryptedYet
+            , BackupHandling
             ]
 
 
@@ -139,10 +140,10 @@ backupFailure lang e = Outcome (Notice Failed (lines' e)) 4
             NotABook path -> [say (NotABookFolder (T.pack path))]
             OriginalsUnsupported -> [say OriginalsNotSupported]
             TargetExists path -> [say (AlreadyThere (T.pack path))]
-            NotABackup path reason -> [say (NotABackupFolder (T.pack path) (T.pack reason))]
+            NotABackup path reason -> [say (NotABackupFolder (T.pack path) (storeReasonText lang reason))]
             BackupDamaged damage -> say BackupMismatch : map (say . damaged) damage
             RestoredUnreadable s -> say RestoredBookUnreadable : noticeLines (presentFailure lang plainLabels (NotSaved s))
-            BackupFailed reason -> [say (MaintenanceFailed (T.pack reason))]
+            BackupFailed reason -> [say (MaintenanceFailed (storeReasonText lang reason))]
         damaged = \case
             MissingFile path -> MissingItem (T.pack path)
             AlteredFile path -> AlteredItem (T.pack path)

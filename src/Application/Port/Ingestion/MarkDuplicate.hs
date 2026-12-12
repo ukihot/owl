@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data MarkDuplicateRequest = MarkDuplicateRequest
-    { mdObservation :: Text
+data MarkDuplicateRequest = MarkDuplicateRequest {
+    mdObservation :: Text
     , mdOriginal :: Text
     , mdReason :: Text
     }

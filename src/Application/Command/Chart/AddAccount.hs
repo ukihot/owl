@@ -22,8 +22,8 @@ addAccount env state request = do
     parentId <- requested (resolved (resolveAccount (bookChart state) (aaParent request)))
     let
         account =
-            NewAccount
-                { naCode = aaCode request
+            NewAccount {
+                naCode = aaCode request
                 , naName = aaName request
                 , naParent = Just parentId
                 , naAccountType = Nothing

@@ -1,0 +1,11 @@
+{
+  "title": { "text": "Use an account again" },
+  "field": {
+    "account": { "text": "Account" },
+    "reason": { "text": "Reason" }
+  },
+  "done": {
+    "$params": { "account": "Text" },
+    "text": "Account {account} is in use again."
+  }
+}

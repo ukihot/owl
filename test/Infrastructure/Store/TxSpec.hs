@@ -122,7 +122,7 @@ placeRaw root peer digestOf (h, es) = do
         Left missing -> fail ("no digest for " <> show missing)
         Right body -> do
             createDirectoryIfMissing True (takeDirectory (objectPath root objectId))
-            bytes <- encodeObject testKeys peer objectId (txBook h) 1 "Tx" body >>= either fail pure
+            bytes <- encodeObject testKeys peer objectId (txBook h) "Tx" body >>= either fail pure
             LBS.writeFile (objectPath root objectId) bytes
             pure (sha256 (LBS.toStrict (canonicalJson body)))
 
@@ -604,8 +604,8 @@ spec = around withTempDir do
                     root
                     book
                     o
-                    m
-                        { manifestTips = Map.insert (txId (committedTx b)) bDigest (manifestTips m)
+                    m {
+                        manifestTips = Map.insert (txId (committedTx b)) bDigest (manifestTips m)
                         , manifestTxCount = manifestTxCount m + 1
                         }
             diverged <- loaded root
@@ -623,8 +623,8 @@ spec = around withTempDir do
             -- 保存の手順だけを確かめる：両方の末端を期待して統合 Tx を保存する
             let
                 merge =
-                    (committedTx a)
-                        { txId = mkId 9100
+                    (committedTx a) {
+                        txId = mkId 9100
                         , txLink = Merges (txId (committedTx a) :| [txId (committedTx b)]) [txId (committedTx b)]
                         }
             appendTx root testPeer (storedTips diverged) merge []

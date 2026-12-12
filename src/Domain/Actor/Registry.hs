@@ -149,8 +149,8 @@ passkeyPublicKeyBytes (PasskeyPublicKey b) = b
 
 
 -- | 記録に残すパスキーの署名の証拠（生のバイト列）。ドメインは解釈せず、他の端末での検証のために持つ。
-data PasskeyEvidence = PasskeyEvidence
-    { evidenceCredential :: CredentialId
+data PasskeyEvidence = PasskeyEvidence {
+    evidenceCredential :: CredentialId
     , evidenceAuthenticatorData :: ByteString
     , evidenceClientData :: ByteString
     , evidenceSignature :: ByteString
@@ -194,8 +194,8 @@ data InvitationTarget
     deriving stock (Data, Eq, Generic, Show)
 
 
-data NewCredential = NewCredential
-    { newCredentialId :: CredentialId
+data NewCredential = NewCredential {
+    newCredentialId :: CredentialId
     , newCredentialKey :: PasskeyPublicKey
     , newCredentialLabel :: Text
     }
@@ -210,8 +210,8 @@ data Revocation
 
 
 -- | サインインで始まるセッションの条件。'sessionDigest' の対象（証拠を含まない）。
-data SessionTerms = SessionTerms
-    { termsSession :: SessionId
+data SessionTerms = SessionTerms {
+    termsSession :: SessionId
     , termsActor :: ActorId
     , termsBook :: BookId
     , termsPeer :: PeerId
@@ -223,8 +223,8 @@ data SessionTerms = SessionTerms
 
 
 -- | 'ActorSignedIn' が記録する、セッションの条件とパスキーの証拠。
-data SessionStart = SessionStart
-    { sessionTerms :: SessionTerms
+data SessionStart = SessionStart {
+    sessionTerms :: SessionTerms
     , sessionEvidence :: PasskeyEvidence
     }
     deriving stock (Data, Eq, Generic, Show)
@@ -314,8 +314,8 @@ data ActorError
 
 -- 集約 ------------------------------------------------------------------------
 
-data Actor = Actor
-    { actorId :: ActorId
+data Actor = Actor {
+    actorId :: ActorId
     , actorName :: Text
     , roles :: Map Epoch ActorRole
     , credentials :: Map CredentialId ActorCredential
@@ -325,8 +325,8 @@ data Actor = Actor
     deriving stock (Data, Eq, Generic, Show)
 
 
-data ActorCredential = ActorCredential
-    { credentialId :: CredentialId
+data ActorCredential = ActorCredential {
+    credentialId :: CredentialId
     , credentialKey :: PasskeyPublicKey
     , credentialLabel :: Text
     , credentialAddedAt :: Epoch
@@ -335,8 +335,8 @@ data ActorCredential = ActorCredential
     deriving stock (Data, Eq, Generic, Show)
 
 
-data ActorInvitation = ActorInvitation
-    { invitationTarget :: InvitationTarget
+data ActorInvitation = ActorInvitation {
+    invitationTarget :: InvitationTarget
     , invitationSecretHash :: Digest 'InvitationPurpose
     , invitationExpiresAt :: UTCTime
     , isInvitationConsumed :: Bool
@@ -344,15 +344,15 @@ data ActorInvitation = ActorInvitation
     deriving stock (Data, Eq, Generic, Show)
 
 
-data ActorSession = ActorSession
-    { sessionStart :: SessionStart
+data ActorSession = ActorSession {
+    sessionStart :: SessionStart
     , isSessionEnded :: Bool
     }
     deriving stock (Data, Eq, Generic, Show)
 
 
-data ActorRegistry = ActorRegistry
-    { organization :: OrganizationId
+data ActorRegistry = ActorRegistry {
+    organization :: OrganizationId
     , policies :: Map Epoch ApprovalPolicy
     , actors :: Map ActorId Actor
     , credentialOwners :: Map CredentialId ActorId
@@ -368,7 +368,14 @@ registryOrganization = organization
 
 -- | 組織を作った時点の登録簿。利用者はおらず、方針は 'ApprovalOptional'。
 emptyRegistry :: OrganizationId -> ActorRegistry
-emptyRegistry org = ActorRegistry org (Map.singleton genesisEpoch ApprovalOptional) Map.empty Map.empty Map.empty Map.empty
+emptyRegistry org =
+    ActorRegistry
+        org
+        (Map.singleton genesisEpoch ApprovalOptional)
+        Map.empty
+        Map.empty
+        Map.empty
+        Map.empty
 
 
 -- 照会 ------------------------------------------------------------------------
@@ -456,34 +463,47 @@ data ActorEvent
 applyEvent :: Epoch -> ActorEvent -> ActorRegistry -> ActorRegistry
 applyEvent txEpoch event reg = case event of
     ActorRegistered a name role ->
-        reg{actors = Map.insert a (Actor a name (Map.singleton effective role) Map.empty effective Nothing) (actors reg)}
+        reg {
+            actors =
+                Map.insert a (Actor a name (Map.singleton effective role) Map.empty effective Nothing) (actors reg)
+            }
     ActorRoleChanged a role ->
-        onActor a (\x -> x{roles = Map.insert effective role (roles x)})
+        onActor a (\x -> x {roles = Map.insert effective role (roles x)})
     ActorRetired a why ->
-        onActor a (\x -> x{actorRetirement = Just (effective, why)})
+        onActor a (\x -> x {actorRetirement = Just (effective, why)})
     CredentialAdded a new ->
-        let cred = ActorCredential (newCredentialId new) (newCredentialKey new) (newCredentialLabel new) effective Nothing
-         in (onActor a (\x -> x{credentials = Map.insert (newCredentialId new) cred (credentials x)}))
-                { credentialOwners = Map.insert (newCredentialId new) a (credentialOwners reg)
+        let
+            cred =
+                ActorCredential
+                    (newCredentialId new)
+                    (newCredentialKey new)
+                    (newCredentialLabel new)
+                    effective
+                    Nothing
+        in
+            (onActor a (\x -> x {credentials = Map.insert (newCredentialId new) cred (credentials x)})) {
+                credentialOwners = Map.insert (newCredentialId new) a (credentialOwners reg)
                 }
     CredentialRevoked a c why ->
         onActor a (revoke (RevokedFor why) [c])
     ApprovalPolicyChanged p ->
-        reg{policies = Map.insert effective p (policies reg)}
+        reg {policies = Map.insert effective p (policies reg)}
     ActorCredentialsReset a cs ->
         onActor a (revoke ResetByRecovery cs)
     ActorInvited i target digest expires ->
-        reg{invitations = Map.insert i (ActorInvitation target digest expires False) (invitations reg)}
+        reg {invitations = Map.insert i (ActorInvitation target digest expires False) (invitations reg)}
     ActorJoined i _ ->
-        reg{invitations = Map.adjust (\x -> x{isInvitationConsumed = True}) i (invitations reg)}
+        reg {invitations = Map.adjust (\x -> x {isInvitationConsumed = True}) i (invitations reg)}
     ActorSignedIn start ->
-        reg{sessions = Map.insert (termsSession (sessionTerms start)) (ActorSession start False) (sessions reg)}
+        reg {
+            sessions = Map.insert (termsSession (sessionTerms start)) (ActorSession start False) (sessions reg)
+            }
     ActorSignedOut s ->
-        reg{sessions = Map.adjust (\x -> x{isSessionEnded = True}) s (sessions reg)}
+        reg {sessions = Map.adjust (\x -> x {isSessionEnded = True}) s (sessions reg)}
     where
         effective = nextEpoch txEpoch
-        onActor a f = reg{actors = Map.adjust f a (actors reg)}
-        revoke how cs x = x{credentials = foldr (Map.adjust (stop how)) (credentials x) cs}
+        onActor a f = reg {actors = Map.adjust f a (actors reg)}
+        revoke how cs x = x {credentials = foldr (Map.adjust (stop how)) (credentials x) cs}
         stop how c
-            | isNothing (credentialRevocation c) = c{credentialRevocation = Just (effective, how)}
+            | isNothing (credentialRevocation c) = c {credentialRevocation = Just (effective, how)}
             | otherwise = c

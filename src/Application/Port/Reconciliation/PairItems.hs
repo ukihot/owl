@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data PairItemsRequest = PairItemsRequest
-    { pairReconciliation :: Text
+data PairItemsRequest = PairItemsRequest {
+    pairReconciliation :: Text
     , pairObservation :: Text
     , pairLine :: Text
     -- ^ @JE-xxxxxxxx/n@

@@ -33,8 +33,8 @@ withEvidence = do
 
 request :: Text -> ConfirmDocumentFieldsRequest
 request evidence =
-    ConfirmDocumentFieldsRequest
-        { cfEvidence = evidence
+    ConfirmDocumentFieldsRequest {
+        cfEvidence = evidence
         , cfTransactionDate = Just (fromGregorian 2027 2 10)
         , cfIssueDate = Nothing
         , cfAmount = Just 110000

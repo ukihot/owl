@@ -68,16 +68,16 @@ import Domain.Shared.Reason
 type ClearingId = Id 'KClearing
 
 
-data AllocationInput = AllocationInput
-    { aiOrigination :: LineId
+data AllocationInput = AllocationInput {
+    aiOrigination :: LineId
     , aiResolution :: LineId
     , aiAmount :: Positive
     }
     deriving stock (Data, Eq, Generic, Show)
 
 
-data ClearingInput = ClearingInput
-    { ciAccount :: AccountId
+data ClearingInput = ClearingInput {
+    ciAccount :: AccountId
     , ciAppliedOn :: Day
     , ciAllocations :: [AllocationInput]
     , ciMemo :: Maybe Text
@@ -121,8 +121,8 @@ pattern AllocationView {origination, resolution, allocatedAmount} <-
     Allocation origination resolution allocatedAmount
 
 
-data Clearing = Clearing
-    { clearingId :: ClearingId
+data Clearing = Clearing {
+    clearingId :: ClearingId
     , clearingAccount :: AccountId
     , appliedOn :: Day
     , allocations :: NonEmpty Allocation
@@ -157,8 +157,8 @@ createClearing i replaced ci = case NE.nonEmpty (ciAllocations ci) of
         | not (null errs) -> Left errs
         | otherwise ->
             Right
-                Clearing
-                    { clearingId = i
+                Clearing {
+                    clearingId = i
                     , clearingAccount = ciAccount ci
                     , appliedOn = ciAppliedOn ci
                     , allocations = NE.map toAllocation inputs

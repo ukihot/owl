@@ -14,7 +14,7 @@ import Brick.Focus (FocusRing, focusGetCurrent, focusNext, focusPrev, focusRing,
 import Brick.Keybindings (handleKey)
 import Brick.Main (App (..), customMainWithDefaultVty, halt)
 import Brick.Types (BrickEvent (..), EventM, Widget, nestEventM')
-import Brick.Widgets.Core (vBox)
+import Brick.Widgets.Core (Padding (..), padBottom, vBox)
 import Brick.Widgets.Edit (Editor, applyEdit, editorText, getEditContents, handleEditorEvent)
 import Control.Concurrent (forkIO, killThread, threadDelay)
 import Control.Exception
@@ -61,6 +61,7 @@ import Interface.Catalog.Keys
     )
 import Interface.Catalog.Language (Language)
 import Interface.Catalog.Launch (deviceUnusableText, launchErrorText, usageText)
+import Interface.Catalog.Token (defaultActorName)
 import Interface.Cli (LaunchError)
 import Interface.Controller.Book.CreateBook (bookFields, bookUseCase)
 import Interface.Controller.Book.Recovery (recoveryFields)
@@ -87,8 +88,8 @@ import Interface.Controller.Transaction.RecordTransaction (transactionFields)
 import Interface.Forms
 import Interface.Preferences
     ( Preferences (..)
-    , defaultPreferences
-    , loadPreferences
+    , loadChosenPreferences
+    , loadLanguage
     , preferencesFile
     , savePreferences
     )
@@ -106,7 +107,7 @@ import Interface.Presenter.Master.MasterList
     , MasterScreen (..)
     , presentMaster
     )
-import Interface.Presenter.Network.Pulse (Source (..), presentPulse)
+import Interface.Presenter.Network.Pulse (PulsePanel (..), Source (..), presentPulse)
 import Interface.Presenter.Notice (Notice (..))
 import Interface.Presenter.Preferences.Settings
     ( SettingsScreen (..)
@@ -159,8 +160,8 @@ data Mode where
     Viewing :: MasterTab -> Int -> Mode
 
 
-data Tui = Tui
-    { openedBook :: OpenBook
+data Tui = Tui {
+    openedBook :: OpenBook
     , mode :: Mode
     , selected :: Int
     , notice :: Maybe Notice
@@ -279,8 +280,8 @@ fillIn target value = zipWith put' [0 ..]
 
 app :: App Tui TuiEvent Name
 app =
-    App
-        { appDraw = draw
+    App {
+        appDraw = draw
         , appChooseCursor = \t -> case mode t of
             Filling _ _ ring _ _ -> focusRingCursor (const ring) t
             _ -> const Nothing
@@ -293,9 +294,9 @@ app =
 draw :: Tui -> [Widget Name]
 draw t =
     drawPulse
-        0
-        (presentActivity lang (clock t) (frame t) <$> pending t)
-        (presentPulse lang (source t) lifetime (clock t) (frame t) (pulse t))
+        1
+        activity
+        panel
         : drawFooter footer
         : underHeader case mode t of
             Browsing -> [drawJournal (journal t) (selected t) (notice t)]
@@ -325,17 +326,22 @@ draw t =
     where
         lang = language t
         lifetime = fromIntegral (prefPulseSeconds (shown t))
+        activity = presentActivity lang (clock t) (frame t) <$> pending t
+        panel = presentPulse lang (source t) lifetime (clock t) (frame t) (pulse t)
+        -- 右下の通信表示（行数＋状態）と最下行の操作案内の分だけ、画面の下部を空ける
+        reserved = 1 + 1 + length (panelRows panel) + maybe 0 (const 1) activity
         -- 重ねる一覧は最上行の下へずらし、画面そのもの（最後のレイヤー）は最上行の下に並べる
         underHeader layers = case reverse layers of
             screen : overlays ->
                 reverse (map belowHeader overlays)
-                    <> [ vBox
-                            [ drawHeader
-                                crumbSeparator
-                                (screenTitle (journal t) : crumbs (mode t))
-                                (versionLabel (T.pack (showVersion version)))
-                            , screen
-                            ]
+                    <> [ padBottom (Pad reserved) $
+                            vBox
+                                [ drawHeader
+                                    crumbSeparator
+                                    (screenTitle (journal t) : crumbs (mode t))
+                                    (versionLabel (T.pack (showVersion version)))
+                                , screen
+                                ]
                        ]
             [] -> []
         -- 今いる画面までの道筋
@@ -434,12 +440,16 @@ handle event = do
                         Suggesting n -> (suggestions t l typed, n, Suggesting)
                         Consulting n -> (lookupItems (consulted t l), n, Consulting)
                     pickAt q = put t {mode = Filling kind back ring fields q}
+                    acceptWith ring' = case drop index items of
+                        item : _ ->
+                            put t {mode = Filling kind back ring' (fillIn i (itemValue item) fields) Nothing}
+                        [] -> pickAt Nothing
                 handled <- dispatch (lookupKeys (language t)) key mods \case
                     PickPrevious -> pickAt (Just (again (moveSelection (length items) (-1) index)))
                     PickNext -> pickAt (Just (again (moveSelection (length items) 1 index)))
-                    PickAccept -> case drop index items of
-                        item : _ -> put t {mode = Filling kind back ring (fillIn i (itemValue item) fields) Nothing}
-                        [] -> pickAt Nothing
+                    PickAccept -> acceptWith ring
+                    PickAcceptNext -> acceptWith (focusNext ring)
+                    PickAcceptPrevious -> acceptWith (focusPrev ring)
                     PickClose -> pickAt Nothing
                 -- 候補を選ぶ途中で文字を打てば、候補から欄に戻ってそのまま入力する（重ねたマスタでは受けない）
                 unless handled case p of
@@ -463,8 +473,8 @@ handle event = do
                             (next, said) <- submit (language t) (openedBook t) kind form
                             pure \current -> case next of
                                 Just s ->
-                                    current
-                                        { openedBook = s
+                                    current {
+                                        openedBook = s
                                         , mode = backMode back
                                         , notice = Just said
                                         , pulse = checked (clock current) s (pulse current)
@@ -506,8 +516,8 @@ handle event = do
                 saved <- savePreferences (prefsFile t) draft
                 -- 保存できなくても、終了するまでは選んだ設定を使う（そのことを知らせる）
                 pure \current ->
-                    current
-                        { prefs = draft
+                    current {
+                        prefs = draft
                         , mode = Browsing
                         , notice = Just (either (presentPreferencesError lang) (const (presentSaved lang)) saved)
                         }
@@ -548,8 +558,8 @@ checked :: UTCTime -> OpenBook -> NetworkPulseView -> NetworkPulseView
 checked now s v = foldl' (\w c -> observe now (Checked c) w) v (openedChecks s)
 
 
-data NetworkFeed = NetworkFeed
-    { feedSource :: Source
+data NetworkFeed = NetworkFeed {
+    feedSource :: Source
     , feedRun :: (Telemetry -> IO ()) -> (EngineStop -> IO ()) -> IO ()
     }
 
@@ -557,8 +567,7 @@ data NetworkFeed = NetworkFeed
 -- | 起動の引数の誤りを、利用者が選んだ言語で示して終わる。
 failLaunch :: LaunchError -> IO a
 failLaunch e = do
-    lang <-
-        prefLanguage . either (const defaultPreferences) id <$> (preferencesFile >>= loadPreferences)
+    lang <- loadLanguage
     mapM_ (hPutStrLn stderr . T.unpack) [launchErrorText lang e, usageText lang]
     exitWith (ExitFailure 2)
 
@@ -566,8 +575,7 @@ failLaunch e = do
 -- | この端末の ID を使えないことを示して終わる（終了コード 4：環境の失敗）。
 failDevice :: FilePath -> IO a
 failDevice path = do
-    lang <-
-        prefLanguage . either (const defaultPreferences) id <$> (preferencesFile >>= loadPreferences)
+    lang <- loadLanguage
     hPutStrLn stderr (T.unpack (deviceUnusableText lang path))
     exitWith (ExitFailure 4)
 
@@ -575,15 +583,14 @@ failDevice path = do
 -- | 帳簿のフォルダ @root@ を、この端末（@peer@、鍵の置き場 @keys@）として開く。
 runTui :: NetworkFeed -> KeyStore -> UUID -> FilePath -> IO ()
 runTui feed keys peer root = do
-    name <- maybe "owner" T.pack <$> firstJust [lookupEnv "USERNAME", lookupEnv "USER"]
+    name <- maybe defaultActorName T.pack <$> firstJust [lookupEnv "USERNAME", lookupEnv "USER"]
     actor <- either (\e -> failWith [T.show e]) pure (mkUser name)
     day <- localDay . zonedTimeToLocalTime <$> getZonedTime
     opened <- openBook keys peer actor root
     now <- getCurrentTime
     file <- preferencesFile
-    loaded <- loadPreferences file
+    (chosen, loaded) <- loadChosenPreferences
     let
-        chosen = either (const defaultPreferences) id loaded
         warning = either (Just . presentPreferencesError (prefLanguage chosen)) (const Nothing) loaded
     case opened of
         Left e -> failWith (noticeLines (presentFailure (prefLanguage chosen) plainLabels (NotSaved e)))

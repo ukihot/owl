@@ -127,8 +127,8 @@ data Origin
     deriving stock (Data, Eq, Generic, Show)
 
 
-data LineInput = LineInput
-    { liAccount :: AccountId
+data LineInput = LineInput {
+    liAccount :: AccountId
     , liSubaccount :: Maybe SubaccountId
     , liSide :: Side
     , liAmount :: Positive
@@ -140,8 +140,8 @@ data LineInput = LineInput
     deriving stock (Data, Eq, Generic, Show)
 
 
-data DraftInput = DraftInput
-    { diKind :: EntryKind
+data DraftInput = DraftInput {
+    diKind :: EntryKind
     , diDate :: Day
     , diDescription :: Text
     , diLines :: [LineInput]
@@ -218,8 +218,8 @@ pattern LineView
     -> Maybe Text
     -> Maybe (Id 'KResource)
     -> JournalLine
-pattern LineView
-    { lineNo
+pattern LineView {
+    lineNo
     , lineAccount
     , lineSubaccount
     , lineSide
@@ -260,8 +260,8 @@ toLine n li =
 
 -- 集約ルート ----------------------------------------------------------------
 
-data JournalEntry = JournalEntry
-    { entryId :: EntryId
+data JournalEntry = JournalEntry {
+    entryId :: EntryId
     , entryKind :: EntryKind
     , accountingDate :: Day
     , description :: Text
@@ -307,8 +307,8 @@ draftEntry i di
     | (diKind di == Opening) /= (diOrigin di == OpeningBalance) = Left [OriginKindMismatch]
     | otherwise =
         Right
-            JournalEntry
-                { entryId = i
+            JournalEntry {
+                entryId = i
                 , entryKind = diKind di
                 , accountingDate = diDate di
                 , description = diDescription di
@@ -336,8 +336,8 @@ addLine :: LineInput -> JournalEntry -> Either [JournalError] JournalEntry
 addLine li e = do
     d <- validateDraft e
     pure
-        d
-            { lines_ = Map.insert (nextLineNo d) (toLine (nextLineNo d) li) (lines_ d)
+        d {
+            lines_ = Map.insert (nextLineNo d) (toLine (nextLineNo d) li) (lines_ d)
             , nextLineNo = nextLineNo d + 1
             }
 
@@ -451,8 +451,8 @@ reverseEntry new day r e
     | Just x <- reversedBy e = Left [AlreadyReversed (entryId e) x]
     | otherwise =
         Right
-            e
-                { entryId = new
+            e {
+                entryId = new
                 , entryKind = Reversal
                 , accountingDate = day
                 , lines_ = Map.map reverseLine (lines_ e)

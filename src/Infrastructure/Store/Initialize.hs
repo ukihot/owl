@@ -4,23 +4,28 @@ module Infrastructure.Store.Initialize
     , initializeBookAs
     , initializeBookWith
     , recoverBookKeys
+    , rotateBookKeys
     , recoveryFile
     )
 where
 
 import Data.Bifunctor (first)
 import Data.UUID.Types (UUID)
+import Data.Word (Word32)
 import System.Directory (doesDirectoryExist, doesFileExist)
 import System.FilePath ((</>))
 
 import Data.ByteString.Lazy qualified as LBS
 
+import Domain.Book.Transaction (isDiverged)
 import Domain.Shared.Id (Id (..))
 import Infrastructure.Crypto.KeyStore (KeyStore)
 import Infrastructure.Crypto.Recovery
 import Infrastructure.IdGen (newIdSupply)
 import Infrastructure.Store.Identity
 import Infrastructure.Store.Layout
+import Infrastructure.Store.Manifest (saveManifest)
+import Infrastructure.Store.Tx (LoadReport (..), StoredBook (..), loadBook)
 
 
 recoveryFile :: FilePath -> FilePath
@@ -40,7 +45,7 @@ initializeBookAs keys root repo peer confirm = guarded $ withLock root peer $ un
     code <- newRecoveryCode
     confirmed <- confirm code
     if not confirmed
-        then pure (Left (StoreFailed "復旧コードを確認できなかった"))
+        then pure (Left (StoreFailed RecoveryCodeNotConfirmed))
         else writeKeys keys root repo code peer
 
 
@@ -62,7 +67,7 @@ writeKeys :: KeyStore -> FilePath -> UUID -> RecoveryCode -> UUID -> IO (Either 
 writeKeys keys root repo code peer = do
     result <- initializeKeys keys repo peer code
     case result of
-        Left e -> pure (Left (StoreFailed e))
+        Left e -> pure (Left (StoreFailed (detailReason e)))
         Right package -> do
             writeDurably root False (recoveryFile root) (LBS.fromStrict package)
             saveIdentity root (Id repo)
@@ -79,6 +84,47 @@ recoverBookKeys keys root peer code = guarded do
             case identity of
                 Right (Just (Id repo)) -> do
                     bytes <- readStrict (recoveryFile root)
-                    first StoreFailed <$> recoverKeys keys repo peer code bytes
+                    first (StoreFailed . detailReason) <$> recoverKeys keys repo peer code bytes
                 Right Nothing -> pure (Left (MissingIdentity root))
                 Left e -> pure (Left e)
+
+
+{- | DEK/EEK の鍵を更新する（@owl peer rotate-keys@、9.8.4）。
+正本をすべて読み込んで検証し、分岐中・完全性の問題がある間は更新しない。
+復旧パッケージを作り直して置き換え、Manifest を新しい版で封じ直す（seq は変えない）。
+以後の Tx は新しい版で暗号化され、古いオブジェクトは古い版の鍵でそのまま読める。
+新しい版の番号を返す。
+-}
+rotateBookKeys :: KeyStore -> FilePath -> UUID -> RecoveryCode -> IO (Either StoreError Word32)
+rotateBookKeys keys root peer code = guarded do
+    exists <- doesDirectoryExist root
+    if not exists
+        then pure (Left (MissingIdentity root))
+        else withLock root peer do
+            identity <- loadIdentity root
+            case identity of
+                Left e -> pure (Left e)
+                Right Nothing -> pure (Left (MissingIdentity root))
+                Right (Just book@(Id repo)) -> do
+                    loaded <- loadBook keys root peer
+                    case loaded of
+                        Left e -> pure (Left e)
+                        Right stored
+                            | not (null (reportProblems (storedReport stored))) ->
+                                pure (Left (Unhealthy (reportProblems (storedReport stored))))
+                            | any isDiverged (storedLineage stored) ->
+                                pure (Left (StoreFailed DivergedKeyRotationRefused))
+                            | otherwise -> do
+                                bytes <- readStrict (recoveryFile root)
+                                rotated <- rotateKeys keys repo peer code bytes
+                                case rotated of
+                                    Left e -> pure (Left (StoreFailed (detailReason e)))
+                                    Right (version, package) -> do
+                                        writeDurably root True (recoveryFile root) (LBS.fromStrict package)
+                                        case storedManifest stored of
+                                            Just (manifest, _) -> do
+                                                objectId <- ($ 0) <$> newIdSupply
+                                                _ <- saveManifest keys root book objectId manifest
+                                                pure ()
+                                            Nothing -> pure ()
+                                        pure (Right version)

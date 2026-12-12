@@ -1,0 +1,27 @@
+{
+  "initMissingOptions": { "text": "Specify the book name, entity name, fiscal year start date, and the first office." },
+  "terminalRequiredConfirm": { "text": "Confirming the recovery code requires a terminal." },
+  "terminalRequiredInput": { "text": "Entering the recovery code requires a terminal." },
+  "createBookFailed": { "text": "The book could not be created." },
+  "bookCreated": { "text": "Created the book." },
+  "recoveryWriteDown": { "text": "Write down the recovery code. If you lose every device and this code, the book cannot be decrypted." },
+  "recoveryConfirmPrompt": { "text": "\nEnter the 6th and 19th words, one word per line." },
+  "recoveryInputPrompt": { "text": "Enter the 24 words of the recovery code on one line." },
+  "recoveryCodeUnreadable": { "text": "The recovery code is 24 lowercase English words" },
+  "migrationChecked": {
+    "$params": { "count": "Int" },
+    "text": "Transactions checked in the migration source {count}"
+  },
+  "migrationDone": {
+    "$params": { "count": "Int" },
+    "text": "Transactions migrated {count}"
+  },
+  "recoveredVerified": {
+    "$params": { "count": "Int" },
+    "text": "Transactions verified with the recovered keys {count}"
+  },
+  "keysRotated": {
+    "$params": { "version": "Int" },
+    "text": "Rotated the data encryption key (new version {version}). Old records remain readable with the old key version."
+  }
+}

@@ -12,9 +12,9 @@ hasskey lets a command-line program register and verify passkeys stored on the u
 
 - **Works with the passkeys people already have.** iCloud Keychain and Google Password Manager, through the standard FIDO hybrid flow (PXP). No companion app.
 - **No infrastructure to run.** No authentication server, no local web server, no domain to buy. RP IDs like `myapp.<uuid>.hasskey.invalid` are unique without DNS.
-- **Verified in Haskell.** RP ID hash, user presence, user verification, credential ID and the ES256 signature are checked by the library. A success value cannot be built without passing them.
-- **End-to-end encrypted.** BLE proximity proof, then `Noise_KNpsk0_P256_AESGCM_SHA256` over the standard tunnel service, which only relays ciphertext.
-- **Fails closed.** Every failure is a typed error; nothing is skipped on timeouts, network errors or odd responses.
+- **Verified in Haskell.** RP ID hash, user presence, user verification, credential ID and the ES256 signature are checked by the library. A success value cannot be built without passing them. (One exception to know: `unauthenticatedUserId` is the user handle the phone claimed, which is not covered by the signature — never use it to decide who signed in.)
+- **End-to-end encrypted.** BLE proximity check (relayable, like all BLE proximity), then `Noise_KNpsk0_P256_AESGCM_SHA256` over the standard tunnel service, which only relays ciphertext.
+- **Fails closed.** Every failure is a typed error; nothing is skipped on timeouts, network errors or odd responses. Inputs are size-bounded at every layer, ceremony inputs are validated before the QR code is shown, and every tunnel step has a deadline.
 - **Protocol logic in Haskell.** Native code is limited to reading BLE advertisements from the OS. Cryptography comes from `crypton`.
 
 ## Quick start
@@ -54,7 +54,7 @@ Right (_, evidence) <- authenticateChallenge defaultOptions rp (digest record) c
 verifyEvidence credential (digest record) evidence   -- Either VerifyError VerifiedAssertion
 ```
 
-The challenge must be unique to what is approved. `es256KeyBytes` and `es256KeyFromBytes` encode the public key for storage.
+The challenge must be at least 16 bytes (enforced) and unique to what is approved (your responsibility; a reused challenge allows replay). `es256KeyBytes` and `es256KeyFromBytes` encode the public key for storage.
 
 ### Options
 
@@ -62,7 +62,7 @@ The challenge must be unique to what is approved. `es256KeyBytes` and `es256KeyF
 defaultOptions
     { optionShowQR = myRenderer           -- draw the QR yourself (TUI, file, …)
     , optionProgress = print              -- WaitingForPhone | PhoneNearby | ChannelEstablished
-    , optionProximityTimeout = 60_000     -- ms to wait for the phone's BLE advertisement
+    , optionProximityTimeout = 60_000     -- ms to wait for the phone's BLE advertisement (1..600000)
     }
 ```
 
@@ -84,7 +84,7 @@ data HasskeyError
 |---|---|
 | `<app>.<uuid>.hasskey.invalid` | Default. The UUID is generated once and persisted by `loadOrCreateRealm`. Creation is atomic and safe against concurrent processes and crashes. |
 | `hasskey.test` | Tests and demos. |
-| `thirdPartyRPId "example.com"` | Explicit opt-in, for credentials you are entitled to use. |
+| `thirdPartyRPId "example.com"` | Explicit opt-in, for credentials you are entitled to use. Returns `Either RealmError RPId`; the name is validated as a domain name and `*.hasskey.invalid` / `hasskey.test` impersonation is refused. |
 
 `.invalid` and `.test` are reserved names (RFC 2606) that nobody can own. To share a realm between machines, copy the realm file or call `parseRealmRPId`. See [docs/relying-party-ids.md](docs/relying-party-ids.md).
 
@@ -103,7 +103,8 @@ Drop `--rp=test` to use a local realm instead of `hasskey.test`.
 |---|---|
 | Windows 11 → iPhone | Registration and authentication verified on a device |
 | Windows 11 → Android | Implemented, not yet tested on a device |
-| macOS, Linux, FreeBSD | Portable core; BLE scanner not yet implemented |
+| Linux (BlueZ) → iPhone / Android | BLE scanner implemented; not yet tested on a device |
+| macOS, FreeBSD | Portable core; BLE scanner not yet implemented |
 | PXP BLE data channel (L2CAP) | Not yet implemented; the WebSocket tunnel is used |
 
 ## Installation notes
@@ -114,13 +115,13 @@ Drop `--rp=test` to use a local realm instead of `hasskey.test`.
 allow-newer: serialise:base, cborg:base, serialise:ghc-prim, cborg:ghc-prim, serialise:time
 ```
 
-On Windows, building needs the Windows 10/11 SDK (C++/WinRT headers). `Setup.hs` finds it through `WindowsSdkDir` or under `Program Files (x86)\Windows Kits\10`.
+On Windows, building needs the Windows 10/11 SDK (C++/WinRT headers). `Setup.hs` finds it through `WindowsSdkDir` or under `Program Files (x86)\Windows Kits\10`. On Linux, building needs the `gio-2.0` development files (e.g. `libglib2.0-dev` on Debian/Ubuntu), and scanning needs BlueZ running with a powered adapter.
 
 ## How it works
 
 ```
 terminal ── QR (identity key + secret) ──────────────▶ phone camera
-terminal ◀── BLE advertisement (proves proximity) ──── phone
+terminal ◀── BLE advertisement (proximity check) ─── phone
 terminal ◀══ Noise KNpsk0 over wss:// tunnel ════════▶ phone
           CTAP2 makeCredential / getAssertion
 terminal: verify RP ID hash, UP, UV, credential, ES256 signature
@@ -130,7 +131,7 @@ Details are in [docs/protocol.md](docs/protocol.md).
 
 ## Security
 
-A successful `authenticate` proves that the private key behind a stored public key signed this login's fresh challenge, for this RP ID, after user verification on the phone. Who may register, and what a user may do, are your application's decisions. See [docs/security.md](docs/security.md) for the threat model.
+A successful `authenticate` proves that the private key behind a stored public key signed this login's fresh challenge, for this RP ID, after user verification on the phone. Registration proves less: whoever scans the QR code registers their phone, nothing in the response is signed by the new key, and no attestation is verified — so who may register is your application's decision, and a credential should be activated only after a successful assertion. The QR code itself is a bearer secret: show it only to the intended user, and mind that the default renderer writes it to stdout, which may be logged. BLE proximity can be relayed and is not proof the phone is in the room. See [docs/security.md](docs/security.md) for the threat model.
 
 hasskey has not had an independent security review yet.
 

@@ -52,8 +52,8 @@ finalizeReport env state request = do
                 (frNotes request)
                 lineage
         specification =
-            ReportSpec
-                { reportKind = frKind request
+            ReportSpec {
+                reportKind = frKind request
                 , reportRange = range
                 , reportBasis = frBasis request
                 , reportAt = at

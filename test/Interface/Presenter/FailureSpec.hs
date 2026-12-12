@@ -14,7 +14,7 @@ import Application.Port.Resolve.Error (RequestError (..))
 import Application.Port.Transaction.RecordTransaction
 import Domain.Book (BookError (..), BookState)
 import Domain.Shared.Id (Id (..))
-import Infrastructure.OpenBook (Failure (..), StoreError (..))
+import Infrastructure.OpenBook (Failure (..), StoreError (..), StoreReason (..))
 import Interface.Catalog.Language (Language (..))
 import Interface.Catalog.Transaction.RecordTransaction (transactionFieldLabel)
 import Interface.Controller.Form (FieldError (..), FieldProblem (..))
@@ -41,6 +41,8 @@ count word = length . filter (word `T.isInfixOf`) . noticeLines
 
 spec :: Spec
 spec = do
+    keyStoreSpec
+    reasonSpec
     describe "presentFieldErrors" $ do
         it "names each unreadable field and what it accepts" $ do
             let
@@ -128,3 +130,35 @@ spec = do
                     `shouldBe` replicate 3 Failed
         it "UX-019 explains a failure in Japanese when chosen" $
             presentFailure Japanese plainLabels Diverged `shouldSatisfy` mentions "分岐"
+
+
+reasonSpec :: Spec
+reasonSpec = describe "UX-019 store failure reasons are worded in the chosen language" $ do
+    it "explains a known reason in English without Japanese" $ do
+        let
+            notice =
+                presentFailure
+                    English
+                    plainLabels
+                    (NotSaved (StoreFailed DivergedKeyRotationRefused))
+        notice `shouldSatisfy` mentions "diverged"
+        notice `shouldNotSatisfy` mentions "分岐"
+    it "explains the same reason in Japanese" $
+        presentFailure Japanese plainLabels (NotSaved (StoreFailed DivergedKeyRotationRefused))
+            `shouldSatisfy` mentions "分岐したままの帳簿では鍵を更新しません"
+    it "keeps external detail as it is" $
+        presentFailure English plainLabels (NotSaved (StoreFailed (ExternalReason "disk full")))
+            `shouldSatisfy` mentions "disk full"
+
+
+keyStoreSpec :: Spec
+keyStoreSpec = describe "E-CRY-001 key store unavailable" $
+    it "explains the Secret Service requirement instead of showing the raw error" $ do
+        let
+            notice =
+                presentFailure
+                    Japanese
+                    plainLabels
+                    (NotSaved (StoreFailed KeyStoreUnavailableReason))
+        all (`mentions` notice) ["Secret Service", "gnome-keyring", "平文"] `shouldBe` True
+        count "StoreFailed" notice `shouldBe` 0

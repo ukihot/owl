@@ -96,7 +96,7 @@ spec = describe "J10 INV-003 消込は取り消された仕訳を指さない（
                     ratio p = fromIntegral (length (filter p rs)) / fromIntegral (length rs) :: Double
                     reversedSome = any (\(l, _) -> any (\e -> maybe False ((/= Nothing) . reversedBy) (findEntry e l)) entries) hist
                 in
-                    cover 20 (ratio id >= 0.2) "at least 20% accepted" $
-                        cover 20 (ratio not >= 0.2) "at least 20% rejected" $
-                            cover 20 reversedSome "some entry was reversed" $
-                                conjoin (map noClearingOnInactiveLines hist)
+                    cover 20 (ratio id >= 0.2) "at least 20% accepted"
+                        $ cover 20 (ratio not >= 0.2) "at least 20% rejected"
+                        $ cover 20 reversedSome "some entry was reversed"
+                        $ conjoin (map noClearingOnInactiveLines hist)

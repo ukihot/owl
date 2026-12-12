@@ -13,10 +13,11 @@
 読込（'loadBook'、9.6.1）：@owl.toml@ → すべてのオブジェクトの Envelope と body（正規化・版）→ 自端末の Manifest →
 目録の照合（9.4.2）→ 親の 'TxDigest' の照合 → 線形化 → 再生。
 
-ponytail: 状態キャッシュ（9.13.1）はデータ暗号化鍵（Phase 6）で暗号化して置くので、それまでは毎回すべてを読む。
+ponytail: 状態キャッシュ（9.13.1）は未実装。毎回すべてを読み、復号と署名検証を行う（性能より正しさを優先）。
 -}
 module Infrastructure.Store.Tx
     ( StoreError (..)
+    , StoreReason (..)
     , IntegrityProblem (..)
     , LockOwner (..)
     , StoredBook (..)
@@ -66,8 +67,8 @@ import Infrastructure.Store.Object (decodeObject, encodeObject, objectFiles, obj
 
 
 -- | 読み込んだ Tx：body・'TxDigest'・保存オブジェクトの ID。
-data StoredTx = StoredTx
-    { stxBody :: TxBody
+data StoredTx = StoredTx {
+    stxBody :: TxBody
     , stxDigest :: TxDigest
     , stxObject :: UUID
     }
@@ -75,9 +76,9 @@ data StoredTx = StoredTx
 
 
 -- | 読み込んだ正本。
-data StoredBook = StoredBook
-    { storedBookId :: Maybe BookId
-    -- ^ @owl.toml@ の帳簿 ID（まだ作られていなければ 'Nothing'）
+data StoredBook = StoredBook {
+    -- @owl.toml@ の帳簿 ID（まだ作られていなければ 'Nothing'）
+    storedBookId :: Maybe BookId
     , storedTxs :: Map (Id 'KTx) StoredTx
     -- ^ 正本に含める Tx（Manifest の末端から到達できるものと、その子孫で Manifest の更新の前に中断したもの）
     , storedLineage :: Maybe Lineage
@@ -90,9 +91,9 @@ data StoredBook = StoredBook
 
 
 -- | 目録の照合（9.4.2）と巻き戻しの検出（9.4.3）の結果、中断の残骸（9.5.3）。
-data LoadReport = LoadReport
-    { reportProblems :: [IntegrityProblem]
-    -- ^ Error：照会はできるが更新を拒否する
+data LoadReport = LoadReport {
+    -- Error：照会はできるが更新を拒否する
+    reportProblems :: [IntegrityProblem]
     , reportPending :: [Id 'KTx]
     -- ^ Info：Manifest の更新の前に中断した Tx。次の書込で Manifest に含める
     , reportUnreachable :: [Id 'KTx]
@@ -313,7 +314,7 @@ appendMigratedTx keys origin root peer expected header events = guarded $ withLo
         Right current
             | Just repository <- storedBookId current
             , repository /= txBook header ->
-                pure (Left (StoreFailed "初期化した帳簿と Tx の Repository ID が違う"))
+                pure (Left (StoreFailed RepositoryMismatch))
             | not (null (reportProblems (storedReport current))) ->
                 pure (Left (Unhealthy (reportProblems (storedReport current))))
             | storedTips current /= sort expected -> pure (Left (Stale (sort expected) (storedTips current)))
@@ -350,7 +351,7 @@ appendMigratedTx keys origin root peer expected header events = guarded $ withLo
                                     tips
                                     (Map.size (storedTxs current) + 1)
                                     (txRecordedAt header)
-                        sealed <- encodeObject keys peer objectId book 1 "Tx" body >>= either fail pure
+                        sealed <- encodeObject keys peer objectId book "Tx" body >>= either fail pure
                         sealedManifest <- sealManifest keys book (ids 1) manifest >>= either fail pure
                         when (Map.null (storedTxs current) && null (reportUnreachable (storedReport current))) $
                             saveIdentity root book

@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data WithdrawEvidenceRequest = WithdrawEvidenceRequest
-    { wdEvidence :: Text
+data WithdrawEvidenceRequest = WithdrawEvidenceRequest {
+    wdEvidence :: Text
     , wdReason :: Text
     }
     deriving stock (Eq, Show)

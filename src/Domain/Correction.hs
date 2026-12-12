@@ -61,8 +61,8 @@ import Domain.Ledger.Journal qualified as J
 
 
 -- | 訂正の判断に必要な、帳簿の変わらない情報。台帳と消込の状態は判断のたびに渡す。
-data CorrectionContext = CorrectionContext
-    { correctionChart :: ChartState
+data CorrectionContext = CorrectionContext {
+    correctionChart :: ChartState
     , correctionPeriodOf :: Day -> PeriodLookupResult
     , correctionBookStart :: Maybe Day
     , correctionCounterparties :: CounterpartyState
@@ -76,8 +76,8 @@ data CorrectionCommand
 
 
 -- | 消込を取り消すと一緒に外れる、対象仕訳と無関係な充当（消込は全体として取り消されるため）。
-data CollateralAllocation = CollateralAllocation
-    { collateralClearing :: ClearingId
+data CollateralAllocation = CollateralAllocation {
+    collateralClearing :: ClearingId
     , collateralOrigination :: LineId
     , collateralResolution :: LineId
     , collateralAmount :: Integer
@@ -85,8 +85,8 @@ data CollateralAllocation = CollateralAllocation
     deriving stock (Data, Eq, Generic, Show)
 
 
-data CorrectionEvents = CorrectionEvents
-    { clearingEvents :: [ClearingEvent]
+data CorrectionEvents = CorrectionEvents {
+    clearingEvents :: [ClearingEvent]
     , journalEvents :: [JournalEvent]
     , collateralAllocations :: [CollateralAllocation]
     }
@@ -147,8 +147,8 @@ decideCorrection ctx (ReverseWithClearings target new day r) ledger clearings
 -- | 仕訳の判断に使う文脈。仕訳に充当している有効な消込を引けるようにし、単独の取消でも J10 を守る。
 postingContextFor :: CorrectionContext -> LedgerState -> ClearingState -> PostingContext
 postingContextFor ctx ledger clearings =
-    PostingContext
-        { chart = correctionChart ctx
+    PostingContext {
+        chart = correctionChart ctx
         , findPeriodOf = correctionPeriodOf ctx
         , bookStart = correctionBookStart ctx
         , findActiveClearingsOnEntry = map clearingId . findActiveClearingsForEntry ledger clearings
@@ -158,8 +158,8 @@ postingContextFor ctx ledger clearings =
 
 clearingContextFor :: CorrectionContext -> LedgerState -> ClearingContext
 clearingContextFor ctx ledger =
-    ClearingContext
-        { chartState = correctionChart ctx
+    ClearingContext {
+        chartState = correctionChart ctx
         , ledgerState = ledger
         , findPeriodOfDay = correctionPeriodOf ctx
         }

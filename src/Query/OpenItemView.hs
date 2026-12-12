@@ -74,8 +74,8 @@ data OpenItemStatus = Open | PartiallyCleared | FullyCleared
 
 
 -- | 有効な充当一件。どの消込で、相手側のどの明細と、いくら、いつ適用されたか。
-data Settlement = Settlement
-    { viaClearing :: ClearingId
+data Settlement = Settlement {
+    viaClearing :: ClearingId
     , counterpart :: LineId
     , settledAmount :: Integer
     , settledOn :: Day
@@ -84,16 +84,16 @@ data Settlement = Settlement
 
 
 -- | 取り消された充当。理由と、訂正で置き換えた消込（あれば）を残す。
-data WithdrawnSettlement = WithdrawnSettlement
-    { withdrawn :: Settlement
+data WithdrawnSettlement = WithdrawnSettlement {
+    withdrawn :: Settlement
     , withdrawalReason :: Reason
     , replacedBy :: Maybe ClearingId
     }
     deriving stock (Eq, Show)
 
 
-data OpenItemView = OpenItemView
-    { viewLine :: LineId
+data OpenItemView = OpenItemView {
+    viewLine :: LineId
     , viewAccount :: AccountId
     , viewKind :: OpenItemKind
     , original :: Integer
@@ -108,16 +108,16 @@ data OpenItemView = OpenItemView
 
 
 -- | 消込の記録と、その後に起きたこと（取消の理由・訂正で置き換えた消込）。
-data ClearingRecord = ClearingRecord
-    { recorded :: Clearing
+data ClearingRecord = ClearingRecord {
+    recorded :: Clearing
     , cancellation :: Maybe Reason
     , successor :: Maybe ClearingId
     }
 
 
 -- | イベントから構築する射影。仕訳はイベントの適用で、科目と消込はこの射影が必要な形で持つ。
-data OpenItemProjection = OpenItemProjection
-    { openItemAccounts :: Map AccountId Side
+data OpenItemProjection = OpenItemProjection {
+    openItemAccounts :: Map AccountId Side
     , entries :: LedgerState
     , clearings :: Map ClearingId ClearingRecord
     }
@@ -155,8 +155,8 @@ applyEvent p = \case
     RedactionEvent _ -> p
     JournalEvent e -> p {entries = Journal.applyEvent (entries p) e}
     ClearingEvent (ClearingRecorded c) ->
-        p
-            { clearings =
+        p {
+            clearings =
                 markSuccessor c (Map.insert (clearingId c) (ClearingRecord c Nothing Nothing) (clearings p))
             }
     ClearingEvent (ClearingCancelled i r) ->
@@ -181,8 +181,8 @@ findOpenItemView asOf l p = do
                 rest = originalAmount - settled
             in
                 Just
-                    OpenItemView
-                        { viewLine = l
+                    OpenItemView {
+                        viewLine = l
                         , viewAccount = lineAccount ln
                         , viewKind = if lineSide ln == normal then Origination else Resolution
                         , original = originalAmount

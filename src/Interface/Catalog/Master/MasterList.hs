@@ -1,4 +1,8 @@
--- | 文言：マスタ画面（設計書 11.7、FR-MST-006）。
+{-# LANGUAGE TemplateHaskell #-}
+
+{- | 文言：マスタ画面（設計書 11.7、FR-MST-006）。
+文言の正本は @messages/master/master-list/@ の JSON 定義。
+-}
 module Interface.Catalog.Master.MasterList
     ( MasterText (..)
     , masterText
@@ -8,13 +12,23 @@ module Interface.Catalog.Master.MasterList
 where
 
 import Data.Text (Text)
+import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, settingsDirectory)
 
 import Data.Text qualified as T
 
 import Domain.Book.Account (AccountType (..))
 import Domain.Counterparty (CounterpartyRole (..))
-import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Language (Language, localeOf)
 import Interface.Controller.Master.MasterList (MasterTab (..))
+
+
+$( haraglideDispatcher
+    defaultSettings {
+        settingsDirectory = "messages/master/master-list"
+        , settingsBaseLocale = "en"
+        }
+    ["en", "ja"]
+ )
 
 
 data MasterText
@@ -53,83 +67,44 @@ data MasterText
 
 
 masterText :: Language -> MasterText -> Text
-masterText = \case
-    English -> \case
-        MasterTitle -> " Master data "
-        TabName OfficesTab -> "Offices"
-        TabName AccountsTab -> "Accounts"
-        TabName CounterpartiesTab -> "Counterparties"
-        TabName TemplatesTab -> "Journal templates"
-        ElementName Asset -> "Assets"
-        ElementName Liability -> "Liabilities"
-        ElementName Equity -> "Equity"
-        ElementName Income -> "Income"
-        ElementName Expense -> "Expenses"
-        CodeColumn -> "Code"
-        NameColumn -> "Name"
-        KindColumn -> "Kind"
-        SubaccountColumn -> "Sub-accounts"
-        StatusColumn -> "Status"
-        OpenedColumn -> "Opened"
-        ClosedColumn -> "Closed"
-        PrimaryColumn -> "Primary"
-        KanaColumn -> "Reading"
-        RegistrationColumn -> "Invoice registration"
-        RolesColumn -> "Roles"
-        SummaryKind -> "summary"
-        PostableKind -> "postable"
-        SubaccountKind -> "sub-account"
-        SubaccountRequired -> "required"
-        SubaccountOptional -> "optional"
-        ActiveStatus -> "active"
-        InactiveStatus -> "inactive"
-        PrimaryMark -> "primary"
-        RoleName Customer -> "customer"
-        RoleName Supplier -> "supplier"
-        RoleName Other -> "other"
-        NoValue -> "—"
-        NoCounterpartiesYet -> "No counterparties yet."
-        NoOfficesYet -> "No offices yet."
-        NoAccountsYet -> "No accounts yet."
-        TemplatesUnavailable -> "Journal templates are not available yet."
-    Japanese -> \case
-        MasterTitle -> " マスタ "
-        TabName OfficesTab -> "拠点"
-        TabName AccountsTab -> "科目"
-        TabName CounterpartiesTab -> "取引先"
-        TabName TemplatesTab -> "仕訳辞書"
-        ElementName Asset -> "資産"
-        ElementName Liability -> "負債"
-        ElementName Equity -> "資本"
-        ElementName Income -> "収益"
-        ElementName Expense -> "費用"
-        CodeColumn -> "コード"
-        NameColumn -> "名称"
-        KindColumn -> "区分"
-        SubaccountColumn -> "補助科目"
-        StatusColumn -> "状態"
-        OpenedColumn -> "開設日"
-        ClosedColumn -> "閉鎖日"
-        PrimaryColumn -> "主たる拠点"
-        KanaColumn -> "読み"
-        RegistrationColumn -> "登録番号"
-        RolesColumn -> "取引の区分"
-        SummaryKind -> "集計"
-        PostableKind -> "転記"
-        SubaccountKind -> "補助科目"
-        SubaccountRequired -> "必須"
-        SubaccountOptional -> "任意"
-        ActiveStatus -> "有効"
-        InactiveStatus -> "無効"
-        PrimaryMark -> "主"
-        RoleName Customer -> "得意先"
-        RoleName Supplier -> "仕入先"
-        RoleName Other -> "その他"
-        NoValue -> "—"
-        NoCounterpartiesYet -> "取引先はまだありません。"
-        NoOfficesYet -> "拠点はまだありません。"
-        NoAccountsYet -> "科目はまだありません。"
-        TemplatesUnavailable -> "仕訳辞書はまだ使えません。"
+masterText lang = \case
+    MasterTitle -> masterTitle (localeOf lang)
+    TabName OfficesTab -> tabNameOfficesTab (localeOf lang)
+    TabName AccountsTab -> tabNameAccountsTab (localeOf lang)
+    TabName CounterpartiesTab -> tabNameCounterpartiesTab (localeOf lang)
+    TabName TemplatesTab -> tabNameTemplatesTab (localeOf lang)
+    ElementName Asset -> elementNameAsset (localeOf lang)
+    ElementName Liability -> elementNameLiability (localeOf lang)
+    ElementName Equity -> elementNameEquity (localeOf lang)
+    ElementName Income -> elementNameIncome (localeOf lang)
+    ElementName Expense -> elementNameExpense (localeOf lang)
+    CodeColumn -> columnCodeColumn (localeOf lang)
+    NameColumn -> columnNameColumn (localeOf lang)
+    KindColumn -> columnKindColumn (localeOf lang)
+    SubaccountColumn -> columnSubaccountColumn (localeOf lang)
+    StatusColumn -> columnStatusColumn (localeOf lang)
+    OpenedColumn -> columnOpenedColumn (localeOf lang)
+    ClosedColumn -> columnClosedColumn (localeOf lang)
+    PrimaryColumn -> columnPrimaryColumn (localeOf lang)
+    KanaColumn -> columnKanaColumn (localeOf lang)
+    RegistrationColumn -> columnRegistrationColumn (localeOf lang)
+    RolesColumn -> columnRolesColumn (localeOf lang)
+    SummaryKind -> valueSummaryKind (localeOf lang)
+    PostableKind -> valuePostableKind (localeOf lang)
+    SubaccountKind -> valueSubaccountKind (localeOf lang)
+    SubaccountRequired -> valueSubaccountRequired (localeOf lang)
+    SubaccountOptional -> valueSubaccountOptional (localeOf lang)
+    ActiveStatus -> valueActiveStatus (localeOf lang)
+    InactiveStatus -> valueInactiveStatus (localeOf lang)
+    PrimaryMark -> valuePrimaryMark (localeOf lang)
+    RoleName Customer -> roleNameCustomer (localeOf lang)
+    RoleName Supplier -> roleNameSupplier (localeOf lang)
+    RoleName Other -> roleNameOther (localeOf lang)
+    NoValue -> valueNoValue (localeOf lang)
+    NoCounterpartiesYet -> emptyNoCounterpartiesYet (localeOf lang)
+    NoOfficesYet -> emptyNoOfficesYet (localeOf lang)
+    NoAccountsYet -> emptyNoAccountsYet (localeOf lang)
+    TemplatesUnavailable -> emptyTemplatesUnavailable (localeOf lang)
 
 
 -- | 科目表の階層の字下げ（1 段に 2 文字）。
@@ -139,6 +114,4 @@ indentBy depth t = T.replicate (2 * depth) " " <> t
 
 -- | 一つの欄に並べる複数の値（取引の区分など）。
 listed :: Language -> [Text] -> Text
-listed = \case
-    English -> T.intercalate ", "
-    Japanese -> T.intercalate "・"
+listed lang = T.intercalate (listedSeparator (localeOf lang))

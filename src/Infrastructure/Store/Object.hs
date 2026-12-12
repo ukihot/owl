@@ -4,6 +4,7 @@ module Infrastructure.Store.Object
     , objectFiles
     , encodeObject
     , decodeObject
+    , currentKeyVersion
     )
 where
 
@@ -53,24 +54,46 @@ objectFiles root = do
             pure [(UUID.fromString (dropExtension (takeFileName f)), f) | f <- owl]
 
 
--- | 鍵の不足や認証の失敗を保存前に返す。
+{- | この端末が持つ DEK の最新版。版は 1 から欠けなく登録されている前提で、登録の有無を順に確かめる。
+鍵の更新（9.8.4）の後は新しい版が返り、以後のオブジェクトはその版で暗号化される。古い版も残るので
+古いオブジェクトはそのまま読める。
+-}
+currentKeyVersion :: KeyStore -> UUID -> UUID -> IO (Either String Word32)
+currentKeyVersion keys repository peer = go 1
+    where
+        go v
+            | v > 10000 = pure (Left "鍵の版が多すぎる")
+            | otherwise =
+                readKey keys repository peer (DataKey v) >>= \case
+                    Left _ -> pure (Left "E-CRY-001 KeyStoreUnavailable")
+                    Right Nothing
+                        | v == 1 -> pure (Left "帳簿の鍵がこの端末に登録されていない")
+                        | otherwise -> pure (Right (v - 1))
+                    Right (Just _) -> go (v + 1)
+
+
+-- | 鍵の不足や認証の失敗を保存前に返す。暗号化には DEK の最新版を使う。
 encodeObject
-    :: KeyStore -> UUID -> UUID -> BookId -> Word32 -> Text -> Value -> IO (Either String LBS.ByteString)
-encodeObject keys peer objectId (Id repository) version kind body = do
-    dek <- required keys repository peer (DataKey version)
-    signing <- required keys repository peer SigningKey
-    case (,) <$> dek <*> signing of
+    :: KeyStore -> UUID -> UUID -> BookId -> Text -> Value -> IO (Either String LBS.ByteString)
+encodeObject keys peer objectId (Id repository) kind body = do
+    version <- currentKeyVersion keys repository peer
+    case version of
         Left e -> pure (Left e)
-        Right (key, seed) -> case Ed.secretKey seed of
-            CryptoFailed _ -> pure (Left "署名鍵が不正")
-            CryptoPassed secret ->
-                fmap LBS.fromStrict
-                    <$> Envelope.encryptObject
-                        (Envelope.Header objectId repository version)
-                        key
-                        secret
-                        kind
-                        body
+        Right v -> do
+            dek <- required keys repository peer (DataKey v)
+            signing <- required keys repository peer SigningKey
+            case (,) <$> dek <*> signing of
+                Left e -> pure (Left e)
+                Right (key, seed) -> case Ed.secretKey seed of
+                    CryptoFailed _ -> pure (Left "署名鍵が不正")
+                    CryptoPassed secret ->
+                        fmap LBS.fromStrict
+                            <$> Envelope.encryptObject
+                                (Envelope.Header objectId repository v)
+                                key
+                                secret
+                                kind
+                                body
 
 
 decodeObject

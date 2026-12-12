@@ -25,3 +25,8 @@
 - [8.23. マスタ管理](23-masters.md)
 - [8.24. 管理会計](24-management.md)
 - [8.25. 利用者と本人確認](25-actors.md)
+- [8.26. 契約台帳と期限](26-contracts-deadlines.md)
+- [8.27. 制作資産と収益の特殊論点](27-production-revenue.md)
+- [8.28. 事業者のライフサイクルと関係当事者](28-entity-lifecycle.md)
+- [8.29. 源泉徴収と申告後の事象](29-tax-filing-events.md)
+- [8.30. エージェント主体と承継時のアクセス](30-agent-succession-access.md)

@@ -9,8 +9,7 @@ module Infrastructure.Passkey
 where
 
 import Data.UUID.Types (UUID)
-import Hasskey (RPId)
-import Hasskey.Realm (RealmError, mkLocalRealm, realmRPId)
+import Hasskey (RPId, RealmError, mkLocalRealm, realmRPId)
 
 import Data.UUID.Types qualified as UUID
 

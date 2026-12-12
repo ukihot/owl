@@ -1,0 +1,12 @@
+{
+  "deviceUnusable": { "text": "この端末の ID を読めないか、作れません：{path}。ファイルを確かめてください（黙って作り直しません）。" },
+  "error": {
+    "badAddress": { "text": "192.168.1.20:4433 や [2001:db8::1]:4433 のようなポート付きのアドレスではありません：{address}" },
+    "commandUsage": { "text": "使い方：{usage}" },
+    "conflictingOptions": { "text": "--offline・--network-demo・--listen/--dial は組み合わせられません。--listen は一度だけです" },
+    "extraArgument": { "text": "開ける帳簿のフォルダは一つです：{argument}" },
+    "missingValue": { "text": "{option} には 192.168.1.20:4433 や [2001:db8::1]:4433 のようなアドレスが必要です" },
+    "unknownOption": { "text": "知らないオプション：{option}" }
+  },
+  "usageHeading": { "text": "使い方：owl [--offline | --network-demo] [--listen アドレス] [--dial アドレス]... [帳簿のフォルダ]" }
+}

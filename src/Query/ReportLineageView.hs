@@ -20,8 +20,8 @@ import Domain.Shared.Id (LineId)
 import Domain.Shared.Money (Money)
 
 
-data ReportLineageView = ReportLineageView
-    { lineageReport :: ReportId
+data ReportLineageView = ReportLineageView {
+    lineageReport :: ReportId
     , lineageRelation :: ReportLineage
     , lineageAncestors :: [ReportId]
     -- ^ 元にした版から最初の版へ遡る順。
@@ -35,8 +35,8 @@ data ReportLineageView = ReportLineageView
     deriving stock (Eq, Show)
 
 
-data LineComposition = LineComposition
-    { compositionKey :: Text
+data LineComposition = LineComposition {
+    compositionKey :: Text
     , compositionLabel :: Text
     , compositionAsReported :: Maybe Money
     -- ^ 元の版の同じ表示行の数値。元の版にない行は Nothing。
@@ -55,8 +55,8 @@ reportLineageView i reports = do
         asReported = amendedFrom relation >>= (`findReport` reports)
         reportedAmounts = Map.fromList [(figureKey f, figureAmount f) | f <- foldMap (flatten . figuresOf) asReported]
     pure
-        ReportLineageView
-            { lineageReport = i
+        ReportLineageView {
+            lineageReport = i
             , lineageRelation = relation
             , lineageAncestors = ancestors (length (allReports reports)) relation
             , lineageAsReported = finalizedId <$> asReported

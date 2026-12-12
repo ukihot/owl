@@ -1,0 +1,11 @@
+{
+  "title": { "text": "Stop using an account" },
+  "field": {
+    "account": { "text": "Account" },
+    "reason": { "text": "Reason" }
+  },
+  "done": {
+    "$params": { "account": "Text" },
+    "text": "Stopped using account {account}."
+  }
+}

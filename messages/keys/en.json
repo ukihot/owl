@@ -1,0 +1,52 @@
+{
+  "form": {
+    "cancel": { "text": "cancel" },
+    "chooseSuggestion": { "text": "choose a suggestion" },
+    "nextField": { "text": "next field" },
+    "openMaster": { "text": "open the master" },
+    "previousField": { "text": "previous field" },
+    "submit": { "text": "submit" }
+  },
+  "journal": {
+    "masterData": { "text": "master data" },
+    "newTransaction": { "text": "new transaction" },
+    "next": { "text": "next" },
+    "previous": { "text": "previous" },
+    "quit": { "text": "quit" },
+    "reverseSelected": { "text": "reverse selected" },
+    "settings": { "text": "settings" }
+  },
+  "lookup": {
+    "close": { "text": "close" },
+    "fillIn": { "text": "fill in" },
+    "fillInNextField": { "text": "fill in and next field" },
+    "fillInPreviousField": { "text": "fill in and previous field" },
+    "next": { "text": "next" },
+    "previous": { "text": "previous" }
+  },
+  "master": {
+    "add": { "text": "add" },
+    "addSubAccount": { "text": "add sub-account" },
+    "back": { "text": "back" },
+    "change": { "text": "change" },
+    "makePrimary": { "text": "make primary" },
+    "move": { "text": "move" },
+    "next": { "text": "next" },
+    "nextTab": { "text": "next tab" },
+    "previous": { "text": "previous" },
+    "previousTab": { "text": "previous tab" },
+    "quit": { "text": "quit" },
+    "subAccountRequired": { "text": "sub-account required?" },
+    "toggleClose": { "text": "close" },
+    "toggleStopResume": { "text": "stop/resume using" }
+  },
+  "settings": {
+    "cancel": { "text": "cancel" },
+    "masterDataDiscardChanges": { "text": "master data (discard changes)" },
+    "next": { "text": "next" },
+    "nextValue": { "text": "next value" },
+    "previous": { "text": "previous" },
+    "previousValue": { "text": "previous value" },
+    "save": { "text": "save" }
+  }
+}

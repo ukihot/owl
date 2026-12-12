@@ -1,0 +1,9 @@
+{
+  "check": {
+    "checked": { "text": "一次資料で確認" },
+    "checkedOn": { "text": "一次資料で確認（{date}）" },
+    "draft": { "text": "規則が下書き（要確認）" }
+  },
+  "ruleRef": { "text": "{rule} 第 {version} 版" },
+  "source": { "text": "{authority}「{title}」{provision}" }
+}

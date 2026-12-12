@@ -11,14 +11,14 @@ import Domain.Shared.DateRange (DateRange)
 import Domain.Shared.Money (Money)
 
 
-data ConfirmReconciliationRequest = ConfirmReconciliationRequest
-    { cfrReconciliation :: Text
+data ConfirmReconciliationRequest = ConfirmReconciliationRequest {
+    cfrReconciliation :: Text
     }
     deriving stock (Eq, Show)
 
 
-data ConfirmReconciliationResponse = ConfirmReconciliationResponse
-    { responseConfirmedReconciliation :: Text
+data ConfirmReconciliationResponse = ConfirmReconciliationResponse {
+    responseConfirmedReconciliation :: Text
     , responseLedgerBalance :: Money
     , responseStatementBalance :: Maybe Money
     , responseDifference :: Maybe Money

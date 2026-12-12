@@ -11,6 +11,7 @@ import Distribution.Simple
     , simpleUserHooks
     )
 import Distribution.Types.HookedBuildInfo (HookedBuildInfo)
+import Distribution.Types.UnqualComponentName (mkUnqualComponentName)
 import Distribution.Utils.Path (makeSymbolicPath)
 import System.Directory (doesDirectoryExist, doesFileExist, listDirectory)
 import System.Environment (lookupEnv)
@@ -21,8 +22,8 @@ import System.Info (arch, os)
 main :: IO ()
 main =
     defaultMainWithHooks
-        simpleUserHooks
-            { preBuild = \_ _ -> windowsSDKBuildInfo
+        simpleUserHooks {
+            preBuild = \_ _ -> windowsSDKBuildInfo
             }
 
 
@@ -34,14 +35,15 @@ windowsSDKBuildInfo
     | os /= "mingw32" = pure (Nothing, [])
     | otherwise = do
         (cppwinrtInclude, windowsSdkLibraries) <- findWindowsSDK
-        pure
-            ( Just
-                emptyBuildInfo
-                    { includeDirs = [makeSymbolicPath cppwinrtInclude]
+        let
+            sdkBuildInfo =
+                emptyBuildInfo {
+                    includeDirs = [makeSymbolicPath cppwinrtInclude]
                     , extraLibDirs = [makeSymbolicPath windowsSdkLibraries]
                     }
-            , []
-            )
+        -- The test suite compiles the same C++ bridge as the library (it
+        -- builds the sources directly to reach internal modules).
+        pure (Just sdkBuildInfo, [(mkUnqualComponentName "hasskey-test", sdkBuildInfo)])
 
 
 findWindowsSDK :: IO (FilePath, FilePath)

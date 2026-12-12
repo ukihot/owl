@@ -10,9 +10,9 @@ import Data.Text (Text)
 import Application.Port.Resolve.Input (LineRequest)
 
 
-data EditJournalLineRequest = EditJournalLineRequest
-    { elLine :: Text
-    -- ^ @JE-xxxxxxxx/n@
+data EditJournalLineRequest = EditJournalLineRequest {
+    -- @JE-xxxxxxxx/n@
+    elLine :: Text
     , elContent :: LineRequest
     }
     deriving stock (Eq, Show)

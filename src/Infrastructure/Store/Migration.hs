@@ -55,13 +55,13 @@ migrateBook keys root peer dry confirm = guarded $ withLock root peer $ runExcep
         source = root </> "tx"
         archive = root </> ".migrated-v1"
     seen <- liftIO (traverse doesPathExist [storeDir root, archive])
-    when (or seen) (throwError (StoreFailed "既存の正本または退避先があります"))
+    when (or seen) (throwError (StoreFailed MigrationDestinationExists))
     sourceFormat <- ExceptT (loadBookFormat root)
     case sourceFormat of
         Just format | format /= 1 -> throwError (UnsupportedFormat (identityFile root) format)
         _ -> pure ()
     evidence <- liftIO (doesPathExist (root </> "evidence" </> "sha256"))
-    when evidence (throwError (StoreFailed "旧形式の証憑原本を登録する保存先が未対応です"))
+    when evidence (throwError (StoreFailed MigrationEvidenceUnsupported))
     files <- liftIO (legacyFiles source 2)
     rows <- forM (sort files) \file -> do
         bytes <- liftIO (readStrict file)
@@ -85,7 +85,7 @@ migrateBook keys root peer dry confirm = guarded $ withLock root peer $ runExcep
             Book.emptyBookState
             (Book.lineageOrder lineage)
     unless (all (not . isBlocking . checkStatus) (Book.checkBook Book.emptyCheckInputs before)) $
-        throwError (StoreFailed "移行元の帳簿の検査でエラーが見つかりました")
+        throwError (StoreFailed MigrationSourceCheckFailed)
     if dry
         then do
             key <- liftIO (getRandomBytes 32)
@@ -96,12 +96,12 @@ migrateBook keys root peer dry confirm = guarded $ withLock root peer $ runExcep
                     (roundTrip table key secret ids)
                     (Map.empty, Book.emptyBookState)
                     (zip [0 ..] (Book.lineageOrder lineage))
-            unless (after == before) (throwError (StoreFailed "試行の移行前後で帳簿が一致しません"))
+            unless (after == before) (throwError (StoreFailed MigrationTrialMismatch))
             pure (length rows)
         else do
             header <- case Book.lineageOrder lineage of
                 h : _ -> pure h
-                [] -> throwError (StoreFailed "移行元の Tx がありません")
+                [] -> throwError (StoreFailed MigrationNoTransactions)
             let
                 Id repository = Book.txBook header
             ident <- liftIO (($ 0) <$> newIdSupply)
@@ -126,7 +126,7 @@ migrateBook keys root peer dry confirm = guarded $ withLock root peer $ runExcep
                     && length rows == Map.size (storedTxs after)
                     && null (reportProblems (storedReport after))
                 )
-                $ throwError (StoreFailed "移行前後の帳簿が一致しません")
+                $ throwError (StoreFailed MigrationMismatch)
             let
                 commit = do
                     renameDirectory (storeDir stage) (storeDir root)
@@ -146,7 +146,7 @@ migrateBook keys root peer dry confirm = guarded $ withLock root peer $ runExcep
             (events, digest) <- lookupTx table header
             value <-
                 either
-                    (const (throwError (StoreFailed "移行先の親参照が欠けています")))
+                    (const (throwError (StoreFailed MigrationParentMissing)))
                     pure
                     (encodeTxBody (`Map.lookup` digests) peer header events)
             let
@@ -161,14 +161,14 @@ migrateBook keys root peer dry confirm = guarded $ withLock root peer $ runExcep
             bytes <-
                 ExceptT
                     ( fmap
-                        (first StoreFailed)
+                        (first (StoreFailed . detailReason))
                         (Envelope.encryptObject (Envelope.Header object repository 1) key secret "Tx" body)
                     )
-            tx <- ExceptT (pure (first StoreFailed (inspect bytes)))
+            tx <- ExceptT (pure (first (StoreFailed . detailReason) (inspect bytes)))
             next <-
                 ExceptT (pure (first StoreReplay (Book.replayTransaction (bodyHeader tx) (bodyEvents tx) state)))
             pure (Map.insert (Book.txId header) (sha256 (LBS.toStrict (canonicalJson body))) digests, next)
-        lookupTx table header = maybe (throwError (StoreFailed "移行元の Tx が欠けています")) pure (Map.lookup (Book.txId header) table)
+        lookupTx table header = maybe (throwError (StoreFailed MigrationTxMissing)) pure (Map.lookup (Book.txId header) table)
 
 
 legacyFiles :: FilePath -> Int -> IO [FilePath]

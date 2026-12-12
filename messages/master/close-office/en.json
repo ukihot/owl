@@ -1,0 +1,13 @@
+{
+  "title": { "text": "Close an office" },
+  "field": {
+    "closeOfficeOffice": { "text": "Office" },
+    "closeOfficeClosedOn": { "text": "Closed on" },
+    "closeOfficeSuccessor": { "text": "Next primary office (when closing the primary)" },
+    "closeOfficeReason": { "text": "Reason" }
+  },
+  "done": {
+    "$params": { "office": "Text" },
+    "text": "Closed office {office}."
+  }
+}

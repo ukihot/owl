@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data UnlinkEvidenceRequest = UnlinkEvidenceRequest
-    { ulLink :: Text
+data UnlinkEvidenceRequest = UnlinkEvidenceRequest {
+    ulLink :: Text
     , ulReason :: Text
     }
     deriving stock (Eq, Show)

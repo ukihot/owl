@@ -73,8 +73,8 @@ data CloseReportIds = CloseReportIds Report.ReportId Report.ReportId Report.Repo
     deriving stock (Data, Eq, Generic, Show)
 
 
-data PeriodClose = PeriodClose
-    { closeKey :: CloseId
+data PeriodClose = PeriodClose {
+    closeKey :: CloseId
     , targetScope :: CloseTarget
     , coveredDates :: DateRange
     , sequenceNumber :: Integer
@@ -160,8 +160,8 @@ latestFirst :: [PeriodClose] -> [PeriodClose]
 latestFirst = sortOn (Down . rangeEnd . closeCoverage)
 
 
-data ClosingContext = ClosingContext
-    { closingYears :: FY.FiscalYearState
+data ClosingContext = ClosingContext {
+    closingYears :: FY.FiscalYearState
     , reportContext :: Report.ReportContext
     , readinessFor :: DateRange -> [CheckResult]
     , policiesFor :: DateRange -> [PolicyRef]

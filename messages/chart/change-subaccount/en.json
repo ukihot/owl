@@ -1,0 +1,14 @@
+{
+  "title": { "text": "Change a sub-account" },
+  "field": {
+    "account": { "text": "Account" },
+    "code": { "text": "Sub-account" },
+    "newCode": { "text": "Code" },
+    "newName": { "text": "Name" },
+    "reason": { "text": "Reason" }
+  },
+  "done": {
+    "$params": { "subaccount": "Text" },
+    "text": "Changed sub-account {subaccount}."
+  }
+}

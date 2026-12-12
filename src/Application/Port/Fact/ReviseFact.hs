@@ -13,8 +13,8 @@ import Application.Port.Resolve.Input (FactContentRequest)
 import Domain.Fact (RevisionKind (..))
 
 
-data ReviseFactRequest = ReviseFactRequest
-    { rvfKnownOn :: Maybe Day
+data ReviseFactRequest = ReviseFactRequest {
+    rvfKnownOn :: Maybe Day
     , rvfFact :: Text
     , rvfKind :: RevisionKind
     , rvfContent :: FactContentRequest
@@ -23,8 +23,8 @@ data ReviseFactRequest = ReviseFactRequest
     deriving stock (Eq, Show)
 
 
-data ReviseFactResponse = ReviseFactResponse
-    { responseRevisedFact :: Text
+data ReviseFactResponse = ReviseFactResponse {
+    responseRevisedFact :: Text
     , responseRevision :: Integer
     , responseStaleDecisions :: [Text]
     -- ^ この改訂で根拠が変わり、見直しが必要になった確定済みの判断

@@ -44,6 +44,7 @@
 | DEC-034 | 管理会計は財務会計の正本・確定報告・税務の判定を変えない。集計は元帳と一致させ未割当を示す。生成する仕訳は下書き | 明細の `LineTags`・MG1〜MG17、予算・予測・仮想帳簿は帳簿に記録しない（6.24） |
 | DEC-035 | 確率的資金繰り予測。KM を基準、離散時間生存モデルとモンテカルロ法で分布と資金不足の確率。複雑なモデルはバックテストで改善した場合だけ採用 | 6.24.7（補対数対数リンク・打切りを含む尤度・初到達時刻・CFaR・評価指標・`ForecastSpec` による再現性） |
 | DEC-036 | 利用者の本人確認はスマートフォンのパスキー（hasskey）。RP ID は組織の識別子から導く。日常は端末ごとの期限付きのサインイン、重要な操作は記録の内容への署名（承認）。どちらも Tx に残し、受信側が独立に検証する。電子署名ではない。登録は招待に一本化する。本人確認できないときに承認を省かない | ActorRegistry・`ActorClaim`（`Declared`・`Registered`・`SignedIn`・`Approved`）・SessionDigest・ApprovalDigest・`verifySession`・`verifyApproval`・招待（`ActorInvited`・`ActorJoined`）・Quarantine の「承認」の段階・`Infrastructure.Passkey`（owl のプロセス。hushway に担わせない）・所有の証明（`CredentialProof`。権限と分ける）・AU1〜AU13（6.25） |
+| DEC-040 | 表示文言は haraglide（JSON 定義→型付きメッセージ関数生成）で統制する | 文言の正本は `messages/` の JSON（ベース英語）。訳し漏れ・余分キー・パラメータ不一致は生成時エラー。生成コードはコミットしない。言語決定は入口で一度だけ（保存済み設定＞環境＞英語）。プレゼンテーション層のリテラル禁止は LiteralSpec で検査を維持・拡張 | 11.7.2 |
 
 ## 2.2. 技術選定・会計・初期リリースの制約
 

@@ -1,0 +1,8 @@
+{
+  "title": { "text": "主たる拠点の切替" },
+  "field": {
+    "setPrimaryOfficeOffice": { "text": "拠点" },
+    "setPrimaryOfficeReason": { "text": "理由" }
+  },
+  "done": { "text": "拠点 {office} を主たる拠点にしました。" }
+}

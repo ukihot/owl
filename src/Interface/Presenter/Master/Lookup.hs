@@ -24,15 +24,15 @@ import Query.MasterView
 
 
 -- | 欄に入れる値（科目のコード・取引先の名称・拠点の短縮 ID）と、表の行。
-data LookupItem = LookupItem
-    { itemValue :: Text
+data LookupItem = LookupItem {
+    itemValue :: Text
     , itemCells :: [Text]
     }
     deriving stock (Eq, Show)
 
 
-data LookupScreen = LookupScreen
-    { lookupTitleText :: Text
+data LookupScreen = LookupScreen {
+    lookupTitleText :: Text
     , lookupHeader :: [Text]
     , lookupItems :: [LookupItem]
     , lookupEmpty :: Text

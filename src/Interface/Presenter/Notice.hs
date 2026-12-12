@@ -12,8 +12,8 @@ data Tone = Succeeded | Failed
     deriving stock (Eq, Show)
 
 
-data Notice = Notice
-    { noticeTone :: Tone
+data Notice = Notice {
+    noticeTone :: Tone
     , noticeLines :: [Text]
     }
     deriving stock (Eq, Show)

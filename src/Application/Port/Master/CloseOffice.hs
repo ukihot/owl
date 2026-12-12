@@ -9,8 +9,8 @@ import Data.Text (Text)
 import Data.Time.Calendar (Day)
 
 
-data CloseOfficeRequest = CloseOfficeRequest
-    { clOffice :: Text
+data CloseOfficeRequest = CloseOfficeRequest {
+    clOffice :: Text
     , clClosedOn :: Day
     , clSuccessor :: Maybe Text
     -- ^ 閉鎖するのが主たる拠点のときの後継。
