@@ -12,8 +12,8 @@ import Application.Port.Resolve.Input (LineRequest)
 import Domain.Ledger.Journal (EntryKind)
 
 
-data CreateDraftJournalRequest = CreateDraftJournalRequest
-    { cjKind :: EntryKind
+data CreateDraftJournalRequest = CreateDraftJournalRequest {
+    cjKind :: EntryKind
     , cjDate :: Day
     , cjDescription :: Text
     , cjLines :: [LineRequest]

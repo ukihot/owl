@@ -18,7 +18,10 @@ import Domain.Contract (ContractCommand (..))
 
 
 changeContract
-    :: CommandEnv -> BookState -> ChangeContractRequest -> Either AppError (Committed ChangeContractResponse)
+    :: CommandEnv
+    -> BookState
+    -> ChangeContractRequest
+    -> Either AppError (Committed ChangeContractResponse)
 changeContract env state request = do
     (contract, reason) <-
         requested
@@ -31,4 +34,5 @@ changeContract env state request = do
             env
             state
             (WriteContract (ChangeContract contract (ccContent request) reason) :| [])
-    pure (respond committed (\s -> ChangeContractResponse (displayContractIn (bookContracts s) contract)))
+    pure
+        (respond committed (\s -> ChangeContractResponse (displayContractIn (bookContracts s) contract)))

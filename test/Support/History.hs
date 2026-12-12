@@ -45,9 +45,6 @@ import Application.Command.Asset.RunDepreciation (runDepreciation)
 import Application.Command.Book.ChangeBookSetting (changeBookSetting)
 import Application.Command.Book.CreateBook (createBook)
 import Application.Command.Chart.AddAccount (addAccount)
-import Application.Command.Contract.ChangeContract (changeContract)
-import Application.Command.Contract.RegisterContract (registerContract)
-import Application.Command.Contract.TerminateContract (terminateContract)
 import Application.Command.Chart.AddSubaccount (addSubaccount)
 import Application.Command.Chart.ChangeSubaccount (changeSubaccount)
 import Application.Command.Chart.DeactivateAccount (deactivateAccount)
@@ -63,6 +60,9 @@ import Application.Command.Clearing.RecordClearing (recordClearing)
 import Application.Command.Closing.ClosePeriod (closePeriod)
 import Application.Command.Closing.CloseYear (closeYear)
 import Application.Command.Closing.ReopenClose (reopenClose)
+import Application.Command.Contract.ChangeContract (changeContract)
+import Application.Command.Contract.RegisterContract (registerContract)
+import Application.Command.Contract.TerminateContract (terminateContract)
 import Application.Command.Decision.ConfirmDecision (confirmDecision)
 import Application.Command.Decision.ProposeDecision (proposeDecision)
 import Application.Command.Decision.RecordDecision (recordDecision)
@@ -149,6 +149,9 @@ import Application.Port.Clearing.RecordClearing (RecordClearingResponse (..))
 import Application.Port.Closing.ClosePeriod
 import Application.Port.Closing.CloseYear
 import Application.Port.Closing.ReopenClose
+import Application.Port.Contract.ChangeContract
+import Application.Port.Contract.RegisterContract
+import Application.Port.Contract.TerminateContract
 import Application.Port.Decision.ConfirmDecision
 import Application.Port.Decision.ProposeDecision
 import Application.Port.Decision.RecordDecision
@@ -193,9 +196,6 @@ import Application.Port.Master.ChangeOffice
 import Application.Port.Master.CloseOffice
 import Application.Port.Master.DeactivateCounterparty
 import Application.Port.Master.ReactivateCounterparty
-import Application.Port.Contract.ChangeContract
-import Application.Port.Contract.RegisterContract
-import Application.Port.Contract.TerminateContract
 import Application.Port.Master.RegisterCounterparty
 import Application.Port.Master.RegisterOffice
 import Application.Port.Period.AddFiscalYear
@@ -297,8 +297,8 @@ type Recorded = (TxHeader, NonEmpty DomainEvent)
 
 
 -- | 記録した Tx（記録順）と、最後の状態。
-data History = History
-    { historyState :: BookState
+data History = History {
+    historyState :: BookState
     , historyTxs :: [Recorded]
     }
 
@@ -308,8 +308,8 @@ data History = History
 -}
 historyEnv :: Word64 -> CommandEnv
 historyEnv seed =
-    CommandEnv
-        { envActor = User "owner"
+    CommandEnv {
+        envActor = User "owner"
         , envRecordedAt = UTCTime (fromGregorian 2027 3 1) (secondsToDiffTime (fromIntegral seed))
         , envBookZone = minutesToTimeZone 540
         , envIds =
@@ -354,8 +354,8 @@ commit (Recorder ref) label run = do
 
 leaseInput :: ContractInput
 leaseInput =
-    ContractInput
-        { contractTitle = "事務所の賃貸借"
+    ContractInput {
+        contractTitle = "事務所の賃貸借"
         , contractKind = LeaseContract
         , contractCounterparty = Nothing
         , contractStartsOn = fromGregorian 2027 4 1
@@ -572,8 +572,8 @@ richHistory = recording \r -> do
             s
             ( SupersedeDecisionRequest
                 proposal
-                (capitalize equipment)
-                    { drTreatment = Expense
+                (capitalize equipment) {
+                    drTreatment = Expense
                     , drOutcome = PostLines (line "5110" Debit 100000 :| [line "2012" Credit 100000])
                     , drReason = Just "少額のため費用処理"
                     , drChange = Just ChangeNone
@@ -587,8 +587,8 @@ richHistory = recording \r -> do
     -- 仕訳の訂正方式（誤謬の訂正として）
     let
         amend how lines' s =
-            (capitalize equipment)
-                { drOutcome = AmendLines (how (displayEntryIn (bookLedger s) acquired)) lines'
+            (capitalize equipment) {
+                drOutcome = AmendLines (how (displayEntryIn (bookLedger s) acquired)) lines'
                 , drEffectiveOn = fromGregorian 2027 2 25
                 , drReason = Just "請求書の金額に合わせる"
                 , drChange = Just (ChangeErrorCorrection (displayAssessmentIn (bookAssessments s) assessed :| []))
@@ -635,8 +635,8 @@ richHistory = recording \r -> do
     paid <- commit r "record payment" \e s -> recordTransaction e s payment
     let
         allocation amount =
-            ClearingRequest
-                { crAccount = "2012"
+            ClearingRequest {
+                crAccount = "2012"
                 , crDate = fromGregorian 2027 2 28
                 , crAllocations =
                     [AllocationRequest (responseEntry bought <> "/2") (responseEntry paid <> "/1") amount]
@@ -710,8 +710,8 @@ richHistory = recording \r -> do
                 e
                 s
                 -- 摘要の表記が異なるため、自動では重複と判定されない
-                (statementRequest [RawRow ["受取利息", "2027/02/28", "940,001", "1"]])
-                    { isFile = (evidenceRequest 'e') {efKind = BankStatement, efMediaType = "text/csv"}
+                (statementRequest [RawRow ["受取利息", "2027/02/28", "940,001", "1"]]) {
+                    isFile = (evidenceRequest 'e') {efKind = BankStatement, efMediaType = "text/csv"}
                     }
     repeated <- case responseObservations again of
         [b] -> pure b
@@ -775,8 +775,8 @@ richHistory = recording \r -> do
                 e
                 s
                 ( RecordDecisionRequest
-                    (capitalize acquisition)
-                        { drOutcome =
+                    (capitalize acquisition) {
+                        drOutcome =
                             PostLines
                                 ( LineRequest "1111" Debit 100000 Nothing Nothing Nothing (Just resource) Nothing
                                     :| [LineRequest "2012" Credit 100000 Nothing Nothing Nothing Nothing Nothing]

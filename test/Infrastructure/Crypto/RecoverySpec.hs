@@ -12,6 +12,7 @@ spec = describe "T6-02 dictionaryCandidates" $ do
         take 1 (dictionaryCandidates "/usr/share/owl/data/bip39-english.txt" "/repo/dist/owl" "/repo")
             `shouldBe` ["/usr/share/owl/data/bip39-english.txt"]
     it "searches ancestors of the executable and the working directory" $ do
-        let candidates = dictionaryCandidates "/none/data/bip39-english.txt" "/repo/dist-newstyle/build/owl" "/repo/work"
+        let
+            candidates = dictionaryCandidates "/none/data/bip39-english.txt" "/repo/dist-newstyle/build/owl" "/repo/work"
         candidates `shouldContain` ["/repo/data/bip39-english.txt"]
         candidates `shouldContain` ["/repo/work/data/bip39-english.txt"]

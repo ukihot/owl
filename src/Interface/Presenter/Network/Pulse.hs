@@ -37,8 +37,8 @@ data Fade = Fresh | Settled | Fading | Faint
     deriving stock (Bounded, Enum, Eq, Ord, Show)
 
 
-data PulseRow = PulseRow
-    { pulseGlyph :: Text
+data PulseRow = PulseRow {
+    pulseGlyph :: Text
     , pulseText :: Text
     , pulseMood :: Mood
     , pulseFade :: Fade
@@ -46,8 +46,8 @@ data PulseRow = PulseRow
     deriving stock (Eq, Show)
 
 
-data PulsePanel = PulsePanel
-    { panelRows :: [PulseRow]
+data PulsePanel = PulsePanel {
+    panelRows :: [PulseRow]
     , panelStatus :: PulseRow
     }
     deriving stock (Eq, Show)

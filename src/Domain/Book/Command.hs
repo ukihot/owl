@@ -19,8 +19,8 @@ import Domain.Asset qualified as Asset
 import Domain.Book.Account qualified as Account
 import Domain.Clearing qualified as Clearing
 import Domain.Closing qualified as Closing
-import Domain.Correction qualified as Correction
 import Domain.Contract qualified as Contract
+import Domain.Correction qualified as Correction
 import Domain.Counterparty qualified as Counterparty
 import Domain.Decision qualified as Decision
 import Domain.Evidence qualified as Evidence

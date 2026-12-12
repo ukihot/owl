@@ -10,8 +10,8 @@ import Data.Text (Text)
 import Application.Port.Resolve.Input (CounterpartyRequest)
 
 
-data ChangeCounterpartyRequest = ChangeCounterpartyRequest
-    { ccCounterparty :: Text
+data ChangeCounterpartyRequest = ChangeCounterpartyRequest {
+    ccCounterparty :: Text
     , ccContent :: CounterpartyRequest
     , ccReason :: Text
     }

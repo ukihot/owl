@@ -17,8 +17,8 @@ data ReportRangeRequest = AsOf Day | Between Day Day
     deriving stock (Eq, Show)
 
 
-data FinalizeReportRequest = FinalizeReportRequest
-    { frKind :: ReportKind
+data FinalizeReportRequest = FinalizeReportRequest {
+    frKind :: ReportKind
     , frRange :: ReportRangeRequest
     , frBasis :: ReportBasis
     , frTitle :: Maybe Text
@@ -29,8 +29,8 @@ data FinalizeReportRequest = FinalizeReportRequest
     deriving stock (Eq, Show)
 
 
-data FinalizeReportResponse = FinalizeReportResponse
-    { responseReport :: Text
+data FinalizeReportResponse = FinalizeReportResponse {
+    responseReport :: Text
     , responseReportStatus :: ReportStatus
     }
     deriving stock (Eq, Show)

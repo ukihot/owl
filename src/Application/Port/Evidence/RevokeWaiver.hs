@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data RevokeWaiverRequest = RevokeWaiverRequest
-    { rwWaiver :: Text
+data RevokeWaiverRequest = RevokeWaiverRequest {
+    rwWaiver :: Text
     , rwReason :: Text
     }
     deriving stock (Eq, Show)

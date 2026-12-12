@@ -90,8 +90,8 @@ toPoint bytes =
 
 
 -- | The new credential inside registration authenticator data.
-data AttestedCredential = AttestedCredential
-    { attestedAAGUID :: !ByteString
+data AttestedCredential = AttestedCredential {
+    attestedAAGUID :: !ByteString
     , attestedCredentialId :: !ByteString
     , attestedKey :: !ES256Key
     }
@@ -99,8 +99,8 @@ data AttestedCredential = AttestedCredential
 
 
 -- | WebAuthn §6.1 authenticator data; the raw bytes are kept for signing.
-data AuthenticatorData = AuthenticatorData
-    { authDataBytes :: !ByteString
+data AuthenticatorData = AuthenticatorData {
+    authDataBytes :: !ByteString
     , authRPIdHash :: !ByteString
     , authFlags :: !Word8
     , authSignCount :: !Word32
@@ -116,16 +116,16 @@ flagUserVerified = (`testBit` 2) . authFlags
 
 
 -- | A makeCredential response, not yet verified.
-data Registration = Registration
-    { registrationFormat :: !Text
+data Registration = Registration {
+    registrationFormat :: !Text
     , registrationAuthData :: !AuthenticatorData
     }
     deriving stock (Eq, Show)
 
 
 -- | A getAssertion response, not yet verified.
-data Assertion = Assertion
-    { assertionCredentialId :: !(Maybe ByteString)
+data Assertion = Assertion {
+    assertionCredentialId :: !(Maybe ByteString)
     , assertionAuthData :: !AuthenticatorData
     , assertionSignature :: !ByteString
     , assertionUserId :: !(Maybe ByteString)

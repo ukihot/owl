@@ -48,8 +48,8 @@ confirmReconciliation env state request = do
                     Just (ReconciliationConfirmedStatus _ r) -> r
                     _ -> RecResult (Money JPY 0) Nothing Nothing [] [] Nothing []
             in
-                ConfirmReconciliationResponse
-                    { responseConfirmedReconciliation = displayReconciliationIn (bookReconciliation after) reconciliation
+                ConfirmReconciliationResponse {
+                    responseConfirmedReconciliation = displayReconciliationIn (bookReconciliation after) reconciliation
                     , responseLedgerBalance = ledgerBalance result
                     , responseStatementBalance = statementBalance result
                     , responseDifference = difference result

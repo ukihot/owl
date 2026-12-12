@@ -70,6 +70,7 @@ import Domain.Book
     )
 import Domain.Clearing (ClearingId, ClearingState, clearingId, findAllClearings)
 import Domain.Closing (CloseId, ClosingState, allCloses, closeId)
+import Domain.Contract (ContractId, ContractState, contractId, findAllContracts)
 import Domain.Counterparty
     ( CounterpartyId
     , CounterpartyInput (..)
@@ -79,7 +80,6 @@ import Domain.Counterparty
     , findAllCounterparties
     , isActive
     )
-import Domain.Contract (ContractId, ContractState, contractId, findAllContracts)
 import Domain.Decision (DecisionId, DecisionState, allDecisions, decisionId)
 import Domain.Evidence
     ( EvidenceId

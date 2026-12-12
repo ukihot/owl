@@ -131,8 +131,8 @@ at d = UTCTime d 0
 
 envOn :: Word64 -> CommandEnv
 envOn seed =
-    CommandEnv
-        { envActor = User "owner"
+    CommandEnv {
+        envActor = User "owner"
         , envRecordedAt = at (fromGregorian 2027 3 1)
         , envBookZone = minutesToTimeZone 540
         , envIds = supplyFrom seed
@@ -141,8 +141,8 @@ envOn seed =
 
 createRequest :: CreateBookRequest
 createRequest =
-    CreateBookRequest
-        { cbName = "my-business"
+    CreateBookRequest {
+        cbName = "my-business"
         , cbEntityName = "山田商店"
         , cbEntityKind = SoleProprietor
         , cbCurrency = "JPY"
@@ -188,8 +188,8 @@ bookCreated = committedState <$> expectCommitted (createBook (envOn 1) emptyBook
 -- | 機材 100,000 円を未払金で購入（UC-003 の縮小版）。
 purchase :: RecordTransactionRequest
 purchase =
-    RecordTransactionRequest
-        { rtKind = Purchase
+    RecordTransactionRequest {
+        rtKind = Purchase
         , rtDate = fromGregorian 2027 2 10
         , rtDescription = "機材の購入"
         , rtCounterparty = Just "機材商事"
@@ -207,8 +207,8 @@ purchase =
 -- | 未払金のうち 60,000 円の支払（UC-004 の縮小版）。
 payment :: RecordTransactionRequest
 payment =
-    purchase
-        { rtKind = Payment
+    purchase {
+        rtKind = Payment
         , rtDate = fromGregorian 2027 2 28
         , rtDescription = "未払金の支払"
         , rtAmount = 60000
@@ -220,8 +220,8 @@ payment =
 
 
 -- | 購入と支払を記録した帳簿。参照は最終状態での表示形式。
-data Scenario = Scenario
-    { scState :: BookState
+data Scenario = Scenario {
+    scState :: BookState
     , scPurchase :: Text
     , scPayment :: Text
     , scPurchaseFact :: Text
@@ -246,8 +246,8 @@ scenario = do
     let
         final = committedState pay
     pure
-        Scenario
-            { scState = final
+        Scenario {
+            scState = final
             , scPurchase = displayEntryIn (bookLedger final) purchaseEntry
             , scPayment = displayEntryIn (bookLedger final) paymentEntry
             , scPurchaseFact = displayFactIn (bookFacts final) purchaseFact
@@ -258,8 +258,8 @@ scenario = do
 -- | 購入の未払金（貸方は 2 行目）に支払（借方は 1 行目）を 60,000 円充当する。
 clearingRequest :: Scenario -> RecordClearingRequest
 clearingRequest sc =
-    ClearingRequest
-        { crAccount = "2012"
+    ClearingRequest {
+        crAccount = "2012"
         , crDate = fromGregorian 2027 2 28
         , crAllocations = [AllocationRequest (scPurchase sc <> "/2") (scPayment sc <> "/1") 60000]
         , crMemo = Nothing
@@ -275,8 +275,8 @@ cleared = do
 
 evidenceRequest :: Char -> RegisterEvidenceRequest
 evidenceRequest c =
-    EvidenceFileRequest
-        { efHash = T.replicate 64 (T.singleton c)
+    EvidenceFileRequest {
+        efHash = T.replicate 64 (T.singleton c)
         , efSize = 2048
         , efMediaType = "application/pdf"
         , efOriginalName = "invoice.pdf"
@@ -290,8 +290,8 @@ evidenceRequest c =
 -- | 機材 100,000 円の購入という経済的事実の内容。
 purchaseContent :: FactContentRequest
 purchaseContent =
-    FactContentRequest
-        { fcKind = Purchase
+    FactContentRequest {
+        fcKind = Purchase
         , fcDates = FactDates (fromGregorian 2027 2 10) Nothing Nothing Nothing Nothing
         , fcDescription = "機材の購入"
         , fcCounterparty = Nothing
@@ -316,8 +316,8 @@ recordedFact seed status s = do
 -- | 事実を資産計上する判断（機材 / 未払金）。
 capitalize :: Text -> DecisionRequest
 capitalize fact =
-    DecisionRequest
-        { drSubjects = fact :| []
+    DecisionRequest {
+        drSubjects = fact :| []
         , drKind = Recognition
         , drTreatment = CapitalizePPE
         , drOutcome =
@@ -397,8 +397,8 @@ confirmedAssessment = do
 -- | 消耗品 3,000 円を現金で支払った手入力の仕訳下書き。
 draftRequest :: CreateDraftJournalRequest
 draftRequest =
-    CreateDraftJournalRequest
-        { cjKind = Regular
+    CreateDraftJournalRequest {
+        cjKind = Regular
         , cjDate = fromGregorian 2027 2 15
         , cjDescription = "消耗品の購入"
         , cjLines =
@@ -423,8 +423,8 @@ drafted = do
 -- | 銀行の明細（摘要・日付・残高・金額の順）の取込プロファイル。
 bankProfile :: ProfileInput
 bankProfile =
-    ProfileInput
-        { profileEncoding = Utf8
+    ProfileInput {
+        profileEncoding = Utf8
         , profileDelimiter = ','
         , profileHeaderRows = 1
         , profileDate = (Named "日付", YmdSlash)
@@ -440,10 +440,10 @@ bankProfile =
 -- | 普通預金の明細の取込。行は購入代金の支払と利息の入金。
 statementRequest :: [RawRow] -> ImportStatementRequest
 statementRequest rows =
-    ImportStatementRequest
-        { isFile =
-            (evidenceRequest 'c')
-                { efKind = BankStatement
+    ImportStatementRequest {
+        isFile =
+            (evidenceRequest 'c') {
+                efKind = BankStatement
                 , efMediaType = "text/csv"
                 , efOriginalName = "bank.csv"
                 }
@@ -508,8 +508,8 @@ observationRefs = do
 
 
 -- | 購入と支払を記録した帳簿に、普通預金の明細を取り込む。参照は最終状態での表示形式。
-data StatementScenario = StatementScenario
-    { ssState :: BookState
+data StatementScenario = StatementScenario {
+    ssState :: BookState
     , ssImport :: Text
     , ssPaymentObservation :: Text
     , ssInterestObservation :: Text
@@ -537,8 +537,8 @@ statementScenario = do
     case observations of
         [paid, interest] ->
             pure
-                StatementScenario
-                    { ssState = after
+                StatementScenario {
+                    ssState = after
                     , ssImport = displayImportIn ingestion batch
                     , ssPaymentObservation = displayObservationIn ingestion paid
                     , ssInterestObservation = displayObservationIn ingestion interest
@@ -548,8 +548,8 @@ statementScenario = do
 
 
 -- | 購入の事実から機材を資源として登録し（2027-02-10 から使用）、その資源を明細に示した資産計上の判断に基づいて評価を始めた帳簿。
-data AssetScenario = AssetScenario
-    { asState :: BookState
+data AssetScenario = AssetScenario {
+    asState :: BookState
     , asResource :: ResourceId
     , asPurchaseFact :: FactId
     }
@@ -557,8 +557,8 @@ data AssetScenario = AssetScenario
 
 resourceRequest :: Text -> RegisterResourceRequest
 resourceRequest fact =
-    RegisterResourceRequest
-        { rgName = "撮影機材"
+    RegisterResourceRequest {
+        rgName = "撮影機材"
         , rgAcquiredOn = fromGregorian 2027 2 10
         , rgAvailableOn = Just (fromGregorian 2027 2 10)
         , rgSerialNumber = Just "SN-001"
@@ -568,8 +568,8 @@ resourceRequest fact =
 
 valuationRequest :: Text -> Text -> EstablishValuationRequest
 valuationRequest resource decision =
-    EstablishValuationRequest
-        { evResource = resource
+    EstablishValuationRequest {
+        evResource = resource
         , evRecognition = decision
         , evAssetAccount = "1111"
         , evAccumulatedAccount = "1119"
@@ -594,8 +594,8 @@ registered = do
     let
         resourceRef = displayResourceIn (bookAssets withResource) resource
         capitalization =
-            (capitalize (displayFactIn (bookFacts withResource) fact))
-                { drOutcome =
+            (capitalize (displayFactIn (bookFacts withResource) fact)) {
+                drOutcome =
                     PostLines
                         ( LineRequest "1111" Debit 100000 Nothing Nothing Nothing (Just resourceRef) Nothing
                             :| [LineRequest "2012" Credit 100000 Nothing Nothing Nothing Nothing Nothing]
@@ -692,8 +692,8 @@ ruleSet v n rate =
     either (error . show) id $
         mkRuleSet
             (fromMaybe (error "fixture set version") (mkRuleSetVersion v))
-            [ LegalRule
-                { ruleId = fromMaybe (error "fixture rule id") (mkRuleId "test.rate")
+            [ LegalRule {
+                ruleId = fromMaybe (error "fixture rule id") (mkRuleId "test.rate")
                 , ruleVersion = fromMaybe (error "fixture version") (mkRuleVersion n)
                 , appliesTo = anyone
                 , effective = EffectivePeriod (fromGregorian 2026 4 1) (fromGregorian 2026 10 1) Nothing

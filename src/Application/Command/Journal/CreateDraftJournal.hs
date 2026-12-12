@@ -32,8 +32,8 @@ createDraftJournal env state request = do
             )
     let
         draft =
-            DraftInput
-                { diKind = cjKind request
+            DraftInput {
+                diKind = cjKind request
                 , diDate = cjDate request
                 , diDescription = cjDescription request
                 , diLines = lines'

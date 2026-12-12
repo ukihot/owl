@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data WithdrawProposalRequest = WithdrawProposalRequest
-    { wpDecision :: Text
+data WithdrawProposalRequest = WithdrawProposalRequest {
+    wpDecision :: Text
     , wpReason :: Text
     }
     deriving stock (Eq, Show)

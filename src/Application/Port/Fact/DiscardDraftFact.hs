@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data DiscardDraftFactRequest = DiscardDraftFactRequest
-    { ddFact :: Text
+data DiscardDraftFactRequest = DiscardDraftFactRequest {
+    ddFact :: Text
     }
     deriving stock (Eq, Show)
 

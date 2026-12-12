@@ -9,8 +9,8 @@ import Data.Text (Text)
 import Domain.Reporting (Issuance)
 
 
-data IssueReportRequest = IssueReportRequest
-    { reportReference :: Text
+data IssueReportRequest = IssueReportRequest {
+    reportReference :: Text
     , reportIssuance :: Issuance
     }
     deriving stock (Eq, Show)

@@ -30,8 +30,8 @@ import Domain.Ledger.Journal
     )
 
 
-data JournalRow = JournalRow
-    { rowEntry :: EntryId
+data JournalRow = JournalRow {
+    rowEntry :: EntryId
     , rowDate :: Day
     , rowDescription :: Text
     , rowStatus :: EntryStatus
@@ -52,8 +52,8 @@ journalView ledger =
         (map toRow (findPostedEntries ledger <> findDraftEntries ledger))
     where
         toRow e =
-            JournalRow
-                { rowEntry = entryId e
+            JournalRow {
+                rowEntry = entryId e
                 , rowDate = accountingDate e
                 , rowDescription = description e
                 , rowStatus = entryStatus e

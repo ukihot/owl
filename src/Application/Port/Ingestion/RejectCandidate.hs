@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data RejectCandidateRequest = RejectCandidateRequest
-    { rjObservation :: Text
+data RejectCandidateRequest = RejectCandidateRequest {
+    rjObservation :: Text
     , rjFact :: Text
     , rjReason :: Text
     }

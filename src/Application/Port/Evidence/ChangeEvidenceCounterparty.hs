@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data ChangeEvidenceCounterpartyRequest = ChangeEvidenceCounterpartyRequest
-    { ecEvidence :: Text
+data ChangeEvidenceCounterpartyRequest = ChangeEvidenceCounterpartyRequest {
+    ecEvidence :: Text
     , ecCounterparty :: Maybe Text
     -- ^ 取引先の短縮 ID（@CP-@）。関連付けを外すときは 'Nothing'
     , ecReason :: Text

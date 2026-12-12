@@ -104,8 +104,8 @@ advance context = \case
         let
             decisions = assetDecisionContext context
         in
-            context
-                { assetDecisionContext =
+            context {
+                assetDecisionContext =
                     decisions {D.decisionLedger = J.applyEvent (D.decisionLedger decisions) event}
                 }
     AssetChanged _ -> context
@@ -294,8 +294,8 @@ spec = do
                     Right events -> do
                         let
                             loaded =
-                                context
-                                    { assetDecisionContext =
+                                context {
+                                    assetDecisionContext =
                                         (assetDecisionContext context) {D.decisionFacts = foldl' F.applyEvent facts events}
                                     }
                         step

@@ -10,8 +10,8 @@ import Data.Text (Text)
 import Application.Port.Resolve.Input (ClearingRequest)
 
 
-data CorrectClearingRequest = CorrectClearingRequest
-    { coClearing :: Text
+data CorrectClearingRequest = CorrectClearingRequest {
+    coClearing :: Text
     , coContent :: ClearingRequest
     -- ^ 訂正後の消込の内容
     , coReason :: Text
@@ -19,8 +19,8 @@ data CorrectClearingRequest = CorrectClearingRequest
     deriving stock (Eq, Show)
 
 
-data CorrectClearingResponse = CorrectClearingResponse
-    { responseCorrectedClearing :: Text
+data CorrectClearingResponse = CorrectClearingResponse {
+    responseCorrectedClearing :: Text
     , responseCorrectingClearing :: Text
     -- ^ 訂正後の新しい消込
     }

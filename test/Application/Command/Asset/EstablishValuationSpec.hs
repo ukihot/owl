@@ -49,8 +49,8 @@ spec = describe "establishValuation" $ do
             ( establishValuation
                 (envOn 5)
                 s
-                (valuationRequest (displayResourceIn (bookAssets s) resource) decision)
-                    { evExpenseAccount = "9999"
+                (valuationRequest (displayResourceIn (bookAssets s) resource) decision) {
+                    evExpenseAccount = "9999"
                     , evReason = ""
                     }
             )

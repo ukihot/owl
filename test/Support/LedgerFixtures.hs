@@ -38,8 +38,8 @@ ctxWith c = ctxClosing c [P.PeriodId "2027-01"]
 
 ctxClosing :: ChartState -> [P.PeriodId] -> PostingContext
 ctxClosing c closed =
-    PostingContext
-        { chart = c
+    PostingContext {
+        chart = c
         , findPeriodOf = \d -> P.findPeriod (Set.fromList closed) d fy2027
         , bookStart = P.findFirstDay fy2027
         , findActiveClearingsOnEntry = const []
@@ -58,8 +58,8 @@ ctx = ctxWith stdChart
 
 line :: AccountId -> Side -> Integer -> LineInput
 line a s n =
-    LineInput
-        { liAccount = a
+    LineInput {
+        liAccount = a
         , liSubaccount = Nothing
         , liSide = s
         , liAmount = pos n
@@ -72,8 +72,8 @@ line a s n =
 
 draft :: Day -> Text -> [LineInput] -> DraftInput
 draft d t ls =
-    DraftInput
-        { diKind = Regular
+    DraftInput {
+        diKind = Regular
         , diDate = d
         , diDescription = t
         , diLines = ls

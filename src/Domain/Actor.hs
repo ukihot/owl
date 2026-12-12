@@ -29,8 +29,8 @@ import Domain.Shared.Validation (check, ok, toEither)
 
 
 -- | 判断する Tx の条件と、基盤が検証した事実。
-data ActorContext = ActorContext
-    { ctxBook :: BookId
+data ActorContext = ActorContext {
+    ctxBook :: BookId
     , ctxPeer :: PeerId
     , ctxEpoch :: Epoch
     , ctxRecordedAt :: UTCTime
@@ -73,7 +73,8 @@ maxInvitationLength = 24 * 60 * 60
 decide :: ActorContext -> ActorCommand -> ActorRegistry -> Either [ActorError] [ActorEvent]
 decide ctx cmd reg = do
     events <- decideCommand ctx cmd reg
-    let after = foldl' (flip (applyEvent (ctxEpoch ctx))) reg events
+    let
+        after = foldl' (flip (applyEvent (ctxEpoch ctx))) reg events
         e' = nextEpoch (ctxEpoch ctx)
     if policyAt e' after == ApprovalRequired && not (hasCredentialedOwnerAt e' after)
         then Left [LastOwnerCredential]
@@ -127,7 +128,9 @@ decideCommand ctx cmd reg = case cmd of
             (\() () () -> ())
                 <$> check (not (isInvitationConsumed invitation)) (InvitationInvalid InvitationConsumed)
                 <*> check (ctxRecordedAt ctx < invitationExpiresAt invitation) (InvitationInvalid InvitationExpired)
-                <*> check (hashInvitationSecret secret == invitationSecretHash invitation) (InvitationInvalid SecretMismatch)
+                <*> check
+                    (hashInvitationSecret secret == invitationSecretHash invitation)
+                    (InvitationInvalid SecretMismatch)
         registered <- case invitationTarget invitation of
             NewActor name role
                 | isJust (findActor a reg) -> Left [ActorAlreadyRegistered a]
@@ -142,12 +145,15 @@ decideCommand ctx cmd reg = case cmd of
             (\() () -> ())
                 <$> check (ctxRootSigned ctx) RecoveryNotAuthorized
                 <*> check (roleAt e actor == Just Owner) RecoveryNotAuthorized
-        let stopped = [credentialId c | c <- findCredentials actor, isNothing (credentialRevocation c)]
+        let
+            stopped = [credentialId c | c <- findCredentials actor, isNothing (credentialRevocation c)]
         (\() -> [ActorCredentialsReset a stopped, CredentialAdded a new]) <$> newCredential new
     SignIn terms assertion -> do
         toEither $
             (\() () () -> ())
-                <$> check (isNothing (findSession (termsSession terms) reg)) (SessionAlreadyStarted (termsSession terms))
+                <$> check
+                    (isNothing (findSession (termsSession terms) reg))
+                    (SessionAlreadyStarted (termsSession terms))
                 <*> check
                     ( termsPeer terms == ctxPeer ctx
                         && termsBook terms == ctxBook ctx
@@ -160,13 +166,15 @@ decideCommand ctx cmd reg = case cmd of
                         && diffUTCTime (termsExpiresAt terms) (termsStartedAt terms) <= maxSessionLength
                     )
                     (SessionInvalid SessionPeriodInvalid)
-        _ <- verifyAssertion reg e (sessionDigest (registryOrganization reg) terms) (termsActor terms) assertion
+        _ <-
+            verifyAssertion reg e (sessionDigest (registryOrganization reg) terms) (termsActor terms) assertion
         Right [ActorSignedIn (SessionStart terms (assertedEvidence assertion))]
     SignOut s -> case findSession s reg of
         Nothing -> Left [SessionInvalid SessionUnknown]
         Just session
             | isSessionEnded session -> Left [SessionInvalid SessionEnded]
-            | termsPeer (sessionTerms (sessionStart session)) /= ctxPeer ctx -> Left [SessionInvalid SessionOtherPeer]
+            | termsPeer (sessionTerms (sessionStart session)) /= ctxPeer ctx ->
+                Left [SessionInvalid SessionOtherPeer]
             | otherwise -> Right [ActorSignedOut s]
     where
         e = ctxEpoch ctx
@@ -182,9 +190,11 @@ decideCommand ctx cmd reg = case cmd of
         -- AU13：利用者の最初のパスキーは ApprovalOptional なら端末の署名で足せる。
         -- それ以外は Owner か本人の既存のパスキーの承認を求める。足すパスキー自身は Tx の Epoch では未登録なので数えられない（AU12）。
         authorizeAddition actor =
-            let a = actorId actor
+            let
+                a = actorId actor
                 firstKey = null (activeCredentialsAt e actor)
-             in case (policyAt e reg, ctxApproval ctx) of
+            in
+                case (policyAt e reg, ctxApproval ctx) of
                     (ApprovalOptional, Nothing)
                         | firstKey -> Right ()
                         | otherwise -> Left [CredentialAdditionNotAuthorized a]
@@ -197,14 +207,16 @@ decideCommand ctx cmd reg = case cmd of
 
         -- AU12：足すパスキーの所有の証明を、同じ Tx の公開鍵で確かめる。
         newCredential new =
-            let c = newCredentialId new
+            let
+                c = newCredentialId new
                 proven p =
                     assertedCredential p == c
                         && assertedKey p == newCredentialKey new
                         && assertedChallenge p == ctxProofDigest ctx
                         && assertedOrganization p == registryOrganization reg
                         && assertedUserVerified p
-             in toEither $
+            in
+                toEither $
                     (\() () () -> ())
                         <$> check (isNothing (findCredentialOwner c reg)) (CredentialAlreadyRegistered c)
                         <*> check (not (blank (newCredentialLabel new))) EmptyCredentialLabel

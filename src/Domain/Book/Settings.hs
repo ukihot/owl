@@ -38,8 +38,8 @@ data EntityKind = SoleProprietor | Corporation | Individual deriving stock (Data
 data Entity = Entity Text EntityKind deriving stock (Data, Eq, Generic, Show)
 
 
-data BookInput = BookInput
-    { bookName :: Text
+data BookInput = BookInput {
+    bookName :: Text
     , accountingEntity :: Entity
     , functionalCurrency :: Currency
     , displayTimeZone :: Text

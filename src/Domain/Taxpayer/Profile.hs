@@ -49,8 +49,8 @@ data Jurisdiction = JP
     deriving stock (Bounded, Data, Enum, Eq, Generic, Show)
 
 
-data TaxpayerInput = TaxpayerInput
-    { legalName :: Text
+data TaxpayerInput = TaxpayerInput {
+    legalName :: Text
     , businessName :: Maybe Text
     , jurisdiction :: Jurisdiction
     }
@@ -71,8 +71,8 @@ data InvoiceRegistration = Registered InvoiceRegistrationNumber Day | NotRegiste
 
 
 -- | 課税期間ごとの納税者の属性（FR-TXP-002）。値オブジェクト。
-data PeriodProfile = PeriodProfile
-    { profilePeriod :: TaxPeriodId
+data PeriodProfile = PeriodProfile {
+    profilePeriod :: TaxPeriodId
     , profileRange :: DateRange
     , profileTaxpayerType :: TaxpayerType
     , profileFiling :: Filing
@@ -92,8 +92,8 @@ data PeriodProfile = PeriodProfile
 
 
 -- | 属性の記録。訂正は理由を持つ新しい記録で、前の記録を残す（TP2）。
-data ProfileRecord = ProfileRecord
-    { recordedProfile :: PeriodProfile
+data ProfileRecord = ProfileRecord {
+    recordedProfile :: PeriodProfile
     , recordedCorrection :: Maybe Reason
     }
     deriving stock (Data, Eq, Generic, Show)

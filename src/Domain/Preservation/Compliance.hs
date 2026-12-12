@@ -57,8 +57,8 @@ type ComplianceId = Id 'KCompliance
 
 
 -- | 所在の状態の事実（"Domain.Storage" から読む）。
-data LocationFact = LocationFact
-    { factLocation :: LocationId
+data LocationFact = LocationFact {
+    factLocation :: LocationId
     , factAvailability :: Availability
     , factObservedAt :: UTCTime
     , factVerifiedAt :: Maybe UTCTime
@@ -123,8 +123,8 @@ data ComplianceResult
 
 
 -- | 評価の入力（他の集約から集めた事実）。
-data ComplianceInput = ComplianceInput
-    { ciClassification :: Maybe PreservationProfile
+data ComplianceInput = ComplianceInput {
+    ciClassification :: Maybe PreservationProfile
     , ciObligations :: [PreservationObligation]
     , ciRecords :: [PreservationRecord]
     , ciTaxProfile :: Maybe PeriodProfile
@@ -139,8 +139,8 @@ data ComplianceInput = ComplianceInput
 
 
 -- | 評価の記録（追記のみ。FR-PRS-005 の根拠を含む）。
-data ComplianceAssessment = ComplianceAssessment
-    { complianceId :: ComplianceId
+data ComplianceAssessment = ComplianceAssessment {
+    complianceId :: ComplianceId
     , complianceEvidence :: Id 'KEvidence
     , complianceResult :: ComplianceResult
     , complianceRules :: [LegalRuleRef]

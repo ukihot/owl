@@ -69,7 +69,8 @@ dictionaryPath = do
     installed <- getDataFileName "data/bip39-english.txt"
     exe <- getExecutablePath
     cwd <- getCurrentDirectory
-    let candidates = dictionaryCandidates installed exe cwd
+    let
+        candidates = dictionaryCandidates installed exe cwd
     existing <- filterM doesFileExist candidates
     case existing of
         path : _ -> pure path
@@ -193,17 +194,25 @@ sealPackage repo peer signer code root versions = do
         count = fromIntegral (length versions) :: Word32
         bundle =
             mconcat
-                ( [ BA.convert (BS.pack [fromIntegral (count `div` 16777216), fromIntegral (count `div` 65536), fromIntegral (count `div` 256), fromIntegral count])
+                ( [ BA.convert
+                        ( BS.pack
+                            [ fromIntegral (count `div` 16777216)
+                            , fromIntegral (count `div` 65536)
+                            , fromIntegral (count `div` 256)
+                            , fromIntegral count
+                            ]
+                        )
                   , root
                   , BA.convert public
                   ]
                     <> concatMap (\(dek, eek) -> [dek, eek]) versions
-                ) ::
-                ScrubbedBytes
+                )
+                :: ScrubbedBytes
         signed = bundle <> BA.convert (Ed.sign signer public bundle)
     case deriveRecoveryKey code salt of
         Left e -> pure (Left e)
-        Right recovery -> fmap (\(nonce, ciphertext) -> header <> nonce <> ciphertext) <$> sealBytes recovery header signed
+        Right recovery ->
+            fmap (\(nonce, ciphertext) -> header <> nonce <> ciphertext) <$> sealBytes recovery header signed
 
 
 openPackage :: UUID -> ScrubbedBytes -> ByteString -> Either String Package
@@ -213,7 +222,10 @@ openPackage repo code package = do
         (nonce, ciphertext) = BS.splitAt 24 payload
         magic = BS.take 7 header
     unless'
-        (BS.length header == 55 && BS.take 16 (BS.drop 7 header) == uuid repo && magic `elem` ["OWLRPK1", "OWLRPK2"])
+        ( BS.length header == 55
+            && BS.take 16 (BS.drop 7 header) == uuid repo
+            && magic `elem` ["OWLRPK1", "OWLRPK2"]
+        )
         "復旧パッケージの形式または帳簿が違う"
     oldPeer <-
         maybe
@@ -297,7 +309,8 @@ recoverKeys keys repo newPeer (RecoveryCode code) package = runExceptT do
 途中で中断して新しい版の鍵だけが登録されていた場合は、それを再利用して同じ更新をやり直せる。
 古い版の鍵は消さない（古いオブジェクトを読むため）。
 -}
-rotateKeys :: KeyStore -> UUID -> UUID -> RecoveryCode -> ByteString -> IO (Either String (Word32, ByteString))
+rotateKeys
+    :: KeyStore -> UUID -> UUID -> RecoveryCode -> ByteString -> IO (Either String (Word32, ByteString))
 rotateKeys keys repo peer (RecoveryCode code) package = runExceptT do
     Package _ root _ versions <- ExceptT (pure (openPackage repo code package))
     signerSeed <- requiredSlot keys repo peer SigningKey

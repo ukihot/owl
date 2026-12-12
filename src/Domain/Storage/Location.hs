@@ -62,8 +62,8 @@ newtype SealedLocator = SealedLocator Text
     deriving stock (Data, Eq, Generic, Show)
 
 
-data LocationInput = LocationInput
-    { locationEvidence :: Id 'KEvidence
+data LocationInput = LocationInput {
+    locationEvidence :: Id 'KEvidence
     , locationArtifact :: Id 'KArtifact
     , locationStorage :: StorageId
     , locationLocator :: SealedLocator
@@ -84,8 +84,8 @@ data ObservationSource = Registration | DirectObservation | FromVerification Ver
 
 
 -- | 観測した状態と時刻。
-data Observation = Observation
-    { observedAvailability :: Availability
+data Observation = Observation {
+    observedAvailability :: Availability
     , observedAt :: UTCTime
     , observationSource :: ObservationSource
     }
@@ -138,8 +138,8 @@ data VerificationResult
 
 
 -- | 検証の記録（追記のみ）。
-data Verification = Verification
-    { verificationId :: VerificationId
+data Verification = Verification {
+    verificationId :: VerificationId
     , verifiedLocation :: LocationId
     , verificationKind :: VerificationKind
     , verifiedAt :: UTCTime
@@ -156,8 +156,8 @@ data LocationStatus = ActiveLocation | Removed Reason
     deriving stock (Data, Eq, Generic, Show)
 
 
-data StorageLocation = StorageLocation
-    { storedLocationId :: LocationId
+data StorageLocation = StorageLocation {
+    storedLocationId :: LocationId
     , storedLocationInput :: LocationInput
     , storedObservations :: [Observation]
     -- ^ 記録した順の逆（新しく記録したものが先頭）。状態は観測の時刻で決める
@@ -218,8 +218,8 @@ registerLocation i input at = StorageLocation i input [Observation Claimed at Re
 -- | 検証を記録し、結果から導く状態を観測として足す。
 addVerification :: Verification -> StorageLocation -> StorageLocation
 addVerification v l =
-    l
-        { storedVerifications = v : storedVerifications l
+    l {
+        storedVerifications = v : storedVerifications l
         , storedObservations =
             [Observation a (verifiedAt v) (FromVerification (verificationId v)) | Just a <- [availabilityOf v]]
                 <> storedObservations l

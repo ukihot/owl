@@ -88,8 +88,8 @@ data AccountStatus = Active | Inactive Reason
     deriving stock (Data, Eq, Generic, Show)
 
 
-data Account = Account
-    { accountId :: AccountId
+data Account = Account {
+    accountId :: AccountId
     , code :: AccountCode
     , name :: Text
     , accountType :: AccountType
@@ -109,8 +109,8 @@ type SubaccountId = Id 'KSubaccount
 
 
 -- | 補助科目。コードは親の勘定科目の中で一意（A8）。
-data Subaccount = Subaccount
-    { subaccountId :: SubaccountId
+data Subaccount = Subaccount {
+    subaccountId :: SubaccountId
     , subaccountCode :: AccountCode
     , subaccountName :: Text
     , subaccountStatus :: AccountStatus
@@ -131,8 +131,8 @@ data PostabilityStatus = Postable | IsAggregate | IsInactive | UnknownAccount
     deriving stock (Data, Eq, Generic, Show)
 
 
-data NewAccount = NewAccount
-    { naCode :: Text
+data NewAccount = NewAccount {
+    naCode :: Text
     , naName :: Text
     , naParent :: Maybe AccountId
     , naAccountType :: Maybe AccountType
@@ -285,8 +285,8 @@ decide usage cmd chart@(ChartState m) = case cmd of
                     *> check (not (T.null n)) EmptyName
             mk e =
                 AccountAdded
-                    Account
-                        { accountId = i
+                    Account {
+                        accountId = i
                         , code = c
                         , name = n
                         , accountType = e

@@ -34,8 +34,8 @@ import Domain.Shared.Id (LineId)
 import Domain.Shared.Money
 
 
-data OpenItem = OpenItem
-    { itemLine :: LineId
+data OpenItem = OpenItem {
+    itemLine :: LineId
     , itemAccount :: AccountId
     , itemKind :: OpenItemKind
     , originalAmount :: Positive
@@ -54,8 +54,8 @@ findOpenItem chart ledger l = do
     if isActive e && openItem account
         then
             Just
-                OpenItem
-                    { itemLine = l
+                OpenItem {
+                    itemLine = l
                     , itemAccount = lineAccount ln
                     , itemKind = if lineSide ln == deriveNormalSide account then Origination else Resolution
                     , originalAmount = lineAmount ln

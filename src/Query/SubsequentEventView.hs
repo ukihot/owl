@@ -28,8 +28,8 @@ data SubsequentEvent
     deriving stock (Eq, Show)
 
 
-data SubsequentEventView = SubsequentEventView
-    { balanceSheetDate :: Day
+data SubsequentEventView = SubsequentEventView {
+    balanceSheetDate :: Day
     , approvedOn :: Maybe Day
     -- ^ 未承認なら上限を設けない
     , subsequent :: [SubsequentEvent]
@@ -52,8 +52,8 @@ subsequentEvents i state = do
         approval = Report.approvedOn report
         within day = day > closing && maybe True (day <=) approval
     pure
-        SubsequentEventView
-            { balanceSheetDate = closing
+        SubsequentEventView {
+            balanceSheetDate = closing
             , approvedOn = approval
             , subsequent =
                 concat

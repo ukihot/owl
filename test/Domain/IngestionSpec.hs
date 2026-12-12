@@ -55,8 +55,8 @@ recordedFact = mkId 740
 
 file :: Char -> E.ContentHash -> E.EvidenceInput
 file name hash =
-    E.EvidenceInput
-        { E.eiArtifact = mkId (750 + fromEnum name)
+    E.EvidenceInput {
+        E.eiArtifact = mkId (750 + fromEnum name)
         , E.eiHash = hash
         , E.eiSize = 30
         , E.eiMediaType = "text/csv"

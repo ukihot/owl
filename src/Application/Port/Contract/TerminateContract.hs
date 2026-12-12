@@ -9,8 +9,8 @@ import Data.Text (Text)
 import Data.Time.Calendar (Day)
 
 
-data TerminateContractRequest = TerminateContractRequest
-    { tcContract :: Text
+data TerminateContractRequest = TerminateContractRequest {
+    tcContract :: Text
     , tcTerminatedOn :: Day
     , tcReason :: Text
     }

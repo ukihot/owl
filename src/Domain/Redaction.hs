@@ -70,8 +70,8 @@ redactedArtifacts :: RedactionState -> Set (Id 'KArtifact)
 redactedArtifacts (RedactionState s) = s
 
 
-data RedactionContext = RedactionContext
-    { artifactOf :: Id 'KEvidence -> Maybe (Id 'KArtifact)
+data RedactionContext = RedactionContext {
+    artifactOf :: Id 'KEvidence -> Maybe (Id 'KArtifact)
     , blockersOn :: Day -> Id 'KEvidence -> [ReleaseBlocker]
     , activeLocationsOf :: Id 'KEvidence -> [LocationId]
     }

@@ -51,8 +51,8 @@ disk ops = do
 -- | 保存義務を評価して、削除してよい日を返す文脈。
 ctx :: Bool -> StorageContext
 ctx removable =
-    StorageContext
-        { artifactOf = \e -> if e == evidence then Just (artifact, original) else Nothing
+    StorageContext {
+        artifactOf = \e -> if e == evidence then Just (artifact, original) else Nothing
         , mayRemoveLocation = \_ _ -> removable
         }
 
@@ -64,8 +64,8 @@ locationInput' = LocationInput evidence artifact (mkId 10) (SealedLocator "seale
 verification
     :: Int -> VerificationKind -> VerificationResult -> Maybe ContentHash -> UTCTime -> Verification
 verification n kind result observed time =
-    Verification
-        { verificationId = mkId n
+    Verification {
+        verificationId = mkId n
         , verifiedLocation = mkId 20
         , verificationKind = kind
         , verifiedAt = time

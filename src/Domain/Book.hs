@@ -46,8 +46,8 @@ import Domain.Book.Account qualified as Account
 import Domain.Book.Settings qualified as Settings
 import Domain.Clearing qualified as Clearing
 import Domain.Closing qualified as Closing
-import Domain.Correction qualified as Correction
 import Domain.Contract qualified as Contract
+import Domain.Correction qualified as Correction
 import Domain.Counterparty qualified as Counterparty
 import Domain.Decision qualified as Decision
 import Domain.Evidence qualified as Evidence
@@ -174,7 +174,9 @@ decideInBook book command state = case command of
     WriteContract contract ->
         events BookContractError ContractEvent $
             Contract.decide
-                (Contract.ContractContext (\cp -> isJust (Counterparty.findCounterparty cp (bookCounterparties state))))
+                ( Contract.ContractContext
+                    (\cp -> isJust (Counterparty.findCounterparty cp (bookCounterparties state)))
+                )
                 contract
                 (bookContracts state)
     WritePeriod period ->

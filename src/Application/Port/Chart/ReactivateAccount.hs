@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data ReactivateAccountRequest = ReactivateAccountRequest
-    { rcaCode :: Text
+data ReactivateAccountRequest = ReactivateAccountRequest {
+    rcaCode :: Text
     , rcaReason :: Text
     }
     deriving stock (Eq, Show)

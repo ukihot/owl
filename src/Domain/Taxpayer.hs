@@ -64,16 +64,16 @@ data Jurisdiction = JP
     deriving stock (Bounded, Data, Enum, Eq, Generic, Show)
 
 
-data TaxpayerInput = TaxpayerInput
-    { legalName :: Text
+data TaxpayerInput = TaxpayerInput {
+    legalName :: Text
     , businessName :: Maybe Text
     , jurisdiction :: Jurisdiction
     }
     deriving stock (Data, Eq, Generic, Show)
 
 
-data Taxpayer = Taxpayer
-    { storedTaxpayerId :: TaxpayerId
+data Taxpayer = Taxpayer {
+    storedTaxpayerId :: TaxpayerId
     , storedContent :: TaxpayerInput
     , storedProfiles :: Map TaxPeriodId (NonEmpty ProfileRecord)
     -- ^ 新しい記録が先頭
@@ -133,8 +133,8 @@ findTaxpayer (TaxpayerState t) = t
 
 
 -- | 他の集約を読む判断に必要な文脈。
-data TaxpayerContext = TaxpayerContext
-    { fiscalYearExists :: FiscalYearId -> Bool
+data TaxpayerContext = TaxpayerContext {
+    fiscalYearExists :: FiscalYearId -> Bool
     , adoptedRuleSet :: RuleSetVersion -> Maybe RuleSet
     , evidenceExists :: Id 'KEvidence -> Bool
     }
@@ -250,14 +250,14 @@ applyEvent (TaxpayerState current) = \case
         t {storedProfiles = Map.insert (profilePeriod p) (ProfileRecord p Nothing :| []) (storedProfiles t)}
     PeriodProfileCorrected p r ->
         on \t ->
-            t
-                { storedProfiles =
+            t {
+                storedProfiles =
                     Map.adjust (NonEmpty.cons (ProfileRecord p (Just r))) (profilePeriod p) (storedProfiles t)
                 }
     ConsumptionTaxMethodSelected m ->
         on \t ->
-            t
-                { storedMethods =
+            t {
+                storedMethods =
                     Map.insertWith (<>) (methodPeriod m) (m :| []) (storedMethods t)
                 }
     where

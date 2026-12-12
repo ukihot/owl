@@ -32,8 +32,8 @@ import Domain.Shared.Id (Id, Kind (..))
 
 
 -- | 転記の検証に必要な他コンテキストの読み取り専用の情報（設計書 4.3 規則3）。
-data PostingContext = PostingContext
-    { chart :: ChartState
+data PostingContext = PostingContext {
+    chart :: ChartState
     , findPeriodOf :: Day -> PeriodLookupResult
     , bookStart :: Maybe Day
     , findActiveClearingsOnEntry :: EntryId -> [Id 'KClearing]

@@ -38,8 +38,8 @@ commitCommands env state commands = do
     book <- maybe (Left (Rejected [])) Right (bookOf planned)
     let
         header =
-            TxHeader
-                { txBook = book
+            TxHeader {
+                txBook = book
                 , txId = txIdOf env
                 , txLink = maybe Genesis Follows (bookHead state)
                 , txActor = envActor env

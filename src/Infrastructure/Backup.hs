@@ -114,8 +114,8 @@ data BackupDamage
     deriving stock (Eq, Show)
 
 
-data BackupReport = BackupReport
-    { backupPath :: FilePath
+data BackupReport = BackupReport {
+    backupPath :: FilePath
     , backupObjects :: Int
     , backupTxCount :: Int
     , backupOriginalsLeft :: Int
@@ -124,8 +124,8 @@ data BackupReport = BackupReport
     deriving stock (Eq, Show)
 
 
-data RestoreReport = RestoreReport
-    { restoredPath :: FilePath
+data RestoreReport = RestoreReport {
+    restoredPath :: FilePath
     , restoredTxCount :: Int
     , restoredMatches :: Bool
     -- ^ 末端の 'TxDigest' と件数が、バックアップ時の正本と一致した
@@ -143,8 +143,8 @@ backupManifestFile dir = dir </> "backup-manifest.json"
 
 
 -- | 目録。
-data Catalog = Catalog
-    { catalogRepository :: BookId
+data Catalog = Catalog {
+    catalogRepository :: BookId
     , catalogObjects :: Map UUID (ObjectHash, Int)
     , catalogManifests :: Map UUID (ObjectHash, Int)
     , catalogRecovery :: Maybe (ObjectHash, Int)
@@ -201,8 +201,8 @@ backupBook keys book peer withOriginals dest now
                                 renameDirectory temporary final
                                 pure
                                     ( Right
-                                        BackupReport
-                                            { backupPath = final
+                                        BackupReport {
+                                            backupPath = final
                                             , backupObjects = Map.size (catalogObjects catalog)
                                             , backupTxCount = catalogTxCount catalog
                                             , backupOriginalsLeft = length (Evidence.findAllEvidence (bookEvidence (storedState stored)))
@@ -279,8 +279,8 @@ restoreBook keys backup dir peer = guardedIO do
                                 renameDirectory temporary dir
                                 pure
                                     ( Right
-                                        RestoreReport
-                                            { restoredPath = dir
+                                        RestoreReport {
+                                            restoredPath = dir
                                             , restoredTxCount = Map.size (storedTxs stored)
                                             , restoredMatches =
                                                 tipsOf stored == tips
@@ -328,8 +328,8 @@ copyBook book target repository stored = do
             then Just <$> copied True (recoveryFile book) (recoveryFile target)
             else pure Nothing
     pure
-        Catalog
-            { catalogRepository = repository
+        Catalog {
+            catalogRepository = repository
             , catalogObjects = Map.fromList copiedObjects
             , catalogManifests = Map.fromList copiedManifests
             , catalogRecovery = recovery

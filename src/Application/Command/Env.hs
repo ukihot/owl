@@ -46,8 +46,8 @@ freshId :: Int -> CommandEnv -> Id k
 freshId n env = let IdSupply f = envIds env in Id (f (max 1 n))
 
 
-data CommandEnv = CommandEnv
-    { envActor :: Actor
+data CommandEnv = CommandEnv {
+    envActor :: Actor
     , envRecordedAt :: UTCTime
     , envBookZone :: TimeZone
     -- ^ 記録日時における帳簿の時間帯（夏時間を含むオフセット）。
@@ -60,8 +60,8 @@ factKnowledge env = KnowledgeInput (localDay (utcToLocalTime (envBookZone env) (
 
 
 -- | 確定した一つの Tx と、その適用後の状態、利用者への応答。
-data Committed r = Committed
-    { committedTx :: TxHeader
+data Committed r = Committed {
+    committedTx :: TxHeader
     , committedEvents :: NonEmpty DomainEvent
     , committedState :: BookState
     , committedResponse :: r

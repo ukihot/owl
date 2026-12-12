@@ -54,8 +54,8 @@ data Period = Period {periodId :: PeriodId, periodStart :: Day, periodEnd :: Day
     deriving stock (Data, Eq, Generic, Show)
 
 
-data FiscalYear = FiscalYear
-    { fiscalYearId :: FiscalYearId
+data FiscalYear = FiscalYear {
+    fiscalYearId :: FiscalYearId
     , yearStart :: Day
     , yearEnd :: Day
     , periods :: NonEmpty Period
@@ -124,8 +124,8 @@ monthIndex d = let (y, m, _) = toGregorian d in y * 12 + fromIntegral m
 
 build :: Day -> Day -> FiscalYear
 build s e =
-    FiscalYear
-        { fiscalYearId = FiscalYearId ("FY" <> yyyy s <> (if month s == 1 then "" else "-" <> mm s))
+    FiscalYear {
+        fiscalYearId = FiscalYearId ("FY" <> yyyy s <> (if month s == 1 then "" else "-" <> mm s))
         , yearStart = s
         , yearEnd = e
         , periods = first :| following first

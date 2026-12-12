@@ -34,8 +34,8 @@ newtype Finding = Finding [EntityRef]
     deriving stock (Data, Eq, Generic, Show)
 
 
-data CheckResult = CheckResult
-    { checkId :: CheckId
+data CheckResult = CheckResult {
+    checkId :: CheckId
     , checkStatus :: CheckStatus
     , checkFindings :: [Finding]
     }

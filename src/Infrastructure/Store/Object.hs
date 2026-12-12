@@ -95,6 +95,7 @@ encodeObject keys peer objectId (Id repository) kind body = do
                                 kind
                                 body
 
+
 decodeObject
     :: KeyStore -> UUID -> BookId -> Maybe UUID -> ByteString -> IO (Either String (Text, Value))
 decodeObject keys peer (Id repository) expected bytes = case Envelope.inspectHeader bytes of

@@ -130,8 +130,8 @@ eventVersion = 1
 
 
 -- | 保存した Tx の body：ヘッダ・作成した端末・親の 'TxDigest'・イベント。
-data TxBody = TxBody
-    { bodyHeader :: TxHeader
+data TxBody = TxBody {
+    bodyHeader :: TxHeader
     , bodyPeer :: UUID
     , bodyParents :: Map (Id 'KTx) TxDigest
     , bodyEvents :: [DomainEvent]

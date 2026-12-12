@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data SupersedeEvidenceRequest = SupersedeEvidenceRequest
-    { seOld :: Text
+data SupersedeEvidenceRequest = SupersedeEvidenceRequest {
+    seOld :: Text
     , seNew :: Text
     -- ^ 登録済みの新しい証憑
     , seReason :: Text

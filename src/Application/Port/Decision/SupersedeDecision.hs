@@ -10,8 +10,8 @@ import Data.Text (Text)
 import Application.Port.Resolve.Input (DecisionRequest, JournalRequest)
 
 
-data SupersedeDecisionRequest = SupersedeDecisionRequest
-    { sdOld :: Text
+data SupersedeDecisionRequest = SupersedeDecisionRequest {
+    sdOld :: Text
     , sdDecision :: DecisionRequest
     , sdReason :: Text
     , sdJournal :: Maybe JournalRequest
@@ -19,8 +19,8 @@ data SupersedeDecisionRequest = SupersedeDecisionRequest
     deriving stock (Eq, Show)
 
 
-data SupersedeDecisionResponse = SupersedeDecisionResponse
-    { responseSupersedingDecision :: Text
+data SupersedeDecisionResponse = SupersedeDecisionResponse {
+    responseSupersedingDecision :: Text
     , responseSupersedingEntry :: Maybe Text
     }
     deriving stock (Eq, Show)

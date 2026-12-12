@@ -30,8 +30,8 @@ the bytes after them (PXP 1.0 WD §5.4.1 advertisement suffix, a CBOR map
 that only a BLE data channel reads). The 16-byte plaintext is kept whole
 because it is the salt of the PSK derivation (§6.2).
 -}
-data BLEAdvertisement = BLEAdvertisement
-    { advertisementPlaintext :: !ByteString
+data BLEAdvertisement = BLEAdvertisement {
+    advertisementPlaintext :: !ByteString
     , connectionNonce :: !ByteString
     , routingId :: !ByteString
     , tunnelServerDomainId :: !Word16
@@ -122,8 +122,8 @@ decryptPayload aesKey encryptedPayload suffix =
                     Just (0, _) -> do
                         domain <- decodeLittleEndian16 encodedDomain
                         Right
-                            BLEAdvertisement
-                                { advertisementPlaintext = plaintext
+                            BLEAdvertisement {
+                                advertisementPlaintext = plaintext
                                 , connectionNonce = nonce
                                 , routingId = advertRoutingId
                                 , tunnelServerDomainId = domain

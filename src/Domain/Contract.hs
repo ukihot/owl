@@ -77,8 +77,8 @@ cycleMonths (BillingCycle n) = n
 
 
 -- | 定期支払の条件。金額は1回分。
-data PaymentTerms = PaymentTerms
-    { paymentAmount :: Money
+data PaymentTerms = PaymentTerms {
+    paymentAmount :: Money
     , paymentCycle :: BillingCycle
     , firstPaymentOn :: Day
     }
@@ -97,8 +97,8 @@ data RenewalTerms
 
 
 -- | 利用者が入力する契約の内容。
-data ContractInput = ContractInput
-    { contractTitle :: Text
+data ContractInput = ContractInput {
+    contractTitle :: Text
     , contractKind :: ContractKind
     , contractCounterparty :: Maybe CounterpartyId
     , contractStartsOn :: Day
@@ -113,8 +113,8 @@ data ContractInput = ContractInput
     deriving stock (Data, Eq, Generic, Show)
 
 
-data Contract = Contract
-    { contractId :: ContractId
+data Contract = Contract {
+    contractId :: ContractId
     , contractContent :: ContractInput
     , terminatedOn :: Maybe Day
     }
@@ -161,7 +161,9 @@ paymentDaysBetween from until c = case contractPayment input of
               ]
     where
         input = contractContent c
-        limit = minimum (until : maybe [] pure (contractEndsOn input) <> maybe [] (\d -> [addDays (-1) d]) (terminatedOn c))
+        limit =
+            minimum
+                (until : maybe [] pure (contractEndsOn input) <> maybe [] (\d -> [addDays (-1) d]) (terminatedOn c))
 
 
 emptyContracts :: ContractState
@@ -177,8 +179,8 @@ findAllContracts (ContractState m) = Map.elems m
 
 
 -- | 他の集約を読む判断に必要な文脈。
-data ContractContext = ContractContext
-    { counterpartyExists :: CounterpartyId -> Bool
+data ContractContext = ContractContext {
+    counterpartyExists :: CounterpartyId -> Bool
     }
 
 
@@ -234,7 +236,8 @@ validateInput context input =
             Just cp -> check (counterpartyExists context cp) (ContractCounterpartyNotFound cp)
 
 
-decide :: ContractContext -> ContractCommand -> ContractState -> Either [ContractError] [ContractEvent]
+decide
+    :: ContractContext -> ContractCommand -> ContractState -> Either [ContractError] [ContractEvent]
 decide context command state = case command of
     RegisterContract i input ->
         toEither $

@@ -3,12 +3,13 @@ module Query.DeadlineViewSpec (spec) where
 import Test.Hspec
 
 import Domain.Book.State (emptyBookState)
-import Domain.Book.State qualified as BookState
 import Domain.Contract
 import Domain.Deadline
 import Domain.Event (DomainEvent (..))
 import Query.DeadlineView (upcomingDeadlines)
 import Support.Fixtures
+
+import Domain.Book.State qualified as BookState
 
 
 spec :: Spec
@@ -19,8 +20,8 @@ spec = do
         it "契約イベントを反映した帳簿から支払予定を導出する" $ do
             let
                 input =
-                    ContractInput
-                        { contractTitle = "クラウド利用料"
+                    ContractInput {
+                        contractTitle = "クラウド利用料"
                         , contractKind = SubscriptionContract
                         , contractCounterparty = Nothing
                         , contractStartsOn = day 2026 4 1

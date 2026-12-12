@@ -128,16 +128,16 @@ data ListenFailure
     deriving stock (Eq, Show)
 
 
-data PulseLine = PulseLine
-    { lineTelemetry :: Telemetry
+data PulseLine = PulseLine {
+    lineTelemetry :: Telemetry
     , lineCount :: Int
     , lineAt :: UTCTime
     }
     deriving stock (Eq, Show)
 
 
-data NetworkPulseView = NetworkPulseView
-    { pulseLink :: LinkStatus
+data NetworkPulseView = NetworkPulseView {
+    pulseLink :: LinkStatus
     , pulseAddress :: Maybe Text
     , pulsePeers :: Map ConnNo UUID
     , pulseLines :: [PulseLine]

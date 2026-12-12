@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data IdentifyObservationRequest = IdentifyObservationRequest
-    { ioObservation :: Text
+data IdentifyObservationRequest = IdentifyObservationRequest {
+    ioObservation :: Text
     , ioFact :: Text
     , ioReason :: Text
     }

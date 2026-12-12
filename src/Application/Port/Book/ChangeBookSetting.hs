@@ -20,8 +20,8 @@ data BookSettingRequest
 
 
 -- | 会計処理に影響する設定の変更は、理由とともに履歴に残る（B3）。
-data ChangeBookSettingRequest = ChangeBookSettingRequest
-    { csSetting :: BookSettingRequest
+data ChangeBookSettingRequest = ChangeBookSettingRequest {
+    csSetting :: BookSettingRequest
     , csReason :: Text
     }
     deriving stock (Eq, Show)

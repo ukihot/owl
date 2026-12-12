@@ -76,8 +76,8 @@ data QRDecodeError
 The domain count is the number of assigned tunnel domains known to this
 implementation, not a count supplied by the remote peer.
 -}
-data QRConfig = QRConfig
-    { qrFlow :: !QRFlow
+data QRConfig = QRConfig {
+    qrFlow :: !QRFlow
     , qrChannels :: !(NonEmpty QRChannel)
     }
 
@@ -231,8 +231,8 @@ mkQRConfig
 mkQRConfig flow channels = do
     validateChannels channels
     pure
-        QRConfig
-            { qrFlow = flow
+        QRConfig {
+            qrFlow = flow
             , qrChannels = channels
             }
 
@@ -258,8 +258,8 @@ generateQRSession QRConfig {qrFlow, qrChannels} = do
         Right payload ->
             pure
                 ( Right
-                    QRSession
-                        { qrSessionUri = encodeFidoUri payload
+                    QRSession {
+                        qrSessionUri = encodeFidoUri payload
                         , qrSessionSecret = secret
                         , qrSessionPrivateKey = privateKey
                         , qrSessionFlow = qrFlow

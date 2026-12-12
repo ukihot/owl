@@ -80,8 +80,8 @@ import Domain.Shared.Validation
 type FactId = Id 'KFact
 
 
-data FactDates = FactDates
-    { occurredOn :: Day
+data FactDates = FactDates {
+    occurredOn :: Day
     , contractedOn :: Maybe Day
     , invoicedOn :: Maybe Day
     , settledOn :: Maybe Day
@@ -109,8 +109,8 @@ data FactKind
     deriving stock (Data, Eq, Generic, Show)
 
 
-data FactContent = FactContent
-    { kind :: FactKind
+data FactContent = FactContent {
+    kind :: FactKind
     , dates :: FactDates
     , description :: Text
     , counterparty :: Maybe CounterpartyId
@@ -175,8 +175,8 @@ revisionKnownOn :: Revision -> KnownOn
 revisionKnownOn (Revision _ _ _ date) = date
 
 
-data BusinessEvent = BusinessEvent
-    { factKey :: FactId
+data BusinessEvent = BusinessEvent {
+    factKey :: FactId
     , recordedOrigin :: FactOrigin
     , recordedStatus :: FactStatus
     , revisions :: NonEmpty Revision
@@ -240,8 +240,8 @@ factLinkStatus :: FactLink -> FactLinkStatus
 factLinkStatus (FactLink _ _ _ _ _ status) = status
 
 
-data FactState = FactState
-    { facts :: Map FactId BusinessEvent
+data FactState = FactState {
+    facts :: Map FactId BusinessEvent
     , discardedFacts :: Set FactId
     , factLinks :: Map (Id 'KLink) FactLink
     }
@@ -277,8 +277,8 @@ allFactLinks :: FactState -> [FactLink]
 allFactLinks = Map.elems . factLinks
 
 
-data FactContext = FactContext
-    { observationExists :: Id 'KObservation -> Bool
+data FactContext = FactContext {
+    observationExists :: Id 'KObservation -> Bool
     , factCounterparties :: CounterpartyState
     -- ^ 事実の取引先の参照先（MS4）
     }

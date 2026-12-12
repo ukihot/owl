@@ -44,11 +44,15 @@ spec = describe "本人確認の信頼境界（6.25.10）" $ do
 
     it "AU3 検証済みのパスキーの事実を作れるのは基盤の Passkey だけ" $ do
         found <- importsUnder "src"
-        let allowed =
+        let
+            allowed =
                 [ ["src", "Domain", "Actor", "Approval.hs"]
                 , ["src", "Infrastructure", "Passkey.hs"]
                 ]
             offenders = [file | (file, ms) <- found, "Domain.Actor.Assertion" `elem` ms, file `notElem` allowed]
-        any (\(file, ms) -> file == ["src", "Domain", "Actor", "Approval.hs"] && "Domain.Actor.Assertion" `elem` ms) found
+        any
+            ( \(file, ms) -> file == ["src", "Domain", "Actor", "Approval.hs"] && "Domain.Actor.Assertion" `elem` ms
+            )
+            found
             `shouldBe` True
         offenders `shouldBe` []

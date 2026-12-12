@@ -103,7 +103,8 @@ maintenanceText = \case
             "Not included: "
                 <> T.show n
                 <> " evidence original(s). They stay where they are stored; back them up separately."
-        BackupHandling -> "The stored objects in the backup are encrypted and signed, but it also contains the recovery package; keep it as private as the book."
+        BackupHandling ->
+            "The stored objects in the backup are encrypted and signed, but it also contains the recovery package; keep it as private as the book."
         BackupIntact n -> "The backup matches its manifest: " <> T.show n <> " objects."
         Restored dir txs -> "Restored " <> T.show txs <> " transactions to " <> dir <> " and replayed them."
         RestoredMatches -> "The restored book matches the book at the time of the backup."

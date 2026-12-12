@@ -40,8 +40,8 @@ data MasterItem
 
 
 -- | 題・タブ（名前と選択中か）・列の見出し・行・空のときの案内・操作の案内。
-data MasterScreen = MasterScreen
-    { masterTitle :: Text
+data MasterScreen = MasterScreen {
+    masterTitle :: Text
     , masterTabs :: [(Text, Bool)]
     , masterHeader :: [Text]
     , masterRows :: [MasterRow]

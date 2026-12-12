@@ -45,8 +45,8 @@ withContext :: (DecisionContext -> Expectation) -> Expectation
 withContext verify = case (initialFact, initialPolicy) of
     (Right factEvents, Right policyEvents) ->
         verify
-            DecisionContext
-                { decisionFacts = foldl' F.applyEvent F.emptyFactState factEvents
+            DecisionContext {
+                decisionFacts = foldl' F.applyEvent F.emptyFactState factEvents
                 , decisionPolicies = foldl' P.applyEvent P.emptyPolicyState policyEvents
                 , otherSubjectExists = const False
                 , decisionPostingContext = ctx
@@ -76,8 +76,8 @@ withContext verify = case (initialFact, initialPolicy) of
 
 input :: DecisionInput
 input =
-    DecisionInput
-        { inputSubjects = RefFact fact :| []
+    DecisionInput {
+        inputSubjects = RefFact fact :| []
         , inputKind = Recognition
         , inputTreatment = P.Expense
         , inputOutcome = Postings (line supplies Debit 100 :| [line payable Credit 100]) Nothing
@@ -117,8 +117,8 @@ effect year account amount = PeriodEffect (fy year) account (yen amount) Nothing
 -}
 restatement :: DecisionInput
 restatement =
-    input
-        { inputOutcome = Postings (line ownerDraw Debit 100 :| [line payable Credit 100]) Nothing
+    input {
+        inputOutcome = Postings (line ownerDraw Debit 100 :| [line payable Credit 100]) Nothing
         , inputReason = Just why
         , inputManual = True
         , inputChange = Just (ErrorCorrection (mkId 31 :| []))
@@ -128,8 +128,8 @@ restatement =
 
 noPosting :: DecisionInput
 noPosting =
-    input
-        { inputKind = NonRecognition
+    input {
+        inputKind = NonRecognition
         , inputTreatment = P.NoEntry
         , inputOutcome = NoPosting (Just "引渡し時")
         , inputReason = Just why
@@ -362,8 +362,8 @@ spec = do
             onLedger context = context {decisionLedger = ledger}
             lines900k = line equipment Debit 900000 :| [line payable Credit 900000]
             amend how =
-                input
-                    { inputEffectiveOn = day 2027 2 20
+                input {
+                    inputEffectiveOn = day 2027 2 20
                     , inputOutcome = Postings lines900k (Just (how original))
                     , inputChange = Just NotAnAccountingChange
                     , inputReason = Just why
@@ -448,8 +448,8 @@ spec = do
                 forAll amounts $ \(expense, liability) ->
                     let
                         changes i =
-                            i
-                                { inputOutcome =
+                            i {
+                                inputOutcome =
                                     Postings (line ownerDraw Debit liability :| [line payable Credit liability]) Nothing
                                 , inputPeriodEffects = [effect 2026 supplies expense, effect 2026 payable (negate liability)]
                                 }
@@ -471,8 +471,8 @@ spec = do
                 proposeWith
                     context
                     ( \i ->
-                        i
-                            { inputOutcome =
+                        i {
+                            inputOutcome =
                                 Postings
                                     (line ownerDraw Debit 100 :| [line payable Credit 100, line bank Credit 5, line ownerDraw Debit 5])
                                     Nothing
@@ -484,8 +484,8 @@ spec = do
                 proposeWith
                     context
                     ( \i ->
-                        i
-                            { inputImpracticable = Just (fy 2026, why)
+                        i {
+                            inputImpracticable = Just (fy 2026, why)
                             , inputPeriodEffects = inputPeriodEffects i <> [effect 2025 supplies 10, effect 2025 payable (-10)]
                             , inputOutcome = Postings (line ownerDraw Debit 110 :| [line payable Credit 110]) Nothing
                             }

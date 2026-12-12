@@ -74,8 +74,8 @@ import Domain.Tax qualified as Tax
 import Domain.Taxpayer qualified as Taxpayer
 
 
-data BookState = BookState
-    { identityState :: Maybe Book
+data BookState = BookState {
+    identityState :: Maybe Book
     , accountState :: Account.ChartState
     , periodState :: Period.FiscalYearState
     , policyState :: Policy.PolicyState
@@ -240,8 +240,8 @@ bookRedactions = redactionState
 -- | Tx を記録し、末端にする。
 recordTransaction :: TxHeader -> BookState -> BookState
 recordTransaction header state =
-    state
-        { headState = Just (txId header)
+    state {
+        headState = Just (txId header)
         , transactions = Map.insert (txId header) header (transactions state)
         }
 

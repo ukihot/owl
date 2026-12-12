@@ -52,8 +52,8 @@ data MergeError
 
 
 -- | 追記する統合 Tx と、統合後の状態。
-data Merged = Merged
-    { mergedTx :: TxHeader
+data Merged = Merged {
+    mergedTx :: TxHeader
     , mergedState :: BookState
     }
     deriving stock (Eq, Show)
@@ -90,8 +90,8 @@ mergeBranches env local txs = do
         (nonEmpty [txId h | (h, events) <- localOnly <> incoming, any isBookWide events])
     let
         header =
-            TxHeader
-                { txBook = book
+            TxHeader {
+                txBook = book
                 , txId = txIdOf env
                 , txLink = Merges (local :| toListNE others) [txId h | (h, _) <- incoming]
                 , txActor = envActor env

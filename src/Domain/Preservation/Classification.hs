@@ -55,8 +55,8 @@ data ClassificationBasis = DerivedFromAcquisition AcquisitionMethod | Classified
 
 
 -- | 判定の記録。利用者の分類の変更は新しい記録として残す。
-data Classification = Classification
-    { classifiedProfile :: PreservationProfile
+data Classification = Classification {
+    classifiedProfile :: PreservationProfile
     , classificationBasis :: ClassificationBasis
     }
     deriving stock (Data, Eq, Generic, Show)

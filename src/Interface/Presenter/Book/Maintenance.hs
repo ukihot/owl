@@ -27,8 +27,8 @@ import Interface.Presenter.Notice (Notice (..), Tone (..))
 
 
 -- | 示す知らせと、終了コード。
-data Outcome = Outcome
-    { outcomeNotice :: Notice
+data Outcome = Outcome {
+    outcomeNotice :: Notice
     , outcomeExit :: Int
     }
     deriving stock (Eq, Show)

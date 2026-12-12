@@ -10,8 +10,8 @@ import Data.Time.Calendar (Day)
 
 
 -- | 利用者が確認した記載事項。空白だけの文字列は「記載なし」とする。金額は円（返品の通知書などで負もありうる）。
-data ConfirmDocumentFieldsRequest = ConfirmDocumentFieldsRequest
-    { cfEvidence :: Text
+data ConfirmDocumentFieldsRequest = ConfirmDocumentFieldsRequest {
+    cfEvidence :: Text
     , cfTransactionDate :: Maybe Day
     , cfIssueDate :: Maybe Day
     , cfAmount :: Maybe Integer

@@ -114,8 +114,8 @@ data IntegrityProblem
 
 
 -- | ロックの保持者（@owner.json@）。@owl status@・@owl unlock@ で表示する。
-data LockOwner = LockOwner
-    { ownerProcess :: Integer
+data LockOwner = LockOwner {
+    ownerProcess :: Integer
     , ownerPeer :: UUID
     , ownerSince :: UTCTime
     }

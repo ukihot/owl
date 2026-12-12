@@ -48,8 +48,8 @@ spec = describe "importStatement" $ do
         s <- profiled
         let
             request =
-                (statementRequest statementRows)
-                    { isFile = (isFile (statementRequest statementRows)) {efHash = "x"}
+                (statementRequest statementRows) {
+                    isFile = (isFile (statementRequest statementRows)) {efHash = "x"}
                     , isProfile = "card"
                     , isAccount = "9999"
                     , isCoverage = Just (read "2027-03-01", read "2027-02-01")

@@ -108,23 +108,23 @@ spec = do
         it "covers both acknowledgeable and blocking checks" $
             checkCoverage $
                 forAll (elements [True, False]) $ \blocked ->
-                    cover 40 blocked "error" $
-                        cover 40 (not blocked) "warning" $
-                            let
-                                result =
-                                    Check.mkCheckResult
-                                        "CHK-EXAMPLE"
-                                        (if blocked then Check.Error else Check.Warning)
-                                        [Check.Finding []]
-                            in
-                                case decide
-                                    (base [result])
-                                    (ClosePeriod (closeIdOf 1) jan (reports 1) [Ack "CHK-EXAMPLE" why])
-                                    emptyClosings
-                                    Report.emptyReports of
-                                    Right [ClosingChanged _, ClosingReport _, ClosingReport _, ClosingReport _] -> not blocked
-                                    Left [CloseBlocked _] -> blocked
-                                    _ -> False
+                    cover 40 blocked "error"
+                        $ cover 40 (not blocked) "warning"
+                        $ let
+                            result =
+                                Check.mkCheckResult
+                                    "CHK-EXAMPLE"
+                                    (if blocked then Check.Error else Check.Warning)
+                                    [Check.Finding []]
+                          in
+                            case decide
+                                (base [result])
+                                (ClosePeriod (closeIdOf 1) jan (reports 1) [Ack "CHK-EXAMPLE" why])
+                                emptyClosings
+                                Report.emptyReports of
+                                Right [ClosingChanged _, ClosingReport _, ClosingReport _, ClosingReport _] -> not blocked
+                                Left [CloseBlocked _] -> blocked
+                                _ -> False
     describe "CL1 CL2 CL3 FR-CLS-017 FR-CLS-018 DEC-023" $ do
         it
             "reopens only the latest month, preserves its reports and increments the sequence when closed again"

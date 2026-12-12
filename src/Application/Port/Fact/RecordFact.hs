@@ -12,8 +12,8 @@ import Application.Port.Resolve.Input (FactContentRequest)
 import Domain.Fact (InitialFactStatus)
 
 
-data RecordFactRequest = RecordFactRequest
-    { rfKnownOn :: Maybe Day
+data RecordFactRequest = RecordFactRequest {
+    rfKnownOn :: Maybe Day
     , rfContent :: FactContentRequest
     , rfStatus :: InitialFactStatus
     , rfReason :: Text

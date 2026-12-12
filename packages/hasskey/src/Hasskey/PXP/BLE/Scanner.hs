@@ -72,16 +72,16 @@ data BLEAddressType
 (L2CAP CoC, PXP 1.0 WD §6.1.2). Phones use resolvable random addresses, so
 this is only valid for the current session.
 -}
-data BLEDevice = BLEDevice
-    { bluetoothAddress :: !Word64
+data BLEDevice = BLEDevice {
+    bluetoothAddress :: !Word64
     , bluetoothAddressType :: !BLEAddressType
     }
     deriving stock (Eq, Show)
 
 
 -- | An authenticated advertisement and the device that sent it.
-data ScannedAdvertisement = ScannedAdvertisement
-    { scannedAdvertisement :: !BLEAdvertisement
+data ScannedAdvertisement = ScannedAdvertisement {
+    scannedAdvertisement :: !BLEAdvertisement
     , scannedDevice :: !BLEDevice
     }
     deriving stock (Eq, Show)

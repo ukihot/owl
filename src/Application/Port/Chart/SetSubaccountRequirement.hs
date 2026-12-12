@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data SetSubaccountRequirementRequest = SetSubaccountRequirementRequest
-    { srAccount :: Text
+data SetSubaccountRequirementRequest = SetSubaccountRequirementRequest {
+    srAccount :: Text
     , srRequired :: Bool
     , srReason :: Text
     }

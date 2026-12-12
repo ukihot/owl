@@ -61,11 +61,18 @@ import Domain.Shared.Validation (check, failure, ok, toEither)
 組織・チャレンジ・UV・利用者とパスキーの有効性・公開鍵の一致を、すべて確かめて失敗を集める。
 -}
 verifyAssertion
-    :: ActorRegistry -> Epoch -> Digest p -> ActorId -> PasskeyAssertion p -> Either [ActorError] (Actor, ActorCredential)
+    :: ActorRegistry
+    -> Epoch
+    -> Digest p
+    -> ActorId
+    -> PasskeyAssertion p
+    -> Either [ActorError] (Actor, ActorCredential)
 verifyAssertion reg e expected a assertion =
     toEither $
         (\() () () found -> found)
-            <$> check (assertedOrganization assertion == registryOrganization reg) (ApprovalInvalid OtherOrganization)
+            <$> check
+                (assertedOrganization assertion == registryOrganization reg)
+                (ApprovalInvalid OtherOrganization)
             <*> check (assertedChallenge assertion == expected) (ApprovalInvalid OtherChallenge)
             <*> check (assertedUserVerified assertion) (ApprovalInvalid UserNotVerified)
             <*> holder
@@ -109,7 +116,12 @@ approvedEpoch (ApprovedBy _ _ _ e) = e
 
 -- | Tx の承認を検証する（AU3・AU4）。ApprovalDigest は Tx の正規化した内容から基盤が作る。
 verifyApproval
-    :: ActorRegistry -> Epoch -> Digest 'ApprovalPurpose -> ActorId -> PasskeyAssertion 'ApprovalPurpose -> Either [ActorError] ApprovedBy
+    :: ActorRegistry
+    -> Epoch
+    -> Digest 'ApprovalPurpose
+    -> ActorId
+    -> PasskeyAssertion 'ApprovalPurpose
+    -> Either [ActorError] ApprovedBy
 verifyApproval reg e digest a assertion = do
     (actor, cred) <- verifyAssertion reg e digest a assertion
     case roleAt e actor of
@@ -170,8 +182,8 @@ claimStrength = \case
 
 
 -- | 主体を検証する Tx の条件。
-data ClaimContext = ClaimContext
-    { claimEpoch :: Epoch
+data ClaimContext = ClaimContext {
+    claimEpoch :: Epoch
     , claimPeer :: PeerId
     , claimRecordedAt :: UTCTime
     }
@@ -181,14 +193,16 @@ data ClaimContext = ClaimContext
 {- | Tx の主体を検証する（AU4・AU10）。'Approved' は、同じ利用者・同じ Epoch の 'ApprovedBy' がなければ受け付けない。
 'SignedIn' は、祖先（受け取った登録簿）にあり、同じ端末で、終わっておらず、期限内のセッションでだけ受け付ける。
 -}
-verifyClaim :: ActorRegistry -> ClaimContext -> ActorClaim -> Maybe ApprovedBy -> Either [ActorError] ()
+verifyClaim
+    :: ActorRegistry -> ClaimContext -> ActorClaim -> Maybe ApprovedBy -> Either [ActorError] ()
 verifyClaim reg ctx claim approval = case claim of
     Declared _ -> Right ()
     Registered a -> activeActor a
     SignedIn a s -> do
         activeActor a
         session <- maybe (Left [SessionInvalid SessionUnknown]) (Right . sessionStart) (findSession s reg)
-        let terms = sessionTerms session
+        let
+            terms = sessionTerms session
         toEither $
             (\() () () () -> ())
                 <$> check (termsActor terms == a) (SessionInvalid SessionOtherActor)
@@ -249,7 +263,8 @@ requiredRoles = \case
 {- | 操作の権限を、Tx の Epoch の方針で判定する（AU5・AU11）。
 権限は検証済みの承認（'ApprovedBy'）でだけ示せる。サインイン（'SignedIn'）は承認の代わりにならない。
 -}
-authorizeOperation :: ActorRegistry -> Epoch -> Operation -> Maybe ApprovedBy -> Either [ActorError] ()
+authorizeOperation
+    :: ActorRegistry -> Epoch -> Operation -> Maybe ApprovedBy -> Either [ActorError] ()
 authorizeOperation reg e op approval = case policyAt e reg of
     ApprovalOptional -> Right ()
     ApprovalRequired -> case approval of
@@ -258,4 +273,3 @@ authorizeOperation reg e op approval = case policyAt e reg of
             | approvedEpoch by /= e -> Left [ApprovalInvalid OtherEpoch]
             | approvedRole by `notElem` requiredRoles op -> Left [ApproverNotPermitted (approvedActor by)]
             | otherwise -> Right ()
-

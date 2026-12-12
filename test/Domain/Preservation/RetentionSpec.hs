@@ -20,8 +20,8 @@ import Support.TaxpayerFixtures (calendarYear, rangeOf)
 
 individual :: DateRange -> DocumentCategory -> Day -> RetentionInput
 individual year category base =
-    RetentionInput
-        { retentionTaxpayer = IndividualBusiness
+    RetentionInput {
+        retentionTaxpayer = IndividualBusiness
         , retentionFiling = BlueReturn
         , retentionCategory = category
         , retentionBaseDay = Just base
@@ -70,16 +70,16 @@ spec = do
                     let
                         base = addDays offset (day 2026 1 1)
                     in
-                        cover 5 (offset < 30) "early in the year" $
-                            cover 5 (offset > 330) "late in the year" $
-                                spans (calculateRetention set (individual y2026 StatutoryBooks base))
-                                    === [(day 2027 3 16, day 2034 3 15)]
+                        cover 5 (offset < 30) "early in the year"
+                            $ cover 5 (offset > 330) "late in the year"
+                            $ spans (calculateRetention set (individual y2026 StatutoryBooks base))
+                                === [(day 2027 3 16, day 2034 3 15)]
 
     describe "FR-RET-001 法人：確定申告書の提出期限の翌日から" $ do
         let
             corporate base =
-                (individual fy StatutoryBooks base)
-                    { retentionTaxpayer = Corporation
+                (individual fy StatutoryBooks base) {
+                    retentionTaxpayer = Corporation
                     , retentionLossYear = Just False
                     }
         it "starts the day after two months from the end of the business year" $
@@ -100,8 +100,8 @@ spec = do
     describe "FR-RET-003 仕入税額控除の要件として保存する書類（消費税法施行令 50 条 1 項）" $ do
         let
             taxed claimed =
-                (individual y2026 OtherDocuments (day 2026 5 10))
-                    { retentionConsumptionTaxPeriod = Just y2026
+                (individual y2026 OtherDocuments (day 2026 5 10)) {
+                    retentionConsumptionTaxPeriod = Just y2026
                     , retentionDeductionClaimed = claimed
                     }
         it "adds 7 years from two months after the taxable period and takes the longest" $ do
@@ -160,8 +160,8 @@ spec = do
             later <- maybe (fail "version") pure (mkRuleVersion 2)
             let
                 amended =
-                    books
-                        { ruleVersion = later
+                    books {
+                        ruleVersion = later
                         , effective = (effective books) {appliesFrom = fromGregorian 2030 1 1}
                         , value = RetentionPeriod (DayAfterInNextYear 3 15) 10
                         }

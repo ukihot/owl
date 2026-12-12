@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data MoveAccountRequest = MoveAccountRequest
-    { maCode :: Text
+data MoveAccountRequest = MoveAccountRequest {
+    maCode :: Text
     , maNewParent :: Text
     , maReason :: Text
     }

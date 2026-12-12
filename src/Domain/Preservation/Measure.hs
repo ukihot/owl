@@ -61,8 +61,8 @@ data MeasureKind
 
 
 -- | 実施した保存措置（利用者の申告を含む）。
-data PreservationRecord = PreservationRecord
-    { recordId :: RecordId
+data PreservationRecord = PreservationRecord {
+    recordId :: RecordId
     , recordEvidence :: Id 'KEvidence
     , recordObligation :: Maybe ObligationId
     , recordMeasure :: MeasureKind

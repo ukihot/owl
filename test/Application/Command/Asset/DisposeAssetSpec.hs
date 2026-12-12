@@ -31,8 +31,8 @@ sold = do
             (runDepreciation (envOn 6) (asState a) (RunDepreciationRequest "2027-02" (read "2027-02-28") True))
     let
         content =
-            purchaseContent
-                { fcKind = ResourceDisposal
+            purchaseContent {
+                fcKind = ResourceDisposal
                 , fcDates = FactDates (read "2027-02-28") Nothing Nothing Nothing Nothing
                 , fcAmount = 90000
                 }
@@ -48,8 +48,8 @@ sold = do
 
 disposal :: BookState -> AssetScenario -> Text -> DisposeAssetRequest
 disposal s a fact =
-    DisposeAssetRequest
-        { dsResource = displayResourceIn (bookAssets s) (asResource a)
+    DisposeAssetRequest {
+        dsResource = displayResourceIn (bookAssets s) (asResource a)
         , dsFact = fact
         , dsDate = read "2027-02-28"
         , dsProceeds = 90000
@@ -81,8 +81,8 @@ spec = describe "disposeAsset" $ do
         a <- valued
         let
             content =
-                purchaseContent
-                    { fcKind = ResourceDisposal
+                purchaseContent {
+                    fcKind = ResourceDisposal
                     , fcDates = FactDates (read "2027-02-28") Nothing Nothing Nothing Nothing
                     , fcAmount = 90000
                     }

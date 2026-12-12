@@ -10,8 +10,8 @@ import Data.Text (Text)
 import Application.Port.Resolve.Input (LineRequest)
 
 
-data AddJournalLineRequest = AddJournalLineRequest
-    { alEntry :: Text
+data AddJournalLineRequest = AddJournalLineRequest {
+    alEntry :: Text
     , alLine :: LineRequest
     }
     deriving stock (Eq, Show)

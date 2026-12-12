@@ -19,8 +19,8 @@ import Domain.Clearing qualified as Clearing
 
 corrected :: Scenario -> Integer -> ClearingRequest
 corrected sc n =
-    (clearingRequest sc)
-        { crAllocations = [AllocationRequest (scPurchase sc <> "/2") (scPayment sc <> "/1") n]
+    (clearingRequest sc) {
+        crAllocations = [AllocationRequest (scPurchase sc <> "/2") (scPayment sc <> "/1") n]
         }
 
 

@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data RevokeFactLinkRequest = RevokeFactLinkRequest
-    { rflLink :: Text
+data RevokeFactLinkRequest = RevokeFactLinkRequest {
+    rflLink :: Text
     , rflReason :: Text
     }
     deriving stock (Eq, Show)

@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data ChangeSubaccountRequest = ChangeSubaccountRequest
-    { csAccount :: Text
+data ChangeSubaccountRequest = ChangeSubaccountRequest {
+    csAccount :: Text
     , csCode :: Text
     , csNewCode :: Text
     , csNewName :: Text

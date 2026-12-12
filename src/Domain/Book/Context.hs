@@ -69,8 +69,8 @@ taxContext state =
 -- | 法定保存の判断に必要な、他の集約の事実（証憑・納税者の属性・規則の組・事業年度・所在）。
 preservationContext :: BookState -> Preservation.PreservationContext
 preservationContext state =
-    Preservation.PreservationContext
-        { Preservation.evidenceFacts = \e -> do
+    Preservation.PreservationContext {
+        Preservation.evidenceFacts = \e -> do
             evidence <- Evidence.findEvidence e (bookEvidence state)
             let
                 acquisition = Evidence.artifactAcquisition (Evidence.originalArtifact evidence)
@@ -108,8 +108,8 @@ preservationContext state =
 
 storageContext :: BookState -> Storage.StorageContext
 storageContext state =
-    Storage.StorageContext
-        { Storage.artifactOf = \e -> do
+    Storage.StorageContext {
+        Storage.artifactOf = \e -> do
             artifact <- Evidence.originalArtifact <$> Evidence.findEvidence e (bookEvidence state)
             pure (Evidence.artifactId artifact, Evidence.artifactHash artifact)
         , Storage.mayRemoveLocation = \d e ->
@@ -119,8 +119,8 @@ storageContext state =
 
 redactionContext :: BookState -> Redaction.RedactionContext
 redactionContext state =
-    Redaction.RedactionContext
-        { Redaction.artifactOf = \e ->
+    Redaction.RedactionContext {
+        Redaction.artifactOf = \e ->
             Evidence.artifactId . Evidence.originalArtifact <$> Evidence.findEvidence e (bookEvidence state)
         , Redaction.blockersOn = \d e -> Preservation.releaseBlockers (preservationContext state) d e (bookPreservation state)
         , Redaction.activeLocationsOf =

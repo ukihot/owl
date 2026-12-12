@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data DeactivateCounterpartyRequest = DeactivateCounterpartyRequest
-    { dcCounterparty :: Text
+data DeactivateCounterpartyRequest = DeactivateCounterpartyRequest {
+    dcCounterparty :: Text
     , dcReason :: Text
     }
     deriving stock (Eq, Show)

@@ -121,8 +121,8 @@ data NegativeFormat = Minus | Triangle | Parentheses deriving stock (Data, Eq, G
 data AmountFormat = AmountFormat Bool NegativeFormat deriving stock (Data, Eq, Generic, Show)
 
 
-data ProfileInput = ProfileInput
-    { profileEncoding :: Encoding
+data ProfileInput = ProfileInput {
+    profileEncoding :: Encoding
     , profileDelimiter :: Char
     , profileHeaderRows :: Int
     , profileDate :: (Column, DateFormat)
@@ -139,8 +139,8 @@ data ProfileInput = ProfileInput
 data ProfileRef = ProfileRef Text Integer deriving stock (Data, Eq, Generic, Ord, Show)
 
 
-data NormalizedRow = NormalizedRow
-    { rowDate :: Day
+data NormalizedRow = NormalizedRow {
+    rowDate :: Day
     , rowAmount :: Money
     , rowDescription :: Text
     , rowCounterparty :: Maybe Text
@@ -250,8 +250,8 @@ data Resolution
     deriving stock (Data, Eq, Generic, Show)
 
 
-data Observation = Observation
-    { observedId :: ObservationId
+data Observation = Observation {
+    observedId :: ObservationId
     , sourceBatch :: ImportId
     , sourceRow :: Int
     , rawCells :: [Text]
@@ -460,8 +460,8 @@ matchCandidates counterpartyName i facts state@(IngestionState _ batches observa
         terms = maybe Set.empty (Set.fromList . T.words . T.toCaseFold)
 
 
-data IngestionContext = IngestionContext
-    { importEvidence :: Evidence.EvidenceState
+data IngestionContext = IngestionContext {
+    importEvidence :: Evidence.EvidenceState
     , importAccountExists :: AccountId -> Bool
     , importFactAvailable :: FactId -> Bool
     }
@@ -655,8 +655,8 @@ importStatement context state@(IngestionState _ batches observations) i proposed
                 ]
         createObservation occurrences (obs, rowNo, raw, normalized) =
             ( Map.insert fields (occurrence + 1) occurrences
-            , Observation
-                { observedId = obs
+            , Observation {
+                observedId = obs
                 , sourceBatch = i
                 , sourceRow = rowNo
                 , rawCells = raw

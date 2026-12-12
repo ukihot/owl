@@ -11,8 +11,8 @@ import Data.Time.Calendar (Day)
 import Application.Port.Resolve.Input (EstimateRequest)
 
 
-data ReviseEstimateRequest = ReviseEstimateRequest
-    { rvResource :: Text
+data ReviseEstimateRequest = ReviseEstimateRequest {
+    rvResource :: Text
     , rvEffectiveFrom :: Day
     , rvEstimate :: EstimateRequest
     , rvReason :: Text
@@ -20,8 +20,8 @@ data ReviseEstimateRequest = ReviseEstimateRequest
     deriving stock (Eq, Show)
 
 
-data ReviseEstimateResponse = ReviseEstimateResponse
-    { responseRevisedResource :: Text
+data ReviseEstimateResponse = ReviseEstimateResponse {
+    responseRevisedResource :: Text
     , responseRevisionDecision :: Text
     }
     deriving stock (Eq, Show)

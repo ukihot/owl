@@ -20,8 +20,8 @@ noCounterpartyCtx = ContractContext (const False)
 
 rent :: ContractInput
 rent =
-    ContractInput
-        { contractTitle = "事務所の賃貸借"
+    ContractInput {
+        contractTitle = "事務所の賃貸借"
         , contractKind = LeaseContract
         , contractCounterparty = Just (mkId 100)
         , contractStartsOn = day 2026 4 1
@@ -75,17 +75,26 @@ spec = do
         it "支払周期0を拒否する" $
             after
                 []
-                (RegisterContract (cid 1) rent {contractPayment = Just (PaymentTerms (yen 100) (BillingCycle 0) (day 2026 4 30))})
+                ( RegisterContract
+                    (cid 1)
+                    rent {contractPayment = Just (PaymentTerms (yen 100) (BillingCycle 0) (day 2026 4 30))}
+                )
                 `shouldRejectWith` InvalidPaymentTerms
         it "支払額0を拒否する" $
             after
                 []
-                (RegisterContract (cid 1) rent {contractPayment = Just (PaymentTerms (yen 0) (BillingCycle 1) (day 2026 4 30))})
+                ( RegisterContract
+                    (cid 1)
+                    rent {contractPayment = Just (PaymentTerms (yen 0) (BillingCycle 1) (day 2026 4 30))}
+                )
                 `shouldRejectWith` InvalidPaymentTerms
         it "初回支払日が開始日より前なら拒否する" $
             after
                 []
-                (RegisterContract (cid 1) rent {contractPayment = Just (PaymentTerms (yen 100) (BillingCycle 1) (day 2026 3 31))})
+                ( RegisterContract
+                    (cid 1)
+                    rent {contractPayment = Just (PaymentTerms (yen 100) (BillingCycle 1) (day 2026 3 31))}
+                )
                 `shouldRejectWith` InvalidPaymentTerms
         it "存在しない取引先を拒否する" $ do
             let
@@ -99,7 +108,10 @@ spec = do
         it "CT2 負の支払額と負の自動更新月数を拒否する" $ do
             after
                 []
-                (RegisterContract (cid 1) rent {contractPayment = Just (PaymentTerms (yen (-100)) (BillingCycle 1) (day 2026 4 30))})
+                ( RegisterContract
+                    (cid 1)
+                    rent {contractPayment = Just (PaymentTerms (yen (-100)) (BillingCycle 1) (day 2026 4 30))}
+                )
                 `shouldRejectWith` InvalidPaymentTerms
             after [] (RegisterContract (cid 1) rent {contractRenewal = AutoRenewal (-12)})
                 `shouldRejectWith` InvalidRenewalMonths
@@ -107,7 +119,10 @@ spec = do
             shouldAccept
                 ( after
                     []
-                    (RegisterContract (cid 1) rent {contractPayment = Just (PaymentTerms (yen 1) (BillingCycle 1) (day 2026 4 30))})
+                    ( RegisterContract
+                        (cid 1)
+                        rent {contractPayment = Just (PaymentTerms (yen 1) (BillingCycle 1) (day 2026 4 30))}
+                    )
                 )
     describe "CT4 FR-CTR-002 ChangeContract / TerminateContract" $ do
         it "変更が反映される" $ do

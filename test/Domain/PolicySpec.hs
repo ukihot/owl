@@ -120,8 +120,8 @@ spec = do
                 (Just jan)
                 ( adopt
                     jan
-                    defaultPolicyContent
-                        { capitalizationThreshold = yen (-1)
+                    defaultPolicyContent {
+                        capitalizationThreshold = yen (-1)
                         , depreciationDefaults = DepreciationDefaults StraightLine FromAvailableMonth (yen (-2))
                         }
                 )

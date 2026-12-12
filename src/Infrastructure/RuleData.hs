@@ -168,12 +168,12 @@ newtype ApplicabilityTable = ApplicabilityTable {unApplicability :: Applicabilit
 
 instance FromValue ApplicabilityTable where
     fromValue =
-        parseTableFromValue $
-            fmap ApplicabilityTable $
-                Applicability
-                    <$> (maybe [] (map unTaxpayer) <$> optKey "taxpayers")
-                    <*> namesOf "documents" "document kind" documentKindNames
-                    <*> namesOf "acquisitions" "acquisition method" acquisitionMethodNames
+        parseTableFromValue
+            $ fmap ApplicabilityTable
+            $ Applicability
+                <$> (maybe [] (map unTaxpayer) <$> optKey "taxpayers")
+                <*> namesOf "documents" "document kind" documentKindNames
+                <*> namesOf "acquisitions" "acquisition method" acquisitionMethodNames
         where
             namesOf key what table = fromMaybe [] <$> optKeyOf key (listOf (const (enum what table)))
 
@@ -225,12 +225,12 @@ newtype EffectiveTable = EffectiveTable {unEffective :: EffectivePeriod}
 
 instance FromValue EffectiveTable where
     fromValue =
-        parseTableFromValue $
-            fmap EffectiveTable $
-                EffectivePeriod
-                    <$> reqKey "enacted-on"
-                    <*> reqKey "applies-from"
-                    <*> (optKey "applies-until" :: ParseTable l (Maybe Day))
+        parseTableFromValue
+            $ fmap EffectiveTable
+            $ EffectivePeriod
+                <$> reqKey "enacted-on"
+                <*> reqKey "applies-from"
+                <*> (optKey "applies-until" :: ParseTable l (Maybe Day))
 
 
 newtype ValueTable = ValueTable {unValue :: RuleValue}
@@ -276,15 +276,15 @@ newtype SourceTable = SourceTable {unSource :: Source}
 
 instance FromValue SourceTable where
     fromValue =
-        parseTableFromValue $
-            fmap SourceTable $
-                Source
-                    <$> reqKey "authority"
-                    <*> reqKey "title"
-                    <*> reqKey "url"
-                    <*> reqKey "published-on"
-                    <*> reqKey "provision"
-                    <*> optKey "verified-on"
+        parseTableFromValue
+            $ fmap SourceTable
+            $ Source
+                <$> reqKey "authority"
+                <*> reqKey "title"
+                <*> reqKey "url"
+                <*> reqKey "published-on"
+                <*> reqKey "provision"
+                <*> optKey "verified-on"
 
 
 valueAnnOf :: Value' l -> l

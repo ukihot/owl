@@ -131,8 +131,8 @@ justificationReason :: Justification -> Reason
 justificationReason (Justification _ _ reason) = reason
 
 
-data RecResult = RecResult
-    { ledgerBalance :: Money
+data RecResult = RecResult {
+    ledgerBalance :: Money
     , statementBalance :: Maybe Money
     , difference :: Maybe Money
     , unmatchedObservations :: [ObservationId]
@@ -150,8 +150,8 @@ data ReconciliationStatus
     deriving stock (Data, Eq, Generic, Show)
 
 
-data Reconciliation = Reconciliation
-    { recId :: ReconciliationId
+data Reconciliation = Reconciliation {
+    recId :: ReconciliationId
     , recAccount :: AccountId
     , recSide :: Side
     , recSources :: [ImportId]
@@ -245,8 +245,8 @@ staleReconciliations ledger (ReconciliationState reconciliations) =
     ]
 
 
-data ReconciliationContext = ReconciliationContext
-    { reconciliationAccountSide :: AccountId -> Maybe Side
+data ReconciliationContext = ReconciliationContext {
+    reconciliationAccountSide :: AccountId -> Maybe Side
     , findStatementSource :: ImportId -> Maybe StatementSource
     , reconciliationLedger :: LedgerState
     , traceDecisions :: FactId -> Set DecisionId

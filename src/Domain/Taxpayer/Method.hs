@@ -94,8 +94,8 @@ data MethodEligibility
 
 
 -- | 利用者が採用する方式と、前提への回答・届出書等。
-data MethodSelection = MethodSelection
-    { selectedMethod :: ConsumptionTaxMethod
+data MethodSelection = MethodSelection {
+    selectedMethod :: ConsumptionTaxMethod
     , selectionAnswers :: MethodAnswers
     , selectionAppliedOn :: Maybe Day
     , selectionElection :: Maybe (Id 'KEvidence)
@@ -104,8 +104,8 @@ data MethodSelection = MethodSelection
 
 
 -- | 課税期間ごとの計算方式の記録（TP4：採用した方式と評価の両方を持つ）。
-data TaxPeriodMethod = TaxPeriodMethod
-    { methodPeriod :: TaxPeriodId
+data TaxPeriodMethod = TaxPeriodMethod {
+    methodPeriod :: TaxPeriodId
     , methodSelection :: MethodSelection
     , methodEligibility :: MethodEligibility
     , methodRules :: RuleSetVersion

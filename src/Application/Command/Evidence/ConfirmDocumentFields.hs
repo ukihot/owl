@@ -32,8 +32,8 @@ confirmDocumentFields env state request = do
         (respond committed (ConfirmDocumentFieldsResponse . flip displayEvidenceIn evidence . bookEvidence))
     where
         fields =
-            DocumentFields
-                { dfTransactionDate = cfTransactionDate request
+            DocumentFields {
+                dfTransactionDate = cfTransactionDate request
                 , dfIssueDate = cfIssueDate request
                 , dfAmount = Money JPY <$> cfAmount request
                 , dfCounterpartyName = written (cfCounterpartyName request)

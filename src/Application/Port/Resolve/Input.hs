@@ -117,8 +117,8 @@ import Domain.Shared.Money (Currency (..), Money (..), toMoney)
 
 
 -- | 経済的事実の内容。金額は機能通貨の正の整数で、取引の向きは種類で表す。
-data FactContentRequest = FactContentRequest
-    { fcKind :: FactKind
+data FactContentRequest = FactContentRequest {
+    fcKind :: FactKind
     , fcDates :: FactDates
     , fcDescription :: Text
     , fcCounterparty :: Maybe Text
@@ -133,8 +133,8 @@ data FactContentRequest = FactContentRequest
 resolveFactContent :: BookState -> FactContentRequest -> Resolving FactContent
 resolveFactContent state request =
     ( \money party ->
-        FactContent
-            { kind = fcKind request
+        FactContent {
+            kind = fcKind request
             , dates = fcDates request
             , description = fcDescription request
             , counterparty = party
@@ -148,8 +148,8 @@ resolveFactContent state request =
 
 
 -- | 仕訳明細。科目はコードで、資源（固定資産）は短縮 ID（@AST-@）で指定する。
-data LineRequest = LineRequest
-    { lrAccount :: Text
+data LineRequest = LineRequest {
+    lrAccount :: Text
     , lrSide :: Side
     , lrAmount :: Integer
     , lrCounterparty :: Maybe Text
@@ -167,8 +167,8 @@ data LineRequest = LineRequest
 resolveLineInput :: BookState -> LineRequest -> Resolving LineInput
 resolveLineInput state request =
     ( \(account, subaccount) money party resource ->
-        LineInput
-            { liAccount = account
+        LineInput {
+            liAccount = account
             , liSubaccount = subaccount
             , liSide = lrSide request
             , liAmount = money
@@ -215,8 +215,8 @@ data ChangeRequest
 {- | 会計判断の内容。対象は短縮 ID（@EVT-@・@DEC-@・@JE-@）で指定する。
 理由を省略したときに既定の理由を使えるかは、ドメインが方針から判断する。
 -}
-data DecisionRequest = DecisionRequest
-    { drSubjects :: NonEmpty Text
+data DecisionRequest = DecisionRequest {
+    drSubjects :: NonEmpty Text
     , drKind :: DecisionKind
     , drTreatment :: Treatment
     , drOutcome :: OutcomeRequest
@@ -234,8 +234,8 @@ data DecisionRequest = DecisionRequest
 
 
 -- | 期間別影響額：年度の ID・科目コード・その年度内の増減（借方を正、円）。
-data PeriodEffectRequest = PeriodEffectRequest
-    { perYear :: Text
+data PeriodEffectRequest = PeriodEffectRequest {
+    perYear :: Text
     , perAccount :: Text
     , perAmount :: Integer
     }
@@ -246,8 +246,8 @@ data PeriodEffectRequest = PeriodEffectRequest
 resolveDecisionInput :: BookState -> Actor -> Day -> DecisionRequest -> Resolving DecisionInput
 resolveDecisionInput state actor decidedOn request =
     ( \subjects outcome reason change effects impracticable ->
-        DecisionInput
-            { inputSubjects = subjects
+        DecisionInput {
+            inputSubjects = subjects
             , inputKind = drKind request
             , inputTreatment = drTreatment request
             , inputOutcome = outcome
@@ -304,8 +304,8 @@ data AnswerRequest = YesBecause Text | NoBecause Text | UndeterminedBecause Text
 
 
 -- | 定量的な要素。金額は機能通貨の整数で、誤謬の金額は負でもよい。
-data MeasureRequest = MeasureRequest
-    { mrName :: Text
+data MeasureRequest = MeasureRequest {
+    mrName :: Text
     , mrMisstatement :: Integer
     , mrBenchmarkName :: Text
     , mrBenchmark :: Integer
@@ -322,8 +322,8 @@ data AssessmentContentRequest
     deriving stock (Eq, Show)
 
 
-data AssessmentRequest = AssessmentRequest
-    { asContent :: AssessmentContentRequest
+data AssessmentRequest = AssessmentRequest {
+    asContent :: AssessmentContentRequest
     , asReason :: Text
     , asStandards :: [StandardRef]
     }
@@ -364,8 +364,8 @@ resolveAssessmentInput state actor decidedOn knowledge request =
 
 
 -- | 判断の確定時に作る仕訳。通常の仕訳として作り、@jrPost@ なら同じ Tx で確定する。
-data JournalRequest = JournalRequest
-    { jrDescription :: Text
+data JournalRequest = JournalRequest {
+    jrDescription :: Text
     , jrPost :: Bool
     }
     deriving stock (Eq, Show)
@@ -376,8 +376,8 @@ data JournalRequest = JournalRequest
 -}
 toJournalTarget :: LedgerState -> Outcome -> EntryId -> [EntryId] -> JournalRequest -> JournalTarget
 toJournalTarget ledger outcome entry spare request =
-    JournalTarget
-        { targetEntry = entry
+    JournalTarget {
+        targetEntry = entry
         , targetKind = Regular
         , targetDescription = jrDescription request
         , targetPost = jrPost request
@@ -391,8 +391,8 @@ toJournalTarget ledger outcome entry spare request =
 
 
 -- | 消込の配分。発生側と決済側の仕訳明細を @JE-xxxxxxxx/n@ の形で指定する。
-data AllocationRequest = AllocationRequest
-    { arOrigination :: Text
+data AllocationRequest = AllocationRequest {
+    arOrigination :: Text
     , arResolution :: Text
     , arAmount :: Integer
     }
@@ -400,8 +400,8 @@ data AllocationRequest = AllocationRequest
 
 
 -- | 消込の内容（記録と訂正で共有する）。科目はコードで指定する。
-data ClearingRequest = ClearingRequest
-    { crAccount :: Text
+data ClearingRequest = ClearingRequest {
+    crAccount :: Text
     , crDate :: Day
     , crAllocations :: [AllocationRequest]
     , crMemo :: Maybe Text
@@ -412,8 +412,8 @@ data ClearingRequest = ClearingRequest
 resolveClearingInput :: BookState -> ClearingRequest -> Resolving ClearingInput
 resolveClearingInput state request =
     ( \account allocations ->
-        ClearingInput
-            { ciAccount = account
+        ClearingInput {
+            ciAccount = account
             , ciAppliedOn = crDate request
             , ciAllocations = allocations
             , ciMemo = crMemo request
@@ -430,8 +430,8 @@ resolveClearingInput state request =
 
 
 -- | 証憑のファイル。内容ハッシュ・大きさ・種類は Infrastructure がファイルから求めて渡す。
-data EvidenceFileRequest = EvidenceFileRequest
-    { efHash :: Text
+data EvidenceFileRequest = EvidenceFileRequest {
+    efHash :: Text
     , efSize :: Integer
     , efMediaType :: Text
     , efOriginalName :: Text
@@ -449,8 +449,8 @@ resolveEvidenceInput
     :: ArtifactId -> Actor -> UTCTime -> EvidenceFileRequest -> Resolving EvidenceInput
 resolveEvidenceInput artifact actor at request =
     ( \hash ->
-        EvidenceInput
-            { eiArtifact = artifact
+        EvidenceInput {
+            eiArtifact = artifact
             , eiHash = hash
             , eiSize = efSize request
             , eiMediaType = efMediaType request
@@ -464,8 +464,8 @@ resolveEvidenceInput artifact actor at request =
 
 
 -- | 定額法の見積り：耐用年数（月数）と残存価額。妥当性はドメインが判断する。
-data EstimateRequest = EstimateRequest
-    { erUsefulLifeMonths :: Int
+data EstimateRequest = EstimateRequest {
+    erUsefulLifeMonths :: Int
     , erResidual :: Integer
     }
     deriving stock (Eq, Show)
@@ -476,8 +476,8 @@ toEstimateInput request = EstimateInput (erUsefulLifeMonths request) (Money JPY 
 
 
 -- | 締めで承認する検証（警告・未実施）。承認には理由を必須とする。
-data AckRequest = AckRequest
-    { akCheck :: Text
+data AckRequest = AckRequest {
+    akCheck :: Text
     , akReason :: Text
     }
     deriving stock (Eq, Show)
@@ -488,8 +488,8 @@ resolveAck request = Ack (akCheck request) <$> resolved (resolveReason "reason" 
 
 
 -- | 拠点の内容（帳簿の作成・拠点の登録と変更）。名称・住所の妥当性はドメインが判断する。
-data OfficeRequest = OfficeRequest
-    { orName :: Text
+data OfficeRequest = OfficeRequest {
+    orName :: Text
     , orPostalCode :: Maybe Text
     , orAddress :: Text
     , orOpenedOn :: Day
@@ -502,8 +502,8 @@ toOfficeInput r = OfficeInput (orName r) (OfficeAddress (orPostalCode r) (orAddr
 
 
 -- | 取引先の内容（FR-MST-004）。登録番号は記載のまま受け取り、形式（MS7）をここで確かめる。
-data CounterpartyRequest = CounterpartyRequest
-    { cpName :: Text
+data CounterpartyRequest = CounterpartyRequest {
+    cpName :: Text
     , cpKana :: Maybe Text
     , cpRegistrationNumber :: Maybe Text
     , cpRoles :: NonEmpty CounterpartyRole

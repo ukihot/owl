@@ -46,8 +46,8 @@ data Theme
     deriving stock (Bounded, Enum, Eq, Ord, Show)
 
 
-data Preferences = Preferences
-    { prefLanguage :: Language
+data Preferences = Preferences {
+    prefLanguage :: Language
     , prefTheme :: Theme
     , prefPulseSeconds :: Int
     -- ^ 通信の表示の行が消えるまでの秒数（'pulseChoices' のどれか）

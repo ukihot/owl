@@ -25,8 +25,8 @@ import Support.AppFixtures
 
 lease :: ContractInput
 lease =
-    ContractInput
-        { contractTitle = "事務所の賃貸借"
+    ContractInput {
+        contractTitle = "事務所の賃貸借"
         , contractKind = LeaseContract
         , contractCounterparty = Nothing
         , contractStartsOn = fromGregorian 2026 4 1

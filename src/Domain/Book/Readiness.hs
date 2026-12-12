@@ -38,8 +38,8 @@ import Domain.Policy qualified as Policy
 import Domain.Reconciliation qualified as Reconciliation
 
 
-data CheckInputs = CheckInputs
-    { evidenceFiles :: Map Evidence.EvidenceId Evidence.FileStatus
+data CheckInputs = CheckInputs {
+    evidenceFiles :: Map Evidence.EvidenceId Evidence.FileStatus
     , externalChecks :: [CheckResult]
     }
     deriving stock (Data, Eq, Generic, Show)
@@ -49,8 +49,8 @@ emptyCheckInputs :: CheckInputs
 emptyCheckInputs = CheckInputs Map.empty []
 
 
-data ReadinessState = ReadinessState
-    { readinessChart :: Account.ChartState
+data ReadinessState = ReadinessState {
+    readinessChart :: Account.ChartState
     , readinessLedger :: Journal.LedgerState
     , readinessFacts :: Fact.FactState
     , readinessDecisions :: Decision.DecisionState

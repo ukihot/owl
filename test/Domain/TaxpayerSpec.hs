@@ -26,8 +26,8 @@ allYes set = Map.fromList [(c, True) | r <- ruleSetRules set, c <- preconditions
 
 txpContext :: RuleSet -> TaxpayerContext
 txpContext set =
-    TaxpayerContext
-        { fiscalYearExists = const True
+    TaxpayerContext {
+        fiscalYearExists = const True
         , adoptedRuleSet = \v -> if v == ruleSetVersion set then Just set else Nothing
         , evidenceExists = const True
         }
@@ -194,9 +194,9 @@ spec = do
                         input = if knownSales then p else p {profileBaseTaxableSales = Nothing}
                         answers = if answered then allYes set else Map.empty
                     in
-                        cover 20 (knownSales && answered) "complete" $
-                            cover 20 (not (knownSales && answered)) "incomplete" $
-                                isEligible (assessMethod set input answers SpecialTwoTenths) === (knownSales && answered)
+                        cover 20 (knownSales && answered) "complete"
+                            $ cover 20 (not (knownSales && answered)) "incomplete"
+                            $ isEligible (assessMethod set input answers SpecialTwoTenths) === (knownSales && answered)
 
     describe "TP1〜TP3 FR-TXP-002 AC-075 課税期間ごとの属性" $ do
         it "TP1 rejects a period overlapping another period" $ do

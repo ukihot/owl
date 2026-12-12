@@ -46,8 +46,8 @@ presentFieldErrors lang label = Notice Failed . map (\(FieldError key problem) -
 -- | 帳簿の科目表と仕訳から、説明に使う表示を作る。
 labelsFor :: BookState -> FailureLabels
 labelsFor state =
-    FailureLabels
-        { accountLabel = \a -> maybe (displayId a) named (Account.findAccount a chart)
+    FailureLabels {
+        accountLabel = \a -> maybe (displayId a) named (Account.findAccount a chart)
         , subaccountLabel = \s ->
             case [ sub
                  | account <- Account.findAllAccounts chart

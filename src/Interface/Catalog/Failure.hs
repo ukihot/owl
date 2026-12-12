@@ -28,8 +28,8 @@ import Interface.Catalog.Language (Language (..))
 
 
 -- | 失敗の説明（11.5, UX-012）：コード・何が起きたか（どの情報か）・なぜ・どう直すか。
-data Explanation = Explanation
-    { explanationCode :: Text
+data Explanation = Explanation {
+    explanationCode :: Text
     , explanationWhat :: Text
     , explanationWhy :: Text
     , explanationFix :: Text
@@ -38,8 +38,8 @@ data Explanation = Explanation
 
 
 -- | 失敗の説明で記録を示す表示（科目はコードと名前、記録は帳簿の中で一意な短縮 ID）。
-data FailureLabels = FailureLabels
-    { accountLabel :: AccountId -> Text
+data FailureLabels = FailureLabels {
+    accountLabel :: AccountId -> Text
     , subaccountLabel :: SubaccountId -> Text
     , entryLabel :: EntryId -> Text
     }

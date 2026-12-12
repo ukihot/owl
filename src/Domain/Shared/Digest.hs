@@ -98,8 +98,8 @@ data Algorithm = Sha256
 
 
 -- | アルゴリズムと、値の 16 進（小文字）。構成子は公開しない。
-data Digest (p :: HashPurpose) = Digest
-    { digestAlg :: Algorithm
+data Digest (p :: HashPurpose) = Digest {
+    digestAlg :: Algorithm
     , digestHex :: Text
     }
     deriving stock (Data, Eq, Generic, Ord, Show)

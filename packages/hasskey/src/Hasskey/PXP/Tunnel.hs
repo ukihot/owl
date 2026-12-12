@@ -84,8 +84,8 @@ data TunnelError
 
 
 -- | An established, encrypted channel to the phone. Not thread-safe.
-data Tunnel = Tunnel
-    { tunnelConnection :: !WS.Connection
+data Tunnel = Tunnel {
+    tunnelConnection :: !WS.Connection
     , tunnelCrypter :: !(IORef Crypter)
     , tunnelPostHandshake :: !ByteString
     -- ^ The phone's first message: a CBOR map whose key 1 is its getInfo.
@@ -159,8 +159,8 @@ withTunnel session advertisement action =
                     context <- TLS.initConnectionContext
                     let
                         params =
-                            TLS.ConnectionParams
-                                { TLS.connectionHostname = T.unpack domain
+                            TLS.ConnectionParams {
+                                TLS.connectionHostname = T.unpack domain
                                 , TLS.connectionPort = 443
                                 , TLS.connectionUseSecure = Just def
                                 , TLS.connectionUseSocks = Nothing
@@ -199,8 +199,8 @@ withTunnel session advertisement action =
                                             crypterRef <- newIORef crypter'
                                             pure
                                                 ( Right
-                                                    Tunnel
-                                                        { tunnelConnection = webSocket
+                                                    Tunnel {
+                                                        tunnelConnection = webSocket
                                                         , tunnelCrypter = crypterRef
                                                         , tunnelPostHandshake = postHandshake
                                                         , tunnelHandshakeHash = handshakeHash

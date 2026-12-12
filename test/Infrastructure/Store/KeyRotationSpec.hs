@@ -121,7 +121,8 @@ spec = describe "Phase 6 鍵と移行" do
                 txs = [(h, toList events) | (h, events) <- historyTxs history]
             forM_ txs \(header, events) -> do
                 -- 親のダイジェストは開発形式にはない。encodeTxBody が親参照を作るためだけに仮の値を渡す。
-                body <- either (fail . show) pure (encodeTxBody (const (Just (sha256 "legacy"))) testPeer header events)
+                body <-
+                    either (fail . show) pure (encodeTxBody (const (Just (sha256 "legacy"))) testPeer header events)
                 let
                     Id tx = txId header
                     dir = root </> "tx" </> "2027" </> "03"
@@ -152,13 +153,13 @@ spec = describe "Phase 6 鍵と移行" do
 -- | 形式 2 の body を開発形式（形式 1）の形に落とす：親参照は Tx ID だけ、peer/epoch はない。
 legacyBody :: Value -> Value
 legacyBody (Object o) =
-    Object $
-        KeyMap.insert "format" (Number 1) $
-            KeyMap.insert "book" (fromMaybe Null (KeyMap.lookup "repository" o)) $
-                KeyMap.insert "link" link $
-                    KeyMap.delete "repository" $
-                        KeyMap.delete "peer" $
-                            KeyMap.delete "epoch" o
+    Object
+        $ KeyMap.insert "format" (Number 1)
+        $ KeyMap.insert "book" (fromMaybe Null (KeyMap.lookup "repository" o))
+        $ KeyMap.insert "link" link
+        $ KeyMap.delete "repository"
+        $ KeyMap.delete "peer"
+        $ KeyMap.delete "epoch" o
     where
         link = case KeyMap.lookup "link" o of
             Just (Object l)

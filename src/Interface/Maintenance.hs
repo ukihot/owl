@@ -27,6 +27,7 @@ import Application.Port.Resolve.Input (OfficeRequest (..))
 import Domain.Book.Settings (EntityKind (SoleProprietor))
 import Domain.Shared.Actor (Actor (User))
 import Infrastructure.OpenBook
+import Interface.Catalog.Language (Language)
 import Interface.Cli (Invocation (..))
 import Interface.Preferences
     ( Preferences (..)
@@ -34,7 +35,6 @@ import Interface.Preferences
     , loadPreferences
     , preferencesFile
     )
-import Interface.Catalog.Language (Language)
 import Interface.Presenter.Book.Maintenance
 import Interface.Presenter.Failure (plainLabels, presentFailure)
 import Interface.Presenter.Notice (Notice (..), Tone (..))
@@ -152,7 +152,6 @@ runRecovery keys peer root = do
                             checkBook keys peer root >>= \case
                                 Left e -> pure (Outcome (Notice Failed [T.pack (show e)]) 1)
                                 Right checked -> pure (Outcome (Notice Succeeded ["復旧した鍵で検証した Tx の数 " <> T.show (checkedTxs checked)]) 0)
-
 
 
 runRotation :: KeyStore -> UUID -> FilePath -> IO Outcome

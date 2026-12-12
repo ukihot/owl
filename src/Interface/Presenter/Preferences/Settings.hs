@@ -19,16 +19,16 @@ import Interface.Preferences (Preferences (..), PreferencesError (..))
 import Interface.Presenter.Notice (Notice (..), Tone (..))
 
 
-data SettingLine = SettingLine
-    { lineLabel :: Text
+data SettingLine = SettingLine {
+    lineLabel :: Text
     , lineValue :: Text
     , lineSelected :: Bool
     }
     deriving stock (Eq, Show)
 
 
-data SettingsScreen = SettingsScreen
-    { settingsTitle :: Text
+data SettingsScreen = SettingsScreen {
+    settingsTitle :: Text
     , settingsLines :: [SettingLine]
     , settingsHelp :: Text
     }

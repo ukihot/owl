@@ -13,8 +13,8 @@ import Domain.Policy (Treatment)
 
 
 -- | 単純な取引を一つの操作で記録する。事実・判断・仕訳は別々の記録として作られる。
-data RecordTransactionRequest = RecordTransactionRequest
-    { rtKind :: FactKind
+data RecordTransactionRequest = RecordTransactionRequest {
+    rtKind :: FactKind
     , rtDate :: Day
     , rtDescription :: Text
     , rtCounterparty :: Maybe Text
@@ -33,8 +33,8 @@ data RecordTransactionRequest = RecordTransactionRequest
     deriving stock (Eq, Show)
 
 
-data RecordTransactionResponse = RecordTransactionResponse
-    { responseFact :: Text
+data RecordTransactionResponse = RecordTransactionResponse {
+    responseFact :: Text
     , responseDecision :: Text
     , responseEntry :: Text
     , responsePosted :: Bool

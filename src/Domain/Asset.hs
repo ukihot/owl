@@ -81,8 +81,8 @@ import Domain.Policy qualified as Policy
 type ResourceId = Id 'KResource
 
 
-data ResourceInput = ResourceInput
-    { resourceName :: Text
+data ResourceInput = ResourceInput {
+    resourceName :: Text
     , acquiredOn :: Day
     , availableOn :: Maybe Day
     , serialNumber :: Maybe Text
@@ -114,8 +114,8 @@ data DisposalAccounts = DisposalAccounts AccountId AccountId AccountId
 data EstimateInput = EstimateInput Int Money deriving stock (Data, Eq, Generic, Show)
 
 
-data EstimateVersion = EstimateVersion
-    { carryingBase :: Money
+data EstimateVersion = EstimateVersion {
+    carryingBase :: Money
     , estimateKey :: Decision.DecisionId
     , effectiveFrom :: Day
     , policyRef :: PolicyRef
@@ -141,8 +141,8 @@ data Disposal = Disposal Day FactId Decision.DecisionId Journal.EntryId Money Re
     deriving stock (Data, Eq, Generic, Show)
 
 
-data AssetValuation = AssetValuation
-    { valuedResource :: ResourceId
+data AssetValuation = AssetValuation {
+    valuedResource :: ResourceId
     , capitalization :: Decision.DecisionId
     , assetAccounts :: AssetAccounts
     , acquisitionCost :: Money
@@ -160,8 +160,8 @@ valuationDisposal :: AssetValuation -> Maybe Disposal
 valuationDisposal = (.disposal)
 
 
-data ScheduledCharge = ScheduledCharge
-    { chargeMonth :: Day
+data ScheduledCharge = ScheduledCharge {
+    chargeMonth :: Day
     , chargeAmount :: Money
     , chargeCalculation :: Decision.Calculation
     }
@@ -238,8 +238,8 @@ schedule resource value =
                         life
 
 
-data AssetContext = AssetContext
-    { assetDecisionContext :: Decision.DecisionContext
+data AssetContext = AssetContext {
+    assetDecisionContext :: Decision.DecisionContext
     , assetDecisions :: Decision.DecisionState
     }
 
@@ -373,8 +373,8 @@ decide context command state = case command of
         events <- recordEstimate context state i version Nothing reason
         let
             valuation =
-                AssetValuation
-                    { valuedResource = i
+                AssetValuation {
+                    valuedResource = i
                     , capitalization = recognition
                     , assetAccounts = accounts
                     , acquisitionCost = cost
@@ -561,8 +561,8 @@ recordEstimate context state i version old reason =
                 (Decision.NoPosting Nothing)
                 (Just reason)
                 date
-            )
-                { Decision.inputBasisFacts = [("policy", displayPolicyRef version.policyRef)]
+            ) {
+                Decision.inputBasisFacts = [("policy", displayPolicyRef version.policyRef)]
                 , Decision.inputChange = EstimateChange <$ old
                 , Decision.inputEstimates =
                     [ Decision.EstimateBasis "Useful life" (fromIntegral life) "months" ["Straight-line"] date
@@ -607,8 +607,8 @@ assetDecide context state command =
     where
         base = assetDecisionContext context
         input =
-            base
-                { Decision.otherSubjectExists = \case
+            base {
+                Decision.otherSubjectExists = \case
                     RefResource i -> isJust (findResource i state)
                     other -> Decision.otherSubjectExists base other
                 }
@@ -622,10 +622,10 @@ applyEffect context = \case
         let
             decisionContext = assetDecisionContext context
         in
-            context
-                { assetDecisionContext =
-                    decisionContext
-                        { Decision.decisionLedger = Journal.applyEvent (Decision.decisionLedger decisionContext) event
+            context {
+                assetDecisionContext =
+                    decisionContext {
+                        Decision.decisionLedger = Journal.applyEvent (Decision.decisionLedger decisionContext) event
                         }
                 }
 
@@ -678,8 +678,8 @@ runDepreciation context state period date ids post = do
                             (Decision.Postings (debit :| [credit]) Nothing)
                             Nothing
                             date
-                        )
-                            { Decision.inputCalculation = Just (chargeCalculation charge)
+                        ) {
+                            Decision.inputCalculation = Just (chargeCalculation charge)
                             }
                 extra <-
                     assetDecide

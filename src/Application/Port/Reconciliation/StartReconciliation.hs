@@ -11,16 +11,16 @@ import Data.Time.Calendar (Day)
 
 
 -- | 明細に記載された残高（手入力）。根拠の証憑を必須とする。
-data StatementBalanceRequest = StatementBalanceRequest
-    { sbDate :: Day
+data StatementBalanceRequest = StatementBalanceRequest {
+    sbDate :: Day
     , sbAmount :: Integer
     , sbEvidence :: Text
     }
     deriving stock (Eq, Show)
 
 
-data StartReconciliationRequest = StartReconciliationRequest
-    { stAccount :: Text
+data StartReconciliationRequest = StartReconciliationRequest {
+    stAccount :: Text
     , stImports :: [Text]
     -- ^ 照合に使う明細の取込
     , stCoverage :: (Day, Day)

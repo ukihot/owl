@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data IgnoreObservationRequest = IgnoreObservationRequest
-    { igObservation :: Text
+data IgnoreObservationRequest = IgnoreObservationRequest {
+    igObservation :: Text
     , igReason :: Text
     }
     deriving stock (Eq, Show)

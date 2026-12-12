@@ -597,8 +597,8 @@ evidenceTests = do
         ECDSA.sign authenticatorKey SHA256 (assertionAuthBytes <> sha256Bytes clientData)
     let
         evidence =
-            WebAuthn.AssertionEvidence
-                { WebAuthn.evidenceCredentialId = credentialIdVector
+            WebAuthn.AssertionEvidence {
+                WebAuthn.evidenceCredentialId = credentialIdVector
                 , WebAuthn.evidenceAuthenticatorData = assertionAuthBytes
                 , WebAuthn.evidenceClientDataJSON = clientData
                 , WebAuthn.evidenceSignature = derSignature (derIntegerContent r) (derIntegerContent s)
@@ -621,8 +621,8 @@ evidenceTests = do
             run "Evidence: edited client data is refused even if re-signed bytes were swapped in" $
                 failure
                     ( check
-                        evidence
-                            { WebAuthn.evidenceClientDataJSON =
+                        evidence {
+                            WebAuthn.evidenceClientDataJSON =
                                 WebAuthn.clientDataJSON WebAuthn.Create vectorRPId challenge
                             }
                     )
@@ -781,8 +781,8 @@ webSocketOnly = WebSocketChannel :| []
 -- | A QR session whose secret matches the advertisement vector.
 vectorSession :: QRSession
 vectorSession =
-    QRSession
-        { qrSessionUri = ""
+    QRSession {
+        qrSessionUri = ""
         , qrSessionSecret = BS.pack [0 .. 15]
         , qrSessionPrivateKey = ECDSA.PrivateKey p256Curve 1
         , qrSessionFlow = GetAssertion
@@ -801,8 +801,8 @@ advertPlaintext = BS.pack ([0] <> [1 .. 10] <> [11, 12, 13] <> [2, 0])
 
 expectedAdvertisement :: BS.ByteString -> BLEInternal.BLEAdvertisement
 expectedAdvertisement suffix =
-    BLEInternal.BLEAdvertisement
-        { BLEInternal.advertisementPlaintext = advertPlaintext
+    BLEInternal.BLEAdvertisement {
+        BLEInternal.advertisementPlaintext = advertPlaintext
         , BLEInternal.connectionNonce = BS.pack [1 .. 10]
         , BLEInternal.routingId = BS.pack [11, 12, 13]
         , BLEInternal.tunnelServerDomainId = 2

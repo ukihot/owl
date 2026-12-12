@@ -26,8 +26,8 @@ spec = describe "recordClearing" $ do
         recordClearing
             (envOn 4)
             (scState sc)
-            (clearingRequest sc)
-                { crAllocations = [AllocationRequest (scPurchase sc <> "/2") (scPayment sc <> "/1") 60001]
+            (clearingRequest sc) {
+                crAllocations = [AllocationRequest (scPurchase sc <> "/2") (scPayment sc <> "/1") 60001]
                 }
             `shouldSatisfy` isRejected
     it "rejects a line number that is not a number" $ do
@@ -36,8 +36,8 @@ spec = describe "recordClearing" $ do
             ( recordClearing
                 (envOn 4)
                 (scState sc)
-                (clearingRequest sc)
-                    { crAllocations = [AllocationRequest (scPurchase sc <> "/x") (scPayment sc <> "/1") 1]
+                (clearingRequest sc) {
+                    crAllocations = [AllocationRequest (scPurchase sc <> "/x") (scPayment sc <> "/1") 1]
                     }
             )
             `shouldBe` [MalformedReference (scPurchase sc <> "/x")]
@@ -56,8 +56,8 @@ spec = describe "recordClearing" $ do
             ( recordClearing
                 (envOn 4)
                 (scState sc)
-                (clearingRequest sc)
-                    { crAccount = "9999"
+                (clearingRequest sc) {
+                    crAccount = "9999"
                     , crAllocations = [AllocationRequest "JE-00000000/1" (scPayment sc <> "/1") 0]
                     }
             )

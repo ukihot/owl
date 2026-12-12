@@ -16,8 +16,8 @@ import Interface.Catalog.Language (Language)
 import Interface.Presenter.Network.Pulse (spinner)
 
 
-data ActivityRow = ActivityRow
-    { activityGlyph :: Text
+data ActivityRow = ActivityRow {
+    activityGlyph :: Text
     , activityLine :: Text
     }
     deriving stock (Eq, Show)

@@ -12,8 +12,8 @@ import Application.Port.Resolve.Input (OfficeRequest)
 import Domain.Book.Settings (EntityKind)
 
 
-data CreateBookRequest = CreateBookRequest
-    { cbName :: Text
+data CreateBookRequest = CreateBookRequest {
+    cbName :: Text
     , cbEntityName :: Text
     , cbEntityKind :: EntityKind
     , cbCurrency :: Text

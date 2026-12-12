@@ -11,8 +11,8 @@ import Support.Fixtures (day, mkId, reason)
 
 ctx :: [ReleaseBlocker] -> RedactionContext
 ctx blockers =
-    RedactionContext
-        { artifactOf = \e -> if e == mkId 1 then Just (mkId 50) else Nothing
+    RedactionContext {
+        artifactOf = \e -> if e == mkId 1 then Just (mkId 50) else Nothing
         , blockersOn = \_ _ -> blockers
         , activeLocationsOf = const [mkId 20, mkId 21]
         }

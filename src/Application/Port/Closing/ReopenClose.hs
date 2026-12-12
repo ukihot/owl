@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data ReopenCloseRequest = ReopenCloseRequest
-    { roClose :: Text
+data ReopenCloseRequest = ReopenCloseRequest {
+    roClose :: Text
     , roReason :: Text
     }
     deriving stock (Eq, Show)

@@ -10,8 +10,8 @@ import Data.Text (Text)
 import Domain.Reconciliation (DifferenceKind)
 
 
-data JustifyDifferenceRequest = JustifyDifferenceRequest
-    { jdReconciliation :: Text
+data JustifyDifferenceRequest = JustifyDifferenceRequest {
+    jdReconciliation :: Text
     , jdItem :: Text
     -- ^ 観測情報（@OBS-@）または仕訳明細（@JE-xxxxxxxx/n@）
     , jdKind :: DifferenceKind

@@ -127,8 +127,8 @@ readiness inputs range state =
     Readiness.evaluate
         inputs
         range
-        Readiness.ReadinessState
-            { Readiness.readinessChart = bookChart state
+        Readiness.ReadinessState {
+            Readiness.readinessChart = bookChart state
             , Readiness.readinessLedger = bookLedger state
             , Readiness.readinessOffices = bookOffices state
             , Readiness.readinessCounterparties = bookCounterparties state

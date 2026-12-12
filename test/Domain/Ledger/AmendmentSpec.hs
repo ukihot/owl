@@ -178,8 +178,8 @@ spec = do
                     ( correction
                         (eid 1)
                         1
-                        purchase
-                            { diLines =
+                        purchase {
+                            diLines =
                                 [line equipment Debit 1000000, (line payable Credit 1000000) {liCounterparty = Just (mkId 41)}]
                             }
                     )
@@ -206,13 +206,13 @@ spec = do
         it "the posted ledger equals the new entry after any adjustment and correction" $
             checkCoverage $
                 forAll (chooseInteger (899999, 900001)) $ \amount ->
-                    cover 30 (amount == 900000) "no effective change" $
-                        cover 30 (amount /= 900000) "effective change" $
-                            let
-                                corrected = right900k {diLines = [line equipment Debit amount, line payable Credit amount]}
-                            in
-                                case whenRun adjusted (Correct [eid 3, eid 4] (eid 5) (correction (eid 1) 2 corrected)) of
-                                    Left errors -> errors === [NoEffectiveChange]
-                                    Right events ->
-                                        deriveNetByAccount (foldl' applyEvent adjusted events)
-                                            === Map.fromList [(equipment, amount), (payable, negate amount)]
+                    cover 30 (amount == 900000) "no effective change"
+                        $ cover 30 (amount /= 900000) "effective change"
+                        $ let
+                            corrected = right900k {diLines = [line equipment Debit amount, line payable Credit amount]}
+                          in
+                            case whenRun adjusted (Correct [eid 3, eid 4] (eid 5) (correction (eid 1) 2 corrected)) of
+                                Left errors -> errors === [NoEffectiveChange]
+                                Right events ->
+                                    deriveNetByAccount (foldl' applyEvent adjusted events)
+                                        === Map.fromList [(equipment, amount), (payable, negate amount)]

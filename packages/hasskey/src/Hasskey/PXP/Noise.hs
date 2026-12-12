@@ -65,8 +65,8 @@ newtype HandshakeHash = HandshakeHash ByteString
 
 
 -- | State between sending the initial message and reading the response.
-data Initiator = Initiator
-    { initiatorChainingKey :: !ByteString
+data Initiator = Initiator {
+    initiatorChainingKey :: !ByteString
     , initiatorHash :: !ByteString
     , initiatorEphemeral :: !P256.Scalar
     , initiatorIdentity :: !P256.Scalar
@@ -74,8 +74,8 @@ data Initiator = Initiator
 
 
 -- | Per-direction keys and counters of the post-handshake channel.
-data Crypter = Crypter
-    { crypterReadKey :: !ByteString
+data Crypter = Crypter {
+    crypterReadKey :: !ByteString
     , crypterWriteKey :: !ByteString
     , crypterReadSequence :: !Word32
     , crypterWriteSequence :: !Word32
@@ -119,8 +119,8 @@ initiateHandshake identity psk ephemeral
             h4 = mixHash h3 ciphertext
         pure
             ( ephemeralPoint <> ciphertext
-            , Initiator
-                { initiatorChainingKey = ck2
+            , Initiator {
+                initiatorChainingKey = ck2
                 , initiatorHash = h4
                 , initiatorEphemeral = ephemeral
                 , initiatorIdentity = identity
@@ -132,8 +132,8 @@ initiateHandshake identity psk ephemeral
 completeHandshake
     :: Initiator -> ByteString -> Either NoiseError (Crypter, HandshakeHash)
 completeHandshake
-    Initiator
-        { initiatorChainingKey
+    Initiator {
+        initiatorChainingKey
         , initiatorHash
         , initiatorEphemeral
         , initiatorIdentity
@@ -160,8 +160,8 @@ completeHandshake
                         h2 = mixHash h1 ciphertext
                         (writeKey, readKey) = hkdf2 ck3 BS.empty
                     pure
-                        ( Crypter
-                            { crypterReadKey = readKey
+                        ( Crypter {
+                            crypterReadKey = readKey
                             , crypterWriteKey = writeKey
                             , crypterReadSequence = 0
                             , crypterWriteSequence = 0

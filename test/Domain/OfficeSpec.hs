@@ -70,11 +70,11 @@ spec = do
                 (twoOffices <> [CloseOffice (oid 2) (day 2026 6 30) Nothing (reason "閉鎖")])
                 (ChangeOffice (oid 2) input {openedOn = day 2026 7 1} (reason "訂正"))
                 `shouldRejectWith` InvalidOfficeDates
-        it "MS2 閉鎖日と同じ開設日への変更は受理する" $
-            shouldAccept $
-                after
-                    (twoOffices <> [CloseOffice (oid 2) (day 2026 6 30) Nothing (reason "閉鎖")])
-                    (ChangeOffice (oid 2) input {openedOn = day 2026 6 30} (reason "訂正"))
+        it "MS2 閉鎖日と同じ開設日への変更は受理する"
+            $ shouldAccept
+            $ after
+                (twoOffices <> [CloseOffice (oid 2) (day 2026 6 30) Nothing (reason "閉鎖")])
+                (ChangeOffice (oid 2) input {openedOn = day 2026 6 30} (reason "訂正"))
         it "空の名称への変更を拒否する" $
             after twoOffices (ChangeOffice (oid 2) input {officeName = ""} (reason "x"))
                 `shouldRejectWith` BlankOfficeName

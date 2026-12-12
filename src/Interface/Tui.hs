@@ -159,8 +159,8 @@ data Mode where
     Viewing :: MasterTab -> Int -> Mode
 
 
-data Tui = Tui
-    { openedBook :: OpenBook
+data Tui = Tui {
+    openedBook :: OpenBook
     , mode :: Mode
     , selected :: Int
     , notice :: Maybe Notice
@@ -279,8 +279,8 @@ fillIn target value = zipWith put' [0 ..]
 
 app :: App Tui TuiEvent Name
 app =
-    App
-        { appDraw = draw
+    App {
+        appDraw = draw
         , appChooseCursor = \t -> case mode t of
             Filling _ _ ring _ _ -> focusRingCursor (const ring) t
             _ -> const Nothing
@@ -472,8 +472,8 @@ handle event = do
                             (next, said) <- submit (language t) (openedBook t) kind form
                             pure \current -> case next of
                                 Just s ->
-                                    current
-                                        { openedBook = s
+                                    current {
+                                        openedBook = s
                                         , mode = backMode back
                                         , notice = Just said
                                         , pulse = checked (clock current) s (pulse current)
@@ -515,8 +515,8 @@ handle event = do
                 saved <- savePreferences (prefsFile t) draft
                 -- 保存できなくても、終了するまでは選んだ設定を使う（そのことを知らせる）
                 pure \current ->
-                    current
-                        { prefs = draft
+                    current {
+                        prefs = draft
                         , mode = Browsing
                         , notice = Just (either (presentPreferencesError lang) (const (presentSaved lang)) saved)
                         }
@@ -557,8 +557,8 @@ checked :: UTCTime -> OpenBook -> NetworkPulseView -> NetworkPulseView
 checked now s v = foldl' (\w c -> observe now (Checked c) w) v (openedChecks s)
 
 
-data NetworkFeed = NetworkFeed
-    { feedSource :: Source
+data NetworkFeed = NetworkFeed {
+    feedSource :: Source
     , feedRun :: (Telemetry -> IO ()) -> (EngineStop -> IO ()) -> IO ()
     }
 

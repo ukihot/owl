@@ -10,8 +10,8 @@ import Data.Text (Text)
 import Domain.Contract (ContractInput)
 
 
-data ChangeContractRequest = ChangeContractRequest
-    { ccContract :: Text
+data ChangeContractRequest = ChangeContractRequest {
+    ccContract :: Text
     , ccContent :: ContractInput
     , ccReason :: Text
     }

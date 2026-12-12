@@ -26,10 +26,8 @@ import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
 
 import Application.Command.Book.CreateBook (createBook)
-import Domain.Actor qualified as Actor
-import Domain.Actor.Assertion (PasskeyAssertion (..))
-import Domain.Shared.Epoch (Epoch (..))
 import Application.Command.Transaction.RecordTransaction (recordTransaction)
+import Domain.Actor.Assertion (PasskeyAssertion (..))
 import Domain.Book
     ( TxHeader (..)
     , bookChart
@@ -41,9 +39,7 @@ import Domain.Book
     )
 import Domain.Book.Account (AccountType (..))
 import Domain.Book.Transaction (linearize)
-import Domain.Contract qualified as Contract
 import Domain.Counterparty (emptyCounterparties)
-import Domain.Deadline qualified as Deadline
 import Domain.Decision (PeriodEffect (..))
 import Domain.Event (DomainEvent)
 import Domain.Evidence (hashContent)
@@ -58,6 +54,7 @@ import Domain.Preservation.Retention
 import Domain.Shared.Actor (Actor (..))
 import Domain.Shared.DateRange (DateRange)
 import Domain.Shared.Digest (Digest, HashPurpose (..), sha256Text)
+import Domain.Shared.Epoch (Epoch (..))
 import Domain.Shared.Id (Id (..))
 import Domain.Shared.Money (Currency (JPY), Money (..))
 import Domain.Shared.Reason (mkReason)
@@ -80,7 +77,10 @@ import Support.History
 import Support.Rules (bundledRules)
 import Support.TaxpayerFixtures (calendarYear)
 
+import Domain.Actor qualified as Actor
 import Domain.Book.Account qualified as Account
+import Domain.Contract qualified as Contract
+import Domain.Deadline qualified as Deadline
 import Domain.Evidence qualified as Evidence
 import Domain.Office qualified as Office
 import Domain.Period.FiscalYear qualified as Year
@@ -179,8 +179,8 @@ acquired n = foldl' step Evidence.emptyEvidenceState [1 .. n]
         command i =
             Evidence.AcquireEvidence
                 (Id (uuidOf i))
-                Evidence.EvidenceInput
-                    { Evidence.eiArtifact = Id (uuidOf (i + n))
+                Evidence.EvidenceInput {
+                    Evidence.eiArtifact = Id (uuidOf (i + n))
                     , Evidence.eiHash = hashContent (BC.pack (show i))
                     , Evidence.eiSize = 1024
                     , Evidence.eiMediaType = "application/pdf"
@@ -233,18 +233,18 @@ rules n = rulesIn "bench" [1 .. n]
 -- | 番号 @is@ の規則それぞれに 2 つの版がある、版 @v@ の組。
 rulesIn :: T.Text -> [Int] -> RuleSet
 rulesIn setVersion is =
-    either (error . show) id $
-        mkRuleSet (fromMaybe (error "set version") (mkRuleSetVersion setVersion)) $
-            concat
-                [ [ rule i 1 (fromGregorian 2026 10 1) (Just (fromGregorian 2027 9 30))
-                  , rule i 2 (fromGregorian 2027 10 1) Nothing
-                  ]
-                | i <- is
-                ]
+    either (error . show) id
+        $ mkRuleSet (fromMaybe (error "set version") (mkRuleSetVersion setVersion))
+        $ concat
+            [ [ rule i 1 (fromGregorian 2026 10 1) (Just (fromGregorian 2027 9 30))
+              , rule i 2 (fromGregorian 2027 10 1) Nothing
+              ]
+            | i <- is
+            ]
     where
         rule i v from until' =
-            LegalRule
-                { ruleId = ruleIdOf i
+            LegalRule {
+                ruleId = ruleIdOf i
                 , ruleVersion = fromMaybe (error "version") (mkRuleVersion v)
                 , appliesTo = anyone
                 , effective = EffectivePeriod (fromGregorian 2026 4 1) from until'
@@ -294,8 +294,8 @@ officeIdOf i = Id (fromWords 0 0 1 (fromIntegral i))
 
 retentionOn :: DateRange -> DocumentCategory -> Day -> RetentionInput
 retentionOn year category base =
-    RetentionInput
-        { retentionTaxpayer = IndividualBusiness
+    RetentionInput {
+        retentionTaxpayer = IndividualBusiness
         , retentionFiling = BlueReturn
         , retentionCategory = category
         , retentionBaseDay = Just base
@@ -541,14 +541,26 @@ actorRegistry :: Int -> Actor.ActorRegistry
 actorRegistry n = foldl' step (Actor.emptyRegistry actorOrg) (zip [0 ..] (concatMap commands [1 .. n]))
     where
         commands i =
-            [ Actor.RegisterActor (actorOf i) (T.pack ("actor " <> show i)) (if i == 1 then Actor.Owner else Actor.Member)
+            [ Actor.RegisterActor
+                (actorOf i)
+                (T.pack ("actor " <> show i))
+                (if i == 1 then Actor.Owner else Actor.Member)
             , Actor.AddCredential (actorOf i) (Actor.NewCredential (credentialOf i) (publicKeyOf i) "phone")
             ]
         step reg (e, cmd) =
-            let context = (actorContext (Epoch e)){Actor.ctxProofs = proofsFor cmd}
-             in either (const reg) (foldl' (flip (Actor.applyEvent (Epoch e))) reg) (Actor.decide context cmd reg)
+            let
+                context = (actorContext (Epoch e)) {Actor.ctxProofs = proofsFor cmd}
+            in
+                either (const reg) (foldl' (flip (Actor.applyEvent (Epoch e))) reg) (Actor.decide context cmd reg)
         proofsFor = \case
-            Actor.AddCredential _ new -> [PasskeyAssertion actorOrg (Actor.newCredentialKey new) actorProofDigest True (evidenceOf' (Actor.newCredentialId new))]
+            Actor.AddCredential _ new ->
+                [ PasskeyAssertion
+                    actorOrg
+                    (Actor.newCredentialKey new)
+                    actorProofDigest
+                    True
+                    (evidenceOf' (Actor.newCredentialId new))
+                ]
             _ -> []
 
 
@@ -557,8 +569,16 @@ verifyApprovals reg =
     length
         [ ()
         | i <- [1 .. 200]
-        , let digest = sha256Text ("tx-" <> T.show i)
-        , Right _ <- [Actor.verifyApproval reg (Epoch 1000) digest (actorOf i) (PasskeyAssertion actorOrg (publicKeyOf i) digest True (evidenceOf' (credentialOf i)))]
+        , let
+            digest = sha256Text ("tx-" <> T.show i)
+        , Right _ <-
+            [ Actor.verifyApproval
+                reg
+                (Epoch 1000)
+                digest
+                (actorOf i)
+                (PasskeyAssertion actorOrg (publicKeyOf i) digest True (evidenceOf' (credentialOf i)))
+            ]
         ]
 
 
@@ -575,7 +595,10 @@ credentialOf i = fromMaybe (error "bench credential") (Actor.mkCredentialId (BC.
 
 
 publicKeyOf :: Int -> Actor.PasskeyPublicKey
-publicKeyOf i = fromMaybe (error "bench key") (Actor.mkPasskeyPublicKey (BS.cons 4 (BS.replicate 64 (fromIntegral i))))
+publicKeyOf i =
+    fromMaybe
+        (error "bench key")
+        (Actor.mkPasskeyPublicKey (BS.cons 4 (BS.replicate 64 (fromIntegral i))))
 
 
 evidenceOf' :: Actor.CredentialId -> Actor.PasskeyEvidence
@@ -588,8 +611,8 @@ actorProofDigest = sha256Text "bench proof"
 
 actorContext :: Epoch -> Actor.ActorContext
 actorContext e =
-    Actor.ActorContext
-        { Actor.ctxBook = Id (fromWords 5 6 7 8)
+    Actor.ActorContext {
+        Actor.ctxBook = Id (fromWords 5 6 7 8)
         , Actor.ctxPeer = Id (fromWords 5 6 7 9)
         , Actor.ctxEpoch = e
         , Actor.ctxRecordedAt = UTCTime (fromGregorian 2026 12 11) 0
@@ -609,8 +632,8 @@ contracts n =
             Contract.emptyContracts
             [ Contract.ContractRegistered
                 (Id (fromWords 7 7 7 (fromIntegral i)))
-                Contract.ContractInput
-                    { Contract.contractTitle = "契約" <> T.show i
+                Contract.ContractInput {
+                    Contract.contractTitle = "契約" <> T.show i
                     , Contract.contractKind = Contract.LeaseContract
                     , Contract.contractCounterparty = Nothing
                     , Contract.contractStartsOn = fromGregorian 2026 4 1

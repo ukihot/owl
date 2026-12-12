@@ -8,8 +8,8 @@ where
 import Data.Text (Text)
 
 
-data ConfirmFactRequest = ConfirmFactRequest
-    { cfFact :: Text
+data ConfirmFactRequest = ConfirmFactRequest {
+    cfFact :: Text
     }
     deriving stock (Eq, Show)
 

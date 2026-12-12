@@ -48,8 +48,8 @@ data Command = Check | Unlock | Backup | Restore | Init | Migrate | Recover | Ro
     deriving stock (Bounded, Enum, Eq, Show)
 
 
-data Launch = Launch
-    { launchBook :: FilePath
+data Launch = Launch {
+    launchBook :: FilePath
     , launchNetwork :: NetworkChoice
     }
     deriving stock (Eq, Show)
@@ -158,8 +158,8 @@ defaultListen :: Text
 defaultListen = "0.0.0.0:4433"
 
 
-data Chosen = Chosen
-    { book :: Maybe FilePath
+data Chosen = Chosen {
+    book :: Maybe FilePath
     , offline :: Bool
     , demo :: Bool
     , listen :: Maybe Text

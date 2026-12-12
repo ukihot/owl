@@ -32,8 +32,8 @@ createBook env state request = do
         accounts = [freshId (1 + i) env | i <- [1 .. standardAccountCount]]
         office = freshId (2 + standardAccountCount) env
         input =
-            BookInput
-                { bookName = cbName request
+            BookInput {
+                bookName = cbName request
                 , accountingEntity = Entity (cbEntityName request) (cbEntityKind request)
                 , functionalCurrency = currency
                 , displayTimeZone = cbTimeZone request

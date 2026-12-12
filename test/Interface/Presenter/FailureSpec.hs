@@ -130,6 +130,7 @@ spec = do
         it "UX-019 explains a failure in Japanese when chosen" $
             presentFailure Japanese plainLabels Diverged `shouldSatisfy` mentions "分岐"
 
+
 keyStoreSpec :: Spec
 keyStoreSpec = describe "E-CRY-001 key store unavailable" $
     it "explains the Secret Service requirement instead of showing the raw error" $ do

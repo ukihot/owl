@@ -76,7 +76,12 @@ import Infrastructure.Crypto.Recovery
     , recoveryWords
     )
 import Infrastructure.IdGen (newIdSupply)
-import Infrastructure.Store.Initialize (initializeBook, initializeBookWith, recoverBookKeys, rotateBookKeys)
+import Infrastructure.Store.Initialize
+    ( initializeBook
+    , initializeBookWith
+    , recoverBookKeys
+    , rotateBookKeys
+    )
 import Infrastructure.Store.Manifest (Manifest (..))
 import Infrastructure.Store.Migration (migrateBook)
 import Infrastructure.Store.Tx
@@ -93,8 +98,8 @@ import Infrastructure.Store.Tx
 import Query.NetworkPulse (TrustCheck (..))
 
 
-data OpenBook = OpenBook
-    { openedRoot :: FilePath
+data OpenBook = OpenBook {
+    openedRoot :: FilePath
     , openedKeys :: KeyStore
     -- ^ この端末の鍵の置き場
     , openedPeer :: UUID
@@ -213,8 +218,8 @@ runUseCase session useCase
                     Left e -> Left (NotSaved e)
                     Right (number, digest) ->
                         Right
-                            ( session
-                                { openedTips = [txId (committedTx c)]
+                            ( session {
+                                openedTips = [txId (committedTx c)]
                                 , openedState = committedState c
                                 , -- 中断で残っていた Tx も、新しい Manifest に含めた
                                   openedReport = (openedReport session) {reportPending = []}
@@ -225,8 +230,8 @@ runUseCase session useCase
 
 
 -- | 帳簿の検査（@owl check@）の結果：正本の Tx の数・末端の数・照合の結果。
-data BookCheck = BookCheck
-    { checkedTxs :: Int
+data BookCheck = BookCheck {
+    checkedTxs :: Int
     , checkedTips :: Int
     , checkedReport :: LoadReport
     }

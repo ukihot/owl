@@ -46,15 +46,15 @@ import Domain.Counterparty qualified as Counterparty
 import Domain.Office qualified as Office
 
 
-data ChartSection = ChartSection
-    { sectionElement :: AccountType
+data ChartSection = ChartSection {
+    sectionElement :: AccountType
     , sectionRows :: [ChartRow]
     }
     deriving stock (Eq, Show)
 
 
-data ChartRow = ChartRow
-    { chartDepth :: Int
+data ChartRow = ChartRow {
+    chartDepth :: Int
     , chartCode :: AccountCode
     , chartName :: Text
     , chartKind :: ChartRowKind
@@ -116,8 +116,8 @@ chartView chart = [ChartSection e (concatMap (tree Set.empty 0) (roots e)) | e <
                 (Just owner)
 
 
-data OfficeRow = OfficeRow
-    { officeRowId :: OfficeId
+data OfficeRow = OfficeRow {
+    officeRowId :: OfficeId
     , officeRowName :: Text
     , officeOpenedOn :: Day
     , officeClosedOn :: Maybe Day
@@ -147,8 +147,8 @@ officeView =
                 (NonEmpty.head (Office.addressLines (Office.officeAddress (Office.officeContent o))))
 
 
-data CounterpartyRow = CounterpartyRow
-    { counterpartyRowId :: CounterpartyId
+data CounterpartyRow = CounterpartyRow {
+    counterpartyRowId :: CounterpartyId
     , counterpartyRowName :: Text
     , counterpartyRowKana :: Maybe Text
     , counterpartyRowRegistration :: Maybe Text

@@ -10,8 +10,8 @@ import Data.Text (Text)
 import Domain.Ingestion (ProfileInput)
 
 
-data DefineImportProfileRequest = DefineImportProfileRequest
-    { dpName :: Text
+data DefineImportProfileRequest = DefineImportProfileRequest {
+    dpName :: Text
     , dpProfile :: ProfileInput
     -- ^ 列の対応・日付と金額の形式。同じ名前で定義すると新しい版になる
     }

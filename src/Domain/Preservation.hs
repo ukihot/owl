@@ -77,8 +77,8 @@ data ReleaseBlocker
     deriving stock (Data, Eq, Generic, Show)
 
 
-data PreservationState = PreservationState
-    { classifications :: Map (Id 'KEvidence) (NonEmpty Classification)
+data PreservationState = PreservationState {
+    classifications :: Map (Id 'KEvidence) (NonEmpty Classification)
     , obligations :: Map ObligationId PreservationObligation
     , obligationsByEvidence :: Map (Id 'KEvidence) (Set ObligationId)
     , records :: Map RecordId PreservationRecord
@@ -138,15 +138,15 @@ findAssessmentsOf e s =
 
 
 -- | 証憑について他の集約から読む事実。
-data EvidenceFacts = EvidenceFacts
-    { factAcquisition :: AcquisitionMethod
+data EvidenceFacts = EvidenceFacts {
+    factAcquisition :: AcquisitionMethod
     , factAcquiredOn :: Day
     -- ^ 取得（授受）した日。電子取引の取引の日として使う
     }
 
 
-data PreservationContext = PreservationContext
-    { evidenceFacts :: Id 'KEvidence -> Maybe EvidenceFacts
+data PreservationContext = PreservationContext {
+    evidenceFacts :: Id 'KEvidence -> Maybe EvidenceFacts
     , profileOf :: TaxPeriodId -> Maybe PeriodProfile
     , profileOn :: Day -> Maybe PeriodProfile
     , ruleSetOf :: RuleSetVersion -> Maybe RuleSet
@@ -325,8 +325,8 @@ decide context command state = case command of
             taxProfile = profileOn context day
             set = taxProfile >>= ruleSetOf context . profileRules
             input =
-                ComplianceInput
-                    { ciClassification = classifiedProfile <$> findClassification e state
+                ComplianceInput {
+                    ciClassification = classifiedProfile <$> findClassification e state
                     , ciObligations = findObligationsOf e state
                     , ciRecords = findRecordsOf e state
                     , ciTaxProfile = taxProfile
@@ -339,8 +339,8 @@ decide context command state = case command of
             (result, refs, findings) = assessCompliance set input
         pure
             [ ComplianceAssessed
-                ComplianceAssessment
-                    { complianceId = i
+                ComplianceAssessment {
+                    complianceId = i
                     , complianceEvidence = e
                     , complianceResult = result
                     , complianceRules = refs
@@ -370,8 +370,8 @@ applyEvent :: PreservationState -> PreservationEvent -> PreservationState
 applyEvent s = \case
     EvidenceClassified e c -> s {classifications = Map.insertWith (<>) e (c :| []) (classifications s)}
     ObligationEstablished o ->
-        s
-            { obligations = Map.insert (obligationId o) o (obligations s)
+        s {
+            obligations = Map.insert (obligationId o) o (obligations s)
             , obligationsByEvidence =
                 Map.insertWith
                     Set.union
@@ -382,14 +382,14 @@ applyEvent s = \case
     RetentionRecalculated i record -> onObligation i (addRetention record)
     ObligationReleased i r refs -> onObligation i (releaseObligation r refs)
     PreservationRecorded r ->
-        s
-            { records = Map.insert (recordId r) r (records s)
+        s {
+            records = Map.insert (recordId r) r (records s)
             , recordsByEvidence = Map.insertWith (<>) (recordEvidence r) [recordId r] (recordsByEvidence s)
             }
     PracticeDeclared p d -> s {declarations = Map.insertWith (<>) p (d :| []) (declarations s)}
     ComplianceAssessed a ->
-        s
-            { assessments = Map.insert (complianceId a) a (assessments s)
+        s {
+            assessments = Map.insert (complianceId a) a (assessments s)
             , assessmentsByEvidence =
                 Map.insertWith (<>) (complianceEvidence a) [complianceId a] (assessmentsByEvidence s)
             }

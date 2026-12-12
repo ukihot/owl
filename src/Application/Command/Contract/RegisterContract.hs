@@ -24,7 +24,10 @@ registerContract env state request = do
     let
         contract = freshId 1 env
     committed <-
-        commitCommands env state (WriteContract (RegisterContract contract (rcContractContent request)) :| [])
+        commitCommands
+            env
+            state
+            (WriteContract (RegisterContract contract (rcContractContent request)) :| [])
     pure
         ( respond
             committed

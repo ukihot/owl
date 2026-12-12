@@ -15,8 +15,8 @@ import Interface.Catalog.Language (Language)
 import Interface.Catalog.LegalRule.Review (checkText, ruleRefText, sourceText)
 
 
-data RuleBasisRow = RuleBasisRow
-    { basisRule :: Text
+data RuleBasisRow = RuleBasisRow {
+    basisRule :: Text
     , basisSource :: Text
     , basisCheck :: Text
     }
@@ -25,8 +25,8 @@ data RuleBasisRow = RuleBasisRow
 
 presentRuleBasis :: Language -> LegalRule -> RuleBasisRow
 presentRuleBasis lang rule =
-    RuleBasisRow
-        { basisRule = ruleRefText lang (ruleId rule) (ruleVersion rule)
+    RuleBasisRow {
+        basisRule = ruleRefText lang (ruleId rule) (ruleVersion rule)
         , basisSource = sourceText lang (source rule)
         , basisCheck = checkText lang (review rule) (verifiedOn (source rule))
         }

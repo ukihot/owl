@@ -50,8 +50,8 @@ art c = mkId (430000 + fromEnum c)
 
 acquired :: Acquisition
 acquired =
-    Acquisition
-        { acquisitionMethod = WebDownload
+    Acquisition {
+        acquisitionMethod = WebDownload
         , acquiredAt = UTCTime (day 2027 1 10) 3600
         , acquiredBy = User "owner"
         , acquisitionSource = Just "https://vendor.example/invoices"
@@ -60,8 +60,8 @@ acquired =
 
 input :: Char -> EvidenceInput
 input c =
-    EvidenceInput
-        { eiArtifact = art c
+    EvidenceInput {
+        eiArtifact = art c
         , eiHash = hashOf c
         , eiSize = 1024
         , eiMediaType = "application/pdf"
@@ -75,8 +75,8 @@ input c =
 -- | 取引年月日・金額・取引先だけを書いた記載事項。
 fields :: Integer -> DocumentFields
 fields amount =
-    noDocumentFields
-        { dfTransactionDate = Just (day 2027 1 10)
+    noDocumentFields {
+        dfTransactionDate = Just (day 2027 1 10)
         , dfAmount = Just (yen amount)
         , dfCounterpartyName = Just "機材商事"
         }
@@ -85,8 +85,8 @@ fields amount =
 -- | 存在する対象は fact 1〜9 のみ。帳簿は規則 test.exception の第 1 版（確認済み）と第 2 版（下書き）を採用している。
 ctx :: EvidenceContext
 ctx =
-    EvidenceContext
-        { subjectExists = (`elem` map fact [1 .. 9])
+    EvidenceContext {
+        subjectExists = (`elem` map fact [1 .. 9])
         , adoptedRuleRef = adopted
         , evidenceCounterparties =
             counterpartiesFrom
@@ -171,8 +171,8 @@ spec = do
                     ( stateFrom
                         [ AcquireEvidence
                             (evd 1)
-                            (input 'a')
-                                { eiKind = CreditNote
+                            (input 'a') {
+                                eiKind = CreditNote
                                 , eiAcquisition = acquired {acquisitionMethod = ScannedPaper, acquisitionSource = Nothing}
                                 }
                         ]

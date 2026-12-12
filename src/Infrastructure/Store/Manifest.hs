@@ -63,8 +63,8 @@ import Infrastructure.Store.Layout
 import Infrastructure.Store.Object (decodeObject, encodeObject)
 
 
-data Manifest = Manifest
-    { manifestPeer :: UUID
+data Manifest = Manifest {
+    manifestPeer :: UUID
     , manifestSeq :: Word64
     , manifestPrevious :: Maybe ManifestHash
     , manifestTips :: Map (Id 'KTx) TxDigest

@@ -18,8 +18,8 @@ profile taxpayerType consumption from to = do
     range <- rangeOf from to
     version <- bundledVersion
     pure
-        PeriodProfile
-            { profilePeriod = period
+        PeriodProfile {
+            profilePeriod = period
             , profileRange = range
             , profileTaxpayerType = taxpayerType
             , profileFiling = BlueReturn
@@ -43,8 +43,8 @@ individualProfile = profile IndividualBusiness ExemptBusiness (day 2026 1 1) (da
 
 corpFilingRule :: DeadlineRule
 corpFilingRule =
-    DeadlineRule
-        { ruleKey = "corporation-tax.filing"
+    DeadlineRule {
+        ruleKey = "corporation-tax.filing"
         , ruleTitle = "法人税の確定申告"
         , ruleCategory = TaxFiling
         , ruleTaxpayers = [Corporation]
@@ -56,8 +56,8 @@ corpFilingRule =
 
 consumptionRule :: DeadlineRule
 consumptionRule =
-    DeadlineRule
-        { ruleKey = "consumption-tax.filing"
+    DeadlineRule {
+        ruleKey = "consumption-tax.filing"
         , ruleTitle = "消費税の確定申告"
         , ruleCategory = TaxFiling
         , ruleTaxpayers = []
@@ -75,8 +75,8 @@ rentContract =
         (decide (ContractContext (const True)) (RegisterContract (mkId 1) input) emptyContracts)
     where
         input =
-            ContractInput
-                { contractTitle = "事務所の賃貸借"
+            ContractInput {
+                contractTitle = "事務所の賃貸借"
                 , contractKind = LeaseContract
                 , contractCounterparty = Nothing
                 , contractStartsOn = day 2026 4 1
@@ -98,7 +98,8 @@ spec = do
             let
                 result = deriveTaxDeadlines (day 2027 1 1) (day 2027 12 31) [corpFilingRule] [corpProfile]
             map deadlineDueOn result `shouldBe` [day 2027 5 31]
-            map deadlineSource result `shouldBe` [FromTaxRule "corporation-tax.filing" (profilePeriod corpProfile)]
+            map deadlineSource result
+                `shouldBe` [FromTaxRule "corporation-tax.filing" (profilePeriod corpProfile)]
         it "個人事業者には法人の規則が当てはまらない" $
             deriveTaxDeadlines (day 2026 1 1) (day 2027 12 31) [corpFilingRule] [individualProfile]
                 `shouldBe` []
@@ -122,7 +123,9 @@ spec = do
         it "期間の外の期限は含めない（境界は含む）" $ do
             deriveTaxDeadlines (day 2027 6 1) (day 2027 12 31) [corpFilingRule] [corpProfile]
                 `shouldBe` []
-            map deadlineDueOn (deriveTaxDeadlines (day 2027 5 31) (day 2027 5 31) [corpFilingRule] [corpProfile])
+            map
+                deadlineDueOn
+                (deriveTaxDeadlines (day 2027 5 31) (day 2027 5 31) [corpFilingRule] [corpProfile])
                 `shouldBe` [day 2027 5 31]
         it "DaysAfterPeriodEnd は期間末日からの日数で決まる" $ do
             let
@@ -149,7 +152,12 @@ spec = do
                 `shouldBe` []
         it "複数の期限は期限日の順に並ぶ" $ do
             let
-                early = corpFilingRule {ruleKey = "a.early", ruleOffset = MonthsAfterPeriodStart 2, ruleUseFilingExtension = False}
+                early =
+                    corpFilingRule {
+                        ruleKey = "a.early"
+                        , ruleOffset = MonthsAfterPeriodStart 2
+                        , ruleUseFilingExtension = False
+                        }
                 result =
                     deriveTaxDeadlines (day 2026 1 1) (day 2027 12 31) [corpFilingRule, early] [corpProfile]
             map deadlineDueOn result `shouldBe` [day 2026 6 30, day 2027 5 31]
@@ -174,7 +182,11 @@ spec = do
                     either
                         (const emptyContracts)
                         (foldl' applyEvent emptyContracts)
-                        (decide (ContractContext (const True)) (RegisterContract (mkId 1) (contractContent rentContract)) emptyContracts)
+                        ( decide
+                            (ContractContext (const True))
+                            (RegisterContract (mkId 1) (contractContent rentContract))
+                            emptyContracts
+                        )
             fmap (deriveContractDeadlines (day 2027 7 1) (day 2028 12 31) . pure) terminated `shouldBe` Just []
     describe "FR-DLN-003 deriveDeadlines" $ do
         it "税務系と契約系を合わせて期限日の順に返す" $ do

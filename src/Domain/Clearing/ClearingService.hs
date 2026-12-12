@@ -24,8 +24,8 @@ import Domain.Shared.Money (minor, toMoney)
 
 
 -- | 消込の検証に必要な他コンテキストの読み取り専用の情報。
-data ClearingContext = ClearingContext
-    { chartState :: ChartState
+data ClearingContext = ClearingContext {
+    chartState :: ChartState
     , ledgerState :: LedgerState
     , findPeriodOfDay :: Day -> PeriodLookupResult
     }

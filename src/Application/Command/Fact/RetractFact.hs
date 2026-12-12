@@ -39,8 +39,8 @@ retractFact env state request = do
             (WriteFact (RetractFact (factKnowledge env (rtfKnownOn request)) fact reason) :| [])
     pure $
         respond committed $ \after ->
-            RetractFactResponse
-                { responseRetractedFact = displayFactIn (bookFacts after) fact
+            RetractFactResponse {
+                responseRetractedFact = displayFactIn (bookFacts after) fact
                 , responseRetractStaleDecisions = staleDecisionsOf fact after
                 }
 
