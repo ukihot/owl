@@ -91,6 +91,7 @@ data Settings = Settings {
     deriving stock (Eq, Show)
 
 
+-- | Default generation settings; override fields as needed.
 defaultSettings :: Settings
 defaultSettings =
     Settings {

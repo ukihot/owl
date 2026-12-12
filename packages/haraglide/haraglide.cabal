@@ -12,6 +12,7 @@ description:
 category:      Internationalization, Text
 license:       BSD-3-Clause
 license-file:  LICENSE
+copyright:     2026 tokunaga
 author:        tokunaga
 maintainer:    tokunaga@jocarium.productions
 build-type:    Simple
@@ -19,7 +20,6 @@ tested-with:   GHC ==9.14.1
 extra-doc-files:
     README.md
     CHANGELOG.md
-    docs/*.md
 extra-source-files:
     example/messages/*.json
     test/fixtures/messages/*.json
@@ -37,7 +37,7 @@ common shared
         -Wredundant-constraints
         -Wunused-packages
     build-depends:
-        base >=4.18 && <5,
+        base >=4.20 && <5,
         text >=2.0 && <2.2
 
 library
@@ -54,7 +54,7 @@ library
         Haraglide.Internal.Model
     build-depends:
         bytestring >=0.11 && <0.13,
-        containers >=0.6 && <0.8,
+        containers >=0.6 && <0.9,
         filepath >=1.4 && <1.6,
         template-haskell >=2.20 && <2.25
 

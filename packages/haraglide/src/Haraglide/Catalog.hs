@@ -40,6 +40,7 @@ mkMessageKey raw
     | otherwise = Just (MessageKey raw)
 
 
+-- | The dotted key path as text.
 messageKeyText :: MessageKey -> Text
 messageKeyText (MessageKey t) = t
 
@@ -69,14 +70,17 @@ parseIntParam :: Text -> Maybe Int
 parseIntParam = parseRead
 
 
+-- | Parse an integer parameter for dynamic lookup.
 parseIntegerParam :: Text -> Maybe Integer
 parseIntegerParam = parseRead
 
 
+-- | Parse a double parameter for dynamic lookup.
 parseDoubleParam :: Text -> Maybe Double
 parseDoubleParam = parseRead
 
 
+-- | Parse a boolean parameter for dynamic lookup.
 parseBoolParam :: Text -> Maybe Bool
 parseBoolParam = \case
     "true" -> Just True

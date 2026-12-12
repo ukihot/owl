@@ -13,7 +13,7 @@ messages:
   cursor. No backtracking, no intermediate token list.
 * Strings without escapes are zero-copy slices of the input, decoded
   once. Only strings containing escapes go through a builder.
-* Objects are built directly into 'Map's, so duplicate-key detection
+* Objects are built directly into @Map@s, so duplicate-key detection
   and later cross-locale matching are logarithmic per key, never
   quadratic list scans.
 * Nesting depth is capped, so adversarial input cannot overflow the
@@ -45,7 +45,7 @@ import Data.Text.Encoding qualified as TE
 -- | The JSON shapes message definitions use.
 data JVal
     = {- | Object members in file order. An association list, not a
-      'Map': building a map per object dominates parse time on
+      @Map@: building a map per object dominates parse time on
       large catalogs, and consumers walk members once anyway.
       -}
       JObj ![(Text, JVal)]
@@ -57,6 +57,7 @@ data JVal
     deriving stock (Eq, Show)
 
 
+-- | A JSON parse failure with a byte offset.
 data ParseError = ParseError {
     parseErrorOffset :: !Int
     , parseErrorMessage :: !Text
@@ -64,6 +65,7 @@ data ParseError = ParseError {
     deriving stock (Eq, Show)
 
 
+-- | Render a parse error for display.
 renderParseError :: ParseError -> Text
 renderParseError err =
     "JSON parse error at byte "

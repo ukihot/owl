@@ -2,7 +2,7 @@
 Module      : Haraglide.Locale
 Description : Locale tags, normalization, and pure locale resolution.
 
-A 'Locale' is an explicit value. Haraglide never resolves a locale
+A @Locale@ is an explicit value. Haraglide never resolves a locale
 implicitly: the caller decides once, at the outer shell of the program,
 using 'resolveLocale', and passes the result around.
 -}
@@ -30,7 +30,7 @@ newtype Locale = Locale Text
     deriving stock (Eq, Ord, Show)
 
 
-{- | Build a 'Locale' from a tag, normalizing case
+{- | Build a @Locale@ from a tag, normalizing case
 (language lowercase, script titlecase, region uppercase).
 Returns 'Nothing' for malformed tags.
 -}

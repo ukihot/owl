@@ -2,7 +2,7 @@
 Module      : Haraglide.Internal.Model
 Description : Message catalog model, parsing, and cross-locale validation.
 
-Catalogs are flattened into a 'Map' keyed by dotted path as they are
+Catalogs are flattened into a @Map@ keyed by dotted path as they are
 parsed. Cross-locale validation is a single merge of the two maps, so
 checking a catalog is linearithmic in the number of messages and never
 quadratic, however large the catalog grows.
@@ -62,6 +62,7 @@ data ParamType
     deriving stock (Eq, Ord, Show)
 
 
+-- | The JSON name of a parameter type.
 paramTypeName :: ParamType -> Text
 paramTypeName = \case
     PText -> "Text"
@@ -80,6 +81,7 @@ data Part
     deriving stock (Eq, Show)
 
 
+-- | The body of a message definition.
 data MessageBody
     = TextBody [Part]
     | PluralBody Text (Map PluralCategory [Part])
@@ -90,6 +92,7 @@ data MessageBody
     deriving stock (Eq, Show)
 
 
+-- | One message definition.
 data MessageDef = MessageDef {
     messagePath :: [Text]
     , messageParams :: Map Text ParamType
@@ -99,6 +102,7 @@ data MessageDef = MessageDef {
     deriving stock (Eq, Show)
 
 
+-- | A parsed message catalog for one locale.
 data CatalogDef = CatalogDef {
     catalogLocale :: Text
     , catalogMessages :: Map Text MessageDef
@@ -106,6 +110,7 @@ data CatalogDef = CatalogDef {
     deriving stock (Eq, Show)
 
 
+-- | A validation failure in a message catalog.
 data CatalogError = CatalogError {
     errorLocale :: Text
     , errorPath :: Text
@@ -114,6 +119,7 @@ data CatalogError = CatalogError {
     deriving stock (Eq, Show)
 
 
+-- | Render a catalog error for display.
 renderCatalogError :: CatalogError -> Text
 renderCatalogError err =
     errorLocale err
