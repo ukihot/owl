@@ -103,7 +103,8 @@ Drop `--rp=test` to use a local realm instead of `hasskey.test`.
 |---|---|
 | Windows 11 → iPhone | Registration and authentication verified on a device |
 | Windows 11 → Android | Implemented, not yet tested on a device |
-| macOS, Linux, FreeBSD | Portable core; BLE scanner not yet implemented |
+| Linux (BlueZ) → iPhone / Android | BLE scanner implemented; not yet tested on a device |
+| macOS, FreeBSD | Portable core; BLE scanner not yet implemented |
 | PXP BLE data channel (L2CAP) | Not yet implemented; the WebSocket tunnel is used |
 
 ## Installation notes
@@ -114,7 +115,7 @@ Drop `--rp=test` to use a local realm instead of `hasskey.test`.
 allow-newer: serialise:base, cborg:base, serialise:ghc-prim, cborg:ghc-prim, serialise:time
 ```
 
-On Windows, building needs the Windows 10/11 SDK (C++/WinRT headers). `Setup.hs` finds it through `WindowsSdkDir` or under `Program Files (x86)\Windows Kits\10`.
+On Windows, building needs the Windows 10/11 SDK (C++/WinRT headers). `Setup.hs` finds it through `WindowsSdkDir` or under `Program Files (x86)\Windows Kits\10`. On Linux, building needs the `gio-2.0` development files (e.g. `libglib2.0-dev` on Debian/Ubuntu), and scanning needs BlueZ running with a powered adapter.
 
 ## How it works
 

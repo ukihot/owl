@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Linux BLE scanner: BlueZ over D-Bus (GIO), same C ABI as the Windows
+  bridge. Not yet verified on a real device. Building on Linux needs the
+  `gio-2.0` development files.
+- Fixed a build failure on non-Windows platforms: `Word32`/`Word8` were
+  imported only under `mingw32_HOST_OS` but used unconditionally in
+  `BLEScanError`, so the package did not compile on Linux or macOS.
+
 ## 1.0.0.0 — 2026-12-10
 
 First release. Verified end to end with an iPhone from Windows 11

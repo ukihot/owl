@@ -86,12 +86,35 @@ Windows (`cbits/windows_ble.cpp`, `BluetoothLEAdvertisementWatcher`):
 - **Back-pressure.** When the queue is full the oldest candidate is dropped, so a flood of nearby advertisements cannot stall the scan.
 - **Cleanup failure.** If stopping or joining fails (HRESULT), the result is `BLEScannerCleanupFailed hresult originalFailure` and any advertisement found is discarded (fail closed). A handle whose join failed may still be in use, so it is leaked rather than freed. After an asynchronous exception, cleanup runs first and the exception is rethrown.
 
-macOS, Linux and FreeBSD BLE scanning is not implemented yet; everything above the scanner is portable.
+Linux (`cbits/linux_ble.c`, BlueZ over D-Bus via GIO) uses the same C ABI
+and queueing as the Windows bridge:
+
+- **Discovery.** The first powered `org.bluez.Adapter1` gets
+  `SetDiscoveryFilter` with `Transport = le` and `DuplicateData = true`
+  (the phone repeats the same service data while it waits), then
+  `StartDiscovery`. BlueZ refcounts discovery per D-Bus client, so the
+  scan coexists with other Bluetooth users and needs no extra privileges;
+  a raw HCI socket would need `CAP_NET_RAW` and fight BlueZ for the
+  adapter.
+- **Advertisements.** `PropertiesChanged` and `InterfacesAdded` for
+  `org.bluez.Device1` carry `ServiceData` keyed by UUID; the entry for
+  `0000fff9-…` is queued with the device address and address type
+  (`public`/`random` mapped to the Windows bridge's 0/1). A device first
+  seen through `PropertiesChanged` alone is completed with one `GetAll`.
+- **Failure.** No system bus, no BlueZ or no powered adapter is reported
+  by `create` as `BLEScannerUnavailable`, not by the first `next` call.
+  The adapter's power state is never changed.
+- **Lifetime.** A worker thread owns the `GMainContext`, the D-Bus
+  connection and the device cache. Destroy stops discovery on that
+  context and joins the thread before freeing anything.
+
+macOS and FreeBSD BLE scanning is not implemented yet; everything above the scanner is portable.
 
 ## 5. Build
 
 - GHC 9.14, `GHC2024`, `-Wall` with zero warnings.
 - Programs that use hasskey must be built with `-threaded`: `tls` and `websockets` use `registerDelay`, and the BLE FFI blocks.
+- On Linux the scanner links `gio-2.0` through `pkgconfig-depends`.
 - On Windows the C++/WinRT headers from the Windows SDK are compiled by GHC's bundled MinGW clang with `-std=c++20 -fms-extensions`; lld handles the `/alternatename` linker directives. `Setup.hs` passes the SDK paths in a `preBuild` hook (build info from `preConf` does not reach C++ compilation in Cabal 3.14 and later). The library links `WindowsApp`.
 - `tls` depends on `serialise` and `cborg`, whose upper bounds predate base 4.22 and time 1.15. `cabal.project` lifts exactly those bounds with `allow-newer`; projects that depend on hasskey need the same lines until Hackage revisions lift them:
 
