@@ -1,6 +1,6 @@
 {- | プレゼンター：帳簿の検査・ロックの解除・バックアップ・復元の結果を、示す行と終了コード（11.6）にする。
 
-検査は Error（終了コード 1）・Warning（3）・Info を分け、署名がまだないことによる限界を必ず示す（9.4.3、NFR-SEC-009）。
+検査は Error（終了コード 1）・Warning（3）・Info を分け、署名検証の範囲と限界を必ず示す（9.4.3、NFR-SEC-009）。
 環境の失敗は 4。
 -}
 module Interface.Presenter.Book.Maintenance
@@ -92,7 +92,7 @@ presentBackup lang = \case
             lang
             [ BackupWritten (T.pack (backupPath r)) (backupObjects r) (backupTxCount r)
             , OriginalsLeft (backupOriginalsLeft r)
-            , NotEncryptedYet
+            , BackupHandling
             ]
 
 

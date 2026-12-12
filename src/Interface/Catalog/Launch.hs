@@ -62,3 +62,4 @@ commandUsage = \case
         "owl init DIR --name NAME --entity ENTITY --fy-start DATE --office-name NAME --office-address ADDRESS --office-opened-on DATE"
     Migrate -> "owl migrate --to 2 [--dry-run] [--book DIR]"
     Recover -> "owl peer recover [--book DIR]"
+    RotateKeys -> "owl peer rotate-keys [--book DIR]"

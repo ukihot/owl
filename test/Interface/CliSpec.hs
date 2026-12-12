@@ -16,6 +16,12 @@ spec = describe "parseLaunch" $ do
         parseInvocation ["migrate", "--to", "3"] `shouldSatisfy` \case
             Left (CommandUsage _) -> True
             _ -> False
+    it "T6-02 parses peer rotate-keys with an optional book folder" $ do
+        parseInvocation ["peer", "rotate-keys"] `shouldBe` Right (RotateKeysBook ".")
+        parseInvocation ["peer", "rotate-keys", "--book", "books"] `shouldBe` Right (RotateKeysBook "books")
+        parseInvocation ["peer", "rotate-keys", "books"] `shouldSatisfy` \case
+            Left (CommandUsage _) -> True
+            _ -> False
     it "opens the working folder and starts hushway by default" $
         parseLaunch [] `shouldBe` Right (Launch "." (NetworkLive "0.0.0.0:4433" []))
     it "takes the book folder, where to listen and whom to dial" $

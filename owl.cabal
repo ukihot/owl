@@ -591,6 +591,7 @@ test-suite owl-test
         Infrastructure.IdGenSpec
         Infrastructure.PasskeySpec
         Infrastructure.Store.TxSpec
+        Infrastructure.Store.KeyRotationSpec
         Domain.Shared.ValidationSpec
         Domain.Shared.KernelSpec
         Domain.Book.AccountSpec

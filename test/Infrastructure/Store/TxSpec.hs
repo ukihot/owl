@@ -122,7 +122,7 @@ placeRaw root peer digestOf (h, es) = do
         Left missing -> fail ("no digest for " <> show missing)
         Right body -> do
             createDirectoryIfMissing True (takeDirectory (objectPath root objectId))
-            bytes <- encodeObject testKeys peer objectId (txBook h) 1 "Tx" body >>= either fail pure
+            bytes <- encodeObject testKeys peer objectId (txBook h) "Tx" body >>= either fail pure
             LBS.writeFile (objectPath root objectId) bytes
             pure (sha256 (LBS.toStrict (canonicalJson body)))
 

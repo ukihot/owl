@@ -39,7 +39,7 @@ data MaintenanceMessage
       BackupWritten Text Int Int
     | -- | 含めなかった原本の数
       OriginalsLeft Int
-    | NotEncryptedYet
+    | BackupHandling
     | -- | 照合したオブジェクトの数
       BackupIntact Int
     | -- | 復元：フォルダ・Tx の数
@@ -88,7 +88,7 @@ maintenanceText = \case
         Leftover path -> "Warning: a file left by an interrupted save: " <> path
         RemoveLeftovers -> "It is not a record. Delete it after checking."
         CheckLimits ->
-            "Note: records are checked for consistency, not signed yet; someone who can write the folder can still rewrite them consistently."
+            "Note: every stored object was decrypted and its signature verified. Someone with the keys can still rewrite the book, and deleting or rolling back the whole folder is only detected against this device's record or a backup."
         NoLock -> "The book is not locked."
         LockReleased pid peer since -> "Released the lock of process " <> pid <> " on device " <> peer <> " taken at " <> since <> "."
         BackupWritten path objects txs ->
@@ -103,7 +103,7 @@ maintenanceText = \case
             "Not included: "
                 <> T.show n
                 <> " evidence original(s). They stay where they are stored; back them up separately."
-        NotEncryptedYet -> "The backup is not encrypted yet; keep it as private as the book."
+        BackupHandling -> "The stored objects in the backup are encrypted and signed, but it also contains the recovery package; keep it as private as the book."
         BackupIntact n -> "The backup matches its manifest: " <> T.show n <> " objects."
         Restored dir txs -> "Restored " <> T.show txs <> " transactions to " <> dir <> " and replayed them."
         RestoredMatches -> "The restored book matches the book at the time of the backup."
@@ -140,12 +140,12 @@ maintenanceText = \case
         SeenUnreadable -> "Warning：この端末で受け入れた Manifest の番号の記録を読めないため、帳簿のフォルダの巻き戻しを検出できません。"
         Leftover path -> "Warning：中断した保存の残骸があります：" <> path
         RemoveLeftovers -> "記録ではありません。確かめてから削除してください。"
-        CheckLimits -> "注：記録の整合性を検査しましたが、まだ署名していません。フォルダに書き込める人は、整合したまま書き換えられます。"
+        CheckLimits -> "注：保存オブジェクトはすべて復号し、署名を検証しました。鍵を持つ人は帳簿を書き換えられますし、フォルダ全体の削除・巻き戻しは、この端末の記録やバックアップとの照合でしか検出できません。"
         NoLock -> "帳簿はロックされていません。"
         LockReleased pid peer since -> "プロセス " <> pid <> "（端末 " <> peer <> "、" <> since <> " に取得）のロックを解除しました。"
         BackupWritten path objects txs -> "バックアップを書きました：" <> path <> "（オブジェクト " <> T.show objects <> " 件、Tx " <> T.show txs <> " 件）"
         OriginalsLeft n -> "含めていないもの：証憑の原本 " <> T.show n <> " 件。保存先にあるので、別にバックアップしてください。"
-        NotEncryptedYet -> "バックアップはまだ暗号化されていません。帳簿と同じように管理してください。"
+        BackupHandling -> "バックアップ内の保存オブジェクトは暗号化・署名されていますが、復旧パッケージも含むため、帳簿と同じように管理してください。"
         BackupIntact n -> "バックアップは目録と一致しています：オブジェクト " <> T.show n <> " 件。"
         Restored dir txs -> "Tx " <> T.show txs <> " 件を " <> dir <> " に復元し、再生しました。"
         RestoredMatches -> "復元した帳簿は、バックアップした時点の帳簿と一致しています。"

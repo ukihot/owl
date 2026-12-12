@@ -116,7 +116,7 @@ telemetryText = \case
             PendingFound n -> T.show n <> " tx saved before the manifest: included on the next save"
             UnreachableFound n -> T.show n <> " stored tx not in the book: left out"
             LeftoversFound n -> T.show n <> " file(s) left by an interrupted save"
-            NotSignedYet -> "not signed or encrypted yet: only accidental damage is detected"
+            SignaturesVerified n -> "signatures verified: " <> T.show n <> " tx decrypted and checked against the signer key"
             TxSealed n digest -> "tx sealed sha256:" <> digest <> "… · manifest #" <> T.show n
     Japanese -> \case
         Listening addr -> addr <> " で待受中"
@@ -152,7 +152,7 @@ telemetryText = \case
             PendingFound n -> "Manifest の更新前の Tx " <> T.show n <> " 件：次の保存で含める"
             UnreachableFound n -> "帳簿に含まれない Tx " <> T.show n <> " 件：除外"
             LeftoversFound n -> "中断した保存の残骸 " <> T.show n <> " 件"
-            NotSignedYet -> "未署名・未暗号化：検出できるのは偶発的な破損だけ"
+            SignaturesVerified n -> "署名を検証：Tx " <> T.show n <> " 件を復号し、署名者の鍵と照合"
             TxSealed n digest -> "Tx を確定 sha256:" <> digest <> "… · Manifest #" <> T.show n
 
 
@@ -185,7 +185,7 @@ telemetryGlyph = \case
         NoRollback -> "✓"
         TxSealed _ _ -> "✓"
         PendingFound _ -> "·"
-        NotSignedYet -> "!"
+        SignaturesVerified _ -> "✓"
         RollbackUndetectable -> "!"
         LeftoversFound _ -> "!"
         UnreachableFound _ -> "!"

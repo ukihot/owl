@@ -17,7 +17,7 @@
   できるまで 'OriginalsUnsupported' で断る（未対応の操作を成功として扱わない）。
 * 端末ローカル領域（@.owl/@）・派生データ・秘密鍵は含めない。
 
-ponytail: 目録への署名（@signature@）は鍵（Phase 6）ができてから足す。
+目録そのものは平文だが、そのハッシュと末端を署名・暗号化した要約（@sealed@）を併記し、復元時に照合する。
 -}
 module Infrastructure.Backup
     ( BackupError (..)
@@ -184,7 +184,7 @@ backupBook keys book peer withOriginals dest now
                             publicCatalog = encodeCatalog peer now catalog
                             signedSummary = encodeSummary peer publicCatalog catalog
                         sealed <-
-                            encodeObject keys peer objectId repository 1 "BackupSummary" signedSummary >>= either fail pure
+                            encodeObject keys peer objectId repository "BackupSummary" signedSummary >>= either fail pure
                         BS.writeFile
                             (backupManifestFile temporary)
                             ( LBS.toStrict

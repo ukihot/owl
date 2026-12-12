@@ -93,8 +93,8 @@ data TrustCheck
       UnreachableFound Int
     | -- | 中断した保存の残骸の数
       LeftoversFound Int
-    | -- | 署名・暗号化がまだない（Phase 6）。検出できるのは偶発的な破損だけ
-      NotSignedYet
+    | -- | すべての保存オブジェクトを復号し、署名を検証した（オブジェクトの数）
+      SignaturesVerified Int
     | -- | Tx を保存した（Manifest の seq・TxDigest の先頭）
       TxSealed Word64 Text
     deriving stock (Eq, Show)

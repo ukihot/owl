@@ -38,6 +38,7 @@ module Infrastructure.OpenBook
     , displayRecoveryCode
     , readRecoveryCode
     , recoverBookKeys
+    , rotateBookKeys
     )
 where
 
@@ -75,7 +76,7 @@ import Infrastructure.Crypto.Recovery
     , recoveryWords
     )
 import Infrastructure.IdGen (newIdSupply)
-import Infrastructure.Store.Initialize (initializeBook, initializeBookWith, recoverBookKeys)
+import Infrastructure.Store.Initialize (initializeBook, initializeBookWith, recoverBookKeys, rotateBookKeys)
 import Infrastructure.Store.Manifest (Manifest (..))
 import Infrastructure.Store.Migration (migrateBook)
 import Infrastructure.Store.Tx
@@ -163,6 +164,7 @@ trustChecks b
         ( case reportProblems report of
             [] ->
                 ChainVerified (Map.size (storedTxs b))
+                    : SignaturesVerified (Map.size (storedTxs b))
                     : [ManifestMatched (manifestSeq m) (Map.size (manifestTips m)) | Just (m, _) <- [storedManifest b]]
             problems -> [IntegrityBroken (length problems)]
         )

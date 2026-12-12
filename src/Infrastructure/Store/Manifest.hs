@@ -5,7 +5,7 @@
 * @tips@ は Tx DAG の末端と 'TxDigest'。末端から親の 'TxDigest' をたどれば、すべての Tx が保護される。
 * @.owl/state/manifest-seen.toml@ に、各端末について最後に受け入れた @seq@ を置き、巻き戻しを検出する（9.4.3）。
 
-ponytail: 署名（Phase 6）と、組織・Epoch・鍵の版の欄（Phase 6・8）はまだない。
+Envelope が署名と暗号化を担い、鍵の版は Envelope の見出しに記録される。組織・Epoch の欄は Phase 8。
 -}
 module Infrastructure.Store.Manifest
     ( Manifest (..)
@@ -163,7 +163,7 @@ saveManifest keys root book objectId m = do
 
 
 sealManifest :: KeyStore -> BookId -> UUID -> Manifest -> IO (Either String LBS.ByteString)
-sealManifest keys book objectId m = encodeObject keys (manifestPeer m) objectId book 1 "Manifest" (encodeManifest book m)
+sealManifest keys book objectId m = encodeObject keys (manifestPeer m) objectId book "Manifest" (encodeManifest book m)
 
 
 hashOf :: BookId -> Manifest -> ManifestHash

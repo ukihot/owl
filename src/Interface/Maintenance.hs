@@ -51,6 +51,7 @@ runMaintenance keys peer invocation = do
         InitBook book options -> Just <$> initBook lang keys peer book options
         MigrateBook book dry -> Just <$> runMigration keys peer book dry
         RecoverBook book -> Just <$> runRecovery keys peer book
+        RotateKeysBook book -> Just <$> runRotation keys peer book
         CheckBook book -> Just . presentCheck lang <$> checkBook keys peer book
         UnlockBook book -> Just . presentUnlock lang <$> unlockBook book
         BackupBook book dest originals -> Just . presentBackup lang <$> backupBook keys book peer originals dest now
@@ -151,3 +152,33 @@ runRecovery keys peer root = do
                             checkBook keys peer root >>= \case
                                 Left e -> pure (Outcome (Notice Failed [T.pack (show e)]) 1)
                                 Right checked -> pure (Outcome (Notice Succeeded ["復旧した鍵で検証した Tx の数 " <> T.show (checkedTxs checked)]) 0)
+
+
+
+runRotation :: KeyStore -> UUID -> FilePath -> IO Outcome
+runRotation keys peer root = do
+    terminal <- hIsTerminalDevice stdin
+    if not terminal
+        then pure (Outcome (Notice Failed ["復旧コードの入力には端末が必要です。"]) 1)
+        else do
+            TIO.hPutStrLn stderr "復旧コードの 24 語を 1 行で入力してください。"
+            input <- bracket (hGetEcho stdin) (hSetEcho stdin) \_ -> do
+                hSetEcho stdin False
+                BS.hGetLine stdin
+            case readRecoveryCode input of
+                Left reason -> pure (Outcome (Notice Failed [T.pack reason]) 1)
+                Right code ->
+                    rotateBookKeys keys root peer code >>= \case
+                        Left e -> pure (Outcome (Notice Failed [T.pack (show e)]) 1)
+                        Right version ->
+                            pure
+                                ( Outcome
+                                    ( Notice
+                                        Succeeded
+                                        [ "データ暗号化鍵を更新しました（新しい版 "
+                                            <> T.show version
+                                            <> "）。古い記録は古い版の鍵でそのまま読めます。"
+                                        ]
+                                    )
+                                    0
+                                )

@@ -2,7 +2,7 @@
 
 会計上の意味を持つ情報は置かない（DEC-004）。帳簿の ID は 'BookCreated' の帳簿 ID と一致しなければならず（INV-016）、
 読込で各 Tx の @repository@ と照らし合わせる。
-ponytail: 組織 ID（@book.organization@）は Organization（Phase 6・8）を作るときに足す。
+ponytail: 組織 ID（@book.organization@）は Organization（Phase 8）を作るときに足す。
 -}
 module Infrastructure.Store.Identity
     ( bookFormat

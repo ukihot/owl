@@ -16,7 +16,7 @@
 | 3 | P0 | 証憑と法定保存のドメイン | 完了（拠点・取引先の View と画面は Phase 10） |
 | 4 | P0 | Storage Provider・検索・税務調査向けの出力 | 未着手 |
 | 5 | P0 | Canonical Store・バックアップと復元 | 完了 |
-| 6 | P0 | 暗号・鍵・データ移行 | 未着手 |
+| 6 | P0 | 暗号・鍵・データ移行 | 完了（一部は Phase 8 の Membership に依存） |
 | 7 | P0 | Rust の workspace・IPC・プロセスの監督・justfile・CI | 一部 |
 | 8 | P0 | Exporter の確認・2 台の接続・Peer の認証・ペアリング・Membership | 一部 |
 | 9 | P0 | 2 台の同期 | 一部（Gossip・再送・送信の待ち行列） |
@@ -84,21 +84,21 @@
 
 | ID | 項目 | 状態 | 実装 | 残り |
 | --- | --- | --- | --- | --- |
-| T5-01 | Envelope と保存オブジェクト・用途とアルゴリズム ID を持つハッシュの型（9.2） | 完了 | `Domain/Shared/Digest`（`Digest p`・`sha256/<用途>/1`）・`Store.Object` | 暗号は T6-01。それまで Envelope の `aead` は `none/0`（T6-01 で拒否する） |
+| T5-01 | Envelope と保存オブジェクト・用途とアルゴリズム ID を持つハッシュの型（9.2） | 完了 | `Domain/Shared/Digest`（`Digest p`・`sha256/<用途>/1`）・`Store.Object` | — |
 | T5-02 | Tx DAG（親 Tx の集合、9.3） | 完了 | `Codec`（Tx 本体の形式 2：親を Tx ID と `TxDigest` で参照）・`Store.Tx` | — |
-| T5-03 | Manifest（9.4） | 完了 | `Store.Manifest`（端末ごと・seq・前の Manifest のハッシュ・末端・Tx の数）・巻き戻しの検出・`Engine.watchBook` の告知 | 署名は T6-01 |
+| T5-03 | Manifest（9.4） | 完了 | `Store.Manifest`（端末ごと・seq・前の Manifest のハッシュ・末端・Tx の数）・巻き戻しの検出・`Engine.watchBook` の告知 | — |
 | T5-04 | 原子的な書込（ロック・fsync・rename、9.5） | 完了 | `Store.Layout`（`withLock`・`writeDurably`）・`owl unlock`・9.5.3 の障害の注入 | — |
-| T5-05 | 読込・検証・再生（9.6） | 完了 | `Store.Tx.loadBook`（照合の失敗は照会のみ・Equivocation の拒否）・`owl check`・右下の確認の表示 | 状態キャッシュ（9.13）は暗号の後（Phase 6） |
+| T5-05 | 読込・検証・再生（9.6） | 完了 | `Store.Tx.loadBook`（照合の失敗は照会のみ・Equivocation の拒否）・`owl check`・右下の確認の表示 | 状態キャッシュ（9.13）は未実装（毎回すべて読む。性能の話で、正しさには影響しない） |
 | T5-06 | 形式の版（9.7） | 完了 | `owl.toml` の `book.format`・Envelope・Tx 本体・Manifest・目録の版 | — |
-| T5-07 | バックアップと復元（9.14） | 完了 | `Infrastructure/Backup`・`owl backup`・`owl backup verify`・`owl restore` | 目録の署名は T6-01。差分・遠隔・世代管理・自動のバックアップは候補（未定） |
+| T5-07 | バックアップと復元（9.14） | 完了 | `Infrastructure/Backup`・`owl backup`・`owl backup verify`・`owl restore` | 目録のハッシュと末端は署名・暗号化した要約で照合する。差分・遠隔・世代管理・自動のバックアップは候補（未定） |
 
-## Phase 6：暗号・鍵・データ移行（未着手）
+## Phase 6：暗号・鍵・データ移行（完了）
 
 | ID | 項目 | 状態 | 実装 | 残り |
 | --- | --- | --- | --- | --- |
-| T6-01 | 正規化 JSON・Ed25519 の署名・XChaCha20-Poly1305 の暗号化（9.8） | 未着手 | — | 改ざん・鍵違い・差替えの異常系（P-20） |
-| T6-02 | 鍵の保管・包装・更新・復旧コード | 未着手 | — | `owl init` で復旧コードを表示する |
-| T6-03 | データ移行（9.16、`owl migrate`） | 未着手 | — | 移行の照合がすべて一致する |
+| T6-01 | 正規化 JSON・Ed25519 の署名・XChaCha20-Poly1305 の暗号化（9.8） | 完了 | `Infrastructure.Crypto`（crypton）・`Crypto.Envelope`（RFC 8785 正規化・アルゴリズム ID・AAD に見出し）・Tx/Manifest/バックアップ要約の封印と読込時の検証。改ざん・鍵違い・差替えは拒否（P-20 テスト） | — |
+| T6-02 | 鍵の保管・包装・更新・復旧コード | 完了 | `Crypto.KeyStore`（OS 資格情報ストア、fail-closed）・鍵包装（X25519+HKDF、往復テスト）・`owl init` の復旧コード表示と確認・復旧パッケージ（全 DEK/EEK 版、Argon2id）・`owl peer recover`・`owl peer rotate-keys`（新版で以後のオブジェクトを暗号化、古い版は保持、分岐中は拒否） | 新端末への `KeyEnvelope` 配布は Membership（Phase 8、T8-04/T8-05）と一緒に。状態キャッシュ（9.13）の暗号化は未実装 |
+| T6-03 | データ移行（9.16、`owl migrate`） | 完了 | `Store.Migration`（`--dry-run`、移行前後の状態・件数・完全性の照合、一致したときだけ切替、移行元は `.migrated-v1/` に保全） | 旧形式の証憑原本（`evidence/sha256/`）がある帳簿は、Storage Provider（Phase 4）ができるまで中止する |
 
 ## Phase 7：Rust の workspace・IPC・プロセスの監督（一部）
 

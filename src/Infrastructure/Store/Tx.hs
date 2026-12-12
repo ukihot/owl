@@ -13,7 +13,7 @@
 読込（'loadBook'、9.6.1）：@owl.toml@ → すべてのオブジェクトの Envelope と body（正規化・版）→ 自端末の Manifest →
 目録の照合（9.4.2）→ 親の 'TxDigest' の照合 → 線形化 → 再生。
 
-ponytail: 状態キャッシュ（9.13.1）はデータ暗号化鍵（Phase 6）で暗号化して置くので、それまでは毎回すべてを読む。
+ponytail: 状態キャッシュ（9.13.1）は未実装。毎回すべてを読み、復号と署名検証を行う（性能より正しさを優先）。
 -}
 module Infrastructure.Store.Tx
     ( StoreError (..)
@@ -350,7 +350,7 @@ appendMigratedTx keys origin root peer expected header events = guarded $ withLo
                                     tips
                                     (Map.size (storedTxs current) + 1)
                                     (txRecordedAt header)
-                        sealed <- encodeObject keys peer objectId book 1 "Tx" body >>= either fail pure
+                        sealed <- encodeObject keys peer objectId book "Tx" body >>= either fail pure
                         sealedManifest <- sealManifest keys book (ids 1) manifest >>= either fail pure
                         when (Map.null (storedTxs current) && null (reportUnreachable (storedReport current))) $
                             saveIdentity root book

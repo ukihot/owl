@@ -124,7 +124,7 @@ mood = \case
         NoRollback -> Good
         TxSealed _ _ -> Good
         PendingFound _ -> Calm
-        NotSignedYet -> Calm
+        SignaturesVerified _ -> Good
         RollbackUndetectable -> Bad
         LeftoversFound _ -> Bad
         UnreachableFound _ -> Bad
