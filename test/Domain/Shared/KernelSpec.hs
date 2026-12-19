@@ -28,8 +28,8 @@ spec = do
             RefFact (Id u) `shouldNotBe` RefDecision (Id u)
 
     describe "5.4 Actor" $ do
-        it "accepts a user name" $ mkUser "owner" `shouldBe` Right (User "owner")
-        it "trims the user name" $ mkUser "  owner \n" `shouldBe` Right (User "owner")
+        it "accepts a user name" $ mkUser "owner" `shouldBe` Right (declaredUser "owner")
+        it "trims the user name" $ mkUser "  owner \n" `shouldBe` Right (declaredUser "owner")
         it "rejects an empty user name" $ mkUser "" `shouldBe` Left EmptyActorName
         it "rejects a whitespace-only user name" $ mkUser " \t" `shouldBe` Left EmptyActorName
 

@@ -6,29 +6,30 @@ module Interface.View.Header
 where
 
 import Brick.Types (Location (..), Widget)
-import Brick.Widgets.Border (hBorder)
 import Brick.Widgets.Core (Padding (..), hBox, padLeft, translateLayer, txt, vBox, withAttr)
 import Data.List (intersperse)
 import Data.Text (Text)
 
+import Interface.Preferences (Theme)
 import Interface.View.Name (Name)
-import Interface.View.Theme (helpAttr, selectedAttr)
+import Interface.View.Retro (badge, divider)
+import Interface.View.Theme (borderStyleFor, helpAttr)
 
 
--- | 区切り・道筋（最初が出発点）・版の表示。
-drawHeader :: Text -> [Text] -> Text -> Widget Name
-drawHeader separator crumbs version =
+-- | 区切り・道筋（最初が出発点、今の画面は札）・版の札と、テーマの罫線。
+drawHeader :: Theme -> Text -> [Text] -> Text -> Widget Name
+drawHeader theme separator crumbs version =
     vBox
         [ hBox
             ( intersperse (withAttr helpAttr (txt separator)) (marked crumbs)
-                <> [padLeft Max (withAttr helpAttr (txt version))]
+                <> [padLeft Max (badge version)]
             )
-        , hBorder
+        , divider (borderStyleFor theme)
         ]
     where
         marked = \case
             [] -> []
-            [current] -> [withAttr selectedAttr (txt current)]
+            [current] -> [badge current]
             c : cs -> withAttr helpAttr (txt c) : marked cs
 
 

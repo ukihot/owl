@@ -6,7 +6,7 @@ import Test.Hspec
 import Domain.Assessment
 import Domain.Fact (KnowledgeInput (..))
 import Domain.Period.FiscalYear (PeriodId (..))
-import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.Actor (declaredUser)
 import Domain.Shared.Ref (EntityRef (..))
 import Support.Fixtures
 
@@ -27,7 +27,7 @@ spec = describe "FR-CHG-002 FR-CHG-003" $ do
                 (Yes why)
                 (Undetermined why)
                 conclusion
-        proposal content = ProposeAssessment assessment (AssessmentInput content why [] (User "owner") date)
+        proposal content = ProposeAssessment assessment (AssessmentInput content why [] (declaredUser "owner") date)
         run content = decide ctx (proposal content) emptyAssessments
     it "E1 E2 E3 rejects contradictions between the conclusion, information and report stage" $ do
         run (observation PriorPeriodError (No why)) `shouldBe` Left [InformationDidNotExist]
@@ -44,7 +44,7 @@ spec = describe "FR-CHG-002 FR-CHG-003" $ do
                     proposedState = applyEvent emptyAssessments proposed
                     value = Measure "影響額" (yen 1) "当期利益" (yen 3)
                     claim = MaterialityInput (assessment :| []) [] [value] [QualitativeFactor Fraud False "検討済み"] NotMaterial
-                    evaluate = ProposeAssessment (mkId 4) (AssessmentInput claim why [] (User "owner") date)
+                    evaluate = ProposeAssessment (mkId 4) (AssessmentInput claim why [] (declaredUser "owner") date)
                 decide ctx evaluate proposedState `shouldBe` Left [InvalidErrorAssessment assessment]
                 case decide ctx (ConfirmAssessment assessment) proposedState of
                     Right [confirmed] -> do
@@ -69,7 +69,13 @@ spec = describe "FR-CHG-002 FR-CHG-003" $ do
                         ctx
                         ( ProposeAssessment
                             (mkId 4)
-                            (AssessmentInput (MaterialityInput (assessment :| []) [] [] [] conclusion) why [] (User "owner") date)
+                            ( AssessmentInput
+                                (MaterialityInput (assessment :| []) [] [] [] conclusion)
+                                why
+                                []
+                                (declaredUser "owner")
+                                date
+                            )
                         )
                         state
                 let

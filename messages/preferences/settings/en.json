@@ -16,6 +16,7 @@
   },
   "theme": {
     "amber": { "text": "amber" },
+    "retro": { "text": "retro arcade" },
     "monochrome": { "text": "monochrome" },
     "phosphor": { "text": "phosphor green" }
   },

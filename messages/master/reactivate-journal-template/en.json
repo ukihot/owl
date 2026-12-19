@@ -1,0 +1,19 @@
+{
+  "title": {
+    "text": "Resume using a journal template"
+  },
+  "field": {
+    "reactivateJournalTemplateTemplate": {
+      "text": "Journal template"
+    },
+    "reactivateJournalTemplateReason": {
+      "text": "Reason"
+    }
+  },
+  "done": {
+    "$params": {
+      "template": "Text"
+    },
+    "text": "Resumed using journal template {template}."
+  }
+}

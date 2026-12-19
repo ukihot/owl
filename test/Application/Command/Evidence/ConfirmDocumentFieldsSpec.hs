@@ -42,6 +42,8 @@ request evidence =
         , cfIssuer = Just "  "
         , cfRecipient = Nothing
         , cfRegistrationNumber = Just "T1234567890123"
+        , cfContent = Just "機材"
+        , cfTaxBreakdown = Just [(1 / 10, 100000, 10000)]
         }
 
 
@@ -89,7 +91,18 @@ spec = describe "confirmDocumentFields" $ do
         confirmDocumentFields
             (envOn 3)
             s
-            (ConfirmDocumentFieldsRequest shown Nothing Nothing Nothing (Just " ") Nothing Nothing Nothing)
+            ( ConfirmDocumentFieldsRequest
+                shown
+                Nothing
+                Nothing
+                Nothing
+                (Just " ")
+                Nothing
+                Nothing
+                Nothing
+                Nothing
+                Nothing
+            )
             `shouldSatisfy` isRejected
     it "rejects an unknown evidence before reaching the domain" $ do
         (s, _, _) <- withEvidence

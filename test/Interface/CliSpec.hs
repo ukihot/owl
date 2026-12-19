@@ -1,14 +1,28 @@
 -- | 起動の引数（設計書 11.7.1・9.9）：帳簿のフォルダと、通信の表示に何を流すか。
 module Interface.CliSpec (spec) where
 
+import Data.Time.Calendar (fromGregorian)
 import Test.Hspec
 
+import Data.Text qualified as T
+
 import Domain.Membership (MemberRole (..))
+import Interface.Catalog.Language (Language (..))
+import Interface.Catalog.Launch (launchErrorText, usageText)
 import Interface.Cli
+import Query.Export (ExportFormat (..))
+import Query.Traceability (Direction (..))
+
+import Domain.Actor.Registry qualified as ActorRegistry
 
 
 spec :: Spec
 spec = describe "parseLaunch" $ do
+    it "UX-019 names an unknown command and shows usage in Japanese" $ do
+        launchErrorText Japanese (UnknownCommand "unknowncmd")
+            `shouldSatisfy` T.isInfixOf "unknowncmd"
+        usageText Japanese `shouldSatisfy` T.isInfixOf "inspection|hledger|advisor"
+        usageText Japanese `shouldSatisfy` T.isInfixOf "[--format csv|json|text|hledger]"
     it "AC-079 rejects inverted export ranges before opening a book" do
         parseInvocation
             ["compliance", "export", "--from", "2026-02-01", "--to", "2026-01-01", "--out", "new"]
@@ -261,3 +275,283 @@ spec = describe "parseLaunch" $ do
             parseInvocation ["peer", "recover"] `shouldBe` Right (RecoverBook ".")
             parseInvocation ["peer", "rotate-keys", "--book", "books"]
                 `shouldBe` Right (RotateKeysBook "books")
+
+    describe "owl actor / signin / signout / whoami（設計書 6.25.7）" $ do
+        it "FR-ACT-001 parses setup, invite, join, list, show, role, retire, revoke and policy" $ do
+            parseInvocation ["actor", "setup", "Alice"]
+                `shouldBe` Right (Actors "." (SetupActorAction "Alice" False Nothing False))
+            parseInvocation
+                ["actor", "setup", "Alice", "--passkey", "--label", "phone", "--require-approval"]
+                `shouldBe` Right (Actors "." (SetupActorAction "Alice" True (Just "phone") True))
+            parseInvocation ["actor", "invite", "Bob", "--role", "owner"]
+                `shouldBe` Right (Actors "." (InviteActorAction "Bob" ActorRegistry.Owner))
+            parseInvocation ["actor", "invite", "--passkey-for", "ACT-12345678"]
+                `shouldBe` Right (Actors "." (InvitePasskeyAction "ACT-12345678"))
+            parseInvocation ["actor", "join", "owl-actor-invite/1.secret"]
+                `shouldBe` Right
+                    (Actors "." (JoinActorAction (SecretText "owl-actor-invite/1.secret") Nothing))
+            parseInvocation ["actor", "list"] `shouldBe` Right (Actors "." ListActorsAction)
+            parseInvocation ["actor", "show", "Alice"]
+                `shouldBe` Right (Actors "." (ShowActorAction (Just "Alice")))
+            parseInvocation ["actor", "role", "Alice", "member"]
+                `shouldBe` Right (Actors "." (ChangeActorRoleAction "Alice" ActorRegistry.Member))
+            parseInvocation ["actor", "retire", "Alice", "--reason", "退職"]
+                `shouldBe` Right (Actors "." (RetireActorAction "Alice" "退職"))
+            parseInvocation ["actor", "passkey", "revoke", "Alice", "phone", "--reason", "紛失"]
+                `shouldBe` Right (Actors "." (RevokePasskeyAction "Alice" "phone" "紛失"))
+            parseInvocation ["actor", "policy", "require"]
+                `shouldBe` Right (Actors "." (ActorPolicyAction True))
+            parseInvocation ["actor", "policy", "optional", "--book", "books"]
+                `shouldBe` Right (Actors "books" (ActorPolicyAction False))
+        it "FR-ACT-010 parses signin, signout and whoami" $ do
+            parseInvocation ["signin"] `shouldBe` Right (SignInBook "." Nothing)
+            parseInvocation ["signin", "Alice", "--book", "books"]
+                `shouldBe` Right (SignInBook "books" (Just "Alice"))
+            parseInvocation ["signout"] `shouldBe` Right (SignOutBook ".")
+            parseInvocation ["whoami", "--book", "books"] `shouldBe` Right (WhoAmIBook "books")
+        it "FR-ACT-001 refuses unknown subcommands, roles and missing reasons" $
+            map
+                parseInvocation
+                [ ["actor"]
+                , ["actor", "bogus"]
+                , ["actor", "setup"]
+                , ["actor", "invite", "Bob", "--role", "admin"]
+                , ["actor", "retire", "Alice"]
+                , ["actor", "passkey", "revoke", "Alice", "phone"]
+                , ["actor", "policy", "sometimes"]
+                , ["actor", "list", "--passkey"]
+                ]
+                `shouldBe` replicate 8 (Left (CommandUsage Actor))
+
+    describe "owl trace / graph / explain（設計書 6.13・11.2）" $ do
+        it "FR-TRC-011 parses trace with direction and book" $ do
+            parseInvocation ["trace", "JE-12345678"]
+                `shouldBe` Right (ExplainBook "." (TraceAction "JE-12345678" Both))
+            parseInvocation ["trace", "JE-12345678/2", "--up", "--book", "books"]
+                `shouldBe` Right (ExplainBook "books" (TraceAction "JE-12345678/2" Upstream))
+            parseInvocation ["trace", "EVD-12345678", "--down"]
+                `shouldBe` Right (ExplainBook "." (TraceAction "EVD-12345678" Downstream))
+        it "FR-GRP-008 FR-GRP-010 parses graph depth, limit, direction and as-of" $ do
+            parseInvocation ["graph", "JE-12345678/2"]
+                `shouldBe` Right (ExplainBook "." (GraphAction "JE-12345678/2" 10 50 Both AsOfCurrent))
+            parseInvocation
+                ["graph", "JE-12345678", "--depth", "3", "--limit", "5", "--as-of", "2027-02-28"]
+                `shouldBe` Right
+                    ( ExplainBook
+                        "."
+                        (GraphAction "JE-12345678" 3 5 Both (AsOfDayInput (fromGregorian 2027 2 28)))
+                    )
+            parseInvocation ["graph", "JE-12345678", "--at", "TX-12345678"]
+                `shouldBe` Right
+                    (ExplainBook "." (GraphAction "JE-12345678" 10 50 Both (AsOfTxInput "TX-12345678")))
+        it "FR-TRC-013 parses explain for a record, a balance and a figure" $ do
+            parseInvocation ["explain", "DEC-12345678"]
+                `shouldBe` Right (ExplainBook "." (ExplainAction (ExplainEntity "DEC-12345678")))
+            parseInvocation ["explain", "balance", "2012", "--as-of", "2027-12-31"]
+                `shouldBe` Right
+                    ( ExplainBook
+                        "."
+                        (ExplainAction (ExplainBalance "2012" (Just (fromGregorian 2027 12 31))))
+                    )
+            parseInvocation ["explain", "figure", "RPT-12345678", "account:2012"]
+                `shouldBe` Right
+                    (ExplainBook "." (ExplainAction (ExplainFigure "RPT-12345678" "account:2012")))
+        it "refuses malformed trace, graph and explain arguments" $
+            map
+                parseInvocation
+                [ ["trace"]
+                , ["trace", "a", "b"]
+                , ["trace", "a", "--up", "--down"]
+                , ["trace", "a", "--bogus"]
+                , ["graph"]
+                , ["graph", "a", "--depth", "deep"]
+                , ["graph", "a", "--as-of", "2027-02-28", "--at", "TX-12345678"]
+                , ["graph", "a", "--as-of", "not-a-date"]
+                , ["explain"]
+                , ["explain", "balance"]
+                , ["explain", "figure", "RPT-12345678"]
+                , ["explain", "a", "b", "c"]
+                ]
+                `shouldSatisfy` all \case
+                    Left (CommandUsage _) -> True
+                    _ -> False
+
+    describe "owl export（設計書 10.4）" $ do
+        it "FR-EXP-002 parses journal with CSV by default and filters in any order" $ do
+            parseInvocation ["export", "journal"]
+                `shouldBe` Right
+                    ( ExportBook
+                        "."
+                        (ExportAction ExportJournal Nothing ExportCsv Nothing Nothing Nothing Nothing Nothing Nothing Nothing)
+                    )
+            parseInvocation
+                [ "export"
+                , "journal"
+                , "--counterparty"
+                , "CP-12345678"
+                , "--out"
+                , "journal.json"
+                , "--format"
+                , "json"
+                , "--from"
+                , "2027-02-01"
+                , "--to"
+                , "2027-02-28"
+                , "--account"
+                , "2012"
+                , "--book"
+                , "books"
+                ]
+                `shouldBe` Right
+                    ( ExportBook
+                        "books"
+                        ( ExportAction
+                            ExportJournal
+                            Nothing
+                            ExportJson
+                            (Just "journal.json")
+                            Nothing
+                            (Just (fromGregorian 2027 2 1))
+                            (Just (fromGregorian 2027 2 28))
+                            Nothing
+                            (Just "2012")
+                            (Just "CP-12345678")
+                        )
+                    )
+        it "FR-EXP-003 FR-EXP-004 FR-EXP-001 parses report, trace and all with their formats" $ do
+            parseInvocation ["export", "report", "RPT-12345678", "--format", "text", "--period", "2027-03"]
+                `shouldBe` Right
+                    ( ExportBook
+                        "."
+                        ( ExportAction
+                            ExportReport
+                            (Just "RPT-12345678")
+                            ExportText
+                            Nothing
+                            (Just "2027-03")
+                            Nothing
+                            Nothing
+                            Nothing
+                            Nothing
+                            Nothing
+                        )
+                    )
+            parseInvocation ["export", "trace", "JE-12345678", "--at", "TX-12345678"]
+                `shouldBe` Right
+                    ( ExportBook
+                        "."
+                        ( ExportAction
+                            ExportTrace
+                            (Just "JE-12345678")
+                            ExportJson
+                            Nothing
+                            Nothing
+                            Nothing
+                            Nothing
+                            (Just "TX-12345678")
+                            Nothing
+                            Nothing
+                        )
+                    )
+            parseInvocation ["export", "all", "--out", "all.json"]
+                `shouldBe` Right
+                    ( ExportBook
+                        "."
+                        ( ExportAction
+                            ExportAll
+                            Nothing
+                            ExportJson
+                            (Just "all.json")
+                            Nothing
+                            Nothing
+                            Nothing
+                            Nothing
+                            Nothing
+                            Nothing
+                        )
+                    )
+        it "FR-EXP-005 refuses conflicting, inverted and inapplicable options" $
+            map
+                parseInvocation
+                [ ["export"]
+                , ["export", "bogus"]
+                , ["export", "journal", "JE-12345678"]
+                , ["export", "all", "JE-12345678"]
+                , ["export", "trace", "--format", "csv"]
+                , ["export", "all", "--format", "text"]
+                , ["export", "journal", "--format", "text"]
+                , ["export", "journal", "--format", "xml"]
+                , ["export", "journal", "--period", "2027-02", "--from", "2027-02-01"]
+                , ["export", "journal", "--from", "2027-02-28", "--to", "2027-02-01"]
+                , ["export", "journal", "--period", "2027-13"]
+                , ["export", "journal", "--period", "2027-2"]
+                , ["export", "report", "--counterparty", "CP-12345678"]
+                , ["export", "trace", "--account", "2012"]
+                , ["export", "journal", "--out"]
+                , ["export", "journal", "--out", "a", "--out", "b"]
+                , ["export", "journal", "--bogus", "x"]
+                , ["export", "journal", "--from", "not-a-date"]
+                ]
+                `shouldBe` replicate 18 (Left (CommandUsage Export))
+        it "T15-01 T15-02 T15-03 parses inspection, hledger and advisor exports" $ do
+            parseInvocation ["export", "inspection"]
+                `shouldBe` Right
+                    ( ExportBook
+                        "."
+                        ( ExportAction
+                            ExportInspection
+                            Nothing
+                            ExportJson
+                            Nothing
+                            Nothing
+                            Nothing
+                            Nothing
+                            Nothing
+                            Nothing
+                            Nothing
+                        )
+                    )
+            parseInvocation ["export", "hledger", "--format", "hledger", "--out", "books.journal"]
+                `shouldBe` Right
+                    ( ExportBook
+                        "."
+                        ( ExportAction
+                            ExportHledger
+                            Nothing
+                            ExportHledgerFormat
+                            (Just "books.journal")
+                            Nothing
+                            Nothing
+                            Nothing
+                            Nothing
+                            Nothing
+                            Nothing
+                        )
+                    )
+            parseInvocation ["export", "advisor", "blue-return", "--format", "text"]
+                `shouldBe` Right
+                    ( ExportBook
+                        "."
+                        ( ExportAction
+                            ExportAdvisor
+                            (Just "blue-return")
+                            ExportText
+                            Nothing
+                            Nothing
+                            Nothing
+                            Nothing
+                            Nothing
+                            Nothing
+                            Nothing
+                        )
+                    )
+            map
+                parseInvocation
+                [ ["export", "inspection", "--format", "csv"]
+                , ["export", "inspection", "--account", "2012"]
+                , ["export", "hledger", "--format", "json"]
+                , ["export", "hledger", "--counterparty", "CP-12345678"]
+                , ["export", "advisor", "bogus"]
+                , ["export", "advisor", "blue-return", "--account", "2012"]
+                ]
+                `shouldBe` replicate 6 (Left (CommandUsage Export))

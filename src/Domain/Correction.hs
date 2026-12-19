@@ -40,7 +40,6 @@ import Domain.Clearing
     , origination
     , resolution
     )
-import Domain.Counterparty (CounterpartyState)
 import Domain.Ledger.Journal
     ( EntryId
     , JournalCommand (..)
@@ -51,6 +50,9 @@ import Domain.Ledger.Journal
     , findEntry
     , lineIds
     )
+import Domain.Management (ManagementState)
+import Domain.Master.Counterparty (CounterpartyState)
+import Domain.Master.Office (OfficeState)
 import Domain.Period.FiscalYear (PeriodLookupResult)
 import Domain.Shared.Id (LineId)
 import Domain.Shared.Money (minor, toMoney)
@@ -66,6 +68,8 @@ data CorrectionContext = CorrectionContext {
     , correctionPeriodOf :: Day -> PeriodLookupResult
     , correctionBookStart :: Maybe Day
     , correctionCounterparties :: CounterpartyState
+    , correctionManagement :: ManagementState
+    , correctionOffices :: OfficeState
     }
 
 
@@ -153,6 +157,8 @@ postingContextFor ctx ledger clearings =
         , bookStart = correctionBookStart ctx
         , findActiveClearingsOnEntry = map clearingId . findActiveClearingsForEntry ledger clearings
         , counterparties = correctionCounterparties ctx
+        , management = correctionManagement ctx
+        , offices = correctionOffices ctx
         }
 
 

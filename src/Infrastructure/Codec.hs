@@ -19,7 +19,10 @@ module Infrastructure.Codec
     , parseStored
     , TxBody (..)
     , encodeTxBody
+    , encodeTxBodyWithProofs
     , decodeTxBody
+    , approvalDigest
+    , proofDigest
     , decodeDevelopmentTx
     , recordMigration
     , version
@@ -60,23 +63,27 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.UUID.Types qualified as UUID
 
-import Domain.Book (TxHeader (..), TxLink (..))
+import Domain.Actor.Approval (ActorClaim (..))
+import Domain.Book (BookState, TxHeader (..), TxLink (..))
 import Domain.Event (DomainEvent)
 import Domain.Shared.Change (ChangeCategory)
 import Domain.Shared.DateRange (DateRange, mkDateRange, rangeEnd, rangeStart)
 import Domain.Shared.Digest
     ( Digest
+    , HashPurpose (..)
     , KnownPurpose
     , TxDigest
     , digestAlgorithm
     , digestHex
     , parseDigest
+    , sha256
     )
 import Domain.Shared.Epoch (Epoch (..))
 import Domain.Shared.Id (Id (..), Kind (KTx), PolicyId, mkPolicyId)
 import Domain.Shared.Money (Money, Positive, mkPositive, toMoney)
 import Domain.Shared.Reason (Reason, mkReason, reasonToText)
 
+import Domain.Actor.Registry qualified as ActorRegistry
 import Domain.Assessment qualified as Assessment
 import Domain.Asset qualified as Asset
 import Domain.Book.Account qualified as Account
@@ -84,15 +91,18 @@ import Domain.Book.Settings qualified as Settings
 import Domain.Clearing.Clearing qualified as Clearing
 import Domain.Closing qualified as Closing
 import Domain.Contract qualified as Contract
-import Domain.Counterparty qualified as Counterparty
 import Domain.Decision qualified as Decision
 import Domain.Evidence qualified as Evidence
 import Domain.Fact qualified as Fact
 import Domain.Ingestion qualified as Ingestion
 import Domain.Ledger.JournalEntry qualified as Journal
 import Domain.LegalRule qualified as LegalRule
+import Domain.Management qualified as Management
+import Domain.Management.Tags qualified as Tags
+import Domain.Master.Counterparty qualified as Counterparty
+import Domain.Master.JournalTemplate qualified as JournalTemplate
+import Domain.Master.Office qualified as Office
 import Domain.Membership qualified as Membership
-import Domain.Office qualified as Office
 import Domain.Period.FiscalYear qualified as Period
 import Domain.Policy qualified as Policy
 import Domain.Preservation qualified as Preservation
@@ -106,6 +116,7 @@ import Domain.Shared.Money qualified as Money
 import Domain.Shared.Ref qualified as Ref
 import Domain.Storage qualified as Storage
 import Domain.Tax qualified as Tax
+import Domain.Tax.Registration qualified as Registration
 import Domain.Taxpayer qualified as Taxpayer
 
 
@@ -131,8 +142,9 @@ txFormat :: Int
 txFormat = 2
 
 
+-- | イベントの形式の版。
 eventVersion :: Int
-eventVersion = 1
+eventVersion = 2
 
 
 -- | 保存した Tx の body：ヘッダ・作成した端末・親の 'TxDigest'・イベント。
@@ -143,6 +155,8 @@ data TxBody = TxBody {
     -- ^ Tx を作った時点の Membership Epoch（6.22.2）。
     , bodyParents :: Map (Id 'KTx) TxDigest
     , bodyEvents :: [DomainEvent]
+    , -- 足すパスキーの所有の証明（6.25.2）。無い Tx では空
+      bodyCredentialProofs :: [ActorRegistry.PasskeyEvidence]
     , bodyMigratedFrom :: Maybe TxDigest
     }
     deriving stock (Eq, Show)
@@ -151,20 +165,39 @@ data TxBody = TxBody {
 -- | Tx の body を作る。親の 'TxDigest' は @digestOf@ で引く。引けない親があれば、その ID を返す（作らない）。
 encodeTxBody
     :: (Id 'KTx -> Maybe TxDigest) -> UUID -> Epoch -> TxHeader -> [DomainEvent] -> Either (Id 'KTx) Value
-encodeTxBody digestOf peer (Epoch epoch) header events = do
+encodeTxBody digestOf peer epoch header events =
+    encodeTxBodyWithProofs digestOf peer epoch header events []
+
+
+{- | 所有の証明（6.25.2）を伴う Tx の body を作る。
+証明が空のときは @credentialProofs@ の欄を持たず、従来の Tx と同じ正規形になる。
+-}
+encodeTxBodyWithProofs
+    :: (Id 'KTx -> Maybe TxDigest)
+    -> UUID
+    -> Epoch
+    -> TxHeader
+    -> [DomainEvent]
+    -> [ActorRegistry.PasskeyEvidence]
+    -> Either (Id 'KTx) Value
+encodeTxBodyWithProofs digestOf peer (Epoch epoch) header events proofs = do
     link <- linkValue (txLink header)
     pure
         ( object
-            [ "format" .= txFormat
-            , "repository" .= toStored (txBook header)
-            , "tx" .= toStored (txId header)
-            , "link" .= link
-            , "peer" .= toStored peer
-            , "epoch" .= epoch
-            , "actor" .= toStored (txActor header)
-            , "recordedAt" .= toStored (txRecordedAt header)
-            , "events" .= map versioned events
-            ]
+            ( [ "format" .= txFormat
+              , "repository" .= toStored (txBook header)
+              , "tx" .= toStored (txId header)
+              , "link" .= link
+              , "peer" .= toStored peer
+              , "epoch" .= epoch
+              , "actor" .= toStored (txActor header)
+              , "recordedAt" .= toStored (txRecordedAt header)
+              , "events" .= map versioned events
+              ]
+                <> [ "credentialProofs" .= map toStored proofs
+                   | not (null proofs)
+                   ]
+            )
         )
     where
         ref p = maybe (Left p) (\d -> Right (object ["tx" .= toStored p, "digest" .= toStored d])) (digestOf p)
@@ -189,6 +222,61 @@ encodeTxBody digestOf peer (Epoch epoch) header events = do
             other -> other
 
 
+{- | 承認のチャレンジ（6.25.2）：@actor.approval@（証拠）を除き、Actor ID を含む
+正規化した Tx 全体の SHA-256。承認を別の Tx に移せない。
+-}
+approvalDigest :: Value -> Digest 'ApprovalPurpose
+approvalDigest body =
+    sha256 ("owl/actor-approval/1" <> LBS.toStrict (canonicalJson (withoutApproval body)))
+
+
+{- | 所有の証明のチャレンジ（6.25.2）：@actor.approval@ と @credentialProofs@ を除いた
+正規化した Tx 全体の SHA-256。
+-}
+proofDigest :: Value -> Digest 'CredentialProofPurpose
+proofDigest body =
+    sha256 ("owl/credential-proof/1" <> LBS.toStrict (canonicalJson (withoutProofs body)))
+    where
+        withoutProofs = \case
+            Object fields ->
+                withoutApproval (Object (KeyMap.delete "credentialProofs" fields))
+            other -> withoutApproval other
+
+
+{- | 主体の承認の証拠だけを取り除く（Actor ID は残す）。
+
+登録・サインイン・承認の主体は、段によらず Actor ID だけにそろえる。
+承認の対象は「誰が承認するか」で決まり、段の表し方では変わらない。
+-}
+withoutApproval :: Value -> Value
+withoutApproval = \case
+    Object fields ->
+        Object
+            ( case KeyMap.lookup "actor" fields of
+                Just actor -> KeyMap.insert "actor" (stripEvidence actor) fields
+                Nothing -> fields
+            )
+    other -> other
+    where
+        stripEvidence = \case
+            Object actor
+                | Just (Object claim) <- KeyMap.lookup "contents" actor
+                , Just (String tag) <- KeyMap.lookup "tag" claim
+                , tag `elem` ["Registered", "SignedIn", "Approved"]
+                , Just contents <- KeyMap.lookup "contents" claim ->
+                    Object
+                        ( KeyMap.insert
+                            "contents"
+                            ( case contents of
+                                Array parts
+                                    | actorId : _ <- toList parts -> actorId
+                                other -> other
+                            )
+                            actor
+                        )
+            other -> other
+
+
 -- | 新しすぎる形式・版、未知のイベント、壊れた値は拒否する（OWL の更新またはバックアップからの復元を案内する）。
 decodeTxBody :: Value -> Either String TxBody
 decodeTxBody = parseEither $ Aeson.withObject "Tx" \o -> do
@@ -204,8 +292,11 @@ decodeTxBody = parseEither $ Aeson.withObject "Tx" \o -> do
     peer <- field o "peer"
     epoch <- o .: "epoch" >>= epochOf
     events <- o .: "events" >>= traverse eventOf
+    proofs <- case KeyMap.lookup "credentialProofs" o of
+        Nothing -> pure []
+        Just value -> fromStored value
     origin <- traverse parseOrigin (KeyMap.lookup "migratedFrom" o)
-    pure (TxBody header peer epoch (Map.fromList parents) events origin)
+    pure (TxBody header peer epoch (Map.fromList parents) events proofs origin)
     where
         parseOrigin = Aeson.withObject "MigratedFrom" \o -> do
             version "移行元の形式" 1 =<< o .: "format"
@@ -238,7 +329,8 @@ decodeTxBody = parseEither $ Aeson.withObject "Tx" \o -> do
                 _ -> fail "link は genesis・follows・merges・resolves のどれか一つ"
         fromStoredList = Aeson.withArray "merges" (traverse refOf . toList)
         eventOf = Aeson.withObject "event" \o -> do
-            version "イベントの版" eventVersion =<< o .: "v"
+            v <- o .: "v"
+            eventVersionAtLeast v
             fromStored (Object (KeyMap.delete "v" o))
 
 
@@ -265,7 +357,8 @@ decodeDevelopmentTx bytes = Aeson.eitherDecode bytes >>= parseEither (Aeson.with
                 (Nothing, Nothing, Just ps) -> Merges <$> fromStored ps <*> field o "order"
                 _ -> fail "移行元の親参照が不正"
         event = Aeson.withObject "event" \o -> do
-            version "イベントの版" eventVersion =<< o .: "v"
+            v <- o .: "v"
+            eventVersionAtLeast v
             fromStored (convertMoney (Object (KeyMap.delete "v" o)))
         convertMoney = \case
             Object o
@@ -291,6 +384,14 @@ version :: String -> Int -> Int -> Parser ()
 version what supported v = do
     when (v > supported) (fail (what <> " " <> show v <> " はこの OWL より新しい。OWL を更新すること"))
     unless (v == supported) (fail ("未知の" <> what <> " " <> show v))
+
+
+eventVersionAtLeast :: Int -> Parser ()
+eventVersionAtLeast v = do
+    when
+        (v > eventVersion)
+        (fail ("イベントの版 " <> show v <> " はこの OWL より新しい。OWL を更新すること"))
+    unless (v == eventVersion) (fail ("未知のイベントの版 " <> show v))
 
 
 -- | RFC 8785 に従った正規化 JSON（9.2.3）。
@@ -613,7 +714,36 @@ instance Stored Account.AccountType
 instance Stored Account.Side
 
 
-instance Stored Actor.Actor
+instance Stored ActorClaim
+
+
+{- | 主体。名乗り（'Declared'）は従来の @{"tag":"User","contents":名前}@ のまま保存し、
+既存の Tx の正規形を変えない。それ以外の段は @contents@ に主張のオブジェクトを持つ。
+-}
+instance Stored Actor.Actor where
+    toStored = \case
+        Actor.User (Declared name) ->
+            object ["tag" .= ("User" :: Text), "contents" .= name]
+        Actor.User claim ->
+            object ["tag" .= ("User" :: Text), "contents" .= toStored claim]
+        Actor.System name ->
+            object ["tag" .= ("System" :: Text), "contents" .= name]
+        Actor.Rule name ruleVersion ->
+            object ["tag" .= ("Rule" :: Text), "contents" .= [toStored name, toStored ruleVersion]]
+    fromStored = Aeson.withObject "Actor" \o -> do
+        tag <- o .: "tag" :: Parser Text
+        contents <- o .: "contents"
+        case tag of
+            "User" -> case contents of
+                String name -> pure (Actor.User (Declared name))
+                _ -> Actor.User <$> fromStored contents
+            "System" -> Actor.System <$> fromStored contents
+            "Rule" -> case contents of
+                Array parts
+                    | [name, ruleVersion] <- toList parts ->
+                        Actor.Rule <$> fromStored name <*> fromStored ruleVersion
+                _ -> fail "Rule の主体が不正"
+            _ -> fail "未知の主体"
 
 
 instance Stored Asset.AssetAccounts
@@ -791,6 +921,54 @@ instance Stored Membership.OrganizationRootKey where
 instance Stored Membership.MembershipEvent
 
 
+instance Stored ActorRegistry.CredentialId where
+    toStored = toStored . ActorRegistry.credentialIdBytes
+    fromStored v =
+        fromStored v
+            >>= maybe (fail "credential ID が不正") pure . ActorRegistry.mkCredentialId
+
+
+instance Stored ActorRegistry.PasskeyPublicKey where
+    toStored = toStored . ActorRegistry.passkeyPublicKeyBytes
+    fromStored v =
+        fromStored v
+            >>= maybe (fail "パスキーの公開鍵が不正") pure . ActorRegistry.mkPasskeyPublicKey
+
+
+instance Stored ActorRegistry.InvitationSecret where
+    toStored = toStored . ActorRegistry.invitationSecretBytes
+    fromStored v =
+        fromStored v
+            >>= maybe (fail "招待の秘密が不正") pure . ActorRegistry.mkInvitationSecret
+
+
+instance Stored ActorRegistry.ActorRole
+
+
+instance Stored ActorRegistry.ApprovalPolicy
+
+
+instance Stored ActorRegistry.InvitationTarget
+
+
+instance Stored ActorRegistry.NewCredential
+
+
+instance Stored ActorRegistry.Revocation
+
+
+instance Stored ActorRegistry.PasskeyEvidence
+
+
+instance Stored ActorRegistry.SessionTerms
+
+
+instance Stored ActorRegistry.SessionStart
+
+
+instance Stored ActorRegistry.ActorEvent
+
+
 instance Stored DomainEvent
 
 
@@ -807,6 +985,12 @@ instance Stored Evidence.DocumentKind
 
 
 instance Stored Evidence.AcquisitionMethod
+
+
+instance Stored Evidence.ScanColor
+
+
+instance Stored Evidence.ScanInfo
 
 
 instance Stored Evidence.Acquisition
@@ -1072,6 +1256,18 @@ instance Stored Policy.StandardRef
 instance Stored Policy.Treatment
 
 
+instance Stored Policy.RuleCondition
+
+
+instance Stored Policy.RuleLineTemplate
+
+
+instance Stored Policy.RuleOutcome
+
+
+instance Stored Policy.DecisionRule
+
+
 instance Stored Reconciliation.DifferenceKind
 
 
@@ -1182,6 +1378,75 @@ instance Stored Counterparty.CounterpartyInput
 
 
 instance Stored Counterparty.CounterpartyEvent
+
+
+instance Stored JournalTemplate.TemplateLine
+
+
+instance Stored JournalTemplate.JournalTemplateInput
+
+
+instance Stored JournalTemplate.JournalTemplateEvent
+
+
+instance Stored Tags.Axis
+
+
+instance Stored Tags.AxisRequirement
+
+
+instance Stored Tags.LineTags
+
+
+instance Stored Tags.Occurrence
+
+
+instance Stored Journal.ReversalPlan
+
+
+instance Stored Management.DimensionStatus
+
+
+instance Stored Management.DimensionValue
+
+
+instance Stored Management.DepartmentInput
+
+
+instance Stored Management.HierarchyVersion
+
+
+instance Stored Management.DayOfMonth
+
+
+instance Stored Management.Schedule
+
+
+instance Stored Management.RecurringInput
+
+
+instance Stored Management.TagReassignment
+
+
+instance Stored Tags.PeriodKey
+
+
+instance Stored Management.BudgetCellKey
+
+
+instance Stored Management.BudgetEdition
+
+
+instance Stored Management.BasisKind
+
+
+instance Stored Management.AllocationPresentation
+
+
+instance Stored Management.AllocationVersion
+
+
+instance Stored Management.ManagementEvent
 
 
 instance Stored Contract.ContractKind
@@ -1388,4 +1653,190 @@ instance Stored Tax.TaxAssessment
 instance Stored Tax.TaxEvent
 
 
+instance Stored Registration.RegistrationStatus
+
+
+instance Stored Registration.RegistrationCheck
+
+
+instance Stored Registration.RegistrationStanding
+
+
+instance Stored Evidence.TaxRateAmount
+
+
 instance Stored Redaction.RedactionEvent
+
+
+-- * 状態キャッシュ（9.13.1）：集約の状態も同じ形で保存する
+
+
+instance Stored Account.ChartState
+
+
+instance Stored Period.FiscalYearState
+
+
+instance Stored Policy.PolicyState
+
+
+instance Stored Fact.FactState
+
+
+instance Stored Journal.LedgerState
+
+
+instance Stored Evidence.EvidenceState
+
+
+instance Stored Assessment.AssessmentState
+
+
+instance Stored LegalRule.LegalRuleState
+
+
+instance Stored Decision.DecisionState
+
+
+instance Stored Ingestion.IngestionState
+
+
+instance Stored Clearing.ClearingState
+
+
+instance Stored Reconciliation.ReconciliationState
+
+
+instance Stored Asset.AssetState
+
+
+instance Stored Closing.ClosingState
+
+
+instance Stored Reporting.ReportState
+
+
+instance Stored Office.OfficeState
+
+
+instance Stored Counterparty.CounterpartyState
+
+
+instance Stored JournalTemplate.JournalTemplateState
+
+
+instance Stored Contract.ContractState
+
+
+instance Stored Taxpayer.TaxpayerState
+
+
+instance Stored Preservation.PreservationState
+
+
+instance Stored Storage.StorageState
+
+
+instance Stored Tax.TaxState
+
+
+instance Stored Redaction.RedactionState
+
+
+instance Stored Membership.MembershipState
+
+
+instance Stored ActorRegistry.ActorRegistry
+
+
+instance Stored Management.ManagementState
+
+
+instance Stored BookState
+
+
+instance Stored Office.Office
+
+
+instance Stored Counterparty.Counterparty
+
+
+instance Stored JournalTemplate.JournalTemplate
+
+
+instance Stored Contract.Contract
+
+
+instance Stored Taxpayer.Taxpayer
+
+
+instance Stored Storage.StorageProvider
+
+
+instance Stored Storage.StorageLocation
+
+
+instance Stored Management.Budget
+
+
+instance Stored Management.AllocationRule
+
+
+instance Stored Membership.Organization
+
+
+instance Stored Membership.Member
+
+
+instance Stored Membership.Invite
+
+
+instance Stored ActorRegistry.Actor
+
+
+instance Stored Management.Dimension
+
+
+instance Stored TxHeader
+
+
+instance Stored Counterparty.CounterpartyStatus
+
+
+instance Stored JournalTemplate.JournalTemplateStatus
+
+
+instance Stored ActorRegistry.ActorCredential
+
+
+instance Stored ActorRegistry.ActorInvitation
+
+
+instance Stored Management.Department
+
+
+instance Stored Membership.InviteOutcome
+
+
+instance Stored Storage.Observation
+
+
+instance Stored Taxpayer.ProfileRecord
+
+
+instance Stored TxLink
+
+
+instance Stored ActorRegistry.ActorSession
+
+
+instance Stored Management.RecurringTransaction
+
+
+instance Stored Storage.LocationStatus
+
+
+instance Stored Storage.ObservationSource
+
+
+instance Stored Management.RecurringStatus

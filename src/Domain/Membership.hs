@@ -12,7 +12,8 @@ Tx の正当性は「Tx を作った時点の Epoch で、その端末が有効�
 秘密の照合は 'AddPeer' の判断の中で行い、秘密は Tx に残らない。
 -}
 module Domain.Membership
-    ( OrganizationId
+    ( Organization
+    , OrganizationId
     , PeerId
     , InviteId
     , MemberSigningKey
@@ -52,6 +53,7 @@ module Domain.Membership
     , membershipOrganization
     , membershipRootKey
     , membershipEpoch
+    , advanceEpoch
     , membershipDataKeyVersion
     , findAllMembers
     , currentMember
@@ -310,6 +312,15 @@ membershipRootKey = fmap organizationRoot . membershipOrg
 -- | 現在の Epoch。組織がまだなければ、既存の帳簿の Tx と同じ 1。
 membershipEpoch :: MembershipState -> Epoch
 membershipEpoch = maybe (Epoch 1) organizationEpoch . membershipOrg
+
+
+{- | Epoch を一つ進める。利用者の登録簿（6.25）の変更のように、Membership 自体は
+変わらないが構成の版が進むときに使う（同じ Epoch を共有する）。
+-}
+advanceEpoch :: MembershipState -> MembershipState
+advanceEpoch state = MembershipState (advance <$> membershipOrg state)
+    where
+        advance org = org {organizationEpoch = nextEpoch (organizationEpoch org)}
 
 
 -- | データ暗号化鍵の現在の版（失効・鍵の更新で増える。9.8.4）。

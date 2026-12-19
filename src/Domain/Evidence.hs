@@ -19,6 +19,8 @@ module Domain.Evidence
     , ArtifactId
     , DocumentKind (..)
     , AcquisitionMethod (..)
+    , ScanColor (..)
+    , ScanInfo (..)
     , Acquisition (..)
     , EvidenceInput (..)
     , EvidenceStatus (..)
@@ -30,6 +32,7 @@ module Domain.Evidence
     , artifactOriginalName
     , artifactAcquisition
     , DocumentFields (..)
+    , TaxRateAmount (..)
     , noDocumentFields
     , FieldReading (..)
     , Evidence
@@ -97,13 +100,13 @@ import GHC.Generics (Generic)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 
-import Domain.Counterparty
+import Domain.LegalRule.Ref (LegalRuleRef (..), ReviewStatus (..), RuleId, RuleVersion)
+import Domain.Master.Counterparty
     ( CounterpartyId
     , CounterpartyProblem
     , CounterpartyState
     , findCounterpartyProblem
     )
-import Domain.LegalRule.Ref (LegalRuleRef (..), ReviewStatus (..), RuleId, RuleVersion)
 import Domain.Shared.Actor (Actor)
 import Domain.Shared.Check (CheckResult)
 import Domain.Shared.Digest (ContentHash, parseSha256, sha256)
@@ -158,12 +161,39 @@ data AcquisitionMethod
     deriving stock (Data, Eq, Generic, Show)
 
 
+-- | スキャンの色調（スキャナ保存の評価、設計書 6.20.9）。
+data ScanColor = ColorScan | GrayscaleScan
+    deriving stock (Bounded, Data, Enum, Eq, Generic, Show)
+
+
+{- | 紙の原本をスキャンしたときの読み取りの事実（FR-SCN-001）。
+
+スキャンの日時・入力者は 'Acquisition' の取得日時・取得者が持ち、ここには読み取りの条件だけを持つ。
+分からない項目は 'Nothing' とし、評価では要確認にする（満たしたことにはしない）。
+令和 6 年 1 月 1 日以後は解像度・階調・大きさに関する情報の保存自体は要件でないが、
+読み取りの基準（解像度・階調）を評価するために記録できるようにする。
+-}
+data ScanInfo = ScanInfo {
+    scanResolutionDpi :: Maybe Int
+    , scanGradationLevels :: Maybe Int
+    -- ^ 赤・緑・青（一般書類は白から黒まで）の階調数
+    , scanColor :: Maybe ScanColor
+    , scanDocumentSize :: Maybe Text
+    -- ^ 紙の原本の大きさ（例：A4）
+    , scanDevice :: Maybe Text
+    -- ^ スキャンの方法・機器（例：複合機、スマートフォン）
+    }
+    deriving stock (Data, Eq, Generic, Show)
+
+
 data Acquisition = Acquisition {
     acquisitionMethod :: AcquisitionMethod
     , acquiredAt :: UTCTime
     , acquiredBy :: Actor
     , acquisitionSource :: Maybe Text
     -- ^ 取得元（送信者・URL など）
+    , acquisitionScan :: Maybe ScanInfo
+    -- ^ スキャンした原本の読み取りの事実（'ScannedPaper' のときだけ）
     }
     deriving stock (Data, Eq, Generic, Show)
 
@@ -205,12 +235,25 @@ data DocumentFields = DocumentFields {
     , dfRecipient :: Maybe Text
     , dfRegistrationNumber :: Maybe Text
     -- ^ 適格請求書発行事業者の登録番号（記載のまま）
+    , dfContent :: Maybe Text
+    -- ^ 取引内容（適格請求書の記載事項、FR-TAX-011）
+    , dfTaxBreakdown :: Maybe [TaxRateAmount]
+    -- ^ 税率ごとの対価の額と消費税額等（同上）
     }
     deriving stock (Data, Eq, Generic, Show)
 
 
 noDocumentFields :: DocumentFields
-noDocumentFields = DocumentFields Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+noDocumentFields = DocumentFields Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+
+
+-- | 税率ごとの対価の額（税抜）と消費税額等（FR-TAX-011）。
+data TaxRateAmount = TaxRateAmount {
+    traRate :: Rational
+    , traTaxableAmount :: Money
+    , traTaxAmount :: Money
+    }
+    deriving stock (Data, Eq, Generic, Show)
 
 
 -- | 記載事項の一項目の読み。利用者が確認していない抽出値を、確認済みとして扱わない。
@@ -452,6 +495,8 @@ data EvidenceError
     | NegativeSize
     | EmptyDocumentKind
     | EmptyAcquisitionMethod
+    | -- | スキャン情報が取得経路と合わない、又は解像度・階調が正でない（FR-SCN-001）
+      InvalidScanInfo
     | EmptyDocumentFields
     | EvidenceNotFound EvidenceId
     | NotCurrent EvidenceId
@@ -655,7 +700,22 @@ acquireEvidence state i input =
                 *> check
                     (case acquisitionMethod (eiAcquisition input) of OtherAcquisition m -> named m; _ -> True)
                     EmptyAcquisitionMethod
+                *> check (validScan (eiAcquisition input)) InvalidScanInfo
            )
+    where
+        named = not . T.null . T.strip
+
+
+-- | スキャン情報はスキャンした原本にだけ付け、解像度・階調は分かれば正の値にする。
+validScan :: Acquisition -> Bool
+validScan acquisition = case acquisitionScan acquisition of
+    Nothing -> True
+    Just scan ->
+        acquisitionMethod acquisition == ScannedPaper
+            && all (> 0) (scanResolutionDpi scan)
+            && all (> 0) (scanGradationLevels scan)
+            && all named (scanDocumentSize scan)
+            && all named (scanDevice scan)
     where
         named = not . T.null . T.strip
 

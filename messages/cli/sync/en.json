@@ -1,155 +1,329 @@
 {
   "running": {
-    "$params": { "started": "Text", "changed": "Text" },
+    "$params": {
+      "started": "Text",
+      "changed": "Text"
+    },
     "text": "The sync process is running: started {started}, this state since {changed} (UTC)."
   },
-  "notRunning": { "text": "The sync process is not running. Bookkeeping does not depend on it." },
+  "notRunning": {
+    "text": "The sync process is not running. Bookkeeping does not depend on it."
+  },
   "endedUnasked": {
-    "$params": { "changed": "Text" },
+    "$params": {
+      "changed": "Text"
+    },
     "text": "The sync process ended without being asked to. Its last state is from {changed} (UTC)."
   },
-  "statusUnreadable": { "text": "The saved state of the sync process cannot be read." },
-  "statusNotYet": { "text": "The sync process is running but has not reported its state yet." },
+  "statusUnreadable": {
+    "text": "The saved state of the sync process cannot be read."
+  },
+  "statusNotYet": {
+    "text": "The sync process is running but has not reported its state yet."
+  },
   "authenticatedPeer": {
-    "$params": { "peer": "Text" },
+    "$params": {
+      "peer": "Text"
+    },
     "text": "authenticated device {peer}"
   },
-  "started": { "text": "Started the sync process." },
-  "stopped": { "text": "Stopped the sync process." },
-  "nothingToStop": { "text": "The sync process was not running." },
+  "started": {
+    "text": "Started the sync process."
+  },
+  "stopped": {
+    "text": "Stopped the sync process."
+  },
+  "nothingToStop": {
+    "text": "The sync process was not running."
+  },
   "noBook": {
-    "$params": { "path": "Text" },
+    "$params": {
+      "path": "Text"
+    },
     "text": "Not a book folder: {path}. Specify it with --book."
   },
-  "alreadyServing": { "text": "The sync process is already running for this book. See owl sync status." },
-  "gaveUp": { "text": "The sync process ended because hushway cannot run." },
-  "startUnconfirmed": { "text": "The sync process was started, but it is not confirmed to be listening. See owl sync status." },
-  "startFailed": { "text": "The sync process could not be started, or ended right away. Run owl serve to see why." },
-  "stopUnconfirmed": { "text": "Asked the sync process to stop, but it is still running. See owl sync status." },
+  "alreadyServing": {
+    "text": "The sync process is already running for this book. See owl sync status."
+  },
+  "gaveUp": {
+    "text": "The sync process ended because hushway cannot run."
+  },
+  "startUnconfirmed": {
+    "text": "The sync process was started, but it is not confirmed to be listening. See owl sync status."
+  },
+  "startFailed": {
+    "text": "The sync process could not be started, or ended right away. Run owl serve to see why."
+  },
+  "stopUnconfirmed": {
+    "text": "Asked the sync process to stop, but it is still running. See owl sync status."
+  },
   "lastActivity": {
-    "$params": {"at": "Text"},
+    "$params": {
+      "at": "Text"
+    },
     "text": "Last received/sync activity recorded on this device: {at} (UTC). This does not prove sync completed."
   },
-  "lastActivityUnknown": { "text": "Last received/sync activity: unknown (no record on this device)." },
+  "lastActivityUnknown": {
+    "text": "Last received/sync activity: unknown (no record on this device)."
+  },
   "unsyncedExact": {
-    "$params": {"count": "Int"},
+    "$params": {
+      "count": "Int"
+    },
     "text": "Unsynced records: {count}."
   },
-  "unsyncedUnknown": { "text": "Unsynced records: unknown." },
+  "unsyncedUnknown": {
+    "text": "Unsynced records: unknown."
+  },
   "unsyncedAtLeast": {
-    "$params": {"count": "Int"},
+    "$params": {
+      "count": "Int"
+    },
     "text": "Unsynced records: unknown, at least {count} from the manifests known here."
   },
   "quarantineCounts": {
-    "$params": {"waiting": "Int", "total": "Int", "rejected": "Int"},
+    "$params": {
+      "waiting": "Int",
+      "total": "Int",
+      "rejected": "Int"
+    },
     "text": "Quarantine: {waiting} waiting, {rejected} rejected, {total} total."
   },
   "conflictYes": {
-    "$params": {"tips": "Int"},
+    "$params": {
+      "tips": "Int"
+    },
     "text": "Conflict: yes, across {tips} branch tips. See owl sync conflicts."
   },
-  "conflictNo": { "text": "Conflict: none found." },
-  "conflictUnknown": { "text": "Conflict: unknown (could not be checked)." },
-  "countsUnknown": { "text": "Sync counts could not be checked." },
-  "noConflict": { "text": "No diverged branches and no conflict." },
+  "conflictNo": {
+    "text": "Conflict: none found."
+  },
+  "conflictUnknown": {
+    "text": "Conflict: unknown (could not be checked)."
+  },
+  "countsUnknown": {
+    "text": "Sync counts could not be checked."
+  },
+  "noConflict": {
+    "text": "No diverged branches and no conflict."
+  },
   "mergeableDivergence": {
-    "$params": {"tips": "Int"},
+    "$params": {
+      "tips": "Int"
+    },
     "text": "Branches have diverged across {tips} tips, but no accounting conflict was found; they can merge automatically."
   },
   "conflictHeading": {
-    "$params": {"tips": "Int"},
+    "$params": {
+      "tips": "Int"
+    },
     "text": "Conflict across {tips} branch tips. It was not merged automatically."
   },
   "branchTip": {
-    "$params": {"tip": "Text", "full": "Text", "count": "Int"},
+    "$params": {
+      "tip": "Text",
+      "full": "Text",
+      "count": "Int"
+    },
     "text": "Branch tip {tip} ({full}): {count} transactions only on this branch."
   },
   "branchTx": {
-    "$params": {"tx": "Text", "peer": "Text"},
+    "$params": {
+      "tx": "Text",
+      "peer": "Text"
+    },
     "text": "  {tx} recorded by device {peer}"
   },
   "conflictSameRecords": {
-    "$params": {"records": "Text"},
+    "$params": {
+      "records": "Text"
+    },
     "text": "Same records touched by both branches: {records}"
   },
   "conflictBookWide": {
-    "$params": {"txs": "Text"},
+    "$params": {
+      "txs": "Text"
+    },
     "text": "Book-wide changes on one branch: {txs}"
   },
   "conflictInvalid": {
-    "$params": {"checks": "Text"},
+    "$params": {
+      "checks": "Text"
+    },
     "text": "Merging would create new errors: {checks}"
   },
-
-  "conflictTrialBalanceBalance": { "$params": { "balance": "Text", "tip": "Text" }, "text": "{tip}={balance}" },
-  "conflictTrialBalanceSeparator": { "text": ", " },
-  "conflictTrialBalanceDiff": { "$params": { "account": "Text", "balances": "Text" }, "text": "Trial-balance difference {account}: {balances} (debit positive)." },
-  "conflictNoTrialBalanceDiff": { "text": "No trial-balance difference between the branches (posted journal balances agree)." },
-  "conflictGuidance": { "text": "To resolve, keep one branch tip: owl sync resolve --keep TIP --reason REASON. Excluded transactions stay in the book; redo any operations you still need after resolving." },
+  "conflictTrialBalanceBalance": {
+    "$params": {
+      "balance": "Text",
+      "tip": "Text"
+    },
+    "text": "{tip}={balance}"
+  },
+  "conflictTrialBalanceSeparator": {
+    "text": ", "
+  },
+  "conflictTrialBalanceDiff": {
+    "$params": {
+      "account": "Text",
+      "balances": "Text"
+    },
+    "text": "Trial-balance difference {account}: {balances} (debit positive)."
+  },
+  "conflictNoTrialBalanceDiff": {
+    "text": "No trial-balance difference between the branches (posted journal balances agree)."
+  },
+  "conflictGuidance": {
+    "text": "To resolve, keep one branch tip: owl sync resolve --keep TIP --reason REASON. Excluded transactions stay in the book; redo any operations you still need after resolving."
+  },
   "resolveDone": {
-    "$params": {"tip": "Text"},
+    "$params": {
+      "tip": "Text"
+    },
     "text": "Resolved the conflict keeping {tip}. Excluded transactions remain in the book."
   },
-  "resolveNoConflict": { "text": "There is no conflict to resolve." },
-  "resolveMergeable": { "text": "The branches have no accounting conflict, so there is nothing to resolve by choosing a branch; they can merge automatically." },
+  "resolveNoConflict": {
+    "text": "There is no conflict to resolve."
+  },
+  "resolveMergeable": {
+    "text": "The branches have no accounting conflict, so there is nothing to resolve by choosing a branch; they can merge automatically."
+  },
   "resolveBadTip": {
-    "$params": {"tip": "Text"},
+    "$params": {
+      "tip": "Text"
+    },
     "text": "Not a branch tip: {tip}. See owl sync conflicts."
   },
   "resolveAmbiguous": {
-    "$params": {"tip": "Text"},
+    "$params": {
+      "tip": "Text"
+    },
     "text": "Ambiguous branch tip: {tip}. Give more digits or the full ID."
   },
-  "resolveEmptyReason": { "text": "Give a reason for the resolution." },
+  "resolveEmptyReason": {
+    "text": "Give a reason for the resolution."
+  },
   "resolveFailed": {
-    "$params": {"reason": "Text"},
+    "$params": {
+      "reason": "Text"
+    },
     "text": "Could not resolve the conflict: {reason}"
   },
-  "quarantineEmpty": { "text": "Quarantine is empty." },
+  "quarantineEmpty": {
+    "text": "Quarantine is empty."
+  },
   "quarantineHeading": {
-    "$params": {"waiting": "Int", "total": "Int"},
+    "$params": {
+      "waiting": "Int",
+      "total": "Int"
+    },
     "text": "Quarantine: {waiting} waiting of {total} total. Contents are not shown."
   },
   "quarantineItem": {
-    "$params": {"id": "Text", "reason": "Text", "from": "Text", "at": "Text"},
+    "$params": {
+      "id": "Text",
+      "reason": "Text",
+      "from": "Text",
+      "at": "Text"
+    },
     "text": "{id}: {reason}; from {from}; received {at}"
   },
-  "quarantineUnknown": { "text": "unknown" },
+  "quarantineUnknown": {
+    "text": "unknown"
+  },
   "quarantineDiscarded": {
-    "$params": {"id": "Text"},
+    "$params": {
+      "id": "Text"
+    },
     "text": "Discarded quarantined object {id}."
   },
   "quarantineNotFound": {
-    "$params": {"id": "Text"},
+    "$params": {
+      "id": "Text"
+    },
     "text": "No quarantined object matches {id}."
   },
   "quarantineAmbiguous": {
-    "$params": {"id": "Text"},
+    "$params": {
+      "id": "Text"
+    },
     "text": "Ambiguous quarantined object: {id}. Give more digits or the full ID."
   },
   "quarantineProtected": {
-    "$params": {"id": "Text"},
+    "$params": {
+      "id": "Text"
+    },
     "text": "{id} is evidence of equivocation and is kept by default. Discard it only with --force if you are sure."
   },
   "quarantineDiscardFailed": {
-    "$params": {"id": "Text"},
+    "$params": {
+      "id": "Text"
+    },
     "text": "Could not discard quarantined object {id}."
   },
-  "reasonAwaitingVerification": { "text": "waiting: not verified yet" },
-  "reasonMalformed": { "text": "rejected: malformed" },
-  "reasonUnsupportedVersion": { "text": "rejected: unsupported version" },
-  "reasonForeignRepository": { "text": "rejected: another book" },
-  "reasonUndecryptable": { "text": "rejected: cannot decrypt" },
-  "reasonAwaitingKey": { "text": "waiting: key has not arrived" },
-  "reasonNonCanonical": { "text": "rejected: not in canonical form" },
-  "reasonInvalidSignature": { "text": "rejected: invalid signature" },
-  "reasonRevokedPeer": { "text": "rejected: recorded by a revoked device" },
-  "reasonUnauthorized": { "text": "rejected: not authorized" },
-  "reasonSchemaViolation": { "text": "rejected: schema violation" },
-  "reasonDagViolation": { "text": "rejected: transaction graph violation" },
-  "reasonEquivocation": { "text": "rejected: equivocation (same ID, different contents)" },
-  "reasonDomainViolation": { "text": "rejected: accounting rule violation" },
-  "reasonDanglingReference": { "text": "rejected: missing referenced record" },
-  "reasonAwaitingParent": { "text": "waiting: parent transaction has not arrived" },
-  "reasonAwaitingMembership": { "text": "waiting: membership transaction has not arrived" }
+  "reasonAwaitingVerification": {
+    "text": "waiting: not verified yet"
+  },
+  "reasonMalformed": {
+    "text": "rejected: malformed"
+  },
+  "reasonUnsupportedVersion": {
+    "text": "rejected: unsupported version"
+  },
+  "reasonForeignRepository": {
+    "text": "rejected: another book"
+  },
+  "reasonUndecryptable": {
+    "text": "rejected: cannot decrypt"
+  },
+  "reasonAwaitingKey": {
+    "text": "waiting: key has not arrived"
+  },
+  "reasonNonCanonical": {
+    "text": "rejected: not in canonical form"
+  },
+  "reasonInvalidSignature": {
+    "text": "rejected: invalid signature"
+  },
+  "reasonRevokedPeer": {
+    "text": "rejected: recorded by a revoked device"
+  },
+  "reasonUnauthorized": {
+    "text": "rejected: not authorized"
+  },
+  "reasonSchemaViolation": {
+    "text": "rejected: schema violation"
+  },
+  "reasonDagViolation": {
+    "text": "rejected: transaction graph violation"
+  },
+  "reasonEquivocation": {
+    "text": "rejected: equivocation (same ID, different contents)"
+  },
+  "reasonDomainViolation": {
+    "text": "rejected: accounting rule violation"
+  },
+  "reasonDanglingReference": {
+    "text": "rejected: missing referenced record"
+  },
+  "reasonAwaitingParent": {
+    "text": "waiting: parent transaction has not arrived"
+  },
+  "reasonAwaitingMembership": {
+    "text": "waiting: membership transaction has not arrived"
+  },
+  "reasonApprovalInvalid": {
+    "text": "rejected: passkey approval does not verify for this record"
+  },
+  "reasonSessionInvalid": {
+    "text": "rejected: sign-in session is not valid for this record"
+  },
+  "reasonCredentialProofInvalid": {
+    "text": "rejected: passkey ownership proof is missing or invalid"
+  },
+  "reasonApprovalRequired": {
+    "text": "rejected: this operation requires passkey approval, and none was given"
+  },
+  "resolveApprovalRequired": {
+    "text": "This book requires passkey approval for resolving conflicts. Nothing was changed."
+  }
 }

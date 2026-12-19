@@ -1,74 +1,238 @@
 {
-  "running": { "text": "同期のプロセスは動いています：開始 {started}、この状態になった時刻 {changed}（UTC）。" },
-  "notRunning": { "text": "同期のプロセスは動いていません。記帳はこのまま続けられます。" },
-  "endedUnasked": { "text": "同期のプロセスは、停止の指示なしに終わっています。最後の状態は {changed}（UTC）のものです。" },
-  "statusUnreadable": { "text": "同期のプロセスが保存した状態を読めません。" },
-  "statusNotYet": { "text": "同期のプロセスは動いていますが、まだ状態を知らせていません。" },
-  "authenticatedPeer": { "text": "認証済みの端末 {peer}" },
-  "started": { "text": "同期のプロセスを起動しました。" },
-  "stopped": { "text": "同期のプロセスを停止しました。" },
-  "nothingToStop": { "text": "同期のプロセスは動いていませんでした。" },
-  "noBook": { "text": "帳簿のフォルダではありません：{path}。--book で指定してください。" },
-  "alreadyServing": { "text": "この帳簿の同期のプロセスは既に動いています。owl sync status で確かめてください。" },
-  "gaveUp": { "text": "hushway が動かないため、同期のプロセスは終わりました。" },
-  "startUnconfirmed": { "text": "同期のプロセスを起動しましたが、待受を確かめられていません。owl sync status で確かめてください。" },
-  "startFailed": { "text": "同期のプロセスを起動できないか、起動した直後に終わりました。owl serve を実行すると理由を確かめられます。" },
-  "stopUnconfirmed": { "text": "停止を指示しましたが、同期のプロセスはまだ動いています。owl sync status で確かめてください。" },
-  "lastActivity": { "text": "この端末に残っている最後の受信・同期の活動：{at}（UTC）。同期が完了したことの証明ではありません。" },
-  "lastActivityUnknown": { "text": "最後の受信・同期の活動：分かりません（この端末に記録がありません）。" },
-  "unsyncedExact": { "text": "未同期の記録：{count} 件。" },
-  "unsyncedUnknown": { "text": "未同期の記録：分かりません。" },
-  "unsyncedAtLeast": { "text": "未同期の記録：分かりません。この端末で分かる Manifest から、少なくとも {count} 件あります。" },
-  "quarantineCounts": { "text": "Quarantine：待機 {waiting} 件、拒否 {rejected} 件、合計 {total} 件。" },
-  "conflictYes": { "text": "競合：あります（系列の末端 {tips} 件）。owl sync conflicts で確かめてください。" },
-  "conflictNo": { "text": "競合：見つかりませんでした。" },
-  "conflictUnknown": { "text": "競合：分かりません（確かめられませんでした）。" },
-  "countsUnknown": { "text": "同期の件数を確かめられませんでした。" },
-  "noConflict": { "text": "分岐も競合もありません。" },
-  "mergeableDivergence": { "text": "系列が {tips} 件の末端に分岐していますが、会計上の競合は見つかりませんでした。自動で統合できます。" },
-  "conflictHeading": { "text": "{tips} 件の系列の末端に競合があります。自動では統合していません。" },
-  "branchTip": { "text": "系列の末端 {tip}（{full}）：この系列だけの Tx {count} 件。" },
-  "branchTx": { "text": "  {tx} 記録した端末 {peer}" },
-  "conflictSameRecords": { "text": "両方の系列が触れた同じ記録：{records}" },
-  "conflictBookWide": { "text": "一方の系列にある帳簿全体への変更：{txs}" },
-  "conflictInvalid": { "text": "統合すると新しいエラーが生じます：{checks}" },
-
-  "conflictTrialBalanceBalance": { "$params": { "balance": "Text", "tip": "Text" }, "text": "{tip}={balance}" },
-  "conflictTrialBalanceSeparator": { "text": "、" },
-  "conflictTrialBalanceDiff": { "$params": { "account": "Text", "balances": "Text" }, "text": "試算表の差 {account}：{balances}（借方を正とする）。" },
-  "conflictNoTrialBalanceDiff": { "text": "系列の間に試算表の差はありません（転記済み仕訳の残高は一致しています）。" },
-  "conflictGuidance": { "text": "解決するには、残す系列の末端を選んで owl sync resolve --keep TIP --reason REASON を実行してください。除外した Tx は帳簿に残ります。必要な操作は解決後にやり直してください。" },
-  "resolveDone": { "text": "{tip} を残して競合を解決しました。除外した Tx は帳簿に残っています。" },
-  "resolveNoConflict": { "text": "解決する競合がありません。" },
-  "resolveMergeable": { "text": "会計上の競合がないため、系列を選んで解決する必要はありません。自動で統合できます。" },
-  "resolveBadTip": { "text": "系列の末端ではありません：{tip}。owl sync conflicts で確かめてください。" },
-  "resolveAmbiguous": { "text": "系列の末端が一意に定まりません：{tip}。桁を増やすか正式な ID を指定してください。" },
-  "resolveEmptyReason": { "text": "解決の理由を指定してください。" },
-  "resolveFailed": { "text": "競合を解決できませんでした：{reason}" },
-  "quarantineEmpty": { "text": "Quarantine は空です。" },
-  "quarantineHeading": { "text": "Quarantine：合計 {total} 件のうち待機 {waiting} 件。中身は表示しません。" },
-  "quarantineItem": { "text": "{id}：{reason}。送信元 {from}。受信 {at}" },
-  "quarantineUnknown": { "text": "不明" },
-  "quarantineDiscarded": { "text": "Quarantine のオブジェクト {id} を捨てました。" },
-  "quarantineNotFound": { "text": "{id} に合う Quarantine のオブジェクトがありません。" },
-  "quarantineAmbiguous": { "text": "Quarantine のオブジェクトが一意に定まりません：{id}。桁を増やすか正式な ID を指定してください。" },
-  "quarantineProtected": { "text": "{id} は Equivocation の証拠なので、既定では残します。確かな場合だけ --force を付けて捨ててください。" },
-  "quarantineDiscardFailed": { "text": "Quarantine のオブジェクト {id} を捨てられませんでした。" },
-  "reasonAwaitingVerification": { "text": "待機：まだ検証していません" },
-  "reasonMalformed": { "text": "拒否：形式が不正です" },
-  "reasonUnsupportedVersion": { "text": "拒否：未対応の版です" },
-  "reasonForeignRepository": { "text": "拒否：別の帳簿のものです" },
-  "reasonUndecryptable": { "text": "拒否：復号できません" },
-  "reasonAwaitingKey": { "text": "待機：鍵がまだ届いていません" },
-  "reasonNonCanonical": { "text": "拒否：正規化した形と一致しません" },
-  "reasonInvalidSignature": { "text": "拒否：署名が不正です" },
-  "reasonRevokedPeer": { "text": "拒否：失効した端末の記録です" },
-  "reasonUnauthorized": { "text": "拒否：権限がありません" },
-  "reasonSchemaViolation": { "text": "拒否：スキーマに合いません" },
-  "reasonDagViolation": { "text": "拒否：Tx DAG の規則に合いません" },
-  "reasonEquivocation": { "text": "拒否：Equivocation（同じ ID で内容が違います）" },
-  "reasonDomainViolation": { "text": "拒否：会計の規則に合いません" },
-  "reasonDanglingReference": { "text": "拒否：参照先の記録がありません" },
-  "reasonAwaitingParent": { "text": "待機：親の Tx がまだ届いていません" },
-  "reasonAwaitingMembership": { "text": "待機：Membership の Tx がまだ届いていません" }
+  "running": {
+    "text": "同期のプロセスは動いています：開始 {started}、この状態になった時刻 {changed}（UTC）。"
+  },
+  "notRunning": {
+    "text": "同期のプロセスは動いていません。記帳はこのまま続けられます。"
+  },
+  "endedUnasked": {
+    "text": "同期のプロセスは、停止の指示なしに終わっています。最後の状態は {changed}（UTC）のものです。"
+  },
+  "statusUnreadable": {
+    "text": "同期のプロセスが保存した状態を読めません。"
+  },
+  "statusNotYet": {
+    "text": "同期のプロセスは動いていますが、まだ状態を知らせていません。"
+  },
+  "authenticatedPeer": {
+    "text": "認証済みの端末 {peer}"
+  },
+  "started": {
+    "text": "同期のプロセスを起動しました。"
+  },
+  "stopped": {
+    "text": "同期のプロセスを停止しました。"
+  },
+  "nothingToStop": {
+    "text": "同期のプロセスは動いていませんでした。"
+  },
+  "noBook": {
+    "text": "帳簿のフォルダではありません：{path}。--book で指定してください。"
+  },
+  "alreadyServing": {
+    "text": "この帳簿の同期のプロセスは既に動いています。owl sync status で確かめてください。"
+  },
+  "gaveUp": {
+    "text": "hushway が動かないため、同期のプロセスは終わりました。"
+  },
+  "startUnconfirmed": {
+    "text": "同期のプロセスを起動しましたが、待受を確かめられていません。owl sync status で確かめてください。"
+  },
+  "startFailed": {
+    "text": "同期のプロセスを起動できないか、起動した直後に終わりました。owl serve を実行すると理由を確かめられます。"
+  },
+  "stopUnconfirmed": {
+    "text": "停止を指示しましたが、同期のプロセスはまだ動いています。owl sync status で確かめてください。"
+  },
+  "lastActivity": {
+    "text": "この端末に残っている最後の受信・同期の活動：{at}（UTC）。同期が完了したことの証明ではありません。"
+  },
+  "lastActivityUnknown": {
+    "text": "最後の受信・同期の活動：分かりません（この端末に記録がありません）。"
+  },
+  "unsyncedExact": {
+    "text": "未同期の記録：{count} 件。"
+  },
+  "unsyncedUnknown": {
+    "text": "未同期の記録：分かりません。"
+  },
+  "unsyncedAtLeast": {
+    "text": "未同期の記録：分かりません。この端末で分かる Manifest から、少なくとも {count} 件あります。"
+  },
+  "quarantineCounts": {
+    "text": "Quarantine：待機 {waiting} 件、拒否 {rejected} 件、合計 {total} 件。"
+  },
+  "conflictYes": {
+    "text": "競合：あります（系列の末端 {tips} 件）。owl sync conflicts で確かめてください。"
+  },
+  "conflictNo": {
+    "text": "競合：見つかりませんでした。"
+  },
+  "conflictUnknown": {
+    "text": "競合：分かりません（確かめられませんでした）。"
+  },
+  "countsUnknown": {
+    "text": "同期の件数を確かめられませんでした。"
+  },
+  "noConflict": {
+    "text": "分岐も競合もありません。"
+  },
+  "mergeableDivergence": {
+    "text": "系列が {tips} 件の末端に分岐していますが、会計上の競合は見つかりませんでした。自動で統合できます。"
+  },
+  "conflictHeading": {
+    "text": "{tips} 件の系列の末端に競合があります。自動では統合していません。"
+  },
+  "branchTip": {
+    "text": "系列の末端 {tip}（{full}）：この系列だけの Tx {count} 件。"
+  },
+  "branchTx": {
+    "text": "  {tx} 記録した端末 {peer}"
+  },
+  "conflictSameRecords": {
+    "text": "両方の系列が触れた同じ記録：{records}"
+  },
+  "conflictBookWide": {
+    "text": "一方の系列にある帳簿全体への変更：{txs}"
+  },
+  "conflictInvalid": {
+    "text": "統合すると新しいエラーが生じます：{checks}"
+  },
+  "conflictTrialBalanceBalance": {
+    "$params": {
+      "balance": "Text",
+      "tip": "Text"
+    },
+    "text": "{tip}={balance}"
+  },
+  "conflictTrialBalanceSeparator": {
+    "text": "、"
+  },
+  "conflictTrialBalanceDiff": {
+    "$params": {
+      "account": "Text",
+      "balances": "Text"
+    },
+    "text": "試算表の差 {account}：{balances}（借方を正とする）。"
+  },
+  "conflictNoTrialBalanceDiff": {
+    "text": "系列の間に試算表の差はありません（転記済み仕訳の残高は一致しています）。"
+  },
+  "conflictGuidance": {
+    "text": "解決するには、残す系列の末端を選んで owl sync resolve --keep TIP --reason REASON を実行してください。除外した Tx は帳簿に残ります。必要な操作は解決後にやり直してください。"
+  },
+  "resolveDone": {
+    "text": "{tip} を残して競合を解決しました。除外した Tx は帳簿に残っています。"
+  },
+  "resolveNoConflict": {
+    "text": "解決する競合がありません。"
+  },
+  "resolveMergeable": {
+    "text": "会計上の競合がないため、系列を選んで解決する必要はありません。自動で統合できます。"
+  },
+  "resolveBadTip": {
+    "text": "系列の末端ではありません：{tip}。owl sync conflicts で確かめてください。"
+  },
+  "resolveAmbiguous": {
+    "text": "系列の末端が一意に定まりません：{tip}。桁を増やすか正式な ID を指定してください。"
+  },
+  "resolveEmptyReason": {
+    "text": "解決の理由を指定してください。"
+  },
+  "resolveFailed": {
+    "text": "競合を解決できませんでした：{reason}"
+  },
+  "quarantineEmpty": {
+    "text": "Quarantine は空です。"
+  },
+  "quarantineHeading": {
+    "text": "Quarantine：合計 {total} 件のうち待機 {waiting} 件。中身は表示しません。"
+  },
+  "quarantineItem": {
+    "text": "{id}：{reason}。送信元 {from}。受信 {at}"
+  },
+  "quarantineUnknown": {
+    "text": "不明"
+  },
+  "quarantineDiscarded": {
+    "text": "Quarantine のオブジェクト {id} を捨てました。"
+  },
+  "quarantineNotFound": {
+    "text": "{id} に合う Quarantine のオブジェクトがありません。"
+  },
+  "quarantineAmbiguous": {
+    "text": "Quarantine のオブジェクトが一意に定まりません：{id}。桁を増やすか正式な ID を指定してください。"
+  },
+  "quarantineProtected": {
+    "text": "{id} は Equivocation の証拠なので、既定では残します。確かな場合だけ --force を付けて捨ててください。"
+  },
+  "quarantineDiscardFailed": {
+    "text": "Quarantine のオブジェクト {id} を捨てられませんでした。"
+  },
+  "reasonAwaitingVerification": {
+    "text": "待機：まだ検証していません"
+  },
+  "reasonMalformed": {
+    "text": "拒否：形式が不正です"
+  },
+  "reasonUnsupportedVersion": {
+    "text": "拒否：未対応の版です"
+  },
+  "reasonForeignRepository": {
+    "text": "拒否：別の帳簿のものです"
+  },
+  "reasonUndecryptable": {
+    "text": "拒否：復号できません"
+  },
+  "reasonAwaitingKey": {
+    "text": "待機：鍵がまだ届いていません"
+  },
+  "reasonNonCanonical": {
+    "text": "拒否：正規化した形と一致しません"
+  },
+  "reasonInvalidSignature": {
+    "text": "拒否：署名が不正です"
+  },
+  "reasonRevokedPeer": {
+    "text": "拒否：失効した端末の記録です"
+  },
+  "reasonUnauthorized": {
+    "text": "拒否：権限がありません"
+  },
+  "reasonSchemaViolation": {
+    "text": "拒否：スキーマに合いません"
+  },
+  "reasonDagViolation": {
+    "text": "拒否：Tx DAG の規則に合いません"
+  },
+  "reasonEquivocation": {
+    "text": "拒否：Equivocation（同じ ID で内容が違います）"
+  },
+  "reasonDomainViolation": {
+    "text": "拒否：会計の規則に合いません"
+  },
+  "reasonDanglingReference": {
+    "text": "拒否：参照先の記録がありません"
+  },
+  "reasonAwaitingParent": {
+    "text": "待機：親の Tx がまだ届いていません"
+  },
+  "reasonAwaitingMembership": {
+    "text": "待機：Membership の Tx がまだ届いていません"
+  },
+  "reasonApprovalInvalid": {
+    "text": "拒否：パスキーの承認がこの記録で検証できません"
+  },
+  "reasonSessionInvalid": {
+    "text": "拒否：サインインのセッションがこの記録で有効ではありません"
+  },
+  "reasonCredentialProofInvalid": {
+    "text": "拒否：パスキーの所有の証明が欠けているか不正です"
+  },
+  "reasonApprovalRequired": {
+    "text": "拒否：この操作にはパスキーの承認が必要ですが、承認がありません"
+  },
+  "resolveApprovalRequired": {
+    "text": "この帳簿では競合の解決にパスキーの承認が必要です。何も変更していません。"
+  }
 }

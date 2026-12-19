@@ -9,7 +9,7 @@ import Application.Command.Error (AppError)
 import Application.Command.Run (commitCommands)
 import Application.Port.Evidence.ImportOriginal
 import Domain.Book (BookCommand (..), BookState, bookStorage)
-import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.Actor (actorNameText)
 
 import Domain.Evidence qualified as E
 import Domain.Preservation qualified as P
@@ -37,10 +37,7 @@ acquireOriginal env state (ImportOriginalRequest e input fields disk locator) =
         storage = maybe (freshId 1 env) S.storageId existing
         location = freshId 2 env
         now = envRecordedAt env
-        custodian = case envActor env of
-            User name -> name
-            System name -> name
-            Rule name _ -> name
+        custodian = actorNameText (envActor env)
         details = S.LocationInput e (E.eiArtifact input) storage locator custodian 0
         hash = Just (E.eiHash input)
         verification =

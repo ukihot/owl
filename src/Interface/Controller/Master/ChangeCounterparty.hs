@@ -13,7 +13,7 @@ import Data.Text (Text)
 import Application.Command.Master.ChangeCounterparty (changeCounterparty)
 import Application.Port.Master.ChangeCounterparty
 import Application.Port.Resolve.Input (CounterpartyRequest (..))
-import Domain.Counterparty (CounterpartyRole)
+import Domain.Master.Counterparty (CounterpartyRole)
 import Domain.Shared.Validation (toEither)
 import Interface.Catalog.Token (roleTokens, tokensOf)
 import Interface.Controller.Form

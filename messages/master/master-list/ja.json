@@ -24,9 +24,13 @@
     "primaryColumn": { "text": "主たる拠点" },
     "kanaColumn": { "text": "読み" },
     "registrationColumn": { "text": "登録番号" },
-    "rolesColumn": { "text": "取引の区分" }
+    "rolesColumn": { "text": "取引の区分" },
+    "searchTermsColumn": { "text": "検索語" },
+    "descriptionColumn": { "text": "摘要" },
+    "linesColumn": { "text": "明細" }
   },
   "value": {
+    "templateLineCount": { "text": "{count} 明細" },
     "summaryKind": { "text": "集計" },
     "postableKind": { "text": "転記" },
     "subaccountKind": { "text": "補助科目" },
@@ -46,7 +50,7 @@
     "noCounterpartiesYet": { "text": "取引先はまだありません。" },
     "noOfficesYet": { "text": "拠点はまだありません。" },
     "noAccountsYet": { "text": "科目はまだありません。" },
-    "templatesUnavailable": { "text": "仕訳辞書はまだ使えません。" }
+    "noTemplatesYet": { "text": "仕訳辞書はまだありません。" }
   },
   "listedSeparator": { "text": "・" }
 }

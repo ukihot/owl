@@ -5,11 +5,13 @@
 //! 持つ鍵は、起動ごとにメモリ上で作る使い捨ての TLS 鍵だけ（[`tls::EphemeralIdentity`]）。
 
 pub mod auth;
+pub mod discovery;
 pub mod exporter;
 pub mod frame;
 pub mod gossip;
 pub mod ipc;
 pub mod mdns;
+pub mod mesh;
 pub mod node;
 pub mod outbox;
 pub mod retry;

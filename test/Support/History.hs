@@ -113,12 +113,17 @@ import Application.Command.Journal.PostJournal (postJournal)
 import Application.Command.Journal.RemoveJournalLine (removeJournalLine)
 import Application.Command.Journal.ReverseJournal (reverseJournal)
 import Application.Command.LegalRule.AdoptRuleSet (adoptRuleSet)
+import Application.Command.Master.ApplyJournalTemplate (applyJournalTemplate)
 import Application.Command.Master.ChangeCounterparty (changeCounterparty)
+import Application.Command.Master.ChangeJournalTemplate (changeJournalTemplate)
 import Application.Command.Master.ChangeOffice (changeOffice)
 import Application.Command.Master.CloseOffice (closeOffice)
 import Application.Command.Master.DeactivateCounterparty (deactivateCounterparty)
+import Application.Command.Master.DeactivateJournalTemplate (deactivateJournalTemplate)
 import Application.Command.Master.ReactivateCounterparty (reactivateCounterparty)
+import Application.Command.Master.ReactivateJournalTemplate (reactivateJournalTemplate)
 import Application.Command.Master.RegisterCounterparty (registerCounterparty)
+import Application.Command.Master.RegisterJournalTemplate (registerJournalTemplate)
 import Application.Command.Master.RegisterOffice (registerOffice)
 import Application.Command.Membership.AddPeer (addPeer)
 import Application.Command.Membership.InvitePeer (invitePeer)
@@ -207,12 +212,17 @@ import Application.Port.Journal.PostJournal
 import Application.Port.Journal.RemoveJournalLine
 import Application.Port.Journal.ReverseJournal
 import Application.Port.LegalRule.AdoptRuleSet (AdoptRuleSetRequest (..))
+import Application.Port.Master.ApplyJournalTemplate
 import Application.Port.Master.ChangeCounterparty
+import Application.Port.Master.ChangeJournalTemplate
 import Application.Port.Master.ChangeOffice
 import Application.Port.Master.CloseOffice
 import Application.Port.Master.DeactivateCounterparty
+import Application.Port.Master.DeactivateJournalTemplate
 import Application.Port.Master.ReactivateCounterparty
+import Application.Port.Master.ReactivateJournalTemplate
 import Application.Port.Master.RegisterCounterparty
+import Application.Port.Master.RegisterJournalTemplate
 import Application.Port.Master.RegisterOffice
 import Application.Port.Membership.AddPeer (AddPeerRequest (..))
 import Application.Port.Membership.ChangePeerRole (ChangePeerRoleRequest (..))
@@ -237,6 +247,7 @@ import Application.Port.Resolve.Reference
     ( displayAssessmentIn
     , displayEntryIn
     , resolveAssessment
+    , resolveCounterparty
     , resolveEntry
     , resolveEvidence
     )
@@ -244,9 +255,14 @@ import Application.Port.Transaction.RecordTransaction
 import Domain.Assessment (FactorKind (..), Materiality (..), QualitativeFactor (..))
 import Domain.Book
     ( BookCommand
-        ( Redact
+        ( DraftRecurrence
+        , DraftScheduledReversal
+        , Redact
+        , WriteAccount
         , WriteEvidence
+        , WriteJournal
         , WriteLegalRules
+        , WriteManagement
         , WritePreservation
         , WriteStorage
         , WriteTax
@@ -256,6 +272,8 @@ import Domain.Book
     , BookState
     , TxHeader
     , bookAssessments
+    , bookChart
+    , bookCounterparties
     , bookEvidence
     , bookLedger
     , bookMembership
@@ -276,6 +294,13 @@ import Domain.Evidence
 import Domain.Fact (FactKind (..), FactRelationKind (..), InitialFactStatus (..))
 import Domain.Ingestion (RawRow (..))
 import Domain.LegalRule (LegalRule (..), LegalRuleCommand (..))
+import Domain.Management.Tags
+    ( Axis (..)
+    , AxisRequirement (..)
+    , LineTags (..)
+    , Occurrence (..)
+    , emptyLineTags
+    )
 import Domain.Membership
     ( MemberExchangeKey
     , MemberRole (..)
@@ -293,12 +318,13 @@ import Domain.Membership
 import Domain.Policy (StandardRef (IAS1), Treatment (..))
 import Domain.Reconciliation (DifferenceKind (..))
 import Domain.Reporting (Issuance (..), IssueChannel (..), ReportBasis (..), ReportKind (..))
-import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.Actor (declaredUser)
 import Domain.Shared.Check (checkId)
 import Domain.Shared.DateRange (mkDateRange)
+import Domain.Shared.Digest (sha256)
 import Domain.Shared.Epoch (Epoch)
 import Domain.Shared.Id (Id (..))
-import Domain.Shared.Money (Currency (JPY), Money (..))
+import Domain.Shared.Money (Currency (JPY), Money (..), mkPositive)
 import Domain.Shared.Reason (mkReason)
 import Domain.Shared.Ref (EntityRef (..))
 import Domain.Taxpayer (PeriodProfile (..))
@@ -320,17 +346,23 @@ import Support.AppFixtures
     , statementRequest
     , statementRows
     , supplierRequest
+    , templateRequest
     , valuationRequest
     )
 import Support.Rules (bundledRule, bundledRules)
 import Support.TaxpayerFixtures (individualProfile)
 
 import Application.Command.Membership.ChangePeerRole qualified as ChangeRoleCmd
+import Domain.Book.Account qualified as Account
 import Domain.Evidence qualified as Evidence
+import Domain.Ledger.Journal qualified as Journal
+import Domain.Management qualified as Management
+import Domain.Master.JournalTemplate qualified as JournalTemplate
 import Domain.Preservation qualified as Preservation
 import Domain.Redaction qualified as Redaction
 import Domain.Storage qualified as Storage
 import Domain.Tax qualified as Tax
+import Domain.Tax.Registration qualified as Registration
 import Domain.Taxpayer qualified as Taxpayer
 
 
@@ -351,7 +383,7 @@ data History = History {
 historyEnv :: Word64 -> CommandEnv
 historyEnv seed =
     CommandEnv {
-        envActor = User "owner"
+        envActor = declaredUser "owner"
         , envRecordedAt = UTCTime (fromGregorian 2027 3 1) (secondsToDiffTime (fromIntegral seed))
         , envBookZone = minutesToTimeZone 540
         , envIds =
@@ -359,6 +391,11 @@ historyEnv seed =
                 UUID.fromWords64 (0x0197000000007000 + seed) (0x8000000000000000 + seed * 0x10000 + fromIntegral n)
         , envPeer = dummyPeer
         , envFounder = Just dummyFounder
+        , envApproval = Nothing
+        , envCredentialProofs = []
+        , envProofAssertions = []
+        , envProofDigest = sha256 ""
+        , envDraft = False
         }
 
 
@@ -497,6 +534,49 @@ richHistory = recording \r -> do
         deactivateCounterparty e s (DeactivateCounterpartyRequest supplier "取引停止")
     _ <- commit r "reactivate counterparty" \e s ->
         reactivateCounterparty e s (ReactivateCounterpartyRequest supplier "取引再開")
+
+    -- 仕訳辞書（登録・変更・使用停止・再開・下書きへの展開。展開では確定しない）
+    template <-
+        responseJournalTemplate <$> commit r "register journal template" \e s ->
+            registerJournalTemplate
+                e
+                s
+                ( RegisterJournalTemplateRequest
+                    templateRequest {
+                        jtrLines =
+                            TemplateLineRequest "5110" Nothing (Just supplier) Debit Nothing
+                                :| [TemplateLineRequest "1012" (Just "01") Nothing Credit Nothing]
+                        }
+                )
+    _ <- commit r "change journal template" \e s ->
+        changeJournalTemplate
+            e
+            s
+            ( ChangeJournalTemplateRequest
+                template
+                templateRequest {
+                    jtrName = "消耗品の購入（改）"
+                    , jtrLines =
+                        TemplateLineRequest "5110" Nothing (Just supplier) Debit Nothing
+                            :| [TemplateLineRequest "1012" (Just "01") Nothing Credit Nothing]
+                    }
+                "名称の整理"
+            )
+    _ <- commit r "apply journal template" \e s ->
+        applyJournalTemplate
+            e
+            s
+            ( ApplyJournalTemplateRequest
+                template
+                (fromGregorian 2027 4 5)
+                Nothing
+                [(1, 3000), (2, 3000)]
+                "辞書から手入力"
+            )
+    _ <- commit r "deactivate journal template" \e s ->
+        deactivateJournalTemplate e s (DeactivateJournalTemplateRequest template "使わない")
+    _ <- commit r "reactivate journal template" \e s ->
+        reactivateJournalTemplate e s (ReactivateJournalTemplateRequest template "また使う")
 
     -- 契約台帳（登録・変更・解約）
     lease <-
@@ -724,6 +804,8 @@ richHistory = recording \r -> do
                 Nothing
                 Nothing
                 Nothing
+                Nothing
+                Nothing
             )
     _ <- commit r "link evidence to counterparty" \e s ->
         changeEvidenceCounterparty e s (ChangeEvidenceCounterpartyRequest reissued (Just supplier) "請求元")
@@ -919,6 +1001,11 @@ richHistory = recording \r -> do
                 (Just (Money JPY 100000))
                 (Just (Money JPY 10000))
                 (ruleId twoTenths)
+                Nothing
+                Nothing
+                Nothing
+                Nothing
+                Nothing
     inBook "adopt bundled rules" \_ -> pure (WriteLegalRules (AdoptRuleSet jp) :| [])
     inBook "register taxpayer" \_ ->
         pure
@@ -1003,7 +1090,7 @@ richHistory = recording \r -> do
                     location
                     Storage.ContentHashVerified
                     (on (fromGregorian 2027 3 3))
-                    (User "owner")
+                    (declaredUser "owner")
                     "sha256"
                     (Just (Evidence.artifactHash artifact))
                     (Just (Evidence.artifactHash artifact))
@@ -1024,7 +1111,7 @@ richHistory = recording \r -> do
                     (Just obligation)
                     (Preservation.TamperPrevention Preservation.TimestampReceived)
                     (on (fromGregorian 2027 3 4))
-                    (User "owner")
+                    (declaredUser "owner")
                     "受領時のタイムスタンプ"
                     (Just location)
                 )
@@ -1041,6 +1128,24 @@ richHistory = recording \r -> do
         i <- requested (resolved (resolveEvidence (bookEvidence state) reissued))
         recordInspectionExport env state (InspectionRequest scope ((i, Storage.Passed) :| []))
     inBook "assess tax" $ withEvidence \i _ -> WriteTax (Tax.AssessTax (mkId 9008) (taxInput i) (on (fromGregorian 2027 3 5)))
+    inBook "check registration" \state -> do
+        counterparty <- requested (resolved (resolveCounterparty (bookCounterparties state) supplier))
+        pure
+            ( WriteTax
+                ( Tax.CheckRegistration
+                    Registration.RegistrationCheck {
+                        Registration.checkId = mkId 9010
+                        , Registration.checkCounterparty = counterparty
+                        , Registration.checkNumber = "T1234567890123"
+                        , Registration.checkFormatValid = False
+                        , Registration.checkStatus =
+                            Registration.RegistrationActive (fromGregorian 2023 10 1) Nothing
+                        , Registration.checkCheckedAt = on (fromGregorian 2027 3 5)
+                        , Registration.checkSource = "適格請求書発行事業者公表サイト"
+                        }
+                )
+                :| []
+            )
     inBook "reassess tax" $ withEvidence \i _ ->
         WriteTax
             ( Tax.ReassessTax
@@ -1054,6 +1159,193 @@ richHistory = recording \r -> do
         pure
             (WritePreservation (Preservation.ReleaseObligation obligation expired (fromGregorian 2040 1 1)) :| [])
     inBook "redact original" $ withEvidence \i _ -> Redact (Redaction.RedactOriginal i expired (fromGregorian 2040 1 1))
+
+    -- 管理会計：分析軸・部門・階層・定期取引・逆仕訳の予定・再分類（全イベント）
+    managementReason <- reasonOf "管理会計の設定"
+    let
+        dimension = mkId 9101
+        dimensionValue = mkId 9102
+        departmentRoot = mkId 9103
+        departmentLeaf = mkId 9104
+        recurring = mkId 9105
+        accountOf code state =
+            maybe
+                (error ("history account " <> show code))
+                Account.accountId
+                (Account.findAccountByCode code (bookChart state))
+        positive n = either (error . show) id (mkPositive (Money JPY n))
+        managementLine state code side amount tags =
+            Journal.LineInput
+                (accountOf code state)
+                Nothing
+                side
+                (positive amount)
+                Nothing
+                Nothing
+                Nothing
+                Nothing
+                tags
+    inBook "set axis requirement" \state ->
+        pure
+            ( WriteAccount
+                ( Account.SetAxisRequirement
+                    (accountOf "4001" state)
+                    DepartmentAxis
+                    AxisRequired
+                    managementReason
+                )
+                :| []
+            )
+    inBook "register dimension" \_ ->
+        pure (WriteManagement (Management.RegisterDimension dimension "製品") :| [])
+    inBook "add dimension value" \_ ->
+        pure
+            ( WriteManagement
+                ( Management.AddDimensionValue
+                    dimension
+                    (Management.DimensionValue dimensionValue "A" "製品A" (fromGregorian 2027 1 1) Nothing)
+                )
+                :| []
+            )
+    inBook "change dimension value" \_ ->
+        pure
+            ( WriteManagement
+                ( Management.ChangeDimensionValue
+                    dimension
+                    (Management.DimensionValue dimensionValue "A" "製品A改" (fromGregorian 2027 1 1) Nothing)
+                    managementReason
+                )
+                :| []
+            )
+    inBook "register departments" \_ ->
+        pure
+            ( WriteManagement
+                ( Management.RegisterDepartment
+                    departmentRoot
+                    (Management.DepartmentInput "HQ" "営業本部" (fromGregorian 2027 1 1))
+                )
+                :| [ WriteManagement
+                        ( Management.RegisterDepartment
+                            departmentLeaf
+                            (Management.DepartmentInput "D1" "第一営業部" (fromGregorian 2027 1 1))
+                        )
+                   ]
+            )
+    inBook "adopt hierarchy" \_ ->
+        pure
+            ( WriteManagement
+                ( Management.AdoptHierarchyVersion
+                    (fromGregorian 2027 1 1)
+                    [(departmentRoot, Nothing), (departmentLeaf, Just departmentRoot)]
+                    managementReason
+                )
+                :| []
+            )
+    inBook "register recurring" \state ->
+        pure
+            ( WriteManagement
+                ( Management.RegisterRecurring
+                    recurring
+                    Management.RecurringInput {
+                        Management.riDescription = "家賃"
+                        , Management.riTemplate =
+                            Right
+                                ( JournalTemplate.TemplateLine (accountOf "5110" state) Nothing Nothing Debit (Just (positive 100000))
+                                    :| [ JournalTemplate.TemplateLine
+                                            (accountOf "1012" state)
+                                            Nothing
+                                            Nothing
+                                            Credit
+                                            (Just (positive 100000))
+                                       ]
+                                )
+                        , Management.riSchedule = Management.Monthly Management.EndOfMonth
+                        , Management.riAmounts = []
+                        , Management.riStartsOn = fromGregorian 2027 2 1
+                        , Management.riEndsOn = Just (fromGregorian 2027 12 31)
+                        }
+                )
+                :| []
+            )
+    inBook "change recurring amount" \_ ->
+        pure
+            ( WriteManagement
+                ( Management.ChangeRecurringAmount
+                    recurring
+                    (fromGregorian 2027 4 1)
+                    [(1, positive 110000), (2, positive 110000)]
+                    managementReason
+                )
+                :| []
+            )
+    inBook "draft recurrence" \_ ->
+        pure (DraftRecurrence (mkId 9110) (Occurrence recurring (fromGregorian 2027 2 28)) :| [])
+    inBook "post tagged journal" \state ->
+        let
+            tags = LineTags Nothing (Just departmentLeaf) (Map.singleton dimension dimensionValue)
+            draft =
+                Journal.DraftInput
+                    Journal.Regular
+                    (fromGregorian 2027 2 10)
+                    "管理会計の売上"
+                    [ managementLine state "1012" Debit 5000 tags
+                    , managementLine state "4001" Credit 5000 tags
+                    ]
+                    (Journal.Manual managementReason)
+                    Nothing
+                    Nothing
+        in
+            pure
+                ( WriteJournal (Journal.CreateDraft (mkId 9111) draft)
+                    :| [WriteJournal (Journal.Post (mkId 9111) [])]
+                )
+    inBook "reassign line tags" \_ ->
+        pure
+            ( WriteManagement
+                ( Management.ReassignLineTags
+                    (mkId 9111)
+                    2
+                    (LineTags Nothing (Just departmentLeaf) Map.empty)
+                    managementReason
+                )
+                :| []
+            )
+    inBook "post accrual with reversal plan" \state ->
+        let
+            draft =
+                Journal.DraftInput
+                    Journal.Regular
+                    (fromGregorian 2027 3 31)
+                    "未払費用の見越"
+                    [ managementLine state "5110" Debit 30000 emptyLineTags
+                    , managementLine state "2012" Credit 30000 emptyLineTags
+                    ]
+                    (Journal.Manual managementReason)
+                    Nothing
+                    (Just (Journal.ReversalPlan (fromGregorian 2027 4 1)))
+        in
+            pure
+                ( WriteJournal (Journal.CreateDraft (mkId 9112) draft)
+                    :| [WriteJournal (Journal.Post (mkId 9112) [])]
+                )
+    inBook "draft scheduled reversal" \_ ->
+        pure (DraftScheduledReversal (mkId 9113) (mkId 9112) (fromGregorian 2027 4 1) :| [])
+    inBook "reverse accrual withdraws plan" \_ ->
+        pure
+            ( WriteJournal
+                (Journal.Reverse (mkId 9112) (mkId 9114) (fromGregorian 2027 4 2) managementReason)
+                :| []
+            )
+    inBook "stop recurring" \_ ->
+        pure (WriteManagement (Management.StopRecurring recurring managementReason) :| [])
+    inBook "close department" \_ ->
+        pure
+            ( WriteManagement
+                (Management.CloseDepartment departmentLeaf (fromGregorian 2027 12 31) managementReason)
+                :| []
+            )
+    inBook "deactivate dimension" \_ ->
+        pure (WriteManagement (Management.DeactivateDimension dimension managementReason) :| [])
     -- Membership：招待・失敗・追加・役割変更・失効・鍵更新・復旧
     let
         memberKey n = fromJust (mkMemberSigningKey (edPub n))

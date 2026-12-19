@@ -178,7 +178,7 @@ saveSlot keys repo peer slot value = do
 data Package = Package UUID ScrubbedBytes ScrubbedBytes [(ScrubbedBytes, ScrubbedBytes)]
 
 
--- | 版 2 の形式。版 1（DEK/EEK が 1 版だけの固定長）も読める。新しいものは版 2 で書く。
+-- | 復旧パッケージの形式。
 sealPackage
     :: UUID
     -> UUID
@@ -225,7 +225,7 @@ openPackage repo code package = do
     unless'
         ( BS.length header == 55
             && BS.take 16 (BS.drop 7 header) == uuid repo
-            && magic `elem` ["OWLRPK1", "OWLRPK2"]
+            && magic == "OWLRPK2"
         )
         "復旧パッケージの形式または帳簿が違う"
     oldPeer <-
@@ -238,23 +238,17 @@ openPackage repo code package = do
     let
         (bundle, signature) = BA.splitAt (BA.length plain - 64) plain
         at n = BA.take 32 (BA.drop n bundle)
-    (root, publicBytes, versions) <-
-        if magic == "OWLRPK1"
-            then
-                if BA.length bundle == 128
-                    then Right (at 0, at 96, [(at 32, at 64)])
-                    else Left "復旧パッケージの形式が違う"
-            else do
-                let
-                    countBytes = BA.convert (BA.take 4 bundle) :: ByteString
-                    count =
-                        foldl' (\n b -> n * 256 + fromIntegral b) 0 (BS.unpack countBytes) :: Int
-                unless' (count >= 1 && count <= 10000 && BA.length bundle == 68 + 64 * count) "復旧パッケージの形式が違う"
-                pure
-                    ( at 4
-                    , at 36
-                    , [(at (68 + 64 * i), at (100 + 64 * i)) | i <- [0 .. count - 1]]
-                    )
+    (root, publicBytes, versions) <- do
+        let
+            countBytes = BA.convert (BA.take 4 bundle) :: ByteString
+            count =
+                foldl' (\n b -> n * 256 + fromIntegral b) 0 (BS.unpack countBytes) :: Int
+        unless' (count >= 1 && count <= 10000 && BA.length bundle == 68 + 64 * count) "復旧パッケージの形式が違う"
+        pure
+            ( at 4
+            , at 36
+            , [(at (68 + 64 * i), at (100 + 64 * i)) | i <- [0 .. count - 1]]
+            )
     trusted <- checked (Ed.publicKey publicBytes)
     proof <- checked (Ed.signature signature)
     unless' (Ed.verify trusted bundle proof) "復旧パッケージの署名が不正"

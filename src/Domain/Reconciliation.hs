@@ -24,6 +24,7 @@ module Domain.Reconciliation
     , reconciliationCoverage
     , reconciliationStatus
     , reconciliationPairs
+    , reconciliationSources
     , reconciliationJustifications
     , ReconciliationState
     , emptyReconciliations
@@ -183,6 +184,11 @@ reconciliationStatus = recStatus
 
 reconciliationPairs :: Reconciliation -> [Pair]
 reconciliationPairs = recPairs
+
+
+-- | 照合の対象にした取込（説明系の読み取りモデルが由来として使う）。
+reconciliationSources :: Reconciliation -> [ImportId]
+reconciliationSources = recSources
 
 
 reconciliationJustifications :: Reconciliation -> [Justification]

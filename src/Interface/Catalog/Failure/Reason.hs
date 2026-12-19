@@ -56,6 +56,7 @@ storeReasonText lang = \case
     RecoveryWordListMissing places -> recoveryWordListMissing loc (T.pack places)
     RecoveryWordListInvalid -> recoveryWordListInvalid loc
     RecoveryCodeMalformed -> recoveryCodeMalformed loc
+    BackupManifestMissing -> backupManifestMissing loc
     BackupSealedInvalid -> backupSealedInvalid loc
     BackupCatalogSignatureMismatch -> backupCatalogSignatureMismatch loc
     StoredObjectInvalid -> storedObjectInvalid loc

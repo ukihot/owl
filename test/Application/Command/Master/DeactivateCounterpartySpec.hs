@@ -13,7 +13,7 @@ import Application.Port.Resolve.Error (RequestError (..))
 import Application.Port.Resolve.Reference (resolveCounterparty)
 import Application.Port.Transaction.RecordTransaction (RecordTransactionRequest (..))
 import Domain.Book (BookState, bookCounterparties)
-import Domain.Counterparty (Counterparty, findAllCounterparties, findCounterparty, isActive)
+import Domain.Master.Counterparty (Counterparty, findAllCounterparties, findCounterparty, isActive)
 import Support.AppFixtures
 
 

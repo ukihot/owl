@@ -6,7 +6,7 @@ import Test.Hspec
 
 import Application.Port.Master.ChangeCounterparty
 import Application.Port.Resolve.Input (CounterpartyRequest (..))
-import Domain.Counterparty (CounterpartyRole (..))
+import Domain.Master.Counterparty (CounterpartyRole (..))
 import Interface.Controller.Form (FieldError (..), FieldProblem (..))
 import Interface.Controller.Master.ChangeCounterparty
 import Support.AppFixtures (filled)

@@ -6,8 +6,12 @@ import Test.Hspec
 import Data.Map.Strict qualified as Map
 
 import Domain.Book.Account hiding (applyEvent, decide)
-import Domain.Counterparty (CounterpartyCommand (..), CounterpartyId, CounterpartyProblem (..))
 import Domain.Ledger.Journal
+import Domain.Master.Counterparty
+    ( CounterpartyCommand (..)
+    , CounterpartyId
+    , CounterpartyProblem (..)
+    )
 import Domain.Period.FiscalYear (PeriodId (..))
 import Support.Fixtures
 import Support.LedgerFixtures

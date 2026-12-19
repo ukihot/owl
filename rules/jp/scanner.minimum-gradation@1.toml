@@ -1,0 +1,25 @@
+# スキャナの階調の下限：赤色・緑色・青色の階調がそれぞれ256階調以上で読み取ること
+# （一般書類は白色から黒色までの階調）。重要書類はカラー画像であることも評価する。
+id = "scanner.minimum-gradation"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+
+[applies-to]
+acquisitions = ["scanned-paper"]
+
+[effective]
+enacted-on = 2024-01-01
+applies-from = 2024-01-01
+
+[value]
+kind = "minimum-count"
+count = 256
+
+[source]
+authority = "e-Gov 法令検索（デジタル庁）"
+title = "電子計算機を使用して作成する国税関係帳簿書類の保存方法等の特例に関する法律施行規則（平成十年大蔵省令第四十三号）"
+url = "https://laws.e-gov.go.jp/law/410M50000040043"
+published-on = 1998-03-31
+provision = "第2条第6項第2号イ（2）（一般書類は第7項の読替え）"
+verified-on = 2026-12-19

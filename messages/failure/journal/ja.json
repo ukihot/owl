@@ -168,5 +168,30 @@
     "what": { "text": "訂正しても何も変わりません。" },
     "why": { "text": "訂正では、金額・科目・日付のどれかを変える必要があります。" },
     "fix": { "text": "直したい箇所を変えるか、取りやめてください。" }
+  },
+  "requiredAxisMissing": {
+    "what": { "$params": { "line": "Int" }, "text": "明細 {line} に必須の分析軸の割当がありません。" },
+    "why": { "text": "この勘定科目はその軸の割当を必須としています（MG2）。" },
+    "fix": { "text": "軸に値を割り当てるか、勘定科目の要否を変更してください。" }
+  },
+  "axisNotUsedOnLine": {
+    "what": { "$params": { "line": "Int" }, "text": "明細 {line} が、勘定科目で使わない軸に割り当てています。" },
+    "why": { "text": "この勘定科目はその軸を使わない設定です（MG2）。" },
+    "fix": { "text": "割当を外すか、勘定科目の要否を変更してください。" }
+  },
+  "dimensionValueUnavailable": {
+    "what": { "$params": { "line": "Int" }, "text": "明細 {line} の分析軸の値が会計日に有効ではありません。" },
+    "why": { "text": "値は有効期間内で、軸が使用停止でないときにだけ割り当てられます（MG3）。" },
+    "fix": { "text": "会計日に有効な値を選んでください。" }
+  },
+  "officeUnavailableOnLine": {
+    "what": { "$params": { "line": "Int" }, "text": "明細 {line} の拠点が会計日に開設中ではありません。" },
+    "why": { "text": "拠点は開設中にだけ割り当てられます（MG3）。" },
+    "fix": { "text": "会計日に開設中の拠点を選んでください。" }
+  },
+  "departmentUnavailableOnLine": {
+    "what": { "$params": { "line": "Int" }, "text": "明細 {line} の部門が会計日の階層で末端ではありません。" },
+    "why": { "text": "割り当てられるのは、その日に有効な版の末端の部門だけです（MG7）。" },
+    "fix": { "text": "末端の部門を選ぶか、新しい階層の版を採用してください。" }
   }
 }

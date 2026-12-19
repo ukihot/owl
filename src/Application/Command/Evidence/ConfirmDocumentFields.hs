@@ -16,7 +16,7 @@ import Application.Port.Evidence.ConfirmDocumentFields
 import Application.Port.Resolve.Error (resolved)
 import Application.Port.Resolve.Reference (displayEvidenceIn, resolveEvidence)
 import Domain.Book (BookCommand (..), BookState, bookEvidence)
-import Domain.Evidence (DocumentFields (..), EvidenceCommand (..))
+import Domain.Evidence (DocumentFields (..), EvidenceCommand (..), TaxRateAmount (..))
 import Domain.Shared.Money (Currency (..), Money (..))
 
 
@@ -40,6 +40,11 @@ confirmDocumentFields env state request = do
                 , dfIssuer = written (cfIssuer request)
                 , dfRecipient = written (cfRecipient request)
                 , dfRegistrationNumber = written (cfRegistrationNumber request)
+                , dfContent = written (cfContent request)
+                , dfTaxBreakdown =
+                    fmap
+                        (map (\(rate, taxable, tax) -> TaxRateAmount rate (Money JPY taxable) (Money JPY tax)))
+                        (cfTaxBreakdown request)
                 }
 
 

@@ -252,5 +252,30 @@
     "what": { "text": "The correction changes nothing." },
     "why": { "text": "A correction must change an amount, account or date." },
     "fix": { "text": "Change what needs correcting, or cancel." }
+  },
+  "requiredAxisMissing": {
+    "what": { "$params": { "line": "Int" }, "text": "Line {line} has no value for a required analysis axis." },
+    "why": { "text": "The account requires this axis on every line (MG2)." },
+    "fix": { "text": "Assign a value for the axis, or change the account requirement." }
+  },
+  "axisNotUsedOnLine": {
+    "what": { "$params": { "line": "Int" }, "text": "Line {line} assigns an axis the account does not use." },
+    "why": { "text": "The account is set to not use this axis (MG2)." },
+    "fix": { "text": "Remove the assignment, or change the account requirement." }
+  },
+  "dimensionValueUnavailable": {
+    "what": { "$params": { "line": "Int" }, "text": "Line {line} uses an analysis value that is not valid on the accounting date." },
+    "why": { "text": "Values can only be assigned within their validity period while the axis is active (MG3)." },
+    "fix": { "text": "Choose a value valid on the accounting date." }
+  },
+  "officeUnavailableOnLine": {
+    "what": { "$params": { "line": "Int" }, "text": "Line {line} uses an office that is not open on the accounting date." },
+    "why": { "text": "An office can only be assigned while it is open (MG3)." },
+    "fix": { "text": "Choose an office open on the accounting date." }
+  },
+  "departmentUnavailableOnLine": {
+    "what": { "$params": { "line": "Int" }, "text": "Line {line} uses a department that is not a leaf department on the accounting date." },
+    "why": { "text": "Only leaf departments in the hierarchy version effective on that date can be assigned (MG7)." },
+    "fix": { "text": "Choose a leaf department, or adopt a new hierarchy version." }
   }
 }

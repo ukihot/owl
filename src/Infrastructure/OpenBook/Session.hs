@@ -16,6 +16,8 @@ module Infrastructure.OpenBook.Session
     , KeyStore
     , osKeyStore
     , runUseCase
+    , commandEnvFor
+    , saveCommitted
 
       -- * 帳簿の検査・ロックの解除・バックアップと復元（9.4・9.5.3・9.14）
     , BookCheck (..)
@@ -57,9 +59,10 @@ import Application.Command.Env (CommandEnv (..), Committed (..), mkIdSupply)
 import Application.Command.Error (AppError)
 import Domain.Book (BookState, TxHeader (..), bookEvidence, bookMembership)
 import Domain.Book.Transaction (isDiverged)
+import Domain.Event (DomainEvent)
 import Domain.Membership (membershipOrganization)
 import Domain.Shared.Actor (Actor)
-import Domain.Shared.Digest (TxDigest, digestHex)
+import Domain.Shared.Digest (TxDigest, digestHex, sha256)
 import Domain.Shared.Id (Id (..), Kind (..))
 import Infrastructure.Backup
     ( BackupDamage (..)
@@ -99,8 +102,10 @@ import Infrastructure.Store.Tx
     , StoreReason (..)
     , StoredBook (..)
     , StoredTx (..)
-    , appendTx
+    , appendTxWithProofs
     , loadBook
+    , loadBookFull
+    , storedHistory
     , storedTips
     , unlock
     )
@@ -123,6 +128,8 @@ data OpenBook = OpenBook {
     , openedHistory :: Map.Map (Id 'KTx) (TxDigest, Set.Set E.EvidenceId)
     , openedDiverged :: Bool
     , openedState :: BookState
+    , openedTxHistory :: [(TxHeader, [DomainEvent])]
+    -- ^ 正本の Tx 履歴（説明系の読み取りモデルが記録 Tx を刻むために使う。設計書 6.13）
     , openedReport :: LoadReport
     -- ^ 読込の照合の結果（9.4.2）。問題があれば照会だけができる
     , openedChecks :: [TrustCheck]
@@ -162,6 +169,7 @@ openBook keys peer actor root =
                 )
                 (any isDiverged (storedLineage b))
                 (storedState b)
+                (storedHistory b)
                 (storedReport b)
                 (trustChecks b)
         )
@@ -217,56 +225,76 @@ runUseCase
 runUseCase session useCase
     | openedDiverged session = pure (Left Diverged)
     | otherwise = do
-        now <- getCurrentTime
-        zone <- getTimeZone now
-        ids <- newIdSupply
-        let
-            supply i = case (openedRepository session, openedTips session, i) of
-                (Just (Id repository), [], 1) -> repository
-                _ -> ids i
-        founder <- case openedRepository session of
-            Just (Id repository)
-                | membershipOrganization (bookMembership (openedState session)) == Nothing ->
-                    founderOf (openedKeys session) repository (openedPeer session)
-            _ -> pure Nothing
-        case useCase
-            ( CommandEnv
-                (openedActor session)
-                now
-                zone
-                (mkIdSupply supply)
-                (Id (openedPeer session))
-                founder
-            )
-            (openedState session) of
+        env <- commandEnvFor session
+        case useCase env (openedState session) of
             Left e -> pure (Left (Refused e))
-            Right c -> do
-                saved <-
-                    appendTx
-                        (openedKeys session)
-                        (openedRoot session)
-                        (openedPeer session)
-                        (openedTips session)
-                        (committedTx c)
-                        (toList (committedEvents c))
-                pure case saved of
-                    Left e -> Left (NotSaved e)
-                    Right (number, digest) ->
-                        Right
-                            ( session {
-                                openedTips = [txId (committedTx c)]
-                                , openedHistory =
-                                    Map.insert
-                                        (txId (committedTx c))
-                                        (digest, Set.fromList [e | event <- toList (committedEvents c), Just e <- [changedEvidence event]])
-                                        (openedHistory session)
-                                , openedState = committedState c
-                                , -- 中断で残っていた Tx も、新しい Manifest に含めた
-                                  openedReport = (openedReport session) {reportPending = []}
-                                , openedChecks = [TxSealed number (T.take 12 (digestHex digest))]
-                                }
-                            , committedResponse c
-                            )
+            Right c -> saveCommitted session c
+
+
+-- | ユースケースの実行文脈を作る（時計・時間帯・新しい識別子・主体）。
+commandEnvFor :: OpenBook -> IO CommandEnv
+commandEnvFor session = do
+    now <- getCurrentTime
+    zone <- getTimeZone now
+    ids <- newIdSupply
+    let
+        supply i = case (openedRepository session, openedTips session, i) of
+            (Just (Id repository), [], 1) -> repository
+            _ -> ids i
+    founder <- case openedRepository session of
+        Just (Id repository)
+            | membershipOrganization (bookMembership (openedState session)) == Nothing ->
+                founderOf (openedKeys session) repository (openedPeer session)
+        _ -> pure Nothing
+    pure
+        ( CommandEnv
+            (openedActor session)
+            now
+            zone
+            (mkIdSupply supply)
+            (Id (openedPeer session))
+            founder
+            Nothing
+            []
+            []
+            (sha256 "")
+            False
+        )
+
+
+-- | 確定した Tx を保存する。保存の失敗では帳簿もセッションも変わらない。
+saveCommitted :: OpenBook -> Committed r -> IO (Either Failure (OpenBook, r))
+saveCommitted session c = do
+    saved <-
+        appendTxWithProofs
+            (openedKeys session)
+            (openedRoot session)
+            (openedPeer session)
+            (openedTips session)
+            (committedTx c)
+            (toList (committedEvents c))
+            (committedCredentialProofs c)
+    pure case saved of
+        Left e -> Left (NotSaved e)
+        Right (number, digest) ->
+            Right
+                ( session {
+                    openedTips = [txId (committedTx c)]
+                    , openedHistory =
+                        Map.insert
+                            (txId (committedTx c))
+                            (digest, Set.fromList [e | event <- toList (committedEvents c), Just e <- [changedEvidence event]])
+                            (openedHistory session)
+                    , openedState = committedState c
+                    , openedTxHistory =
+                        openedTxHistory session
+                            <> [(committedTx c, toList (committedEvents c))]
+                    , -- 中断で残っていた Tx も、新しい Manifest に含めた
+                      openedReport = (openedReport session) {reportPending = []}
+                    , openedChecks = [TxSealed number (T.take 12 (digestHex digest))]
+                    }
+                , committedResponse c
+                )
 
 
 -- | 帳簿の検査（@owl check@）の結果：正本の Tx の数・末端の数・照合の結果。
@@ -282,7 +310,7 @@ data BookCheck = BookCheck {
 -- | 正本をすべて読み込み、照合・線形化・再生する（9.6）。読めなければ 'StoreError'。
 checkBook :: KeyStore -> UUID -> FilePath -> IO (Either StoreError BookCheck)
 checkBook keys peer root =
-    loadBook keys root peer >>= \case
+    loadBookFull keys root peer >>= \case
         Left err -> pure (Left err)
         Right b -> do
             files <- storageIO (orphans (root </> "originals") (bookEvidence (storedState b)))

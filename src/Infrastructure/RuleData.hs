@@ -245,6 +245,7 @@ instance FromValue ValueTable where
                     "percentage" -> Percentage <$> reqKeyOf "rate" decimal
                     "threshold" -> Threshold . Money JPY <$> reqKey "yen"
                     "amount-cap" -> AmountCap . Money JPY <$> reqKey "yen"
+                    "minimum-count" -> MinimumCount <$> reqKey "count"
                     "flag" -> Flag <$> reqKey "flag"
                     other -> fail ("unknown value kind " <> T.unpack (other :: Text))
 

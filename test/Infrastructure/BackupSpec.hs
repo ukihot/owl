@@ -23,6 +23,7 @@ import Data.ByteString qualified as BS
 import Domain.Book (TxHeader (..), bookEvidence)
 import Domain.Evidence (findAllEvidence)
 import Infrastructure.Backup
+import Infrastructure.Store.Layout (StoreReason (..))
 import Infrastructure.Store.Object (objectFiles)
 import Infrastructure.Store.Tx (LoadReport (..), StoredBook (..), appendTx, loadBook)
 import Support.History
@@ -159,6 +160,9 @@ spec = do
                                 restoreBook testKeys backup (parent </> "restored") otherPeer
                                     `returnsSatisfying` either (const True) (const False)
                     [] -> expectationFailure "no objects"
+        it "NFR-BKP-004 names a missing catalog instead of showing the OS error" $
+            withTempDir \dir ->
+                verifyBackup dir `shouldReturn` Left (NotABackup dir BackupManifestMissing)
         it "refuses a folder without a catalog" $
             withBackup \_ backup parent -> do
                 removeFile (backupManifestFile backup)

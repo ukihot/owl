@@ -19,7 +19,7 @@ spec = describe "acquireOriginal" do
         let
             env = envOn 2
             disk = S.StorageInput S.LocalFilesystem identity mempty []
-            acquisition = E.Acquisition E.ElectronicTransaction (envRecordedAt env) (envActor env) Nothing
+            acquisition = E.Acquisition E.ElectronicTransaction (envRecordedAt env) (envActor env) Nothing Nothing
             input =
                 E.EvidenceInput
                     (freshId 5 env)

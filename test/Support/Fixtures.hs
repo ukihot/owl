@@ -14,7 +14,7 @@ import Domain.Shared.Id
 import Domain.Shared.Money
 import Domain.Shared.Reason
 
-import Domain.Counterparty qualified as Counterparty
+import Domain.Master.Counterparty qualified as Counterparty
 
 
 mkId :: Int -> Id k

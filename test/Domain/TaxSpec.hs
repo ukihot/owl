@@ -6,7 +6,7 @@ import Data.Time.Clock (UTCTime (..), secondsToDiffTime)
 import Test.Hspec
 
 import Domain.LegalRule hiding (applyEvent, decide)
-import Domain.Shared.Money (Currency (..), Money (..))
+import Domain.Shared.Money (Currency (..), Money (..), RoundingMethod (..))
 import Domain.Shared.Ref (EntityRef (..))
 import Domain.Tax
 import Domain.Taxpayer (PeriodProfile (..))
@@ -30,6 +30,9 @@ taxContext set profile =
         , evidenceExists = (== mkId 2)
         , profileOf = \p -> if p == profilePeriod profile then Just profile else Nothing
         , ruleSetOf = \v -> if v == ruleSetVersion set then Just set else Nothing
+        , counterpartyExists = const False
+        , methodOf = const Nothing
+        , roundingFor = const Down
         }
 
 
@@ -44,6 +47,11 @@ inputFor profile rule =
         , taxableAmount = Just (Money JPY 100000)
         , taxAmount = Just (Money JPY 10000)
         , taxRule = rule
+        , taxCounterparty = Nothing
+        , taxTransactionDay = Nothing
+        , taxSupplierTotal = Nothing
+        , taxAmountIncludedTotal = Nothing
+        , taxAnswers = Nothing
         }
 
 

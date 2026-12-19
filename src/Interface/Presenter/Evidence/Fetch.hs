@@ -13,7 +13,6 @@ where
 import Data.Text (Text)
 import Data.Word (Word64)
 
-import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
 
 import Domain.Shared.Id (Id (..))
@@ -82,7 +81,12 @@ presentFetchError lang = \case
     FetchOriginal err -> case err of
         CommitFailed failure -> Outcome (presentFailure lang plainLabels failure) 4
         OutputMismatch -> failed 4 [fetchHashMismatchText lang]
-        _ -> failed 4 [fetchFailedText lang (T.show err), checkDiskText lang]
+        StorageProblem storageErr -> failed 4 [storageErrorText lang storageErr, checkDiskText lang]
+        KeyUnavailable -> failed 4 [errKeyUnavailableText lang]
+        BadStorageConfig -> failed 4 [errStorageConfigText lang]
+        InvalidPeriod -> failed 4 [errInvalidPeriodText lang]
+        AlreadyRegistered _ -> failed 4 [alreadyAddedText lang]
+        NoLocation -> failed 4 [noLocationText lang]
     where
         failed code lines' = Outcome (Notice Failed lines') code
 

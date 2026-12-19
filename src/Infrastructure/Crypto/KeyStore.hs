@@ -11,15 +11,21 @@ module Infrastructure.Crypto.KeyStore
     , osKeyStore
     , readKey
     , writeKey
+    , readCredential
+    , writeCredential
+    , maxCredentialBytes
     )
 where
 
 import Data.ByteArray (ScrubbedBytes)
+import Data.List (isInfixOf)
 import Data.UUID.Types (UUID)
 import Data.Word (Word32, Word8)
 import Foreign.C.String (CString, withCString)
 import Foreign.C.Types (CInt (..))
+import Foreign.Marshal.Alloc (alloca)
 import Foreign.Ptr (Ptr)
+import Foreign.Storable (peek)
 
 import Data.ByteArray qualified as BA
 import Data.UUID.Types qualified as UUID
@@ -50,10 +56,16 @@ target repository peer slot =
         TrustedSigner author epoch -> "trusted/" <> UUID.toString author <> "/" <> show epoch
 
 
-foreign import ccall safe "owl_key_read" nativeRead :: CString -> Ptr Word8 -> IO CInt
+foreign import ccall safe "owl_secret_read"
+    nativeRead :: CString -> Ptr Word8 -> CInt -> Ptr CInt -> IO CInt
 
 
-foreign import ccall safe "owl_key_write" nativeWrite :: CString -> Ptr Word8 -> IO CInt
+foreign import ccall safe "owl_secret_write" nativeWrite :: CString -> Ptr Word8 -> CInt -> IO CInt
+
+
+-- | 保存先の認証情報の上限（バイト）。OS の資格情報ストアの上限より十分小さい。
+maxCredentialBytes :: Int
+maxCredentialBytes = 4096
 
 
 -- | 鍵の置き場：名前（'target'）ごとに 32 バイトの値を読み書きする。未登録は @Right Nothing@。
@@ -67,14 +79,22 @@ data KeyStore = KeyStore {
 osKeyStore :: KeyStore
 osKeyStore =
     KeyStore {
-        fetchSecret = \name -> withCString name \c -> do
-            (status, bytes) <- BA.allocRet 32 (nativeRead c)
+        fetchSecret = \name -> withCString name \c -> alloca \lenPtr -> do
+            ((status, len), bytes) <-
+                BA.allocRet maxCredentialBytes \buffer -> do
+                    status <- nativeRead c buffer (fromIntegral maxCredentialBytes) lenPtr
+                    len <- peek lenPtr
+                    pure (status, fromIntegral len)
             pure case status of
-                1 -> Right (Just bytes)
+                1
+                    | len >= 0 && len <= maxCredentialBytes ->
+                        Right (Just (BA.take len bytes))
                 0 -> Right Nothing
                 _ -> Left KeyStoreUnavailable
         , storeSecret = \name bytes -> withCString name \c -> do
-            status <- BA.withByteArray bytes (nativeWrite c)
+            status <-
+                BA.withByteArray bytes \buffer ->
+                    nativeWrite c buffer (fromIntegral (BA.length bytes))
             pure (if status == 1 then Right () else Left KeyStoreUnavailable)
         }
 
@@ -91,3 +111,43 @@ writeKey :: KeyStore -> UUID -> UUID -> KeySlot -> ScrubbedBytes -> IO (Either K
 writeKey keys repository peer slot bytes
     | BA.length bytes /= 32 = pure (Left InvalidKeySize)
     | otherwise = storeSecret keys (target repository peer slot) bytes
+
+
+{- | 保存先の認証情報（FR-STG-007）。鍵と同じ OS の資格情報ストアに、鍵とは別の名前で置く。
+会計記録・Manifest・同期・ログ・平文の設定には書かない。端末間で共有しない
+（名前は帳簿と端末を含む）。名前は小文字・数字・@/@・@-@ だけを受け付ける。
+-}
+readCredential
+    :: KeyStore -> UUID -> UUID -> String -> IO (Either KeyStoreError (Maybe ScrubbedBytes))
+readCredential keys repository peer label
+    | validLabel label =
+        fetchSecret keys (credentialTarget repository peer label) >>= \case
+            Right (Just bytes)
+                | BA.length bytes < 1 || BA.length bytes > maxCredentialBytes ->
+                    pure (Left InvalidKeySize)
+            result -> pure result
+    | otherwise = pure (Left InvalidKeySize)
+
+
+writeCredential
+    :: KeyStore -> UUID -> UUID -> String -> ScrubbedBytes -> IO (Either KeyStoreError ())
+writeCredential keys repository peer label bytes
+    | validLabel label
+    , BA.length bytes >= 1 && BA.length bytes <= maxCredentialBytes =
+        storeSecret keys (credentialTarget repository peer label) bytes
+    | otherwise = pure (Left InvalidKeySize)
+
+
+credentialTarget :: UUID -> UUID -> String -> String
+credentialTarget repository peer label =
+    "owl/1/" <> UUID.toString repository <> "/" <> UUID.toString peer <> "/credential/" <> label
+
+
+validLabel :: String -> Bool
+validLabel label =
+    not (null label)
+        && length label <= 128
+        && all (`elem` ("abcdefghijklmnopqrstuvwxyz0123456789/-" :: String)) label
+        && take 1 label /= "/"
+        && drop (length label - 1) label /= "/"
+        && not ("//" `isInfixOf` label)

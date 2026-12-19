@@ -1,0 +1,16 @@
+{
+  "title": {
+    "text": "仕訳辞書の再開"
+  },
+  "field": {
+    "reactivateJournalTemplateTemplate": {
+      "text": "仕訳辞書"
+    },
+    "reactivateJournalTemplateReason": {
+      "text": "理由"
+    }
+  },
+  "done": {
+    "text": "仕訳辞書 {template} の使用を再開しました。"
+  }
+}

@@ -14,19 +14,25 @@ module Domain.Preservation.Compliance
     , ComplianceInput (..)
     , assessCompliance
     , ComplianceAssessment (..)
+    , ScannerDocumentClass (..)
+    , scannerDocumentClass
+    , PaperDisposalAssessment (..)
+    , assessPaperDisposal
     )
 where
 
 import Data.Data (Data)
 import Data.Maybe (mapMaybe)
+import Data.Text (Text)
 import Data.Time.Calendar (Day)
 import Data.Time.Clock (NominalDiffTime, UTCTime, diffUTCTime)
 import GHC.Generics (Generic)
 
 import Data.Map.Strict qualified as Map
 
+import Domain.Evidence (AcquisitionMethod (..), DocumentKind (..), ScanColor (..), ScanInfo (..))
 import Domain.LegalRule
-    ( Condition
+    ( Condition (..)
     , LegalRule (..)
     , LegalRuleRef
     , RuleGap
@@ -42,6 +48,7 @@ import Domain.Preservation.Classification (PreservationProfile (..))
 import Domain.Preservation.Measure
     ( MeasureKind (..)
     , PreservationRecord (..)
+    , TamperMeasure (..)
     , isRecognizedTamperMeasure
     )
 import Domain.Preservation.Obligation
@@ -74,6 +81,10 @@ data Requirement
     | OriginalRequirement
     | TamperRequirement
     | SearchRequirement
+    | -- | スキャナ保存の書類の区分（重要書類・一般書類）
+      ScannerClassRequirement
+    | ScannerResolutionRequirement
+    | ScannerGradationRequirement
     | DeclaredCondition Condition
     | -- | 規則を選べない（規則の前提を評価できない）
       RuleRequirement RuleId
@@ -102,6 +113,18 @@ data Problem
     | BaseSalesExceed Money Money
     | NoSearchCapability
     | NotEvaluatedByOwl
+    | -- | 重要書類か一般書類かを決められない
+      DocumentClassUnknown
+    | -- | スキャンの読み取りの事実が記録されていない
+      ScanInfoMissing
+    | -- | スキャンの読み取りの事実の項目が分からない
+      ScanValueUnknown Text
+    | -- | 実際の解像度（dpi）と、規則の下限
+      ResolutionTooLow Int Int
+    | -- | 実際の階調数と、規則の下限
+      GradationTooLow Int Int
+    | -- | 重要書類はカラー画像で読み取る
+      ColorScanRequired
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -135,6 +158,10 @@ data ComplianceInput = ComplianceInput {
     , ciNow :: UTCTime
     , ciFreshness :: NominalDiffTime
     -- ^ 原本の確認を新しいとみなす長さ
+    , ciScan :: Maybe ScanInfo
+    -- ^ スキャンした原本の読み取りの事実（スキャナ保存の評価に使う）
+    , ciDocumentKind :: Maybe DocumentKind
+    -- ^ 書類の業務上の種類（重要書類・一般書類の判定に使う）
     }
 
 
@@ -166,6 +193,7 @@ assessCompliance set input = (resultOf (ciClassification input) findings, refs, 
             Just PendingClassification -> ([], [Undetermined ClassifiedRequirement Unclassified])
             Just NonStatutoryReference -> ([], [Satisfied ClassifiedRequirement])
             Just ElectronicTransactionPreservation -> electronic set input
+            Just ScannerPreservation -> scanner set input
             Just other ->
                 ( obligationRefs input
                 , Satisfied ClassifiedRequirement
@@ -190,7 +218,14 @@ resultOf profile findings
         undetermined = \case Undetermined _ _ -> True; _ -> False
         unsatisfied = \case Unsatisfied _ _ -> True; _ -> False
         measureSatisfied = \case
-            Satisfied r -> r `elem` [OriginalRequirement, TamperRequirement, SearchRequirement]
+            Satisfied r ->
+                r
+                    `elem` [ OriginalRequirement
+                           , TamperRequirement
+                           , SearchRequirement
+                           , ScannerResolutionRequirement
+                           , ScannerGradationRequirement
+                           ]
             _ -> False
 
 
@@ -305,3 +340,147 @@ searchFindingsOf set input = case declaredArrangement <$> ciDeclaration input of
             Right rule -> case value rule of
                 Flag True -> ([ruleRef rule], Satisfied SearchRequirement : conditionsOf input rule, graced)
                 _ -> ([ruleRef rule], [Undetermined SearchRequirement (UnexpectedRuleValue i)], False)
+
+
+-- * スキャナ保存（設計書 6.20.9, FR-SCN-001・002）
+
+
+-- | スキャナ保存の書類の区分。重要書類は資金・物の流れに直結する書類、一般書類はそれ以外で国税庁長官が定めるもの。
+data ScannerDocumentClass = ImportantDocument | GeneralDocument
+    deriving stock (Bounded, Data, Enum, Eq, Generic, Show)
+
+
+{- | 書類の業務上の種類から区分を決める（国税庁の案内の例による）。
+
+重要書類の例：契約書・納品書・請求書・領収書。一般書類の例：見積書・注文書・検収書。
+自由記述の種類は決められないので 'Nothing'（評価は要確認）。
+-}
+scannerDocumentClass :: DocumentKind -> Maybe ScannerDocumentClass
+scannerDocumentClass = \case
+    Invoice -> Just ImportantDocument
+    Receipt -> Just ImportantDocument
+    CreditNote -> Just ImportantDocument
+    DebitNote -> Just ImportantDocument
+    DeliveryNote -> Just ImportantDocument
+    Contract -> Just ImportantDocument
+    BankStatement -> Just ImportantDocument
+    CardStatement -> Just ImportantDocument
+    PaymentNotice -> Just ImportantDocument
+    PurchaseOrder -> Just GeneralDocument
+    OtherBusinessDocument _ -> Nothing
+
+
+{- | 紙の原本の廃棄の評価（FR-SCN-002）。
+
+OWL の判定だけで廃棄を勧めない。要件を満たした評価でも、廃棄するかどうかは
+利用者が要件と運用を確認して決めることとして、満たしたことだけを示す。
+-}
+data PaperDisposalAssessment
+    = -- | 法令上の保存義務がない区分（廃棄の評価の対象でない）
+      PaperDisposalNotAssessed
+    | PaperDisposalRequirementsUnmet
+    | PaperDisposalNeedsReview
+    | -- | スキャナ保存の要件を満たした評価がある（廃棄の勧めではない）
+      PaperDisposalRequirementsMet
+    deriving stock (Bounded, Data, Enum, Eq, Generic, Show)
+
+
+assessPaperDisposal :: ComplianceResult -> PaperDisposalAssessment
+assessPaperDisposal = \case
+    Compliant -> PaperDisposalRequirementsMet
+    PartiallyCompliant -> PaperDisposalRequirementsUnmet
+    NonCompliant -> PaperDisposalRequirementsUnmet
+    NotApplicable -> PaperDisposalNotAssessed
+    NeedsReview -> PaperDisposalNeedsReview
+    NotEvaluated -> PaperDisposalNeedsReview
+
+
+{- | スキャナ保存の要件（施行規則 2 条 6 項・7 項）。電子取引データの要件で代用しない。
+
+入力期間・タイムスタンプ又は入力確認・訂正削除の履歴・相互関連性（重要書類）・
+事務手続書類の備付け（一般書類）・見読性・システム概要書は、規則の前提への
+利用者の申告で評価する。訂正削除の履歴・タイムスタンプの保存措置の記録があれば、
+申告がなくてもその前提を満たしたものとして扱う（明示的に否と答えた場合は否を優先する）。
+解像度・階調の下限は規則のデータから読む。
+-}
+scanner :: Maybe RuleSet -> ComplianceInput -> ([LegalRuleRef], [Finding])
+scanner set input =
+    ( obligationRefs input <> classRefs <> resolutionRefs <> gradationRefs
+    , Satisfied ClassifiedRequirement
+        : obligationFindings input
+            <> [originalFinding input]
+            <> classFindings
+            <> [resolutionFinding]
+            <> [gradationFinding]
+            <> [searchFinding]
+    )
+    where
+        documentClass = ciDocumentKind input >>= scannerDocumentClass
+        (classRefs, classFindings) = case documentClass of
+            Nothing -> ([], [Undetermined ScannerClassRequirement DocumentClassUnknown])
+            Just cls -> case selectScannerFor set input (ruleFor cls) of
+                Left problem -> ([], [Undetermined (RuleRequirement (ruleFor cls)) problem])
+                Right rule -> case value rule of
+                    Flag True ->
+                        ( [ruleRef rule]
+                        , Satisfied ScannerClassRequirement : scannerConditions input rule
+                        )
+                    _ ->
+                        ([ruleRef rule], [Undetermined (RuleRequirement (ruleFor cls)) (UnexpectedRuleValue (ruleFor cls))])
+        ruleFor = \case
+            ImportantDocument -> scannerImportantRule
+            GeneralDocument -> scannerGeneralRule
+        (resolutionRefs, resolutionFinding) = minimumFinding scannerResolutionRule ScannerResolutionRequirement $
+            \required scan -> case scanResolutionDpi scan of
+                Nothing -> Undetermined ScannerResolutionRequirement (ScanValueUnknown "resolution-dpi")
+                Just dpi
+                    | dpi >= required -> Satisfied ScannerResolutionRequirement
+                    | otherwise -> Unsatisfied ScannerResolutionRequirement (ResolutionTooLow dpi required)
+        (gradationRefs, gradationFinding) = minimumFinding scannerGradationRule ScannerGradationRequirement $
+            \required scan -> case (scanGradationLevels scan, scanColor scan, documentClass) of
+                (Nothing, _, _) -> Undetermined ScannerGradationRequirement (ScanValueUnknown "gradation-levels")
+                (_, Nothing, _) -> Undetermined ScannerGradationRequirement (ScanValueUnknown "color")
+                (_, _, Nothing) -> Undetermined ScannerGradationRequirement DocumentClassUnknown
+                (Just levels, Just color, Just cls)
+                    | levels < required -> Unsatisfied ScannerGradationRequirement (GradationTooLow levels required)
+                    | cls == ImportantDocument && color /= ColorScan ->
+                        Unsatisfied ScannerGradationRequirement ColorScanRequired
+                    | otherwise -> Satisfied ScannerGradationRequirement
+        minimumFinding i requirement check = case selectScannerFor set input i of
+            Left problem -> ([], Undetermined requirement problem)
+            Right rule -> case value rule of
+                MinimumCount required -> case ciScan input of
+                    Nothing -> ([ruleRef rule], Undetermined requirement ScanInfoMissing)
+                    Just scan -> ([ruleRef rule], check required scan)
+                _ -> ([ruleRef rule], Undetermined requirement (UnexpectedRuleValue i))
+        searchFinding
+            | any ((== SearchIndexBuilt) . recordMeasure) (ciRecords input) = Satisfied SearchRequirement
+            | otherwise = Unsatisfied SearchRequirement NoSearchCapability
+
+
+-- | スキャナ保存の規則の前提への回答。保存措置の記録で裏付けられる前提は、申告がなくても満たす。
+scannerConditions :: ComplianceInput -> LegalRule -> [Finding]
+scannerConditions input rule = map answer (preconditions rule)
+    where
+        answers = maybe Map.empty declaredAnswers (ciDeclaration input)
+        measures = [m | r <- ciRecords input, TamperPrevention m <- [recordMeasure r]]
+        backed c
+            | c == Condition "scanner.correction-history" = CorrectionHistorySystem `elem` measures
+            | c == Condition "scanner.timestamp-or-input-confirmation" =
+                any (`elem` measures) [TimestampApplied, TimestampReceived]
+            | otherwise = False
+        answer c = case Map.lookup c answers of
+            Just True -> Satisfied (DeclaredCondition c)
+            Just False -> Unsatisfied (DeclaredCondition c) ConditionDenied
+            Nothing
+                | backed c -> Satisfied (DeclaredCondition c)
+                | otherwise -> Undetermined (DeclaredCondition c) ConditionUnanswered
+
+
+-- | スキャナ保存の規則の選択。対象は取得経路（スキャンした紙）で限定されている。
+selectScannerFor :: Maybe RuleSet -> ComplianceInput -> RuleId -> Either Problem LegalRule
+selectScannerFor set input i = case set of
+    Nothing -> Left TaxPeriodUnknown
+    Just s -> either (Left . RuleProblem) Right (selectRule s i subject (ciTransactionDay input))
+    where
+        subject = Subject (profileTaxpayerType <$> ciTaxProfile input) Nothing (Just ScannedPaper)

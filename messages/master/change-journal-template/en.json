@@ -1,0 +1,31 @@
+{
+  "title": {
+    "text": "Change a journal template"
+  },
+  "field": {
+    "changeJournalTemplateTemplate": {
+      "text": "Journal template"
+    },
+    "changeJournalTemplateName": {
+      "text": "Name"
+    },
+    "changeJournalTemplateSearchTerms": {
+      "text": "Search terms (comma-separated, optional)"
+    },
+    "changeJournalTemplateDescription": {
+      "text": "Description"
+    },
+    "changeJournalTemplateLines": {
+      "text": "Lines: account:sub-account:dr/cr:amount:counterparty, separated by ; (amount may be empty)"
+    },
+    "changeJournalTemplateReason": {
+      "text": "Reason"
+    }
+  },
+  "done": {
+    "$params": {
+      "template": "Text"
+    },
+    "text": "Changed journal template {template}. Past entries are unchanged."
+  }
+}

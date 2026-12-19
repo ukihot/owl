@@ -8,7 +8,7 @@ import Test.QuickCheck (checkCoverage, cover, elements, forAll)
 import Data.Text qualified as T
 
 import Domain.Ingestion
-import Domain.Shared.Actor (Actor (User))
+import Domain.Shared.Actor (declaredUser)
 import Domain.Shared.Digest (parseSha256)
 import Domain.Shared.Id (Id, Kind (..))
 import Domain.Shared.Ref (EntityRef (..))
@@ -61,7 +61,8 @@ file name hash =
         , E.eiSize = 30
         , E.eiMediaType = "text/csv"
         , E.eiOriginalName = T.singleton name <> ".csv"
-        , E.eiAcquisition = E.Acquisition E.WebDownload (UTCTime (day 2027 2 1) 0) (User "owner") Nothing
+        , E.eiAcquisition =
+            E.Acquisition E.WebDownload (UTCTime (day 2027 2 1) 0) (declaredUser "owner") Nothing Nothing
         , E.eiKind = E.BankStatement
         , E.eiNote = Nothing
         }
@@ -173,20 +174,22 @@ spec = do
                             second = ingestionState first more
                         fmap observationResolution (findObservation (obs 2) second) `shouldBe` Just Unresolved
                         fmap observationDuplicateCandidate (findObservation (obs 2) second) `shouldBe` Just (Just (obs 1))
-                        decide context (IdentifyObservation (obs 2) (mkId 999) (User "owner") why) second
+                        decide context (IdentifyObservation (obs 2) (mkId 999) (declaredUser "owner") why) second
                             `shouldRejectWith` ImportFactUnavailable (mkId 999)
-                        withEvents (decide context (IdentifyObservation (obs 2) recordedFact (User "owner") why) second) $ \identified -> do
-                            let
-                                third = ingestionState second identified
-                            fmap observationResolution (findObservation (obs 2) third)
-                                `shouldBe` Just (Identified recordedFact (User "owner") why)
-                            decide context (IgnoreObservation (obs 2) why) third
-                                `shouldRejectWith` ObservationAlreadyResolved (obs 2)
-                            withEvents (decide context (UnresolveObservation (obs 2) why) third) $ \unresolved -> do
+                        withEvents
+                            (decide context (IdentifyObservation (obs 2) recordedFact (declaredUser "owner") why) second)
+                            $ \identified -> do
                                 let
-                                    fourth = ingestionState third unresolved
-                                fmap observationResolution (findObservation (obs 2) fourth) `shouldBe` Just Unresolved
-                                fmap observationRaw (findObservation (obs 2) fourth) `shouldBe` Just cells
+                                    third = ingestionState second identified
+                                fmap observationResolution (findObservation (obs 2) third)
+                                    `shouldBe` Just (Identified recordedFact (declaredUser "owner") why)
+                                decide context (IgnoreObservation (obs 2) why) third
+                                    `shouldRejectWith` ObservationAlreadyResolved (obs 2)
+                                withEvents (decide context (UnresolveObservation (obs 2) why) third) $ \unresolved -> do
+                                    let
+                                        fourth = ingestionState third unresolved
+                                    fmap observationResolution (findObservation (obs 2) fourth) `shouldBe` Just Unresolved
+                                    fmap observationRaw (findObservation (obs 2) fourth) `shouldBe` Just cells
         it "rejects reusing an observation ID twice in the same batch" $
             withImport profile $ \context state hash _ ->
                 decide context (importFile 1 hash [(obs 1, RawRow cells), (obs 1, RawRow cells)]) state

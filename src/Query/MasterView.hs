@@ -16,6 +16,10 @@ module Query.MasterView
     , officeView
     , CounterpartyRow (..)
     , counterpartyView
+    , TemplateLineRow (..)
+    , JournalTemplateRow (..)
+    , journalTemplateView
+    , suggestJournalTemplates
     )
 where
 
@@ -36,14 +40,19 @@ import Domain.Book.Account
     , AccountStatus (..)
     , AccountType
     , ChartState
+    , Side
     , SubaccountRequirement
     )
-import Domain.Counterparty (CounterpartyId, CounterpartyRole, CounterpartyState)
-import Domain.Office (OfficeId, OfficeState)
+import Domain.Master.Counterparty (CounterpartyId, CounterpartyRole, CounterpartyState)
+import Domain.Master.JournalTemplate (JournalTemplateId, JournalTemplateState)
+import Domain.Master.Office (OfficeId, OfficeState)
+import Domain.Shared.Id (displayId)
+import Domain.Shared.Money (minor, toMoney)
 
 import Domain.Book.Account qualified as Account
-import Domain.Counterparty qualified as Counterparty
-import Domain.Office qualified as Office
+import Domain.Master.Counterparty qualified as Counterparty
+import Domain.Master.JournalTemplate qualified as JournalTemplate
+import Domain.Master.Office qualified as Office
 
 
 data ChartSection = ChartSection {
@@ -216,3 +225,72 @@ chartRows = concatMap sectionRows . chartView
 -- | どれかが @typed@ で始まる（英字の大小は区別しない）。
 startsWith :: Text -> [Text] -> Bool
 startsWith typed = any ((T.toCaseFold typed `T.isPrefixOf`) . T.toCaseFold)
+
+
+-- | 辞書の明細の型。科目・補助科目はコードで、取引先は識別子で示す（表示形式はプレゼンターが決める）。
+data TemplateLineRow = TemplateLineRow {
+    templateLineAccountCode :: AccountCode
+    , templateLineAccountName :: Text
+    , templateLineSubaccountCode :: Maybe AccountCode
+    , templateLineCounterparty :: Maybe CounterpartyId
+    , templateLineSide :: Side
+    , templateLineAmount :: Maybe Integer
+    }
+    deriving stock (Eq, Show)
+
+
+data JournalTemplateRow = JournalTemplateRow {
+    journalTemplateRowId :: JournalTemplateId
+    , journalTemplateRowName :: Text
+    , journalTemplateRowSearchTerms :: [Text]
+    , journalTemplateRowDescription :: Text
+    , journalTemplateRowLines :: [TemplateLineRow]
+    , journalTemplateRowActive :: Bool
+    }
+    deriving stock (Eq, Show)
+
+
+-- | 仕訳辞書の一覧（名称順）。明細の科目名は今の科目表から引く。
+journalTemplateView :: ChartState -> JournalTemplateState -> [JournalTemplateRow]
+journalTemplateView chart =
+    map toRow
+        . sortOn (JournalTemplate.jtName . JournalTemplate.journalTemplateContent)
+        . JournalTemplate.findAllJournalTemplates
+    where
+        toRow template =
+            JournalTemplateRow
+                (JournalTemplate.journalTemplateId template)
+                (JournalTemplate.jtName content)
+                (JournalTemplate.jtSearchTerms content)
+                (JournalTemplate.jtDescription content)
+                (map lineRow (toList (JournalTemplate.jtLines content)))
+                (JournalTemplate.isActive template)
+            where
+                content = JournalTemplate.journalTemplateContent template
+        lineRow line =
+            TemplateLineRow
+                (maybe (displayId (JournalTemplate.tlAccount line)) Account.code account)
+                (maybe mempty Account.name account)
+                ( Account.subaccountCode
+                    <$> ( JournalTemplate.tlSubaccount line
+                            >>= \sub -> Account.findSubaccount (JournalTemplate.tlAccount line) sub chart
+                        )
+                )
+                (JournalTemplate.tlCounterparty line)
+                (JournalTemplate.tlSide line)
+                (minor . toMoney <$> JournalTemplate.tlAmount line)
+            where
+                account = Account.findAccount (JournalTemplate.tlAccount line) chart
+
+
+{- | 入力欄の候補（FR-MST-007）：使用中の仕訳辞書のうち、名称か検索語が @typed@ で始まるもの（名称順）。
+@typed@ が空なら使用中の全部。
+-}
+suggestJournalTemplates :: Text -> ChartState -> JournalTemplateState -> [JournalTemplateRow]
+suggestJournalTemplates typed chart =
+    filter
+        ( \row ->
+            journalTemplateRowActive row
+                && startsWith typed (journalTemplateRowName row : journalTemplateRowSearchTerms row)
+        )
+        . journalTemplateView chart

@@ -13,7 +13,7 @@ import Application.Port.Master.RegisterOffice
 import Application.Port.Resolve.Input (toOfficeInput)
 import Application.Port.Resolve.Reference (displayOfficeIn)
 import Domain.Book (BookCommand (..), BookState, bookOffices)
-import Domain.Office (OfficeCommand (..))
+import Domain.Master.Office (OfficeCommand (..))
 
 
 registerOffice

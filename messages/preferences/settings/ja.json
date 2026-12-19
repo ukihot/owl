@@ -10,6 +10,7 @@
   "seconds": { "text": "{seconds} 秒" },
   "theme": {
     "amber": { "text": "アンバー" },
+    "retro": { "text": "レトロ" },
     "monochrome": { "text": "モノクロ" },
     "phosphor": { "text": "燐光グリーン" }
   },

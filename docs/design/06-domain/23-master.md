@@ -87,6 +87,10 @@ data TemplateLine = TemplateLine
 
 仕訳辞書は入力補助に限る。選択時に内容を新しい編集可能な下書きへコピーし、摘要・明細等は利用者が確認・修正する。選択・展開だけでは `JournalPosted` を生成せず、自動確定しない。展開後の仕訳は辞書 ID に依存せず、辞書の変更・無効化で過去の仕訳や作成済み下書きを変更しない。
 
+名称と摘要は空でなく、検索語は空でなく重複しない（前後の空白と大小の違いは重複とみなす）。明細には借方と貸方の両方があり、全明細の金額が固定のときは型の時点で貸借が合っていなければならない。金額が空欄の明細は記帳のときに入力し、固定した金額も展開のときに上書きできる。空欄のままの明細がある展開は拒否する（下書きの明細には金額が要る）。
+
+明細の参照（転記できる有効な科目、その科目に属する有効な補助科目、補助科目が必須の科目での指定、有効な取引先）は、登録・変更・再開・展開の時点で検証する（MS4）。使えなくなった参照を持つ辞書は、内容を直すまで再開も展開もできない。使用を停止した辞書の内容は訂正できる。
+
 ## 6.23.5. 不変条件
 
 | ID | 不変条件 | 要件 |
@@ -111,7 +115,7 @@ data TemplateLine = TemplateLine
 | `RegisterCounterparty` / `ChangeCounterparty` | `CounterpartyRegistered` / `CounterpartyChanged` | 登録、理由付き変更 |
 | `DeactivateCounterparty` / `ReactivateCounterparty` | `CounterpartyDeactivated` / `CounterpartyReactivated` | 削除せず使用状態を変更 |
 | Account の補助科目操作 | `SubaccountAdded`, `SubaccountChanged`, `SubaccountDeactivated`, `SubaccountReactivated`, `SubaccountRequirementChanged` | Account 集約ルートを通じた作成・変更・無効化・再有効化・指定必須設定の変更 |
-| `RegisterJournalTemplate` / `ChangeJournalTemplate { reason }` / `DeactivateJournalTemplate { reason }` | `JournalTemplateRegistered` / `JournalTemplateChanged` / `JournalTemplateDeactivated` | P1。辞書内容の履歴を追記 |
+| `RegisterJournalTemplate` / `ChangeJournalTemplate { reason }` / `DeactivateJournalTemplate { reason }` / `ReactivateJournalTemplate { reason }` | `JournalTemplateRegistered` / `JournalTemplateChanged` / `JournalTemplateDeactivated` / `JournalTemplateReactivated` | P1。辞書内容の履歴を追記。再開時は明細の参照を再検証する。展開は下書きの記録（`JournalDrafted`）だけを生じ、辞書 ID を下書きに残さない（MS8） |
 
 すべてのコマンドで参照先・状態を Domain が検証する。Master の変更と、それを参照する記録の追加が一つのユースケースから生じる場合は、一連のイベントを同一 Tx にして原子的に保存する。Application は読込・呼出し・保存だけを行う。
 
@@ -127,9 +131,9 @@ data TemplateLine = TemplateLine
 
 `owl master list` と TUI のマスタ画面は、同じ Query の読み取りモデルを使う。取引先詳細からの取引・未消込明細・証憑は、それぞれ Ledger・Clearing・Evidence のイベントを読み取って導出し、Master に残高や取引履歴を重複保存しない。
 
-TUI は拠点・科目・取引先・仕訳辞書を一つの画面のタブで表示する。仕訳辞書は P1 実装前でも空状態を正しく表示し、利用不能な操作を有効に見せない。`m` を全画面共通のマスタ画面へのキーとし、タブ移動等のキー案内はその画面が実際に受け付けるキー集合から生成する（11.7）。下部案内とキー処理の対応をテストで検証する。プレゼンテーションはマスタの業務規則を持たず、変更操作は Application を経由する。
+TUI は拠点・科目・取引先・仕訳辞書を一つの画面のタブで表示する。仕訳辞書のタブでは登録・変更・使用の停止と再開に加え、選んだ辞書を下書きに展開する操作（金額と摘要をその場で修正できる）を受け付ける。展開で作るのは下書きだけで、確定は転記の明示操作で行う（MS8）。`m` を全画面共通のマスタ画面へのキーとし、タブ移動等のキー案内はその画面が実際に受け付けるキー集合から生成する（11.7）。下部案内とキー処理の対応をテストで検証する。プレゼンテーションはマスタの業務規則を持たず、変更操作は Application を経由する。
 
-マスタの画面からは、選んだタブの項目を登録・変更・使用停止する（FR-MST-008）。操作ごとに一つのユースケース（`Command/Master/*`・`Command/Chart/*`）を呼ぶ入力欄を開き、選んだ行の今の値を初期値にする。マスタの項目を受ける入力欄の候補とマスタの参照（FR-MST-007）は、読み取りモデルの `suggestAccounts`（使用中の転記できる科目）・`suggestParents`（集計用の科目）・`suggestCounterparties`・`suggestOffices` から作る。候補は入力の補助で、送信した内容の検証は書き込み側が行う。
+マスタの画面からは、選んだタブの項目を登録・変更・使用停止する（FR-MST-008）。操作ごとに一つのユースケース（`Command/Master/*`・`Command/Chart/*`）を呼ぶ入力欄を開き、選んだ行の今の値を初期値にする。マスタの項目を受ける入力欄の候補とマスタの参照（FR-MST-007）は、読み取りモデルの `suggestAccounts`（使用中の転記できる科目）・`suggestParents`（集計用の科目）・`suggestCounterparties`・`suggestOffices` から作る。候補は入力の補助で、送信した内容の検証は書き込み側が行う。仕訳辞書の候補は `suggestJournalTemplates`（使用中の辞書のうち、名称か検索語が入力で始まるもの）。
 
 ## 6.23.8. テスト観点
 

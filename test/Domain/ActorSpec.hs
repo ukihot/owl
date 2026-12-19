@@ -109,6 +109,7 @@ ctxAt e =
         , ctxRootSigned = False
         , ctxProofDigest = proofDigest
         , ctxProofs = []
+        , ctxDraft = False
         }
 
 

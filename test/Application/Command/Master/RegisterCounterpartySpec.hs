@@ -9,7 +9,7 @@ import Application.Port.Resolve.Error (RequestError (..))
 import Application.Port.Resolve.Input (CounterpartyRequest (..))
 import Application.Port.Resolve.Reference (resolveCounterparty)
 import Domain.Book (bookCounterparties)
-import Domain.Counterparty
+import Domain.Master.Counterparty
     ( counterpartyContent
     , counterpartyName
     , counterpartyRegistration

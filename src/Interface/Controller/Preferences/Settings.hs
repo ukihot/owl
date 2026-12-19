@@ -26,6 +26,7 @@ data SettingsKey
     | ValueNext
     | SaveSettings
     | CancelSettings
+    | SettingsHelp
     | OpenMasterFromSettings
     deriving stock (Bounded, Enum, Eq, Ord, Show)
 

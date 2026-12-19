@@ -10,7 +10,7 @@ import Application.Port.Master.RegisterOffice
 import Application.Port.Resolve.Input (OfficeRequest (..))
 import Application.Port.Resolve.Reference (resolveOffice)
 import Domain.Book (bookOffices)
-import Domain.Office
+import Domain.Master.Office
     ( findOffice
     , findPrimaryOffice
     , isPrimary

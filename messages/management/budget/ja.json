@@ -1,0 +1,25 @@
+{
+  "title": { "text": " 管理会計 " },
+  "tab": {
+    "budget": { "text": "予算" },
+    "allocation": { "text": "配賦" },
+    "forecast": { "text": "予測" }
+  },
+  "column": {
+    "period": { "text": "期間" },
+    "budget": { "text": "予算" },
+    "actual": { "text": "実績" },
+    "variance": { "text": "差異" },
+    "ratio": { "text": "比率" },
+    "target": { "text": "配賦先" },
+    "basis": { "text": "基準" },
+    "exact": { "text": "丸める前" },
+    "allocated": { "text": "配賦額" },
+    "median": { "text": "中央値" },
+    "interval": { "text": "予測区間" }
+  },
+  "empty": { "text": "まだ表示するものがありません" },
+  "achievement": { "text": "達成率" },
+  "share": { "text": "構成比" },
+  "trend": { "text": "推移" }
+}

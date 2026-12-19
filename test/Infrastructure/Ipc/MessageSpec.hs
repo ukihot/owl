@@ -82,7 +82,7 @@ spec = do
     describe "the shared vectors" $ do
         it "covers every vector in the file" $ do
             vs <- loadVectors
-            Map.size vs `shouldBe` 39
+            Map.size vs `shouldBe` 44
         it "encodes every owl-to-engine message exactly as Rust reads it" $ do
             vs <- loadVectors
             let
@@ -101,7 +101,7 @@ spec = do
                     , ("announce", Just (Announce 300 (BS.replicate 4 0xab)))
                     , ("pair-payload", Just (PairPayload 7 (BS.pack [1, 2, 3])))
                     , ("inventory", Just (Inventory 9 (BS.replicate 16 0xa1 <> BS.replicate 16 0xb0)))
-                    , ("object-data", (\i -> ObjectData 9 i (BS.pack [1, 2, 3])) <$> filled 0xa1)
+                    , ("object-data", (\i -> ObjectData 9 i (BS.pack [1, 2, 3]) True) <$> filled 0xa1)
                     , ("object-missing", ObjectMissing 9 <$> filled 0xa1)
                     , ("manifest-data", Just (ManifestData 9 4 (BS.pack [5, 6])))
                     ,
@@ -111,8 +111,10 @@ spec = do
                     , ("evidence-refused", Just (EvidenceRefused 9 3))
                     , ("fetch-evidence", FetchEvidence <$> filled 0xb0 <*> filled 0xc0 <*> Just 10)
                     , ("sync-now", Just (SyncNow 3))
+                    , ("lease-announce", Just (LeaseAnnounce (BS.pack [1, 2, 3])))
+                    , ("scan-storage", Just (ScanStorage 9 "/mnt/nas" 100 4 1024 True))
                     ]
-            length expected `shouldBe` 17
+            length expected `shouldBe` 19
             mapM_
                 (\(name, msg) -> (name, encodeToEngine <$> msg) `shouldBe` (name, vector vs "owl-to-engine" name))
                 expected
@@ -159,8 +161,22 @@ spec = do
                             <*> Just (BS.replicate 32 0x11)
                         )
                     , ("evidence-failed", EvidenceFailed <$> filled 0xb0 <*> filled 0xc0 <*> Just 3)
+                    , ("lease-announced", (\f -> LeaseAnnounced 3 f (BS.pack [1, 2, 3])) <$> filled 0xa1)
+                    ,
+                        ( "scan-result"
+                        , Just
+                            ( ScanResult
+                                9
+                                [ScanCandidate "a.bin" 5 (BS.replicate 32 0x11) (Just (BS.replicate 32 0x22))]
+                                2
+                                True
+                                Nothing
+                                True
+                            )
+                        )
+                    , ("scan-failed", Just (ScanResult 9 [] 0 False (Just ScanRootMissing) True))
                     ]
-            length expected `shouldBe` 21
+            length expected `shouldBe` 24
             mapM_
                 (\(name, msg) -> (name, vector vs "engine-to-owl" name >>= decodeFromEngine) `shouldBe` (name, msg))
                 expected

@@ -13,13 +13,18 @@ import Data.Text (Text)
 
 import Data.Text qualified as T
 
-import Application.Port.Resolve.Reference (displayCounterpartyIn, displayOfficeIn)
-import Domain.Book (BookState, bookChart, bookCounterparties, bookOffices)
+import Application.Port.Resolve.Reference
+    ( displayCounterpartyIn
+    , displayJournalTemplateIn
+    , displayOfficeIn
+    )
+import Domain.Book (BookState, bookChart, bookCounterparties, bookJournalTemplates, bookOffices)
 import Domain.Book.Account (SubaccountRequirement (..))
 import Interface.Catalog.Keys (hintLine, masterKeys)
 import Interface.Catalog.Language (Language)
 import Interface.Catalog.Master.MasterList
 import Interface.Controller.Keys (keyHints)
+import Interface.Controller.Master.JournalTemplateForm (formatTemplateLines)
 import Interface.Controller.Master.MasterList (MasterTab (..))
 import Query.MasterView
 
@@ -36,6 +41,8 @@ data MasterItem
     = OfficeItem Text OfficeRow
     | AccountItem ChartRow
     | CounterpartyItem Text CounterpartyRow
+    | -- | 短縮 ID・行・明細の欄の初期値（取引先の表示形式を含む）
+      TemplateItem Text JournalTemplateRow Text
     deriving stock (Eq, Show)
 
 
@@ -78,7 +85,11 @@ presentMaster lang tab book =
                 , map counterpartyCells (counterpartyView (bookCounterparties book))
                 , NoCounterpartiesYet
                 )
-            TemplatesTab -> ([], [], TemplatesUnavailable)
+            TemplatesTab ->
+                ( [NameColumn, SearchTermsColumn, DescriptionColumn, LinesColumn, StatusColumn]
+                , map templateCells (journalTemplateView (bookChart book) (bookJournalTemplates book))
+                , NoTemplatesYet
+                )
         status active = say (if active then ActiveStatus else InactiveStatus)
         orNone :: (a -> Text) -> Maybe a -> Text
         orNone = maybe (say NoValue)
@@ -114,4 +125,27 @@ presentMaster lang tab book =
                 , orNone id (counterpartyRowRegistration c)
                 , listed lang (map (say . RoleName) (counterpartyRowRoles c))
                 , status (counterpartyRowActive c)
+                ]
+
+        templateCells t =
+            ItemRow
+                ( TemplateItem
+                    (displayJournalTemplateIn (bookJournalTemplates book) (journalTemplateRowId t))
+                    t
+                    ( formatTemplateLines
+                        [ ( templateLineAccountCode line
+                          , templateLineSubaccountCode line
+                          , templateLineSide line
+                          , templateLineAmount line
+                          , displayCounterpartyIn (bookCounterparties book) <$> templateLineCounterparty line
+                          )
+                        | line <- journalTemplateRowLines t
+                        ]
+                    )
+                )
+                [ journalTemplateRowName t
+                , listed lang (journalTemplateRowSearchTerms t)
+                , journalTemplateRowDescription t
+                , say (TemplateLineCount (length (journalTemplateRowLines t)))
+                , status (journalTemplateRowActive t)
                 ]

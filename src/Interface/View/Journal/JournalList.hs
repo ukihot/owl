@@ -5,10 +5,8 @@ module Interface.View.Journal.JournalList
 where
 
 import Brick.Types (ViewportType (..), Widget)
-import Brick.Widgets.Border (borderWithLabel)
 import Brick.Widgets.Core
     ( Padding (..)
-    , emptyWidget
     , hBox
     , hLimit
     , padLeft
@@ -17,34 +15,35 @@ import Brick.Widgets.Core
     , vBox
     , viewport
     , visible
-    , withAttr
-    , (<+>)
     )
 
+import Interface.Preferences (Theme)
 import Interface.Presenter.Journal.JournalList (JournalScreen (..), RowView (..))
 import Interface.Presenter.Notice (Notice)
 import Interface.View.Name (Name (..))
 import Interface.View.Notice (blankLine, drawNotice)
-import Interface.View.Theme (selectedAttr)
+import Interface.View.Retro (cursorRow, emptyState, panel, sectionHeading)
+import Interface.View.Theme (borderStyleFor)
 
 
-drawJournal :: JournalScreen -> Int -> Maybe Notice -> Widget Name
-drawJournal screen selected notice =
+drawJournal :: Theme -> JournalScreen -> Int -> Maybe Notice -> Widget Name
+drawJournal theme screen selected notice =
     vBox
-        [ txt (screenTitle screen)
-        , borderWithLabel (txt (screenLabel screen)) body
+        [ sectionHeading style (screenTitle screen)
+        , panel style (screenLabel screen) body
         , drawNotice notice
         , -- 最下行は操作の案内と通信の状態に空けておく
           blankLine
         ]
     where
+        style = borderStyleFor theme
         rows = screenRows screen
         body
-            | null rows = txt (screenEmpty screen) <+> padRight Max emptyWidget
+            | null rows = emptyState (screenEmpty screen)
             | otherwise = viewport JournalList Vertical (vBox (zipWith row [0 ..] rows))
         row i r
-            | i == selected = visible (withAttr selectedAttr (cells r))
-            | otherwise = cells r
+            | i == selected = visible (cursorRow True (cells r))
+            | otherwise = cursorRow False (cells r)
         cells r = hBox (zipWith cell columns (rowCells r))
         cell (width, alignRight) c
             | alignRight = padRight (Pad 2) (hLimit width (padLeft Max (txt c)))

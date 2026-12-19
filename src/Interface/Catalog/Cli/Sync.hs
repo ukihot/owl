@@ -75,6 +75,11 @@ module Interface.Catalog.Cli.Sync
     , reasonDanglingReferenceText
     , reasonAwaitingParentText
     , reasonAwaitingMembershipText
+    , reasonApprovalInvalidText
+    , reasonSessionInvalidText
+    , reasonCredentialProofInvalidText
+    , reasonApprovalRequiredText
+    , resolveApprovalRequiredText
     )
 where
 
@@ -378,3 +383,23 @@ reasonAwaitingParentText lang = reasonAwaitingParent (localeOf lang)
 
 reasonAwaitingMembershipText :: Language -> Text
 reasonAwaitingMembershipText lang = reasonAwaitingMembership (localeOf lang)
+
+
+reasonApprovalInvalidText :: Language -> Text
+reasonApprovalInvalidText lang = reasonApprovalInvalid (localeOf lang)
+
+
+reasonSessionInvalidText :: Language -> Text
+reasonSessionInvalidText lang = reasonSessionInvalid (localeOf lang)
+
+
+reasonCredentialProofInvalidText :: Language -> Text
+reasonCredentialProofInvalidText lang = reasonCredentialProofInvalid (localeOf lang)
+
+
+reasonApprovalRequiredText :: Language -> Text
+reasonApprovalRequiredText lang = reasonApprovalRequired (localeOf lang)
+
+
+resolveApprovalRequiredText :: Language -> Text
+resolveApprovalRequiredText lang = resolveApprovalRequired (localeOf lang)

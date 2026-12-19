@@ -8,7 +8,7 @@ module Interface.View.Master.Lookup
 where
 
 import Brick.Types (ViewportType (..), Widget)
-import Brick.Widgets.Border (border, borderWithLabel)
+import Brick.Widgets.Border (border)
 import Brick.Widgets.Center (centerLayer)
 import Brick.Widgets.Core
     ( Padding (..)
@@ -19,29 +19,37 @@ import Brick.Widgets.Core
     , viewport
     , visible
     , withAttr
+    , withBorderStyle
     )
 import Brick.Widgets.Table (columnBorders, renderTable, rowBorders, surroundingBorder, table)
 import Data.Text (Text)
 
+import Interface.Preferences (Theme)
 import Interface.Presenter.Master.Lookup (LookupItem (..), LookupScreen (..))
 import Interface.View.Name (Name (..))
-import Interface.View.Theme (sectionAttr, selectedAttr)
+import Interface.View.Retro (emptyState, panel)
+import Interface.View.Theme (borderStyleFor, panelAttr, sectionAttr, selectedAttr)
 
 
 -- | 欄の下の候補。@selected@ は選んでいる候補（候補に移る前は 'Nothing'）。
-drawSuggestions :: [LookupItem] -> Maybe Int -> Widget Name
-drawSuggestions items selected = border (grid (zipWith (row selected) [0 ..] items))
+drawSuggestions :: Theme -> [LookupItem] -> Maybe Int -> Widget Name
+drawSuggestions theme items selected =
+    withAttr panelAttr $
+        withBorderStyle (borderStyleFor theme) (border (grid (zipWith (row selected) [0 ..] items)))
 
 
 -- | マスタの全部の項目（@selected@ は選んでいる項目）。
-drawLookup :: LookupScreen -> Int -> Widget Name
-drawLookup screen selected =
-    centerLayer . borderWithLabel (txt (lookupTitleText screen)) . hLimitPercent 80 . vLimitPercent 70 $
-        body
+drawLookup :: Theme -> LookupScreen -> Int -> Widget Name
+drawLookup theme screen selected =
+    centerLayer
+        . panel (borderStyleFor theme) (lookupTitleText screen)
+        . hLimitPercent 80
+        . vLimitPercent 70
+        $ body
     where
         items = lookupItems screen
         body
-            | null items = txt (lookupEmpty screen)
+            | null items = emptyState (lookupEmpty screen)
             | otherwise =
                 viewport LookupList Vertical $
                     grid

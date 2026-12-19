@@ -6,32 +6,50 @@ module Interface.View.Form
     )
 where
 
-import Brick.Focus (FocusRing, withFocusRing)
+import Brick.Focus (FocusRing, focusGetCurrent, withFocusRing)
 import Brick.Types (Location (..), Widget)
-import Brick.Widgets.Core (Padding (..), hLimit, padRight, translateLayer, txt, vBox, (<+>))
+import Brick.Widgets.Core
+    ( Padding (..)
+    , hLimit
+    , padRight
+    , translateLayer
+    , txt
+    , vBox
+    , withAttr
+    , (<+>)
+    )
 import Brick.Widgets.Edit (Editor, renderEditor)
 import Data.Text (Text)
 
 import Data.Text qualified as T
 
+import Interface.Catalog.Retro (cursorBlank, cursorMark)
+import Interface.Preferences (Theme)
 import Interface.Presenter.Notice (Notice)
-import Interface.View.Name (Name)
+import Interface.View.Name (Name (..))
 import Interface.View.Notice (blankLine, drawNotice)
+import Interface.View.Retro (sectionHeading)
+import Interface.View.Theme (borderStyleFor, cursorAttr)
 
 
 -- | 題・（欄の名前・入力欄）の並び・知らせ。操作の案内は最下行（'Interface.View.Notice.drawFooter'）。
 drawForm
-    :: Text -> FocusRing Name -> [(Text, Editor Text Name)] -> Maybe Notice -> Widget Name
-drawForm title ring fields notice =
+    :: Theme -> Text -> FocusRing Name -> [(Text, Editor Text Name)] -> Maybe Notice -> Widget Name
+drawForm theme title ring fields notice =
     vBox
-        ( [txt title, blankLine]
-            <> map field fields
+        ( [sectionHeading (borderStyleFor theme) title, blankLine]
+            <> zipWith field [0 ..] fields
             <> [blankLine, drawNotice notice]
         )
     where
-        field (label, editor) =
-            hLimit labelWidth (padRight Max (txt label))
+        field i (label, editor) =
+            hLimit labelWidth (padRight Max (mark <+> txt label))
                 <+> hLimit 48 (withFocusRing ring (renderEditor (txt . T.concat)) editor)
+            where
+                mark
+                    | focusGetCurrent ring == Just (FieldName i) =
+                        withAttr cursorAttr (txt cursorMark)
+                    | otherwise = txt cursorBlank
 
 
 {- | 入力欄の上に文を置く（復旧コードの確認）。文がなければそのまま。

@@ -1,0 +1,22 @@
+{
+  "title": {
+    "text": "仕訳辞書の追加"
+  },
+  "field": {
+    "registerJournalTemplateName": {
+      "text": "名称"
+    },
+    "registerJournalTemplateSearchTerms": {
+      "text": "検索語（カンマ区切り、任意）"
+    },
+    "registerJournalTemplateDescription": {
+      "text": "摘要"
+    },
+    "registerJournalTemplateLines": {
+      "text": "明細：科目:補助科目:dr/cr:金額:取引先 を ; で区切る（金額は空欄可）"
+    }
+  },
+  "done": {
+    "text": "仕訳辞書 {template} を追加しました。"
+  }
+}

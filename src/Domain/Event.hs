@@ -15,6 +15,7 @@ import GHC.Generics (Generic)
 
 import Data.Set qualified as Set
 
+import Domain.Actor.Registry (ActorEvent (..))
 import Domain.Assessment (AssessmentEvent)
 import Domain.Asset (AssetEvent)
 import Domain.Book.Account (AccountEvent)
@@ -22,15 +23,17 @@ import Domain.Book.Settings (BookEvent)
 import Domain.Clearing.Clearing (ClearingEvent)
 import Domain.Closing (ClosingEvent)
 import Domain.Contract (ContractEvent)
-import Domain.Counterparty (CounterpartyEvent)
 import Domain.Decision (DecisionEvent)
 import Domain.Evidence (EvidenceEvent)
 import Domain.Fact (FactEvent)
 import Domain.Ingestion (IngestionEvent)
 import Domain.Ledger.JournalEntry (JournalEvent)
 import Domain.LegalRule (LegalRuleEvent)
+import Domain.Management (ManagementEvent)
+import Domain.Master.Counterparty (CounterpartyEvent)
+import Domain.Master.JournalTemplate (JournalTemplateEvent)
+import Domain.Master.Office (OfficeEvent)
 import Domain.Membership (MembershipEvent)
-import Domain.Office (OfficeEvent)
 import Domain.Period.FiscalYear (PeriodEvent)
 import Domain.Policy (PolicyEvent)
 import Domain.Preservation (PreservationEvent)
@@ -62,6 +65,7 @@ data DomainEvent
     | ReportEvent ReportEvent
     | OfficeEvent OfficeEvent
     | CounterpartyEvent CounterpartyEvent
+    | JournalTemplateEvent JournalTemplateEvent
     | ContractEvent ContractEvent
     | TaxpayerEvent TaxpayerEvent
     | PreservationEvent PreservationEvent
@@ -69,6 +73,8 @@ data DomainEvent
     | TaxEvent TaxEvent
     | RedactionEvent RedactionEvent
     | MembershipEvent MembershipEvent
+    | ActorEvent ActorEvent
+    | ManagementEvent ManagementEvent
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -99,4 +105,9 @@ isBookWide = \case
     BookEvent _ -> True
     ClosingEvent _ -> True
     MembershipEvent _ -> True
+    -- 利用者の構成・方針・招待は帳簿全体に効く。サインイン・サインアウトは
+    -- 会計上の記録に触れないので統合の競合にしない（6.25.3）。
+    ActorEvent (ActorSignedIn _) -> False
+    ActorEvent (ActorSignedOut _) -> False
+    ActorEvent _ -> True
     _ -> False

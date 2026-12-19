@@ -13,7 +13,7 @@ import Data.UUID.Types (UUID)
 import Application.Port.Resolve.Reference (displayEvidenceIn, resolveEvidence)
 import Domain.Book (bookEvidence)
 import Domain.Membership (memberPeer)
-import Domain.Shared.Actor (Actor (User))
+import Domain.Shared.Actor (declaredUser)
 import Domain.Shared.IdResolution (ResolutionResult (..), resolveId)
 import Infrastructure.OpenBook
     ( FetchError (..)
@@ -45,7 +45,7 @@ runFetchEvidence
     -> [Text]
     -> IO Outcome
 runFetchEvidence lang exe keys peer book disk evidenceText fromText dials =
-    openBook keys peer (User defaultActorName) book >>= \case
+    openBook keys peer (declaredUser defaultActorName) book >>= \case
         Left err -> pure (presentFetchError lang (FetchStore err))
         Right session
             | isNothing (openedRepository session) ->
@@ -59,7 +59,7 @@ runFetchEvidence lang exe keys peer book disk evidenceText fromText dials =
                             exe
                             keys
                             peer
-                            (User defaultActorName)
+                            (declaredUser defaultActorName)
                             book
                             disk
                             evidenceId

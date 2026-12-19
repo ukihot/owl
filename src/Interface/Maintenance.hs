@@ -30,7 +30,7 @@ import Application.Command.Book.CreateBook (createBook)
 import Application.Port.Book.CreateBook (CreateBookRequest (..))
 import Application.Port.Resolve.Input (OfficeRequest (..))
 import Domain.Book.Settings (EntityKind (SoleProprietor))
-import Domain.Shared.Actor (Actor (User))
+import Domain.Shared.Actor (declaredUser)
 import Infrastructure.OpenBook
 import Interface.Catalog.Cli.Maintenance
 import Interface.Catalog.Language (Language)
@@ -40,8 +40,10 @@ import Interface.Catalog.Token
     , defaultTimeZone
     )
 import Interface.Cli (Invocation (..), PeerAction)
+import Interface.Controller.Actor.Manage (runActors, runSignIn, runSignOut, runWhoAmI)
 import Interface.Controller.Evidence.Fetch (runFetchEvidence)
 import Interface.Controller.Evidence.Originals (runOriginals)
+import Interface.Controller.Export.Export (runExport)
 import Interface.Controller.Peer.Membership (runPeers)
 import Interface.Controller.Search.Explore (Explorer, runExplore)
 import Interface.Controller.Sync.Service
@@ -53,6 +55,7 @@ import Interface.Controller.Sync.Service
     , runSyncStatus
     , runSyncStop
     )
+import Interface.Controller.Traceability.Explain (runExplain)
 import Interface.Preferences (loadLanguage)
 import Interface.Presenter.Book.Maintenance
 import Interface.Presenter.Failure (plainLabels, presentFailure)
@@ -99,8 +102,8 @@ runEvidenceFetch exe keys peer book disk evidence from dials = do
 
 
 -- | この端末（@peer@、鍵の置き場 @keys@）として実行する。画面を開く起動（'OpenTui'）と同期のプロセスの本体（'ServeBook'、'runService'）は何もせず成功を返す。
-runMaintenance :: KeyStore -> UUID -> Invocation -> IO ExitCode
-runMaintenance keys peer invocation = do
+runMaintenance :: FilePath -> KeyStore -> UUID -> Invocation -> IO ExitCode
+runMaintenance exe keys peer invocation = do
     lang <- loadLanguage
     now <- getCurrentTime
     outcome <- case invocation of
@@ -114,12 +117,18 @@ runMaintenance keys peer invocation = do
         SyncQuarantine book discard force -> Just <$> runSyncQuarantine lang book discard force
         FetchEvidence {} -> pure Nothing
         ExploreBook {} -> pure Nothing
+        ExplainBook book action -> Just <$> runExplain lang keys peer book action
+        ExportBook book action -> Just <$> runExport lang keys peer book action
         Peers {} -> pure Nothing
+        Actors book action -> Just <$> runActors lang keys peer book action
+        SignInBook book actor -> Just <$> runSignIn lang keys peer book actor
+        SignOutBook book -> Just <$> runSignOut lang keys peer book
+        WhoAmIBook book -> Just <$> runWhoAmI lang keys peer book
         InitBook book options -> Just <$> initBook lang keys peer book options
         MigrateBook book dry -> Just <$> runMigration lang keys peer book dry
         RecoverBook book -> Just <$> runRecovery lang keys peer book
         RotateKeysBook book -> Just <$> runRotation lang keys peer book
-        Originals book disk action -> Just <$> runOriginals lang keys peer book disk action
+        Originals book disk action -> Just <$> runOriginals lang exe keys peer book disk action
         CheckBook book -> Just . presentCheck lang <$> checkBook keys peer book
         UnlockBook book -> Just . presentUnlock lang <$> unlockBook book
         BackupBook book dest originals -> Just . presentBackup lang <$> backupBook keys book peer originals dest now
@@ -149,7 +158,7 @@ initBook lang keys peer root options = case request of
                 initializeBook keys root peer (confirmRecovery lang) >>= \case
                     Left e -> pure (Outcome (presentFailure lang plainLabels (NotSaved e)) 1)
                     Right () ->
-                        openBook keys peer (User (cbEntityName input)) root >>= \case
+                        openBook keys peer (declaredUser (cbEntityName input)) root >>= \case
                             Left e -> pure (Outcome (presentFailure lang plainLabels (NotSaved e)) 1)
                             Right opened ->
                                 runUseCase opened (\env state -> createBook env state input) >>= \case
@@ -242,7 +251,7 @@ runRotation lang keys peer root = do
             case readRecoveryCode input of
                 Left _reason -> pure (Outcome (Notice Failed [recoveryCodeUnreadableText lang]) 1)
                 Right code ->
-                    openBook keys peer (User defaultActorName) root >>= \case
+                    openBook keys peer (declaredUser defaultActorName) root >>= \case
                         Left e -> pure (Outcome (presentFailure lang plainLabels (NotSaved e)) 1)
                         Right session ->
                             rotateWithDistribution session code >>= \case

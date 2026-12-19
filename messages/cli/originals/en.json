@@ -63,63 +63,310 @@
     "text": "There is no active location for the selected originals."
   },
   "fetchDone": {
-    "$params": {"evidence": "Text", "peer": "Text", "bytes": "Int"},
+    "$params": {
+      "evidence": "Text",
+      "peer": "Text",
+      "bytes": "Int"
+    },
     "text": "Fetched original {evidence} from device {peer} ({bytes} bytes), verified its hash, and recorded the location."
   },
   "fetchAlreadyLocal": {
-    "$params": {"evidence": "Text", "bytes": "Int"},
+    "$params": {
+      "evidence": "Text",
+      "bytes": "Int"
+    },
     "text": "Original {evidence} is already in this storage ({bytes} bytes); nothing was fetched."
   },
   "fetchBadEvidence": {
-    "$params": {"evidence": "Text"},
+    "$params": {
+      "evidence": "Text"
+    },
     "text": "Specify an unambiguous evidence ID: {evidence}"
   },
   "fetchBadPeer": {
-    "$params": {"peer": "Text"},
+    "$params": {
+      "peer": "Text"
+    },
     "text": "Not an active member device: {peer}"
   },
   "fetchAmbiguousPeer": {
-    "$params": {"peer": "Text"},
+    "$params": {
+      "peer": "Text"
+    },
     "text": "Ambiguous device: {peer}. Give more digits or the full ID."
   },
   "fetchBadAddress": {
-    "$params": {"address": "Text"},
+    "$params": {
+      "address": "Text"
+    },
     "text": "Not an address with a port: {address}"
   },
-  "fetchNoBook": { "text": "Initialize the book first." },
+  "fetchNoBook": {
+    "text": "Initialize the book first."
+  },
   "fetchNotFound": {
-    "$params": {"evidence": "Text"},
+    "$params": {
+      "evidence": "Text"
+    },
     "text": "Evidence not found: {evidence}"
   },
   "fetchPeerUnavailable": {
-    "$params": {"peer": "Text"},
+    "$params": {
+      "peer": "Text"
+    },
     "text": "That device is not an active member, so the original cannot be fetched from it: {peer}"
   },
-  "fetchNoCandidate": { "text": "No other active device can provide the original. Register a device first, or check membership." },
-  "fetchNotPermitted": { "text": "This device does not have permission to retrieve originals." },
+  "fetchNoCandidate": {
+    "text": "No other active device can provide the original. Register a device first, or check membership."
+  },
+  "fetchNotPermitted": {
+    "text": "This device does not have permission to retrieve originals."
+  },
   "fetchEngineUnavailable": {
-    "$params": {"reason": "Text"},
+    "$params": {
+      "reason": "Text"
+    },
     "text": "hushway cannot run, so the original was not fetched: {reason}"
   },
-  "fetchTimedOut": { "text": "Timed out waiting for an authenticated device or an original chunk. Check that the other device is running owl serve and reachable, or give --dial." },
+  "fetchTimedOut": {
+    "text": "Timed out waiting for an authenticated device or an original chunk. Check that the other device is running owl serve and reachable, or give --dial."
+  },
   "fetchRefused": {
-    "$params": {"peer": "Text", "reason": "Text"},
+    "$params": {
+      "peer": "Text",
+      "reason": "Text"
+    },
     "text": "Device {peer} refused to provide the original: {reason}"
   },
-  "fetchRefusedUnreadable": { "text": "it could not read its book" },
-  "fetchRefusedPermission": { "text": "this device lacks permission" },
-  "fetchRefusedMissing": { "text": "it does not have the original" },
-  "fetchRefusedOffset": { "text": "the requested position was invalid" },
-  "fetchRefusedCrypto": { "text": "it could not encrypt the original" },
+  "fetchRefusedUnreadable": {
+    "text": "it could not read its book"
+  },
+  "fetchRefusedPermission": {
+    "text": "this device lacks permission"
+  },
+  "fetchRefusedMissing": {
+    "text": "it does not have the original"
+  },
+  "fetchRefusedOffset": {
+    "text": "the requested position was invalid"
+  },
+  "fetchRefusedCrypto": {
+    "text": "it could not encrypt the original"
+  },
   "fetchRefusedOther": {
-    "$params": {"code": "Int"},
+    "$params": {
+      "code": "Int"
+    },
     "text": "reason code {code}"
   },
-  "fetchInvalidPiece": { "text": "The received chunks did not join up; nothing was saved." },
-  "fetchDecryptFailed": { "text": "A received chunk could not be decrypted; nothing was saved." },
-  "fetchHashMismatch": { "text": "The fetched original did not match the evidence hash; nothing was saved." },
+  "fetchInvalidPiece": {
+    "text": "The received chunks did not join up; nothing was saved."
+  },
+  "fetchDecryptFailed": {
+    "text": "A received chunk could not be decrypted; nothing was saved."
+  },
+  "fetchHashMismatch": {
+    "text": "The fetched original did not match the evidence hash; nothing was saved."
+  },
   "fetchFailed": {
-    "$params": {"reason": "Text"},
+    "$params": {
+      "reason": "Text"
+    },
     "text": "Could not fetch the original: {reason}"
+  },
+  "providerLocal": {
+    "text": "local filesystem"
+  },
+  "providerExternal": {
+    "text": "external disk"
+  },
+  "providerNetwork": {
+    "text": "network filesystem"
+  },
+  "providerObject": {
+    "text": "object storage"
+  },
+  "providerPeer": {
+    "text": "peer-hosted"
+  },
+  "opList": {
+    "text": "list"
+  },
+  "opRead": {
+    "text": "read"
+  },
+  "opWrite": {
+    "text": "write"
+  },
+  "opVerify": {
+    "text": "verify"
+  },
+  "opDelete": {
+    "text": "delete"
+  },
+  "opMove": {
+    "text": "move"
+  },
+  "opMetadata": {
+    "text": "metadata"
+  },
+  "opAvailability": {
+    "text": "availability"
+  },
+  "opRetention": {
+    "text": "retention"
+  },
+  "opEnumerate": {
+    "text": "enumerate"
+  },
+  "availClaimed": {
+    "text": "claimed"
+  },
+  "availVerified": {
+    "text": "verified"
+  },
+  "availOnline": {
+    "text": "online"
+  },
+  "availOffline": {
+    "text": "offline"
+  },
+  "availUnreachable": {
+    "text": "unreachable"
+  },
+  "availMissing": {
+    "text": "missing"
+  },
+  "availCorrupted": {
+    "text": "corrupted"
+  },
+  "availUnknown": {
+    "text": "unknown"
+  },
+  "arrangementSearch": {
+    "text": "search function"
+  },
+  "arrangementSales": {
+    "text": "sales-threshold exemption"
+  },
+  "arrangementPaper": {
+    "text": "organized paper output"
+  },
+  "arrangementGrace": {
+    "text": "grace measure"
+  },
+  "arrangementOther": {
+    "text": "other exception: {detail}",
+    "$params": {
+      "detail": "Text"
+    }
+  },
+  "complianceCompliant": {
+    "text": "compliant"
+  },
+  "compliancePartial": {
+    "text": "partially compliant"
+  },
+  "complianceNon": {
+    "text": "non-compliant"
+  },
+  "complianceNA": {
+    "text": "not applicable"
+  },
+  "complianceReview": {
+    "text": "needs review"
+  },
+  "complianceNotEvaluated": {
+    "text": "not evaluated"
+  },
+  "elapsedDays": {
+    "text": "{count} days ago",
+    "$params": {
+      "count": "Int"
+    }
+  },
+  "elapsedHours": {
+    "text": "{count} hours ago",
+    "$params": {
+      "count": "Int"
+    }
+  },
+  "elapsedMinutes": {
+    "text": "{count} minutes ago",
+    "$params": {
+      "count": "Int"
+    }
+  },
+  "elapsedNow": {
+    "text": "just now"
+  },
+  "verifyPassed": {
+    "text": "passed"
+  },
+  "verifyFailed": {
+    "text": "failed"
+  },
+  "errKeyUnavailable": {
+    "text": "the book key is unavailable"
+  },
+  "errInvalidPeriod": {
+    "text": "the period is invalid"
+  },
+  "errOutputMismatch": {
+    "text": "the written file does not match the original"
+  },
+  "errStorageUnreachable": {
+    "text": "the storage cannot be reached"
+  },
+  "errStoragePermission": {
+    "text": "permission denied at the storage"
+  },
+  "errStorageMissing": {
+    "text": "the stored object is missing"
+  },
+  "errStorageFull": {
+    "text": "the storage is full"
+  },
+  "errStorageUnsupported": {
+    "text": "the storage does not support {operation}",
+    "$params": {
+      "operation": "Text"
+    }
+  },
+  "errStorageFailure": {
+    "text": "the storage failed"
+  },
+  "errStorageBadHash": {
+    "text": "the stored object hash does not match"
+  },
+  "errStorageEndpoint": {
+    "text": "the storage endpoint is not supported"
+  },
+  "errStorageConfig": {
+    "text": "check the storage configuration (endpoint and credentials)"
+  },
+  "scanWaiting": {
+    "text": "Another device holds the discovery lease for this storage, so nothing was scanned. Use --force to rescan anyway."
+  },
+  "scanDone": {
+    "text": "{candidates} candidates, {identified} identified, {recorded} new locations recorded, {skipped} skipped.",
+    "$params": {
+      "candidates": "Int",
+      "identified": "Int",
+      "recorded": "Int",
+      "skipped": "Int"
+    }
+  },
+  "scanTruncated": {
+    "text": "The scan hit its limit and was truncated; the candidates are not complete."
+  },
+  "scanDespite": {
+    "text": "Another device holds the lease, but the explicit request rescanned anyway."
+  },
+  "putDone": {
+    "text": "Encrypted the original into the storage, read it back, verified it, and recorded the location."
+  },
+  "s3CredentialsMissing": {
+    "text": "No S3 credentials. Set OWL_S3_ACCESS_KEY_ID and OWL_S3_SECRET_ACCESS_KEY before registering; they are stored in the OS credential store."
   }
 }

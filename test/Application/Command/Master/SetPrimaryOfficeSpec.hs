@@ -8,7 +8,7 @@ import Application.Command.Master.SetPrimaryOffice
 import Application.Port.Master.SetPrimaryOffice
 import Application.Port.Resolve.Error (RequestError (..))
 import Domain.Book (bookOffices)
-import Domain.Office (findAllOffices, isPrimary)
+import Domain.Master.Office (findAllOffices, isPrimary)
 import Support.AppFixtures
 
 

@@ -14,19 +14,26 @@ where
 
 import Data.Time.Calendar (Day)
 
+import Data.Map.Strict qualified as Map
+
 import Domain.Book.Account
     ( AccountStatus (..)
     , ChartState
     , PostabilityStatus (..)
     , SubaccountRequirement (..)
+    , axisRequirements
     , derivePostability
     , findAccount
     , findSubaccount
+    , requirementFor
     , subaccountRequirement
     , subaccountStatus
     )
-import Domain.Counterparty (CounterpartyState, findCounterpartyProblem)
 import Domain.Ledger.JournalEntry
+import Domain.Management (ManagementState, TagProblem (..), validateLineTags)
+import Domain.Management.Tags (Axis (..), AxisRequirement (..), hasAxisValue, tagCustom)
+import Domain.Master.Counterparty (CounterpartyState, findCounterpartyProblem)
+import Domain.Master.Office (OfficeState)
 import Domain.Period.FiscalYear (PeriodLookupResult (..), PeriodStatus (..))
 import Domain.Shared.Id (Id, Kind (..))
 
@@ -40,6 +47,10 @@ data PostingContext = PostingContext {
     -- ^ 仕訳の明細に充当している有効な消込（J10）。Ledger は Clearing に依存しないため関数として受け取る
     , counterparties :: CounterpartyState
     -- ^ 明細の取引先の参照先（MS4・J13）
+    , management :: ManagementState
+    -- ^ 分析軸・部門の状態（MG2・MG3・MG7）
+    , offices :: OfficeState
+    -- ^ 拠点の状態（MG3）
     }
 
 
@@ -128,7 +139,12 @@ validatePostingLines :: PostingContext -> JournalEntry -> [JournalError]
 validatePostingLines ctx entry =
     validateBalance entry
         <> concatMap
-            (\l -> accountViolation l <> subaccountViolation l <> counterpartyViolation l)
+            ( \l ->
+                accountViolation l
+                    <> subaccountViolation l
+                    <> counterpartyViolation l
+                    <> tagViolation l
+            )
             (journalLines entry)
     where
         chartState = chart ctx
@@ -140,7 +156,48 @@ validatePostingLines ctx entry =
             ]
         reproduces = case origin entry of
             ReversalOf _ _ -> True
+            ScheduledReversalOf _ -> True
             _ -> False
+        -- MG2・MG3・MG7：必須の軸の欠落、使わない軸への割当、会計日に使えない値。
+        -- 取消・取崩しは元の明細を再現するので、後から止めた値・必須化を遡及しない。
+        tagViolation l
+            | reproduces = []
+            | otherwise = requirementViolation <> problemViolation
+            where
+                tags = lineTags l
+                axes =
+                    [OfficeAxis, DepartmentAxis]
+                        <> map CustomAxis (Map.keys (tagCustom tags))
+                        <> maybe
+                            []
+                            (Map.keys . axisRequirements)
+                            (findAccount (lineAccount l) chartState)
+                requirementViolation =
+                    [ RequiredAxisMissing (lineNo l) axis
+                    | axis <- dedup axes
+                    , Just account <- [findAccount (lineAccount l) chartState]
+                    , requirementFor axis account == AxisRequired
+                    , not (hasAxisValue axis tags)
+                    ]
+                        <> [ AxisNotUsedOnLine (lineNo l) axis
+                           | axis <- dedup axes
+                           , Just account <- [findAccount (lineAccount l) chartState]
+                           , requirementFor axis account == AxisNotUsed
+                           , hasAxisValue axis tags
+                           ]
+                problemViolation =
+                    [ case problem of
+                        OfficeProblem i -> OfficeUnavailableOnLine (lineNo l) i
+                        DepartmentProblem i -> DepartmentUnavailableOnLine (lineNo l) i
+                        DimensionValueProblem d v -> DimensionValueUnavailable (lineNo l) d v
+                    | problem <-
+                        validateLineTags
+                            (management ctx)
+                            (offices ctx)
+                            (accountingDate entry)
+                            tags
+                    ]
+                dedup = Map.keys . Map.fromList . map (,())
         subaccountViolation l = case lineSubaccount l of
             Just s -> case findSubaccount (lineAccount l) s chartState of
                 Nothing -> [SubaccountAccountMismatch (lineNo l) s (lineAccount l)]

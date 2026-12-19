@@ -1,0 +1,23 @@
+# 適格請求書等保存方式：適格請求書発行事業者からの課税仕入れは、適格請求書等の保存と帳簿の記載で仕入税額を控除できる。
+# 前提：適格請求書等の保存、帳簿への法定記載事項の記載。
+id = "consumption-tax.input-credit.qualified"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+preconditions = ["input-credit.qualified-invoice-saved", "input-credit.book-entry"]
+
+[effective]
+enacted-on = 2023-10-01
+applies-from = 2023-10-01
+
+[value]
+kind = "flag"
+flag = true
+
+[source]
+authority = "国税庁"
+title = "インボイス制度に関するQ&A（問113）"
+url = "https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/qa/01-15.pdf"
+published-on = 2026-04-01
+provision = "消費税法第30条第7項"
+verified-on = 2026-12-19

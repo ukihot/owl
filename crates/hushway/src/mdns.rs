@@ -4,12 +4,14 @@
 //! 見つけただけの端末とは同期しない。接続しても認証が終わるまで他のストリームは開かない。
 //! 依存を増やさず、DNS のパケットを直接組み立て・読む。
 
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 /// サービス名。
 pub const SERVICE: &str = "_owl._udp.local";
 /// mDNS のマルチキャストアドレスとポート。
 pub const MULTICAST: (Ipv4Addr, u16) = (Ipv4Addr::new(224, 0, 0, 251), 5353);
+/// `IPv6` の `mDNS` マルチキャストアドレス（`ff02::fb`）とポート。
+pub const MULTICAST_V6: (Ipv6Addr, u16) = (Ipv6Addr::new(0xff02, 0, 0, 0, 0, 0, 0, 0xfb), 5353);
 
 /// 見つけた端末。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -85,15 +87,23 @@ pub fn advertisement(instance: &str, org: &[u8], addr: SocketAddr) -> Vec<u8> {
     );
     out.push(u8::try_from(txt.len()).unwrap_or(0));
     out.extend_from_slice(txt.as_bytes());
-    // A
+    // A / AAAA
     encode_name(&mut out, &format!("{instance}.local"));
-    out.extend_from_slice(&1_u16.to_be_bytes());
-    out.extend_from_slice(&0x8001_u16.to_be_bytes());
-    out.extend_from_slice(&120_u32.to_be_bytes());
-    out.extend_from_slice(&4_u16.to_be_bytes());
     match addr.ip() {
-        std::net::IpAddr::V4(v4) => out.extend_from_slice(&v4.octets()),
-        std::net::IpAddr::V6(_) => out.extend_from_slice(&[0, 0, 0, 0]),
+        IpAddr::V4(v4) => {
+            out.extend_from_slice(&1_u16.to_be_bytes());
+            out.extend_from_slice(&0x8001_u16.to_be_bytes());
+            out.extend_from_slice(&120_u32.to_be_bytes());
+            out.extend_from_slice(&4_u16.to_be_bytes());
+            out.extend_from_slice(&v4.octets());
+        },
+        IpAddr::V6(v6) => {
+            out.extend_from_slice(&28_u16.to_be_bytes());
+            out.extend_from_slice(&0x8001_u16.to_be_bytes());
+            out.extend_from_slice(&120_u32.to_be_bytes());
+            out.extend_from_slice(&16_u16.to_be_bytes());
+            out.extend_from_slice(&v6.octets());
+        },
     }
     out
 }
@@ -167,12 +177,17 @@ pub fn parse_advertisement(packet: &[u8]) -> Option<Discovered> {
                 }
             },
             1 if rdata.len() == 4 => {
-                ip = Some(Ipv4Addr::new(
+                ip = Some(IpAddr::V4(Ipv4Addr::new(
                     *rdata.first()?,
                     *rdata.get(1)?,
                     *rdata.get(2)?,
                     *rdata.get(3)?,
-                ));
+                )));
+            },
+            28 if rdata.len() == 16 => {
+                let mut octets = [0_u8; 16];
+                octets.copy_from_slice(rdata);
+                ip = Some(IpAddr::V6(Ipv6Addr::from(octets)));
             },
             _ => {},
         }
@@ -196,6 +211,14 @@ mod tests {
         assert_eq!(found.org, "dead");
         assert_eq!(found.addr, SocketAddr::from(([192, 168, 1, 2], 4433)));
         assert!(!String::from_utf8_lossy(&packet).contains("book"));
+    }
+
+    #[test]
+    fn ipv6_advertisement_round_trips() {
+        let addr = SocketAddr::from((Ipv6Addr::new(0xfe80, 0, 0, 0, 1, 2, 3, 4), 4433));
+        let packet = advertisement("abc123", &[0xde, 0xad], addr);
+        let found = parse_advertisement(&packet).expect("parse");
+        assert_eq!(found.addr, addr);
     }
 
     #[test]

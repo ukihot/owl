@@ -20,7 +20,7 @@ import Data.UUID.Types qualified as UUID
 import Application.Command.Book.CreateBook (createBook)
 import Application.Command.Transaction.RecordTransaction (recordTransaction)
 import Domain.Book (TxHeader (..))
-import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.Actor (Actor (..), declaredUser)
 import Domain.Shared.Digest (sha256)
 import Domain.Shared.Epoch (Epoch (..))
 import Domain.Shared.Id (Id (..))
@@ -42,7 +42,7 @@ setupBook keys root = do
     initializeBook keys root testPeer (\code -> True <$ writeIORef captured (Just code))
         >>= either (fail . show) pure
     code <- readIORef captured >>= maybe (fail "復旧コードが捕まえられていない") pure
-    opened <- openBook keys testPeer (User "owner") root >>= either (fail . show) pure
+    opened <- openBook keys testPeer (declaredUser "owner") root >>= either (fail . show) pure
     created <- ran (runUseCase opened \env st -> createBook env st createRequest)
     recorded <- ran (runUseCase created \env st -> recordTransaction env st purchase)
     pure (code, recorded)
@@ -72,7 +72,7 @@ spec = describe "Phase 6 鍵と移行" do
             rotateBookKeys keys root testPeer wrong >>= (`shouldSatisfy` isLeft')
             rotateBookKeys keys root testPeer code `shouldReturn` Right 2
             -- 更新直後も古い版のオブジェクトで帳簿が読める
-            reopened <- openBook keys testPeer (User "owner") root >>= either (fail . show) pure
+            reopened <- openBook keys testPeer (declaredUser "owner") root >>= either (fail . show) pure
             openedState reopened `shouldBe` openedState recorded
             -- 以後の Tx は新しい版で暗号化される
             _ <- ran' (runUseCase reopened \env st -> recordTransaction env st purchase)
@@ -85,7 +85,7 @@ spec = describe "Phase 6 鍵と移行" do
             keys <- memoryKeyStore
             (code, recorded) <- setupBook keys root
             rotateBookKeys keys root testPeer code `shouldReturn` Right 2
-            reopened <- openBook keys testPeer (User "owner") root >>= either (fail . show) pure
+            reopened <- openBook keys testPeer (declaredUser "owner") root >>= either (fail . show) pure
             _ <- ran' (runUseCase reopened \env st -> recordTransaction env st purchase)
             -- 端末をすべて失った想定：新しい鍵の置き場と新しい端末 ID で復旧する
             fresh <- memoryKeyStore

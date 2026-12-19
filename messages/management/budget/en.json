@@ -1,0 +1,25 @@
+{
+  "title": { "text": " Management " },
+  "tab": {
+    "budget": { "text": "Budget" },
+    "allocation": { "text": "Allocation" },
+    "forecast": { "text": "Forecast" }
+  },
+  "column": {
+    "period": { "text": "Period" },
+    "budget": { "text": "Budget" },
+    "actual": { "text": "Actual" },
+    "variance": { "text": "Variance" },
+    "ratio": { "text": "Ratio" },
+    "target": { "text": "Target" },
+    "basis": { "text": "Basis" },
+    "exact": { "text": "Exact" },
+    "allocated": { "text": "Allocated" },
+    "median": { "text": "Median" },
+    "interval": { "text": "Interval" }
+  },
+  "empty": { "text": "Nothing to show yet" },
+  "achievement": { "text": "Achievement" },
+  "share": { "text": "Share" },
+  "trend": { "text": "Trend" }
+}

@@ -15,7 +15,7 @@ import Data.Map.Strict qualified as Map
 import Domain.Evidence (AcquisitionMethod (..))
 import Domain.LegalRule hiding (applyEvent, decide)
 import Domain.Preservation
-import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.Actor (declaredUser)
 import Domain.Shared.DateRange (containsDay)
 import Domain.Shared.Id (Id)
 import Domain.Shared.Money (Money (..))
@@ -88,7 +88,7 @@ tamperRecord m =
         Nothing
         (TamperPrevention m)
         now
-        (User "owner")
+        (declaredUser "owner")
         "受領時にタイムスタンプが付いている"
         Nothing
 
@@ -106,6 +106,8 @@ compliant set profile obligation =
         , ciTransactionDay = txDay
         , ciNow = now
         , ciFreshness = 30 * nominalDay
+        , ciScan = Nothing
+        , ciDocumentKind = Nothing
         }
 
 
@@ -122,8 +124,8 @@ prsContext set profile facts =
     PreservationContext {
         evidenceFacts = \e ->
             if e == evidence
-                then Just (EvidenceFacts EmailAttachment txDay)
-                else if e == regulation then Just (EvidenceFacts PaperOriginal txDay) else Nothing
+                then Just (EvidenceFacts EmailAttachment txDay Nothing Nothing)
+                else if e == regulation then Just (EvidenceFacts PaperOriginal txDay Nothing Nothing) else Nothing
         , profileOf = \p -> if p == profilePeriod profile then Just profile else Nothing
         , profileOn = \d -> if containsDay (profileRange profile) d then Just profile else Nothing
         , ruleSetOf = \v -> if v == ruleSetVersion set then Just set else Nothing
@@ -226,7 +228,7 @@ spec = do
                         Nothing
                         ExportedForInspection
                         now
-                        (User "owner")
+                        (declaredUser "owner")
                         "一覧を出力"
                         Nothing
             resultOf (Just set) ok {ciDeclaration = Just denied, ciRecords = exported : ciRecords ok}
@@ -256,7 +258,16 @@ spec = do
                 resultOf (Just set) ok {ciTransactionDay = earlier} `shouldBe` NeedsReview
         it "uses a search function only when the index is built" $ do
             let
-                withIndex = PreservationRecord (mkId 22) evidence Nothing SearchIndexBuilt now (User "owner") "索引を作成" Nothing
+                withIndex =
+                    PreservationRecord
+                        (mkId 22)
+                        evidence
+                        Nothing
+                        SearchIndexBuilt
+                        now
+                        (declaredUser "owner")
+                        "索引を作成"
+                        Nothing
                 searching = Just (declaredYes set SearchFunction)
             resultOf (Just set) ok {ciDeclaration = searching} `shouldNotBe` Compliant
             resultOf (Just set) ok {ciDeclaration = searching, ciRecords = withIndex : ciRecords ok}
@@ -268,7 +279,7 @@ spec = do
             resultOf (Just set) ok {ciClassification = Just NonStatutoryReference} `shouldBe` NotApplicable
             resultOf (Just set) ok {ciClassification = Nothing} `shouldBe` NeedsReview
             resultOf (Just set) ok {ciClassification = Just PendingClassification} `shouldBe` NeedsReview
-        it "needs review for a statutory profile that OWL does not evaluate (scanner preservation is P1)" $
+        it "needs review for scanner preservation without scan facts (FR-SCN-001)" $
             resultOf (Just set) ok {ciClassification = Just ScannerPreservation} `shouldBe` NeedsReview
         it "is not compliant without an obligation" $
             resultOf (Just set) ok {ciObligations = []} `shouldNotBe` Compliant

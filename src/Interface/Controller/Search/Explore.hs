@@ -14,7 +14,7 @@ import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.UUID.Types (UUID)
 
-import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.Actor (declaredUser)
 import Infrastructure.OpenBook
 import Interface.Catalog.Language (Language)
 import Interface.Catalog.Search.Explore (noBookText)
@@ -52,7 +52,7 @@ runExplore :: Language -> KeyStore -> UUID -> FilePath -> Text -> Int -> Explore
 runExplore lang keys peer root text limit explore = case mkExploreQuery text limit of
     Left err -> pure (Outcome (Notice Failed [presentQueryError lang err]) 2)
     Right query ->
-        openBook keys peer (User defaultActorName) root >>= \case
+        openBook keys peer (declaredUser defaultActorName) root >>= \case
             Left err -> pure (Outcome (presentFailure lang plainLabels (NotSaved err)) 4)
             Right b
                 | isNothing (openedRepository b) -> pure (Outcome (Notice Failed [noBookText lang]) 4)

@@ -69,6 +69,7 @@ module Domain.Actor.Registry
     , findCredentials
     , findCredentialOwner
     , findInvitation
+    , findAllInvitations
     , findSession
     , policyAt
     , roleAt
@@ -155,7 +156,7 @@ data PasskeyEvidence = PasskeyEvidence {
     , evidenceClientData :: ByteString
     , evidenceSignature :: ByteString
     }
-    deriving stock (Data, Eq, Generic, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 -- | 招待の秘密（16 バイト以上）。記録するのはハッシュだけで、参加の Tx で初めて秘密を明かす。
@@ -245,6 +246,8 @@ data ApprovalFlaw
       OtherEpoch
     | -- | 主体と違う利用者の承認
       OtherActor
+    | -- | 署名・client data・RP ID の検証に失敗した
+      SignatureInvalid
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -402,6 +405,11 @@ findCredentialOwner c reg = do
 
 findInvitation :: InvitationId -> ActorRegistry -> Maybe ActorInvitation
 findInvitation i = Map.lookup i . invitations
+
+
+-- | すべての招待（ID 順）。
+findAllInvitations :: ActorRegistry -> [(InvitationId, ActorInvitation)]
+findAllInvitations = Map.toList . invitations
 
 
 findSession :: SessionId -> ActorRegistry -> Maybe ActorSession

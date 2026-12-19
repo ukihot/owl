@@ -62,28 +62,271 @@
   "noLocation": {
     "text": "対象の原本に有効な所在がありません。"
   },
-  "fetchDone": { "text": "原本 {evidence} を端末 {peer} から取得し（{bytes} バイト）、ハッシュを照合して所在を記録しました。" },
-  "fetchAlreadyLocal": { "text": "原本 {evidence} は既にこの保存先にあります（{bytes} バイト）。取得はしていません。" },
-  "fetchBadEvidence": { "text": "証憑を一意に特定できる ID を指定してください：{evidence}" },
-  "fetchBadPeer": { "text": "現役の構成員の端末ではありません：{peer}" },
-  "fetchAmbiguousPeer": { "text": "端末が一意に定まりません：{peer}。桁を増やすか正式な ID を指定してください。" },
-  "fetchBadAddress": { "text": "ポート付きのアドレスではありません：{address}" },
-  "fetchNoBook": { "text": "先に帳簿を初期化してください。" },
-  "fetchNotFound": { "text": "証憑が見つかりません：{evidence}" },
-  "fetchPeerUnavailable": { "text": "その端末は現役の構成員ではないため、原本を取得できません：{peer}" },
-  "fetchNoCandidate": { "text": "原本を提供できる他の現役端末がいません。先に端末を登録するか、構成員を確かめてください。" },
-  "fetchNotPermitted": { "text": "この端末には原本を取得する権限がありません。" },
-  "fetchEngineUnavailable": { "text": "hushway が動かないため、原本を取得できませんでした：{reason}" },
-  "fetchTimedOut": { "text": "認証済みの端末または原本の区切りを待って時間切れになりました。相手で owl serve が動いて届くか確かめるか、--dial を指定してください。" },
-  "fetchRefused": { "text": "端末 {peer} が原本の提供を断りました：{reason}" },
-  "fetchRefusedUnreadable": { "text": "帳簿を読めませんでした" },
-  "fetchRefusedPermission": { "text": "この端末に権限がありません" },
-  "fetchRefusedMissing": { "text": "原本を持っていません" },
-  "fetchRefusedOffset": { "text": "求めた位置が不正でした" },
-  "fetchRefusedCrypto": { "text": "原本を暗号化できませんでした" },
-  "fetchRefusedOther": { "text": "理由コード {code}" },
-  "fetchInvalidPiece": { "text": "受け取った区切りがつながらなかったため、何も保存していません。" },
-  "fetchDecryptFailed": { "text": "受け取った区切りを復号できなかったため、何も保存していません。" },
-  "fetchHashMismatch": { "text": "取得した原本が証憑のハッシュと合わなかったため、何も保存していません。" },
-  "fetchFailed": { "text": "原本を取得できませんでした：{reason}" }
+  "fetchDone": {
+    "text": "原本 {evidence} を端末 {peer} から取得し（{bytes} バイト）、ハッシュを照合して所在を記録しました。"
+  },
+  "fetchAlreadyLocal": {
+    "text": "原本 {evidence} は既にこの保存先にあります（{bytes} バイト）。取得はしていません。"
+  },
+  "fetchBadEvidence": {
+    "text": "証憑を一意に特定できる ID を指定してください：{evidence}"
+  },
+  "fetchBadPeer": {
+    "text": "現役の構成員の端末ではありません：{peer}"
+  },
+  "fetchAmbiguousPeer": {
+    "text": "端末が一意に定まりません：{peer}。桁を増やすか正式な ID を指定してください。"
+  },
+  "fetchBadAddress": {
+    "text": "ポート付きのアドレスではありません：{address}"
+  },
+  "fetchNoBook": {
+    "text": "先に帳簿を初期化してください。"
+  },
+  "fetchNotFound": {
+    "text": "証憑が見つかりません：{evidence}"
+  },
+  "fetchPeerUnavailable": {
+    "text": "その端末は現役の構成員ではないため、原本を取得できません：{peer}"
+  },
+  "fetchNoCandidate": {
+    "text": "原本を提供できる他の現役端末がいません。先に端末を登録するか、構成員を確かめてください。"
+  },
+  "fetchNotPermitted": {
+    "text": "この端末には原本を取得する権限がありません。"
+  },
+  "fetchEngineUnavailable": {
+    "text": "hushway が動かないため、原本を取得できませんでした：{reason}"
+  },
+  "fetchTimedOut": {
+    "text": "認証済みの端末または原本の区切りを待って時間切れになりました。相手で owl serve が動いて届くか確かめるか、--dial を指定してください。"
+  },
+  "fetchRefused": {
+    "text": "端末 {peer} が原本の提供を断りました：{reason}"
+  },
+  "fetchRefusedUnreadable": {
+    "text": "帳簿を読めませんでした"
+  },
+  "fetchRefusedPermission": {
+    "text": "この端末に権限がありません"
+  },
+  "fetchRefusedMissing": {
+    "text": "原本を持っていません"
+  },
+  "fetchRefusedOffset": {
+    "text": "求めた位置が不正でした"
+  },
+  "fetchRefusedCrypto": {
+    "text": "原本を暗号化できませんでした"
+  },
+  "fetchRefusedOther": {
+    "text": "理由コード {code}"
+  },
+  "fetchInvalidPiece": {
+    "text": "受け取った区切りがつながらなかったため、何も保存していません。"
+  },
+  "fetchDecryptFailed": {
+    "text": "受け取った区切りを復号できなかったため、何も保存していません。"
+  },
+  "fetchHashMismatch": {
+    "text": "取得した原本が証憑のハッシュと合わなかったため、何も保存していません。"
+  },
+  "fetchFailed": {
+    "text": "原本を取得できませんでした：{reason}"
+  },
+  "providerLocal": {
+    "text": "ローカル"
+  },
+  "providerExternal": {
+    "text": "外部ディスク"
+  },
+  "providerNetwork": {
+    "text": "ネットワーク"
+  },
+  "providerObject": {
+    "text": "オブジェクトストレージ"
+  },
+  "providerPeer": {
+    "text": "端末上"
+  },
+  "opList": {
+    "text": "一覧"
+  },
+  "opRead": {
+    "text": "読込"
+  },
+  "opWrite": {
+    "text": "書込"
+  },
+  "opVerify": {
+    "text": "照合"
+  },
+  "opDelete": {
+    "text": "削除"
+  },
+  "opMove": {
+    "text": "移動"
+  },
+  "opMetadata": {
+    "text": "メタデータ"
+  },
+  "opAvailability": {
+    "text": "可用性確認"
+  },
+  "opRetention": {
+    "text": "保持確認"
+  },
+  "opEnumerate": {
+    "text": "候補列挙"
+  },
+  "availClaimed": {
+    "text": "申告のみ"
+  },
+  "availVerified": {
+    "text": "照合済み"
+  },
+  "availOnline": {
+    "text": "接続可"
+  },
+  "availOffline": {
+    "text": "接続不可"
+  },
+  "availUnreachable": {
+    "text": "到達不可"
+  },
+  "availMissing": {
+    "text": "なし"
+  },
+  "availCorrupted": {
+    "text": "破損"
+  },
+  "availUnknown": {
+    "text": "未確認"
+  },
+  "arrangementSearch": {
+    "text": "検索機能"
+  },
+  "arrangementSales": {
+    "text": "売上高による免除"
+  },
+  "arrangementPaper": {
+    "text": "整理した書面"
+  },
+  "arrangementGrace": {
+    "text": "猶予措置"
+  },
+  "arrangementOther": {
+    "text": "その他の例外：{detail}",
+    "$params": {
+      "detail": "Text"
+    }
+  },
+  "complianceCompliant": {
+    "text": "適合"
+  },
+  "compliancePartial": {
+    "text": "一部適合"
+  },
+  "complianceNon": {
+    "text": "不適合"
+  },
+  "complianceNA": {
+    "text": "対象外"
+  },
+  "complianceReview": {
+    "text": "要確認"
+  },
+  "complianceNotEvaluated": {
+    "text": "未評価"
+  },
+  "elapsedDays": {
+    "text": "{count}日前",
+    "$params": {
+      "count": "Int"
+    }
+  },
+  "elapsedHours": {
+    "text": "{count}時間前",
+    "$params": {
+      "count": "Int"
+    }
+  },
+  "elapsedMinutes": {
+    "text": "{count}分前",
+    "$params": {
+      "count": "Int"
+    }
+  },
+  "elapsedNow": {
+    "text": "たった今"
+  },
+  "verifyPassed": {
+    "text": "照合済み"
+  },
+  "verifyFailed": {
+    "text": "照合失敗"
+  },
+  "errKeyUnavailable": {
+    "text": "帳簿の鍵を使えません"
+  },
+  "errInvalidPeriod": {
+    "text": "期間の指定が正しくありません"
+  },
+  "errOutputMismatch": {
+    "text": "書き出したファイルが原本と一致しません"
+  },
+  "errStorageUnreachable": {
+    "text": "保存先に届きません"
+  },
+  "errStoragePermission": {
+    "text": "保存先で権限がありません"
+  },
+  "errStorageMissing": {
+    "text": "保存された原本が見つかりません"
+  },
+  "errStorageFull": {
+    "text": "保存先の空きがありません"
+  },
+  "errStorageUnsupported": {
+    "text": "保存先は{operation}に対応していません",
+    "$params": {
+      "operation": "Text"
+    }
+  },
+  "errStorageFailure": {
+    "text": "保存先で失敗しました"
+  },
+  "errStorageBadHash": {
+    "text": "保存された原本のハッシュが一致しません"
+  },
+  "errStorageEndpoint": {
+    "text": "この保存先のエンドポイントには対応していません"
+  },
+  "errStorageConfig": {
+    "text": "保存先の設定を確認してください（接続先・認証情報）"
+  },
+  "scanWaiting": {
+    "text": "他の端末がこの保存先の探索を担当しているため、走査しませんでした。再走査するには --force を付けてください。"
+  },
+  "scanDone": {
+    "text": "候補 {candidates} 件、特定 {identified} 件、新しく記録した所在 {recorded} 件、飛ばした項目 {skipped} 件。",
+    "$params": {
+      "candidates": "Int",
+      "identified": "Int",
+      "recorded": "Int",
+      "skipped": "Int"
+    }
+  },
+  "scanTruncated": {
+    "text": "上限に達したため走査を打ち切りました。候補は全体ではありません。"
+  },
+  "scanDespite": {
+    "text": "他の端末の担当ですが、明示的な要求のため再走査しました。"
+  },
+  "putDone": {
+    "text": "原本を暗号化して保存先へ置き、読み直して照合し、所在を記録しました。"
+  },
+  "s3CredentialsMissing": {
+    "text": "S3 の認証情報がありません。OWL_S3_ACCESS_KEY_ID と OWL_S3_SECRET_ACCESS_KEY を設定してから登録してください。認証情報は OS の資格情報ストアに保存されます。"
+  }
 }

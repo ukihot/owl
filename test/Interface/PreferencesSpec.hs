@@ -14,7 +14,7 @@ import Support.TempDir (withTempDir)
 spec :: Spec
 spec = describe "Preferences" $ do
     it "starts in English with the phosphor theme and six-second lines" $
-        defaultPreferences `shouldBe` Preferences English Phosphor 6
+        defaultPreferences `shouldBe` Preferences English Phosphor 6 Nothing
     it "offers the default duration among the choices, in ascending order" $ do
         prefPulseSeconds defaultPreferences `elem` pulseChoices `shouldBe` True
         and (zipWith (<) pulseChoices (drop 1 pulseChoices)) `shouldBe` True
@@ -23,14 +23,19 @@ spec = describe "Preferences" $ do
     it "reads back what it saved, creating the folder" $ withTempDir \dir -> do
         let
             file = dir </> "owl" </> "settings.json"
-            chosen = Preferences Japanese Amber 15
+            chosen = Preferences Japanese Amber 15 (Just "actor-id")
         savePreferences file chosen `shouldReturn` Right ()
         loadPreferences file `shouldReturn` Right chosen
     it "every language and theme survives a round trip" $ withTempDir \dir -> do
         let
             file = dir </> "settings.json"
-            every = [Preferences l t s | l <- [minBound .. maxBound], t <- [minBound .. maxBound], s <- pulseChoices]
-        length every `shouldBe` 2 * 3 * 8
+            every =
+                [ Preferences l t s Nothing
+                | l <- [minBound .. maxBound]
+                , t <- [minBound .. maxBound]
+                , s <- pulseChoices
+                ]
+        length every `shouldBe` 2 * 4 * 8
         mapM_
             ( \p -> do
                 savePreferences file p `shouldReturn` Right ()

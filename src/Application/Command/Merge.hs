@@ -72,6 +72,8 @@ data MergeError
       MergedBookInvalid [CheckResult]
     | MergeReplayFailed TransactionError
     | EmptyResolveReason
+    | -- | 承認必須の方針で、承認なしに解決しようとした（6.25.5）
+      ResolveApprovalRequired
     deriving stock (Eq, Show)
 
 

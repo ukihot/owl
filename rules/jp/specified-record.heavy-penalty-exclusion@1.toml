@@ -1,0 +1,27 @@
+# 特定電磁的記録による重加算税の加重措置の適用除外（令和7年度改正、令和9年1月1日施行）。
+# 国税庁長官が定める基準に適合するシステム（Peppol JP PINT / JP BIS Self-Billing 又は銀行決済データに対応）で、
+# 施行規則第5条第5項の要件を満たして送受信・保存し、通常の電子取引データ保存要件（見読性・検索）も満たし、
+# あらかじめ届出（適用を受ける国税の法定申告期限まで）がある場合に、重加算税の10%加重措置の対象から除かれる。
+# 個人事業者は令和8年分の所得税・消費税から適用開始と案内されているが、法の施行は令和9年1月1日のため、
+# 令和8年分の課税期間の判定は要確認にする。
+id = "specified-record.heavy-penalty-exclusion"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+preconditions = ["specified-record.conforming-system", "specified-record.rule5-5-requirements", "specified-record.readable-and-searchable", "specified-record.notification-filed"]
+
+[effective]
+enacted-on = 2025-04-01
+applies-from = 2027-01-01
+
+[value]
+kind = "flag"
+flag = true
+
+[source]
+authority = "国税庁"
+title = "電子帳簿保存法一問一答【電子取引関係】Ⅲ 重加算税の加重措置の除外措置（問65・問79）"
+url = "https://www.nta.go.jp/law/joho-zeikaishaku/sonota/jirei/r0807denshi/03.htm"
+published-on = 2026-07-01
+provision = "電子帳簿保存法第8条第5項、施行規則第5条第5項・第6項"
+verified-on = 2026-12-19

@@ -46,7 +46,7 @@ data ActorInvitation = ActorInvitation       -- 子。一回限り
 ```
 
 - 構成子は公開しない。Actor と ActorCredential は ActorRegistry のメソッド経由でだけ作成・変更する（§4）。
-- 状態の変更は Membership と同じ Epoch を進める（Tx の `epoch` で、その時点の利用者とパスキーを判定するため）。
+- 状態の変更は Membership と同じ Epoch を進める（Tx の `epoch` で、その時点の利用者とパスキーを判定するため）。利用者の登録・役割・引退・パスキーの追加と停止・方針・招待・参加・復旧は、含む Tx で Epoch を一度だけ進める（Membership の変更と同じ Tx なら合わせて一度）。サインイン・サインアウトは権限の構成を変えないので Epoch を進めない。
 - パスキーの秘密鍵・生体情報・PIN は扱わない。帳簿に残るのは公開鍵・credential ID・表示用のラベルだけである。
 
 ### RP ID
@@ -79,17 +79,19 @@ data ActorApproval = ActorApproval
   , signature :: ByteString }                -- ES256、DER
 ```
 
-- 表示は「名乗り」「登録した利用者（本人確認なし）」「サインイン中（セッションの開始時に本人確認）」「承認済み（この記録を本人確認のうえ承認）」を区別する（`presentActorClaim`、FR-ACT-003）。下の段を上の段として表示しない。
+- 表示は「名乗り」「登録した利用者（本人確認なし）」「サインイン中（セッションの開始時に本人確認）」「承認済み（この記録を本人確認のうえ承認）」を区別する（FR-ACT-003）。下の段を上の段として表示しない。
+- 保存形式（9.3.1）：名乗りは従来の `{"tag":"User","contents":名前}` のまま保存し、既存の Tx の正規形を変えない。登録・サインイン・承認は `contents` に主張のオブジェクト（`{"tag":"Registered","contents":ActorId}` など）を持つ。`credentialProofs` は空のとき欄自体を持たない。
 - 統合 Tx（9.3.3）の主体は持たない。統合 Tx の ID に主体を混ぜない規則は変わらない。
 
 ### 承認の対象（チャレンジ）
 
 ```
-ApprovalDigest = SHA-256( "owl/actor-approval/1" ‖ 正規化した Tx（actor.approval を除き、actor の ActorId を含む） )
+ApprovalDigest = SHA-256( "owl/actor-approval/1" ‖ 正規化した Tx（actor の証拠を除き、actor の ActorId を含む） )
 ```
 
 - アルゴリズム ID は `sha256/actor-approval/1`（9.2.4 の用途別のハッシュ）。
-- Tx の内容（帳簿・組織・親・Epoch・端末・コマンド・イベント・抹消できる値のハッシュ）をすべて含むので、承認を別の Tx に移せない。
+- Tx の内容（帳簿・組織・親・Epoch・端末・コマンド・イベント・抹消できる値のハッシュ）をすべて含むので、承認を別の Tx に移せない。主体の段の表し方（登録・サインイン・承認）は Actor ID だけにそろえてからハッシュするので、承認の対象は「誰が承認するか」で決まり、段の表し方では変わらない。
+- 承認の対象は Tx の内容そのものなので、実行は下書きと確定の二段で行う：まず下書きで判断してイベントを決め、その Tx に対する承認（と所有の証明）をスマートフォンで得て、検証済みの承認で判断し直し、イベントが下書きと一致するときだけ確定する。下書き用の承認は確定に使えず、受信側も証拠のない承認を受け付けない。本人確認が失敗したら何も変更しない。
 - hasskey の client data は `{"type":"webauthn.get","challenge":<ApprovalDigest の base64url>,"origin":"hasskey:<RP ID>","crossOrigin":false}` であり、検証側は同じバイト列を作り直して一致を確かめる。
 - Peer の署名は、承認を含む Tx 全体に対して行う（承認の後に署名する）。
 
@@ -104,7 +106,7 @@ data CredentialProof = CredentialProof       -- Tx の credentialProofs に、�
   , clientDataJSON :: ByteString
   , signature :: ByteString }
 
-ProofDigest = SHA-256( "owl/credential-proof/1" ‖ 正規化した Tx（actor.approval と credentialProofs を除く） )
+ProofDigest = SHA-256( "owl/credential-proof/1" ‖ 正規化した Tx（actor の証拠と credentialProofs を除く） )
 ```
 
 - 新しいパスキーは、Tx の Epoch の時点ではまだ登録されていない。そこで所有の証明は、Tx の Epoch の登録簿ではなく、**同じ Tx の `CredentialAdded` にある公開鍵**で検証する（`verifyCredentialProof`）。RP ID・UP・UV・client data・署名の検証は承認（6.25.4）と同じ。

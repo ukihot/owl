@@ -82,8 +82,8 @@ import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
 
 import Domain.Book.Account (AccountId)
-import Domain.Counterparty (CounterpartyId, emptyCounterparties)
 import Domain.Fact (FactId)
+import Domain.Master.Counterparty (CounterpartyId, emptyCounterparties)
 import Domain.Shared.Actor (Actor)
 import Domain.Shared.DateRange (DateRange, mkDateRange)
 import Domain.Shared.Digest (ContentHash, ObservationFingerprint, frameFields, sha256Text)

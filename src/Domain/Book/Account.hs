@@ -24,6 +24,8 @@ module Domain.Book.Account
     , AccountStatus (..)
     , subaccountsOf
     , subaccountRequirement
+    , axisRequirements
+    , requirementFor
     , SubaccountId
     , Subaccount
     , subaccountId
@@ -59,6 +61,7 @@ import GHC.Generics (Generic)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 
+import Domain.Management.Tags (Axis, AxisRequirement (..))
 import Domain.Shared.Id
 import Domain.Shared.Reason
 import Domain.Shared.Validation
@@ -101,6 +104,8 @@ data Account = Account {
     , status :: AccountStatus
     , subaccountsOf :: Map SubaccountId Subaccount
     , subaccountRequirement :: SubaccountRequirement
+    , axisRequirements :: Map Axis AxisRequirement
+    -- ^ 分析軸の割当の要否（6.24.1、MG2）。無い軸は 'AxisOptional'
     }
     deriving stock (Data, Eq, Generic, Show)
 
@@ -160,6 +165,7 @@ data AccountCommand
     | DeactivateSubaccount AccountId SubaccountId Reason
     | ReactivateSubaccount AccountId SubaccountId Reason
     | SetSubaccountRequirement AccountId SubaccountRequirement Reason
+    | SetAxisRequirement AccountId Axis AxisRequirement Reason
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -174,6 +180,7 @@ data AccountEvent
     | SubaccountDeactivated AccountId SubaccountId Reason
     | SubaccountReactivated AccountId SubaccountId Reason
     | SubaccountRequirementChanged AccountId SubaccountRequirement Reason
+    | AxisRequirementSet AccountId Axis AxisRequirement Reason
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -212,6 +219,7 @@ data AccountError
     | SubaccountAlreadyActive SubaccountId
     | RequiredWithoutSubaccounts AccountId
     | SubaccountRequirementUnchanged AccountId
+    | AxisRequirementUnchanged AccountId Axis
     deriving stock (Data, Eq, Generic, Show)
 
 
@@ -221,6 +229,11 @@ deriveNormalSide a
     | otherwise = base
     where
         base = if accountType a `elem` [Asset, Expense] then Debit else Credit
+
+
+-- | その軸の割当の要否（MG2）。設定がなければ任意。
+requirementFor :: Axis -> Account -> AxisRequirement
+requirementFor axis account = Map.findWithDefault AxisOptional axis (axisRequirements account)
 
 
 emptyChart :: ChartState
@@ -298,6 +311,7 @@ decide usage cmd chart@(ChartState m) = case cmd of
                         , status = Active
                         , subaccountsOf = Map.empty
                         , subaccountRequirement = Optional
+                        , axisRequirements = Map.empty
                         }
         in
             toEither (mk <$> (common *> placement na))
@@ -373,6 +387,10 @@ decide usage cmd chart@(ChartState m) = case cmd of
     ReactivateSubaccount a s r -> withSubaccount a s \_ sub ->
         toEither
             (SubaccountReactivated a s r <$ check (subaccountStatus sub /= Active) (SubaccountAlreadyActive s))
+    SetAxisRequirement a axis requirement r -> withAccount a \account ->
+        toEither $
+            AxisRequirementSet a axis requirement r
+                <$ check (requirementFor axis account /= requirement) (AxisRequirementUnchanged a axis)
     SetSubaccountRequirement a requirement r -> withAccount a \account ->
         toEither $
             SubaccountRequirementChanged a requirement r
@@ -420,6 +438,7 @@ applyEvent (ChartState m) ev = ChartState $ case ev of
     SubaccountDeactivated a s r -> adjustSubaccount a s (\x -> x {subaccountStatus = Inactive r}) m
     SubaccountReactivated a s _ -> adjustSubaccount a s (\x -> x {subaccountStatus = Active}) m
     SubaccountRequirementChanged a requirement _ -> Map.adjust (\x -> x {subaccountRequirement = requirement}) a m
+    AxisRequirementSet a axis requirement _ -> Map.adjust (\x -> x {axisRequirements = Map.insert axis requirement (axisRequirements x)}) a m
 
 
 adjustSubaccount

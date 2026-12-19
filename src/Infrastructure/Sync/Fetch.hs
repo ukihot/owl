@@ -46,7 +46,7 @@ import Domain.Membership
     , membershipEpoch
     , membershipOrganization
     )
-import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.Actor (Actor, actorNameText)
 import Domain.Shared.Id (Id (..), Kind (KPeer))
 import Infrastructure.Crypto.KeyStore (KeyStore)
 import Infrastructure.Engine
@@ -313,10 +313,7 @@ recordFetched keys peer actor root disk evidenceId from assembly =
         Right session -> do
             let
                 bytes = assemblyBytes assembly
-                custodian = case actor of
-                    User name -> name
-                    System name -> name
-                    Rule name _ -> name
+                custodian = actorNameText actor
             recorded <- recordFetchedOriginalFile session disk evidenceId custodian bytes
             pure case recorded of
                 Right _ -> Right (FetchResult evidenceId (Just from) (BS.length bytes) False)

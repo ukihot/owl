@@ -21,8 +21,8 @@ import GHC.Generics (Generic)
 
 import Data.Text qualified as T
 
-import Domain.Counterparty (InvoiceRegistrationNumber)
 import Domain.LegalRule (RuleSetVersion, TaxpayerType (..))
+import Domain.Master.Counterparty (InvoiceRegistrationNumber)
 import Domain.Period.FiscalYear (FiscalYearId)
 import Domain.Shared.DateRange (DateRange, rangeEnd, rangeStart)
 import Domain.Shared.Money (Currency (..), Money (..))

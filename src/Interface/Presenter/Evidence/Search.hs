@@ -35,15 +35,16 @@ presentOriginal lang now state key@(Id uuid) = case E.findEvidence key (bookEvid
                 , maybe missing T.show (amount row)
                 , maybe missing (T.filter (not . isControl)) (counterparty row)
                 ]
-            , T.unwords [practiceLabelText lang, maybe missing T.show practice]
+            , T.unwords
+                [practiceLabelText lang, maybe missing (arrangementText lang . P.declaredArrangement) practice]
             ]
                 <> maybe [noDecisionText lang] decision assessment
                 <> [ T.unwords
                         [ displayIdAmong providerIds (S.locationStorage (S.locationInput l))
                         , pastObservationText lang
-                        , T.show (S.observedAvailability o)
+                        , availabilityText lang (S.observedAvailability o)
                         , T.show (S.observedAt o)
-                        , T.show (diffUTCTime now (S.observedAt o))
+                        , elapsedText lang (max 0 (floor (diffUTCTime now (S.observedAt o))))
                         ]
                    | l <- S.findActiveLocationsOf key (bookStorage state)
                    , Just o <- [S.currentObservation l]
@@ -54,8 +55,7 @@ presentOriginal lang now state key@(Id uuid) = case E.findEvidence key (bookEvid
             T.unwords
                 [ priorDecisionText lang
                 , T.show (P.complianceEvaluatedAt a)
-                , T.show (P.complianceResult a)
-                , T.show (P.complianceFindings a)
+                , complianceText lang (P.complianceResult a)
                 ]
                 : concatMap basis (P.complianceRules a)
         basis (L.LegalRuleRef i version _) = case L.findAdoptedRule i version (bookLegalRules state) of

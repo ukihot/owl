@@ -1,0 +1,493 @@
+{
+  "traceHeading": {
+    "text": "Trace (origin and corrections)"
+  },
+  "graphHeading": {
+    "text": "Accounting graph"
+  },
+  "explainHeading": {
+    "text": "Explanation"
+  },
+  "provenanceHeading": {
+    "text": "Provenance"
+  },
+  "gapsHeading": {
+    "text": "Missing grounds"
+  },
+  "outgoingHeading": {
+    "text": "Derived from / points to"
+  },
+  "incomingHeading": {
+    "text": "Derived into this / pointed to by"
+  },
+  "noGaps": {
+    "text": "No missing grounds found."
+  },
+  "noRelations": {
+    "text": "No relations."
+  },
+  "seenAbove": {
+    "$params": {
+      "ref": "Text"
+    },
+    "text": "{ref} (shown above)"
+  },
+  "truncated": {
+    "$params": {
+      "count": "Int"
+    },
+    "text": "... {count} more relations omitted"
+  },
+  "arrow": {
+    "text": "->"
+  },
+  "indent": {
+    "text": "  "
+  },
+  "branch": {
+    "text": "- "
+  },
+  "amountLabel": {
+    "text": "amount"
+  },
+  "dateLabel": {
+    "text": "date"
+  },
+  "statusLabel": {
+    "text": "status"
+  },
+  "recordedInLabel": {
+    "text": "recorded in"
+  },
+  "endedInLabel": {
+    "text": "ended in"
+  },
+  "reasonLabel": {
+    "text": "reason"
+  },
+  "policyLabel": {
+    "text": "policy"
+  },
+  "calculationLabel": {
+    "text": "calculation"
+  },
+  "actorLabel": {
+    "text": "actor"
+  },
+  "decidedOnLabel": {
+    "text": "decided on"
+  },
+  "effectiveOnLabel": {
+    "text": "effective on"
+  },
+  "subjectsLabel": {
+    "text": "subjects"
+  },
+  "factsLabel": {
+    "text": "facts"
+  },
+  "journalsLabel": {
+    "text": "journals"
+  },
+  "evidenceLabel": {
+    "text": "evidence"
+  },
+  "contributionsLabel": {
+    "text": "contributions"
+  },
+  "debitLabel": {
+    "text": "debit total"
+  },
+  "creditLabel": {
+    "text": "credit total"
+  },
+  "balanceLabel": {
+    "text": "balance"
+  },
+  "unexplainedLabel": {
+    "text": "unexplained"
+  },
+  "originalLabel": {
+    "text": "original"
+  },
+  "settledLabel": {
+    "text": "settled"
+  },
+  "remainingLabel": {
+    "text": "remaining"
+  },
+  "asOfLabel": {
+    "text": "as of"
+  },
+  "effectsLabel": {
+    "text": "period effects"
+  },
+  "childrenLabel": {
+    "text": "child figures"
+  },
+  "specLabel": {
+    "text": "report specification"
+  },
+  "kindLabel": {
+    "text": "kind"
+  },
+  "treatmentLabel": {
+    "text": "treatment"
+  },
+  "basisLabel": {
+    "text": "basis"
+  },
+  "estimatesLabel": {
+    "text": "estimates"
+  },
+  "noBook": {
+    "text": "Initialize a book first."
+  },
+  "unknownReference": {
+    "$params": {
+      "reference": "Text"
+    },
+    "text": "No record matches {reference}. Check the identifier and try again."
+  },
+  "ambiguousReference": {
+    "$params": {
+      "reference": "Text",
+      "candidates": "Text"
+    },
+    "text": "{reference} matches several records: {candidates}. Use a longer identifier."
+  },
+  "malformedReference": {
+    "$params": {
+      "reference": "Text"
+    },
+    "text": "{reference} is not a readable identifier."
+  },
+  "invalidQuery": {
+    "$params": {
+      "detail": "Text"
+    },
+    "text": "Invalid graph query: {detail}."
+  },
+  "notOpenItem": {
+    "$params": {
+      "reference": "Text"
+    },
+    "text": "{reference} is not an open item at the given date."
+  },
+  "unknownNode": {
+    "$params": {
+      "reference": "Text"
+    },
+    "text": "No record matches {reference}."
+  },
+  "historyInvalid": {
+    "$params": {
+      "detail": "Text"
+    },
+    "text": "The transaction history could not be read as a graph: {detail}."
+  },
+  "relationEvidencedBy": {
+    "text": "evidenced by"
+  },
+  "relationObservedFrom": {
+    "text": "observed from"
+  },
+  "relationIdentifies": {
+    "text": "identifies"
+  },
+  "relationDuplicateOf": {
+    "text": "duplicate of"
+  },
+  "relationDerivedFrom": {
+    "text": "derived from"
+  },
+  "relationRecognizes": {
+    "text": "recognizes"
+  },
+  "relationMeasures": {
+    "text": "measures"
+  },
+  "relationSettles": {
+    "text": "settles"
+  },
+  "relationReturns": {
+    "text": "returns"
+  },
+  "relationRefunds": {
+    "text": "refunds"
+  },
+  "relationRelatedTo": {
+    "text": "related to"
+  },
+  "relationModifies": {
+    "text": "modifies"
+  },
+  "relationAllocates": {
+    "text": "allocates"
+  },
+  "relationClears": {
+    "text": "clears"
+  },
+  "relationReconcilesWith": {
+    "text": "reconciles with"
+  },
+  "relationReverses": {
+    "text": "reverses"
+  },
+  "relationCorrects": {
+    "text": "corrects"
+  },
+  "relationSupersedes": {
+    "text": "supersedes"
+  },
+  "relationContributesTo": {
+    "text": "contributes to"
+  },
+  "relationAppliesPolicy": {
+    "text": "applies policy"
+  },
+  "relationBelongsTo": {
+    "text": "belongs to"
+  },
+  "relationPostsTo": {
+    "text": "posts to"
+  },
+  "kindEvidence": {
+    "text": "evidence"
+  },
+  "kindObservation": {
+    "text": "observation"
+  },
+  "kindFact": {
+    "text": "fact"
+  },
+  "kindPolicy": {
+    "text": "policy"
+  },
+  "kindAssessment": {
+    "text": "assessment"
+  },
+  "kindDecision": {
+    "text": "decision"
+  },
+  "kindJournal": {
+    "text": "journal"
+  },
+  "kindLine": {
+    "text": "journal line"
+  },
+  "kindClearing": {
+    "text": "clearing"
+  },
+  "kindReconciliation": {
+    "text": "reconciliation"
+  },
+  "kindResource": {
+    "text": "resource"
+  },
+  "kindImport": {
+    "text": "import"
+  },
+  "kindAccount": {
+    "text": "account"
+  },
+  "kindClose": {
+    "text": "close"
+  },
+  "kindReport": {
+    "text": "report"
+  },
+  "kindFigure": {
+    "text": "figure"
+  },
+  "kindOffice": {
+    "text": "office"
+  },
+  "kindCounterparty": {
+    "text": "counterparty"
+  },
+  "kindSubaccount": {
+    "text": "subaccount"
+  },
+  "statusActive": {
+    "text": "active"
+  },
+  "statusDraft": {
+    "text": "draft"
+  },
+  "statusPosted": {
+    "text": "posted"
+  },
+  "statusCancelled": {
+    "text": "cancelled"
+  },
+  "statusSuperseded": {
+    "text": "superseded"
+  },
+  "statusWithdrawn": {
+    "text": "withdrawn"
+  },
+  "statusRetracted": {
+    "text": "retracted"
+  },
+  "statusReopened": {
+    "text": "reopened"
+  },
+  "statusInactive": {
+    "text": "inactive"
+  },
+  "statusMissing": {
+    "text": "missing"
+  },
+  "gapNoDecision": {
+    "text": "no accounting decision (manual or opening entry)"
+  },
+  "gapNoFact": {
+    "text": "no economic fact behind the decision"
+  },
+  "gapNoPolicy": {
+    "text": "no applied policy recorded, or its version is missing"
+  },
+  "gapNoCalculation": {
+    "text": "no calculation recorded for the measurement or estimate"
+  },
+  "gapEvidenceMissing": {
+    "text": "evidence not registered (not yet investigated)"
+  },
+  "gapEvidenceWaived": {
+    "$params": {
+      "kind": "Text",
+      "reason": "Text"
+    },
+    "text": "evidence declared absent ({kind}): {reason}"
+  },
+  "gapEvidenceFileMissing": {
+    "text": "evidence file is missing at its recorded location"
+  },
+  "gapEvidenceFileAltered": {
+    "text": "evidence file differs from its recorded hash"
+  },
+  "gapEvidenceNotChecked": {
+    "text": "evidence file location and hash have not been checked"
+  },
+  "gapDangling": {
+    "$params": {
+      "ref": "Text"
+    },
+    "text": "reference target does not exist: {ref}"
+  },
+  "gapTxUnknown": {
+    "text": "recording transaction is unknown (built from state alone)"
+  },
+  "gapUnexplained": {
+    "$params": {
+      "amount": "Text"
+    },
+    "text": "amount not explained by contributions and effects: {amount}"
+  },
+  "waiverNotRequired": {
+    "text": "not required"
+  },
+  "waiverUnobtainable": {
+    "text": "unobtainable"
+  },
+  "waiverNotYetObtained": {
+    "text": "not yet obtained"
+  },
+  "waiverLost": {
+    "text": "lost"
+  },
+  "waiverLegalException": {
+    "text": "legal exception"
+  },
+  "decisionRecognition": {
+    "text": "recognition"
+  },
+  "decisionNonRecognition": {
+    "text": "non-recognition"
+  },
+  "decisionMeasurement": {
+    "text": "measurement"
+  },
+  "decisionClassification": {
+    "text": "classification"
+  },
+  "decisionEstimate": {
+    "text": "estimate"
+  },
+  "decisionSettlement": {
+    "text": "settlement"
+  },
+  "treatmentExpense": {
+    "text": "expense"
+  },
+  "treatmentCapitalize": {
+    "text": "capitalize PPE"
+  },
+  "treatmentPayable": {
+    "text": "recognize payable"
+  },
+  "treatmentReceivable": {
+    "text": "recognize receivable"
+  },
+  "treatmentRevenue": {
+    "text": "recognize revenue"
+  },
+  "treatmentSettle": {
+    "text": "settle open item"
+  },
+  "treatmentTransfer": {
+    "text": "transfer funds"
+  },
+  "treatmentOwnerEquity": {
+    "text": "owner equity"
+  },
+  "treatmentBorrow": {
+    "text": "borrow"
+  },
+  "treatmentRepay": {
+    "text": "repay"
+  },
+  "treatmentNoEntry": {
+    "text": "no entry"
+  },
+  "treatmentDepreciate": {
+    "text": "depreciate"
+  },
+  "treatmentDispose": {
+    "text": "dispose"
+  },
+  "treatmentOther": {
+    "text": "other: {detail}",
+    "$params": {
+      "detail": "Text"
+    }
+  },
+  "decisionProposed": {
+    "text": "proposed"
+  },
+  "decisionConfirmed": {
+    "text": "confirmed"
+  },
+  "decisionSuperseded": {
+    "text": "superseded"
+  },
+  "decisionWithdrawn": {
+    "text": "withdrawn"
+  },
+  "reportTrial": {
+    "text": "trial balance"
+  },
+  "reportBalanceSheet": {
+    "text": "balance sheet"
+  },
+  "reportIncome": {
+    "text": "income statement"
+  },
+  "basisPosted": {
+    "text": "posted only"
+  },
+  "basisDrafts": {
+    "text": "including drafts"
+  }
+}

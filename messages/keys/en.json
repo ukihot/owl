@@ -12,6 +12,7 @@
     "search": { "text": "search" }
   },
   "journal": {
+    "help": { "text": "help" },
     "explore": { "text": "explore" },
     "masterData": { "text": "master data" },
     "newTransaction": { "text": "new transaction" },
@@ -30,6 +31,8 @@
     "previous": { "text": "previous" }
   },
   "master": {
+    "help": { "text": "help" },
+    "applyTemplate": { "text": "expand into a draft" },
     "add": { "text": "add" },
     "addSubAccount": { "text": "add sub-account" },
     "back": { "text": "back" },
@@ -46,6 +49,7 @@
     "toggleStopResume": { "text": "stop/resume using" }
   },
   "settings": {
+    "help": { "text": "help" },
     "cancel": { "text": "cancel" },
     "masterDataDiscardChanges": { "text": "master data (discard changes)" },
     "next": { "text": "next" },
@@ -53,5 +57,16 @@
     "previous": { "text": "previous" },
     "previousValue": { "text": "previous value" },
     "save": { "text": "save" }
+  },
+  "help": {
+    "close": { "text": "close" },
+    "closeKeys": { "text": "? / Esc / q" },
+    "explore": { "text": "explore" },
+    "form": { "text": "form" },
+    "journal": { "text": "journal" },
+    "lookup": { "text": "choosing from the master" },
+    "master": { "text": "master data" },
+    "settings": { "text": "settings" },
+    "title": { "text": "help: keys" }
   }
 }

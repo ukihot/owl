@@ -9,6 +9,7 @@ module Application.Command.Env
     , txIdOf
     , freshId
     , CommandEnv (..)
+    , noApproval
     , factKnowledge
     , Committed (..)
     )
@@ -20,11 +21,14 @@ import Data.Time.Clock (UTCTime)
 import Data.Time.LocalTime (TimeZone, localDay, utcToLocalTime)
 import Data.UUID.Types (UUID)
 
+import Domain.Actor.Approval (ApprovedBy, PasskeyAssertion)
+import Domain.Actor.Registry (PasskeyEvidence)
 import Domain.Book (BookState, TxHeader)
 import Domain.Event (DomainEvent)
 import Domain.Fact (KnowledgeInput (..))
 import Domain.Membership (OrganizationFounder, PeerId)
 import Domain.Shared.Actor (Actor)
+import Domain.Shared.Digest (Digest, HashPurpose (..), sha256)
 import Domain.Shared.Id (Id (..), Kind (..))
 
 
@@ -57,7 +61,28 @@ data CommandEnv = CommandEnv {
     -- ^ この Tx を作る端末（Membership の判断と Tx の作者）。
     , envFounder :: Maybe OrganizationFounder
     -- ^ 帳簿の作成時に組織を作る端末の公開鍵。作成以外では使わない。
+    , envApproval :: Maybe ApprovedBy
+    -- ^ この Tx の承認（検証済み。下書きでは 'Domain.Actor.Approval.draftApproval'）
+    , envCredentialProofs :: [PasskeyEvidence]
+    -- ^ 足すパスキーの所有の証明（Tx に記録する）
+    , envProofAssertions :: [PasskeyAssertion 'CredentialProofPurpose]
+    -- ^ 所有の証明の検証済みの事実
+    , envProofDigest :: Digest 'CredentialProofPurpose
+    -- ^ この Tx の ProofDigest（基盤が正規化した Tx から作る）
+    , envDraft :: Bool
+    -- ^ 下書きの判断（承認・証明の対象を決めるため）。確定では偽
     }
+
+
+-- | 承認・証明のない通常の文脈の既定値。
+noApproval
+    :: ( Maybe ApprovedBy
+       , [PasskeyEvidence]
+       , [PasskeyAssertion 'CredentialProofPurpose]
+       , Digest 'CredentialProofPurpose
+       , Bool
+       )
+noApproval = (Nothing, [], [], sha256 "", False)
 
 
 factKnowledge :: CommandEnv -> Maybe Day -> KnowledgeInput
@@ -69,6 +94,7 @@ data Committed r = Committed {
     committedTx :: TxHeader
     , committedEvents :: NonEmpty DomainEvent
     , committedState :: BookState
+    , committedCredentialProofs :: [PasskeyEvidence]
     , committedResponse :: r
     }
     deriving stock (Eq, Functor, Show)

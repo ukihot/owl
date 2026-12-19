@@ -6,6 +6,7 @@ hushway が運ぶ暗号化オブジェクト・Manifest・原本の区切りを�
 -}
 module Infrastructure.Sync.Handler
     ( bookSyncHandler
+    , claimLease
     , discoveryValue
     , sealEvidencePiece
     , openEvidencePiece
@@ -16,6 +17,8 @@ where
 import Crypto.Random (getRandomBytes)
 import Data.ByteArray (ScrubbedBytes)
 import Data.ByteString (ByteString)
+import Data.Maybe (mapMaybe)
+import Data.Time.Clock (NominalDiffTime, getCurrentTime)
 import Data.Word (Word64)
 
 import Crypto.Hash qualified as Hash
@@ -25,7 +28,8 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.UUID.Types qualified as UUID
 
-import Domain.Book (bookMembership)
+import Domain.Book (TxHeader (..), bookMembership, bookStorage)
+import Domain.Event (DomainEvent (..))
 import Domain.Membership
     ( Permission (..)
     , hasPermissionAt
@@ -34,10 +38,24 @@ import Domain.Membership
     )
 import Domain.Shared.Actor (Actor)
 import Domain.Shared.Id (Id (..))
+import Domain.Storage (findStorage)
+import Domain.Storage.Discovery
+    ( DiscoveryDecision (..)
+    , LeaseScope (..)
+    , RescanReason
+    , decideDiscovery
+    )
+import Domain.Storage.Provider (StorageId)
 import Infrastructure.Crypto.KeyStore (KeySlot (..), KeyStore, readKey)
 import Infrastructure.Engine (EvidencePiece (..), SyncHandler (..))
 import Infrastructure.OpenBook.Session (OpenBook (..), openBook)
 import Infrastructure.Originals (defaultDisk, readLocalOriginal)
+import Infrastructure.Storage.Discovery
+    ( loadLeaseAnnouncements
+    , recordLeaseAnnouncement
+    , signLeaseAnnouncement
+    , verifyLeaseAnnouncement
+    )
 import Infrastructure.Sync.Store
     ( ownManifestBytes
     , receiveManifest
@@ -68,7 +86,7 @@ bookSyncHandler :: KeyStore -> FilePath -> UUID.UUID -> Actor -> SyncHandler
 bookSyncHandler keys root peer actor =
     SyncHandler {
         syncInventory = SyncStore.syncInventory root
-        , syncObject = syncObjectBytes root
+        , syncObject = syncObjectWithPriority keys root peer actor
         , syncManifest = ownManifestBytes keys root peer
         , syncReceived = \from objectId body -> do
             _ <- receiveObject keys root peer from objectId body
@@ -80,6 +98,7 @@ bookSyncHandler keys root peer actor =
         , syncEvidenceChunk = const (pure ())
         , syncEvidenceFailed = \_ _ _ -> pure ()
         , syncAuthenticated = const (pure ())
+        , syncLeaseAnnounced = receiveLease keys root peer actor
         }
 
 
@@ -201,3 +220,109 @@ evidenceKey keys b = case openedRepository b of
                     readKey keys repository (openedPeer b) (EvidenceKey version) >>= \case
                         Right (Just key) -> go (version + 1) (Just key)
                         _ -> pure latest
+
+
+{- | Discovery Lease の告知を受け取る（6.21.5）。
+
+署名・Membership・組織と帳簿の範囲・保存先の存在を検証できた告知だけを
+ローカルに保存する。検証できない告知は黙って捨てる（担当の判定に使わない）。
+-}
+receiveLease
+    :: KeyStore -> FilePath -> UUID.UUID -> Actor -> UUID.UUID -> ByteString -> IO ()
+receiveLease keys root peer actor _from announcement = do
+    opened <- openBook keys peer actor root
+    case opened of
+        Right b
+            | Just org <- membershipOrganization (bookMembership (openedState b))
+            , Just book <- openedRepository b
+            , Just _lease <-
+                verifyLeaseAnnouncement
+                    (bookMembership (openedState b))
+                    org
+                    book
+                    (\storage -> maybe False (const True) (findStorage storage (bookStorage (openedState b))))
+                    announcement -> do
+                now <- getCurrentTime
+                _ <- recordLeaseAnnouncement root now announcement
+                pure ()
+        _ -> pure ()
+
+
+{- | 保存先の探索担当を決める（6.21.5）。
+
+保存済みの検証済み告知から判定し、自端末が担当になるときは Lease に署名して
+保存し、告知のバイト列を返す（呼び出し側が 'Infrastructure.Engine.announceLease'
+で認証済みの端末へ送る）。他端末が担当の間は理由があるときだけ走査してよい。
+組織・保存先が無い、署名鍵が読めないときは 'Nothing'（担当にならない）。
+-}
+claimLease
+    :: KeyStore
+    -> FilePath
+    -> UUID.UUID
+    -> Actor
+    -> StorageId
+    -> NominalDiffTime
+    -> Maybe RescanReason
+    -> IO (Maybe (DiscoveryDecision, Maybe ByteString))
+claimLease keys root peer actor storage duration reason = do
+    opened <- openBook keys peer actor root
+    case opened of
+        Right b
+            | Just org <- membershipOrganization (bookMembership (openedState b))
+            , Just book@(Id repository) <- openedRepository b
+            , Just _provider <- findStorage storage (bookStorage (openedState b)) -> do
+                stored <- loadLeaseAnnouncements root
+                let
+                    known =
+                        mapMaybe
+                            ( verifyLeaseAnnouncement
+                                (bookMembership (openedState b))
+                                org
+                                book
+                                (\candidate -> maybe False (const True) (findStorage candidate (bookStorage (openedState b))))
+                            )
+                            stored
+                now <- getCurrentTime
+                case decideDiscovery now duration reason (Id peer) (LeaseScope org book storage) known of
+                    Left _ -> pure Nothing
+                    Right decision@(ScanUnderLease lease) -> do
+                        seed <- readKey keys repository peer SigningKey
+                        case seed of
+                            Right (Just secret)
+                                | Just announcement <-
+                                    signLeaseAnnouncement (BA.convert secret) lease -> do
+                                    _ <- recordLeaseAnnouncement root now announcement
+                                    pure (Just (decision, Just announcement))
+                            _ -> pure Nothing
+                    Right decision -> pure (Just (decision, Nothing))
+        _ -> pure Nothing
+
+
+{- | 転送するオブジェクトと、その優先クラス（9.11.5）。
+構成員の変更・利用者の構成の変更を含む Tx は優先する。鍵の更新は
+Envelope の鍵の版で表れ Tx には現れないため、ここでは構成員の変更だけを見る。
+-}
+syncObjectWithPriority
+    :: KeyStore -> FilePath -> UUID.UUID -> Actor -> UUID.UUID -> IO (Maybe (Bool, ByteString))
+syncObjectWithPriority keys root peer actor objectId = do
+    bytes <- syncObjectBytes root objectId
+    case bytes of
+        Nothing -> pure Nothing
+        Just body -> do
+            opened <- openBook keys peer actor root
+            let
+                priority = case opened of
+                    Right b ->
+                        any
+                            ( \(header, events) ->
+                                txId header == Id objectId
+                                    && any isPriorityEvent events
+                            )
+                            (openedTxHistory b)
+                    Left _ -> False
+            pure (Just (priority, body))
+    where
+        isPriorityEvent = \case
+            MembershipEvent _ -> True
+            ActorEvent _ -> True
+            _ -> False

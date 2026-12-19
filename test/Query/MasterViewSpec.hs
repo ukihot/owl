@@ -19,11 +19,11 @@ import Application.Port.Master.RegisterCounterparty
     , RegisterCounterpartyResponse (..)
     )
 import Application.Port.Resolve.Input (CounterpartyRequest (..))
-import Domain.Book (BookState, bookChart, bookCounterparties, bookOffices)
+import Domain.Book (BookState, bookChart, bookCounterparties, bookJournalTemplates, bookOffices)
 import Domain.Book.Account (AccountType (..), code, findAllAccounts)
-import Domain.Counterparty (CounterpartyRole (..))
+import Domain.Master.Counterparty (CounterpartyRole (..))
 import Query.MasterView
-import Support.AppFixtures (bookCreated, envOn, expectCommitted)
+import Support.AppFixtures (bookCreated, envOn, expectCommitted, withTemplate)
 
 
 -- | 二つの取引先（一つは使用を停止）と、普通預金の補助科目を足し、雑費の使用を停止した帳簿。
@@ -139,3 +139,25 @@ spec = do
             s <- populated
             [chartOwner r | sec <- chartView (bookChart s), r <- sectionRows sec, chartKind r == SubaccountRow]
                 `shouldBe` [Just "1012"]
+
+    describe "FR-MST-005 journalTemplateView・suggestJournalTemplates" $ do
+        it "lists templates with their lines resolved to account codes" $ do
+            (s, _) <- withTemplate
+            case journalTemplateView (bookChart s) (bookJournalTemplates s) of
+                [row] -> do
+                    journalTemplateRowName row `shouldBe` "消耗品の購入"
+                    journalTemplateRowActive row `shouldBe` True
+                    map templateLineAccountCode (journalTemplateRowLines row)
+                        `shouldBe` ["5110", "1012"]
+                    map templateLineAmount (journalTemplateRowLines row) `shouldBe` [Nothing, Nothing]
+                other -> expectationFailure ("expected one template, got " <> show (length other))
+        it "suggests active templates by the start of the name or a search term" $ do
+            (s, _) <- withTemplate
+            map
+                journalTemplateRowName
+                (suggestJournalTemplates "消耗" (bookChart s) (bookJournalTemplates s))
+                `shouldBe` ["消耗品の購入"]
+            suggestJournalTemplates "家賃" (bookChart s) (bookJournalTemplates s) `shouldBe` []
+        it "has no templates in a new book" $ do
+            s <- bookCreated
+            journalTemplateView (bookChart s) (bookJournalTemplates s) `shouldBe` []

@@ -25,7 +25,7 @@
 - Rust：`crates/` に Cargo workspace を置く（Peer の通信路 `crates/hushway`、探索・類似検索 `crates/shittaka`。どちらも非公開の内部クレートで `publish = false`）。Rust 1.100.1（`rust-toolchain.toml`）・edition 2024・`Cargo.lock` で固定し、勝手に変えない。lint は `crates/Cargo.toml` の `[workspace.lints]`（`unsafe_code` は forbid、clippy の all・pedantic・nursery・cargo を deny）。`cargo fmt --check` と `cargo clippy --all-targets -- -D warnings` を通す。テストは cargo-nextest で実行する（`crates/` で `cargo nextest run --locked`）。nextest は doctest を実行しないので、doctest を書いたら `cargo test --doc` も通す。hushway 単体は Haskell の Phase 3〜6 と並行して進め、IPC と `owl serve` の結合は Phase 7 で行う。
 - quiche は **0.29.3 以上が必須**（CVE-2026-11941・12707・12523。0.29.2 以下は不可）。下限を Cargo.toml と CI で検査し、CI で `cargo audit` を実行して、既知の脆弱性があればリリースを止める。例外にするなら責任者・理由・期限・代替策を記録する。
 - **使用する quiche（0.29.3 以上。現在は 0.30.1）の公開 API で TLS Exporter の値を取り出せることを、最初のプロトタイプで実コードによって確かめる**（阻止条件）。取り出せなければ、代わりの方式を勝手に作らず、Architecture Decision としてレビューに出す。内部 API への依存や unsafe なメモリ操作を足さない。
-- Phase 7 以降のビルドとテストは justfile（`just build` / `just test` / `just lint`）にまとめ、cabal と cargo の両方を実行する。
+- Phase 7 以降のビルドとテストは justfile（`just build` / `just test` / `just lint`）にまとめ、cabal と cargo の両方を実行する。持ち出し・配布は `just dist` で owl・hushway・shittaka を同じ `dist/` へ集める（owl 単体では explore・同期の同伴実行ファイルが見つからない）。
 
 ## 3. アーキテクチャ
 

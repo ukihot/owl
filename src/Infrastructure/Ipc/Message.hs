@@ -20,6 +20,8 @@ module Infrastructure.Ipc.Message
     , exporterBytes
     , ToEngine (..)
     , FromEngine (..)
+    , ScanCandidate (..)
+    , ScanFailure (..)
     , encodeToEngine
     , decodeFromEngine
     , framed
@@ -41,6 +43,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as LBS
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Data.UUID.Types qualified as UUID
 
 import Infrastructure.Ipc.Wire
@@ -205,8 +208,8 @@ data ToEngine
     | PairPayload Word64 ByteString
     | -- | Anti-Entropy の在庫（要求番号・16 バイトずつ並べたオブジェクト ID）
       Inventory Word64 ByteString
-    | -- | 転送する暗号化オブジェクト（要求番号・オブジェクト ID・バイト列）
-      ObjectData Word64 UUID ByteString
+    | -- | 転送する暗号化オブジェクト（要求番号・オブジェクト ID・バイト列・優先クラスか）
+      ObjectData Word64 UUID ByteString Bool
     | ObjectMissing Word64 UUID
     | -- | 自端末の Manifest（要求番号・seq・バイト列）
       ManifestData Word64 Word64 ByteString
@@ -217,6 +220,31 @@ data ToEngine
       FetchEvidence UUID UUID Word64
     | -- | 今すぐ照合する（接続番号、0 はすべて）
       SyncNow Word64
+    | -- | Discovery Lease の告知（owl が署名した不透明なバイト列、1〜1024 バイト。6.21.5）
+      LeaseAnnounce ByteString
+    | -- | 保存先のファイル探索（要求番号・根・件数上限・深さ上限・全体ハッシュの大きさ上限・全体ハッシュを読むか。6.21.5）
+      ScanStorage Word64 Text Word64 Word64 Word64 Bool
+    deriving stock (Eq, Show)
+
+
+-- | 探索で見つけた候補。場所は根からの相対パスで、識別子ではない。
+data ScanCandidate = ScanCandidate {
+    scanLocator :: Text
+    , scanSize :: Word64
+    , scanPartialHash :: ByteString
+    -- ^ 部分ハッシュ（32 バイト。同一性の確定には使わない）
+    , scanFullHash :: Maybe ByteString
+    -- ^ 全体の SHA-256（読んでいなければ 'Nothing'）
+    }
+    deriving stock (Eq, Show)
+
+
+-- | 探索そのものの失敗。空の結果とは区別する。
+data ScanFailure
+    = ScanRootMissing
+    | ScanRootNotDirectory
+    | ScanRootUnreadable
+    | ScanInvalidLimits
     deriving stock (Eq, Show)
 
 
@@ -242,6 +270,10 @@ data FromEngine
     | -- | 原本の区切り（接続・送った端末・証憑 ID・位置・全体・包装した転送鍵・nonce・暗号文・ハッシュ）
       EvidenceChunk Word64 UUID UUID Word64 Word64 ByteString ByteString ByteString ByteString
     | EvidenceFailed UUID UUID Word64
+    | -- | Discovery Lease の告知が届いた（接続・送った端末・不透明な告知。検証は owl）
+      LeaseAnnounced Word64 UUID ByteString
+    | -- | 探索の結果（要求番号・候補・飛ばした数・打ち切り・失敗・最後か）
+      ScanResult Word64 [ScanCandidate] Word64 Bool (Maybe ScanFailure) Bool
     deriving stock (Eq, Show)
 
 
@@ -262,8 +294,14 @@ encodeToEngine =
         Announce n hash -> message 6 (varint 1 n <> bytes 2 hash)
         PairPayload conn payload -> message 7 (varint 1 conn <> bytes 2 payload)
         Inventory request ids -> message 8 (varint 1 request <> bytes 2 ids)
-        ObjectData request objectId body ->
-            message 9 (varint 1 request <> bytes 2 (uuidBytes objectId) <> bytes 3 body)
+        ObjectData request objectId body priority ->
+            message
+                9
+                ( varint 1 request
+                    <> bytes 2 (uuidBytes objectId)
+                    <> bytes 3 body
+                    <> varint 4 (if priority then 1 else 0)
+                )
         ObjectMissing request objectId ->
             message 10 (varint 1 request <> bytes 2 (uuidBytes objectId))
         ManifestData request manifestSeq body ->
@@ -283,6 +321,17 @@ encodeToEngine =
         FetchEvidence peer evidence offset ->
             message 14 (bytes 1 (uuidBytes peer) <> bytes 2 (uuidBytes evidence) <> varint 3 offset)
         SyncNow conn -> message 15 (varint 1 conn)
+        LeaseAnnounce announcement -> message 16 (bytes 1 announcement)
+        ScanStorage request root entries depth fileBytes full ->
+            message
+                17
+                ( varint 1 request
+                    <> bytes 2 (TE.encodeUtf8 root)
+                    <> varint 3 entries
+                    <> varint 4 depth
+                    <> varint 5 fileBytes
+                    <> varint 6 (if full then 1 else 0)
+                )
     where
         address (Address ip port) = bytes 1 ip <> varint 2 (fromIntegral port)
 
@@ -290,7 +339,7 @@ encodeToEngine =
 -- | 読めない・定義に合わないメッセージは 'Nothing'。
 decodeFromEngine :: ByteString -> Maybe FromEngine
 decodeFromEngine input = do
-    (n, body) <- decodeFields input >>= lastOf [1 .. 17]
+    (n, body) <- decodeFields input >>= lastOf [1 .. 19]
     fields <- case body of
         Bytes b -> decodeFields b
         _ -> Nothing
@@ -302,6 +351,7 @@ decodeFromEngine input = do
         proof = blob 2 >>= \b -> b <$ guard (BS.length b <= proofLimit)
         pair = blob 2 >>= \b -> b <$ guard (BS.length b <= pairPayloadLimit)
         hash i = blob i >>= \b -> b <$ guard (BS.length b >= 1 && BS.length b <= 64)
+        lease i = blob i >>= \b -> b <$ guard (BS.length b >= 1 && BS.length b <= 1024)
     case n of
         1 -> Hello <$> (u64 1 >>= narrow) <*> sized tokenLength 2
         2 -> StartFailed <$> (u64 1 >>= startFailure)
@@ -330,7 +380,58 @@ decodeFromEngine input = do
                 <*> blob 8
                 <*> hash 9
         17 -> EvidenceFailed <$> peer 1 <*> peer 2 <*> u64 3
+        18 -> LeaseAnnounced <$> u64 1 <*> peer 2 <*> lease 3
+        19 ->
+            ScanResult
+                <$> u64 1
+                <*> scanCandidates fields
+                <*> u64 3
+                <*> boolean fields 4
+                <*> (u64 5 >>= scanFailure)
+                <*> boolean fields 6
         _ -> Nothing
+    where
+        boolean fs i =
+            varintAt i fs >>= \case
+                0 -> Just False
+                1 -> Just True
+                _ -> Nothing
+        scanFailure = \case
+            0 -> Just Nothing
+            1 -> Just (Just ScanRootMissing)
+            2 -> Just (Just ScanRootNotDirectory)
+            3 -> Just (Just ScanRootUnreadable)
+            4 -> Just (Just ScanInvalidLimits)
+            _ -> Nothing
+        scanCandidates fs = do
+            let
+                bodies = [b | (2, Bytes b) <- fs]
+            guard (length bodies <= 4096)
+            guard (all (\(n', v) -> n' /= 2 || isBytes v) fs)
+            traverse scanCandidate bodies
+        isBytes (Bytes _) = True
+        isBytes _ = False
+        scanCandidate body = do
+            inner <- decodeFields body
+            locatorBytes <- bytesAt 1 inner
+            locator <- either (const Nothing) Just (TE.decodeUtf8' locatorBytes)
+            guard (validLocator locator)
+            size <- varintAt 2 inner
+            partial <- bytesAt 3 inner >>= \b -> b <$ guard (BS.length b == 32)
+            full <-
+                bytesAt 4 inner >>= \b -> case BS.length b of
+                    0 -> Just Nothing
+                    32 -> Just (Just b)
+                    _ -> Nothing
+            pure (ScanCandidate locator size partial full)
+        -- hushway からの場所も信頼しない：絶対パス・親への参照・区切りの混入を拒否する。
+        validLocator locator =
+            not (T.null locator)
+                && T.length locator <= 4096
+                && not (T.isPrefixOf "/" locator)
+                && not (T.isInfixOf "\\" locator)
+                && not (T.isInfixOf "\0" locator)
+                && all (\part -> part /= ".." && part /= "." && not (T.null part)) (T.splitOn "/" locator)
 
 
 telemetry :: Fields -> Maybe Telemetry

@@ -209,3 +209,29 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn t12_02_lease_announcements_round_trip_and_are_deduplicated() {
+    use hushway::gossip::{GossipFrame, MAX_LEASE_ANNOUNCEMENT};
+
+    let announcement = vec![0x5a_u8; 200];
+    let frame = GossipFrame::Lease(announcement.clone());
+    assert_eq!(GossipFrame::decode(&frame.encode()), Ok(frame));
+    // 上限を超える告知・空の告知・未知の種類は読めない（owl に渡さない）。
+    assert!(
+        GossipFrame::decode(&GossipFrame::Lease(vec![1; MAX_LEASE_ANNOUNCEMENT + 1]).encode())
+            .is_err()
+    );
+    assert!(GossipFrame::decode(&[2]).is_err());
+    assert!(GossipFrame::decode(&[9, 1, 2, 3]).is_err());
+
+    let mut rumors = Rumors::new(ALICE);
+    assert!(rumors.hear_lease(announcement.clone()), "first time relays");
+    assert!(!rumors.hear_lease(announcement.clone()), "duplicate does not relay");
+    assert_eq!(rumors.known_leases(), vec![announcement]);
+    // 自分の告知も覚え、新しく認証した端末へ渡せる。
+    let own = vec![0x11_u8; 64];
+    rumors.announce_lease(own.clone());
+    assert!(rumors.known_leases().contains(&own));
+    assert!(!rumors.hear_lease(own), "own lease coming back is a duplicate");
+}

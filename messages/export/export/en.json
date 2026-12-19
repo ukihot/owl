@@ -1,0 +1,124 @@
+{
+  "badReference": {
+    "$params": {
+      "reference": "Text"
+    },
+    "text": "Cannot resolve: {reference}. Use a display id shown by owl, an account code, or a full id."
+  },
+  "copyNotOriginal": {
+    "text": "This file is a copy of the OWL book, not the original record."
+  },
+  "diverged": {
+    "text": "The book has diverged, so the current state is not settled. Resolve the conflict first (owl sync conflicts), or export as of a transaction with --at."
+  },
+  "historyFailed": {
+    "text": "The transaction history could not be replayed for this export. Run owl check."
+  },
+  "noBook": {
+    "text": "Initialize a book first."
+  },
+  "noFinalizedReport": {
+    "text": "No finalized report in the selected range. Finalize a report first, or widen the range."
+  },
+  "omission": {
+    "advisorMapping": {
+      "text": "Undecided: which field of the filing document each figure belongs to. Figures are grouped by account with their basis; do not treat this as a completed form, an expert guarantee, or a tax authority certification."
+    },
+    "hledgerDetails": {
+      "text": "Omitted in hledger format: decision rationale, relations, evidence, and unbalanced drafts (excluded count is in the file header). The OWL book remains the original."
+    },
+    "decisionRationale": {
+      "text": "Omitted: the rationale of accounting decisions (use the JSON format or owl explain)."
+    },
+    "evidenceOriginals": {
+      "text": "Omitted: evidence originals and their locations (use owl compliance export for an inspection package)."
+    },
+    "figureContributions": {
+      "text": "Omitted: the journal lines contributing to each figure (use the JSON format or owl explain figure)."
+    },
+    "otherAggregates": {
+      "text": "Omitted: assets, clearings, reconciliations, contracts, taxpayer and preservation records, storage and membership."
+    },
+    "recordDetails": {
+      "text": "Omitted: the full contents of each record; nodes are summaries."
+    },
+    "relations": {
+      "text": "Omitted: the full relations between records (use owl export trace)."
+    },
+    "unknown": {
+      "$params": {
+        "code": "Text"
+      },
+      "text": "Omitted: {code}."
+    }
+  },
+  "output": {
+    "exists": {
+      "$params": {
+        "path": "Text"
+      },
+      "text": "Not written: {path} already exists and exports never overwrite. Choose a new file name."
+    },
+    "insideBook": {
+      "$params": {
+        "path": "Text"
+      },
+      "text": "Not written: {path} is inside the book folder. Choose a place outside the book."
+    },
+    "isDirectory": {
+      "$params": {
+        "path": "Text"
+      },
+      "text": "Not written: {path} is a folder. Give a file name with --out."
+    },
+    "parentMissing": {
+      "$params": {
+        "path": "Text"
+      },
+      "text": "Not written: the folder for {path} does not exist."
+    },
+    "writeFailed": {
+      "$params": {
+        "path": "Text"
+      },
+      "text": "Not written: writing {path} failed. Check the folder and its permissions."
+    }
+  },
+  "plaintextWarning": {
+    "text": "Warning: the export is plaintext and is not encrypted. It can contain descriptions, counterparty names, amounts and evidence metadata. Check where you put it."
+  },
+  "reportNotInScope": {
+    "text": "The specified report is outside the selected range."
+  },
+  "unknownAccount": {
+    "text": "A journal line refers to an account that is not in the chart. The book data is inconsistent; run owl check."
+  },
+  "unknownCounterparty": {
+    "text": "A journal line refers to a counterparty that is not registered. The book data is inconsistent; run owl check."
+  },
+  "unknownPeriod": {
+    "$params": {
+      "period": "Text"
+    },
+    "text": "No accounting period {period} in this book. Check the fiscal years, or use --from and --to."
+  },
+  "unknownReport": {
+    "text": "The specified report does not exist at the selected point."
+  },
+  "unknownSubaccount": {
+    "text": "A journal line refers to a subaccount that does not belong to its account. The book data is inconsistent; run owl check."
+  },
+  "unsupportedFormat": {
+    "text": "That format is not available for this export."
+  },
+  "written": {
+    "$params": {
+      "count": "Int",
+      "path": "Text"
+    },
+    "text": "Wrote {count} rows to {path}."
+  },
+  "unsupportedScope": {
+    "text": "This export does not accept --account or --counterparty filters, because a partial export would break balances or hide records. Narrow by date instead."
+  }
+}

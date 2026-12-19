@@ -1,4 +1,12 @@
-module Infrastructure.Store.BookKey (currentDataKey, sealLocator, validLocator) where
+module Infrastructure.Store.BookKey
+    ( currentDataKey
+    , currentEvidenceKey
+    , evidenceKeyAt
+    , sealLocator
+    , validLocator
+    , openLocator
+    )
+where
 
 import Data.ByteArray (ScrubbedBytes)
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
@@ -46,12 +54,38 @@ sealLocator (v, key) name =
 
 -- | 復号した文字列をパスとして使わず、ID から導いた名前と一致する場合だけ読む。
 validLocator :: OpenBook -> SealedLocator -> ByteString -> IO Bool
-validLocator b (SealedLocator value) expected = case T.splitOn "." value of
+validLocator b locator expected = (== Just expected) <$> openLocator b locator
+
+
+{- | 所在を復号する。走査で見つけた原本は正規名でない場所にあるため、
+呼び出し側は相対パスとして厳しく確かめてから読むこと。
+-}
+openLocator :: OpenBook -> SealedLocator -> IO (Maybe ByteString)
+openLocator b (SealedLocator value) = case T.splitOn "." value of
     [version, sealed]
         | Just v <- readMaybe (T.unpack version)
         , Right bytes <- convertFromBase Base16 (TE.encodeUtf8 sealed) -> do
             let
                 (nonce, cipher) = BS.splitAt 24 bytes
             key <- dataKeyAt b v
-            pure (any (\k -> Crypto.open k nonce "owl/locator/1" cipher == Right expected) key)
-    _ -> pure False
+            pure (key >>= \k -> either (const Nothing) Just (Crypto.open k nonce "owl/locator/1" cipher))
+    _ -> pure Nothing
+
+
+-- | 現在の EEK（原本の暗号化用、9.12.2）。版は DEK と同じ更新の数え方。
+currentEvidenceKey :: OpenBook -> IO (Maybe (Word32, ScrubbedBytes))
+currentEvidenceKey b = case openedRepository b of
+    Nothing -> pure Nothing
+    Just (Id repo) -> do
+        version <- currentKeyVersion (openedKeys b) repo (openedPeer b)
+        case version of
+            Left _ -> pure Nothing
+            Right v -> fmap (v,) <$> evidenceKeyAt b v
+
+
+evidenceKeyAt :: OpenBook -> Word32 -> IO (Maybe ScrubbedBytes)
+evidenceKeyAt b version = case openedRepository b of
+    Nothing -> pure Nothing
+    Just (Id repo) ->
+        either (const Nothing) id
+            <$> readKey (openedKeys b) repo (openedPeer b) (EvidenceKey version)

@@ -7,17 +7,23 @@
 //! 中継された告知は検証できないので、告知した本人から直接届いたものを常に優先する
 //! （大きすぎる seq を中継されても、本人の告知を黙らせられない）。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::fmt;
 
 use crate::auth::PeerId;
 
 /// Manifest の `ObjectHash` の長さの上限（アルゴリズム ID と版を含む表現）。
 pub const MAX_HASH: usize = 64;
+/// Discovery Lease の告知（owl が署名した不透明なバイト列）の上限（6.21.5）。
+/// hushway は中身を解釈せず、owl が署名と Membership を検証する。
+pub const MAX_LEASE_ANNOUNCEMENT: usize = 1024;
 /// 告知のフレームの中身の上限。
-pub const GOSSIP_FRAME_MAX: usize = 1 + 16 + 8 + MAX_HASH;
+pub const GOSSIP_FRAME_MAX: usize = 1 + MAX_LEASE_ANNOUNCEMENT;
+/// 覚えておく Lease 告知の上限（古いものから忘れる）。
+const MAX_KNOWN_LEASES: usize = 256;
 
 const TAG_ENTRY: u8 = 1;
+const TAG_LEASE: u8 = 2;
 
 /// Manifest の `ObjectHash`。hushway は中身を解釈しない。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,6 +103,43 @@ impl GossipEntry {
     }
 }
 
+/// Gossip ストリームのフレーム：Manifest の告知か、Discovery Lease の告知。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GossipFrame {
+    /// Manifest の告知
+    Entry(GossipEntry),
+    /// Discovery Lease の告知（owl が署名した不透明なバイト列。中身は解釈しない）
+    Lease(Vec<u8>),
+}
+
+impl GossipFrame {
+    /// バイト列にする（先頭 1 バイトが種類）。
+    #[must_use]
+    pub fn encode(&self) -> Vec<u8> {
+        match self {
+            Self::Entry(entry) => entry.encode(),
+            Self::Lease(announcement) => [&[TAG_LEASE][..], announcement].concat(),
+        }
+    }
+
+    /// バイト列から読む。空・上限を超える Lease 告知と未知の種類は拒否する。
+    ///
+    /// # Errors
+    ///
+    /// 種類・長さが仕様に合わないとき。
+    pub fn decode(bytes: &[u8]) -> Result<Self, GossipError> {
+        match bytes.split_first() {
+            Some((&TAG_ENTRY, _)) => GossipEntry::decode(bytes).map(Self::Entry),
+            Some((&TAG_LEASE, announcement))
+                if !announcement.is_empty() && announcement.len() <= MAX_LEASE_ANNOUNCEMENT =>
+            {
+                Ok(Self::Lease(announcement.to_vec()))
+            },
+            _ => Err(GossipError::Malformed),
+        }
+    }
+}
+
 /// 届いた告知の扱い。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Heard {
@@ -113,13 +156,18 @@ pub enum Heard {
 pub struct Rumors {
     local: PeerId,
     latest: HashMap<PeerId, GossipEntry>,
+    leases: VecDeque<Vec<u8>>,
 }
 
 impl Rumors {
     /// 自分の Peer ID を決めて作る。
     #[must_use]
     pub fn new(local: PeerId) -> Self {
-        Self { local, latest: HashMap::new() }
+        Self {
+            local,
+            latest: HashMap::new(),
+            leases: VecDeque::new(),
+        }
     }
 
     /// 自端末の Manifest の更新を記録し、送る告知を返す。
@@ -147,6 +195,41 @@ impl Rumors {
             let _previous = self.latest.insert(entry.origin, entry);
         }
         heard
+    }
+
+    /// 自端末の Discovery Lease の告知を覚える（新しく認証した端末へ渡すため）。
+    pub fn announce_lease(&mut self, announcement: Vec<u8>) {
+        self.remember_lease(announcement);
+    }
+
+    /// Lease の告知を聞く。初めてのものだけ `true`（owl に知らせて中継する）。
+    /// 中身の検証は owl が行う。ここでは重複の中継だけを止める。
+    pub fn hear_lease(&mut self, announcement: Vec<u8>) -> bool {
+        if self.leases.contains(&announcement) {
+            false
+        } else {
+            self.remember_lease(announcement);
+            true
+        }
+    }
+
+    fn remember_lease(&mut self, announcement: Vec<u8>) {
+        if announcement.is_empty()
+            || announcement.len() > MAX_LEASE_ANNOUNCEMENT
+            || self.leases.contains(&announcement)
+        {
+            return;
+        }
+        self.leases.push_back(announcement);
+        while self.leases.len() > MAX_KNOWN_LEASES {
+            let _forgotten = self.leases.pop_front();
+        }
+    }
+
+    /// 知っている Lease の告知。新しく認証した端末に追いつかせるために送る。
+    #[must_use]
+    pub fn known_leases(&self) -> Vec<Vec<u8>> {
+        self.leases.iter().cloned().collect()
     }
 
     /// 知っている最新の告知（端末の ID の順）。新しく認証した端末に追いつかせるために送る。

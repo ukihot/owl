@@ -10,7 +10,7 @@ import Data.Set qualified as Set
 import Domain.Book.Account (Side (..))
 import Domain.Ingestion (ImportId, ObservationId)
 import Domain.Reconciliation
-import Domain.Shared.Actor (Actor (User))
+import Domain.Shared.Actor (declaredUser)
 import Domain.Shared.DateRange (DateRange, mkDateRange)
 import Domain.Shared.Id (LineId (..))
 import Support.Fixtures
@@ -152,13 +152,13 @@ spec = do
                     context
                     [ start coverage recA
                     , PairItems recA obsA bankLine UseTrace
-                    , ConfirmReconciliation recA (User "owner")
+                    , ConfirmReconciliation recA (declaredUser "owner")
                     ]
                     $ \state -> do
                         fmap reconciliationStatus (findReconciliation recA state)
                             `shouldBe` Just
                                 ( ReconciliationConfirmedStatus
-                                    (User "owner")
+                                    (declaredUser "owner")
                                     ( RecResult
                                         (yen 1000)
                                         (Just (yen 1100))
@@ -177,7 +177,7 @@ spec = do
                     [ start coverage recA
                     , PairItems recA obsA bankLine UseTrace
                     , JustifyDifference recA (Left obsB) TimingDifference why
-                    , ConfirmReconciliation recA (User "owner")
+                    , ConfirmReconciliation recA (declaredUser "owner")
                     ]
                     $ \state -> do
                         fmap reconciliationStatus (findReconciliation recA state)
@@ -196,13 +196,13 @@ spec = do
                 run
                     context
                     [ StartReconciliation recA bank [] coverage Nothing Nothing
-                    , ConfirmReconciliation recA (User "owner")
+                    , ConfirmReconciliation recA (declaredUser "owner")
                     ]
                     $ \state ->
                         fmap reconciliationStatus (findReconciliation recA state)
                             `shouldBe` Just
                                 ( ReconciliationConfirmedStatus
-                                    (User "owner")
+                                    (declaredUser "owner")
                                     (RecResult (yen 1000) Nothing Nothing [] [bankLine] Nothing [coverage])
                                 )
         it "requires existing evidence for a manual balance and rejects out-of-period dates" $
@@ -226,7 +226,7 @@ spec = do
                     context
                     [ start coverage recA
                     , PairItems recA obsA bankLine UseTrace
-                    , ConfirmReconciliation recA (User "owner")
+                    , ConfirmReconciliation recA (declaredUser "owner")
                     ]
                     $ \state -> do
                         staleReconciliations ledger state `shouldBe` []

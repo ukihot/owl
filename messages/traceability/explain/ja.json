@@ -1,0 +1,493 @@
+{
+  "traceHeading": {
+    "text": "由来と訂正の連鎖"
+  },
+  "graphHeading": {
+    "text": "会計グラフ"
+  },
+  "explainHeading": {
+    "text": "説明"
+  },
+  "provenanceHeading": {
+    "text": "由来の経路"
+  },
+  "gapsHeading": {
+    "text": "不足している根拠"
+  },
+  "outgoingHeading": {
+    "text": "由来・参照先"
+  },
+  "incomingHeading": {
+    "text": "派生・参照元"
+  },
+  "noGaps": {
+    "text": "不足している根拠は見つかりませんでした。"
+  },
+  "noRelations": {
+    "text": "関係はありません。"
+  },
+  "seenAbove": {
+    "$params": {
+      "ref": "Text"
+    },
+    "text": "{ref}（上に表示）"
+  },
+  "truncated": {
+    "$params": {
+      "count": "Int"
+    },
+    "text": "… 関係 {count} 件を省略"
+  },
+  "arrow": {
+    "text": "->"
+  },
+  "indent": {
+    "text": "  "
+  },
+  "branch": {
+    "text": "- "
+  },
+  "amountLabel": {
+    "text": "金額"
+  },
+  "dateLabel": {
+    "text": "日付"
+  },
+  "statusLabel": {
+    "text": "状態"
+  },
+  "recordedInLabel": {
+    "text": "記録 Tx"
+  },
+  "endedInLabel": {
+    "text": "終了 Tx"
+  },
+  "reasonLabel": {
+    "text": "理由"
+  },
+  "policyLabel": {
+    "text": "方針"
+  },
+  "calculationLabel": {
+    "text": "計算"
+  },
+  "actorLabel": {
+    "text": "主体"
+  },
+  "decidedOnLabel": {
+    "text": "判断日"
+  },
+  "effectiveOnLabel": {
+    "text": "効力発生日"
+  },
+  "subjectsLabel": {
+    "text": "対象"
+  },
+  "factsLabel": {
+    "text": "事実"
+  },
+  "journalsLabel": {
+    "text": "仕訳"
+  },
+  "evidenceLabel": {
+    "text": "証憑"
+  },
+  "contributionsLabel": {
+    "text": "寄与明細"
+  },
+  "debitLabel": {
+    "text": "借方合計"
+  },
+  "creditLabel": {
+    "text": "貸方合計"
+  },
+  "balanceLabel": {
+    "text": "残高"
+  },
+  "unexplainedLabel": {
+    "text": "説明できない部分"
+  },
+  "originalLabel": {
+    "text": "当初"
+  },
+  "settledLabel": {
+    "text": "充当済み"
+  },
+  "remainingLabel": {
+    "text": "残額"
+  },
+  "asOfLabel": {
+    "text": "時点"
+  },
+  "effectsLabel": {
+    "text": "期間別影響額"
+  },
+  "childrenLabel": {
+    "text": "子表示行"
+  },
+  "specLabel": {
+    "text": "報告の条件"
+  },
+  "kindLabel": {
+    "text": "種類"
+  },
+  "treatmentLabel": {
+    "text": "処理区分"
+  },
+  "basisLabel": {
+    "text": "判断の根拠"
+  },
+  "estimatesLabel": {
+    "text": "見積り"
+  },
+  "noBook": {
+    "text": "先に帳簿を初期化してください。"
+  },
+  "unknownReference": {
+    "$params": {
+      "reference": "Text"
+    },
+    "text": "{reference} に一致する記録がありません。識別子を確かめてください。"
+  },
+  "ambiguousReference": {
+    "$params": {
+      "reference": "Text",
+      "candidates": "Text"
+    },
+    "text": "{reference} は複数の記録に一致します: {candidates}。より長い識別子を使ってください。"
+  },
+  "malformedReference": {
+    "$params": {
+      "reference": "Text"
+    },
+    "text": "{reference} は識別子として読めません。"
+  },
+  "invalidQuery": {
+    "$params": {
+      "detail": "Text"
+    },
+    "text": "グラフの問い合わせが不正です: {detail}。"
+  },
+  "notOpenItem": {
+    "$params": {
+      "reference": "Text"
+    },
+    "text": "{reference} は指定日の時点で未消込明細ではありません。"
+  },
+  "unknownNode": {
+    "$params": {
+      "reference": "Text"
+    },
+    "text": "{reference} に一致する記録がありません。"
+  },
+  "historyInvalid": {
+    "$params": {
+      "detail": "Text"
+    },
+    "text": "Tx 履歴をグラフとして読めませんでした: {detail}。"
+  },
+  "relationEvidencedBy": {
+    "text": "証憑による裏付け"
+  },
+  "relationObservedFrom": {
+    "text": "観測元"
+  },
+  "relationIdentifies": {
+    "text": "同一の事実"
+  },
+  "relationDuplicateOf": {
+    "text": "重複"
+  },
+  "relationDerivedFrom": {
+    "text": "由来"
+  },
+  "relationRecognizes": {
+    "text": "認識"
+  },
+  "relationMeasures": {
+    "text": "測定"
+  },
+  "relationSettles": {
+    "text": "決済"
+  },
+  "relationReturns": {
+    "text": "返品"
+  },
+  "relationRefunds": {
+    "text": "返金"
+  },
+  "relationRelatedTo": {
+    "text": "関連"
+  },
+  "relationModifies": {
+    "text": "変更"
+  },
+  "relationAllocates": {
+    "text": "充当"
+  },
+  "relationClears": {
+    "text": "消込"
+  },
+  "relationReconcilesWith": {
+    "text": "照合"
+  },
+  "relationReverses": {
+    "text": "取消"
+  },
+  "relationCorrects": {
+    "text": "訂正"
+  },
+  "relationSupersedes": {
+    "text": "置換え"
+  },
+  "relationContributesTo": {
+    "text": "寄与"
+  },
+  "relationAppliesPolicy": {
+    "text": "適用方針"
+  },
+  "relationBelongsTo": {
+    "text": "所属"
+  },
+  "relationPostsTo": {
+    "text": "転記先"
+  },
+  "kindEvidence": {
+    "text": "証憑"
+  },
+  "kindObservation": {
+    "text": "観測情報"
+  },
+  "kindFact": {
+    "text": "経済的事実"
+  },
+  "kindPolicy": {
+    "text": "会計方針"
+  },
+  "kindAssessment": {
+    "text": "評価"
+  },
+  "kindDecision": {
+    "text": "会計判断"
+  },
+  "kindJournal": {
+    "text": "仕訳"
+  },
+  "kindLine": {
+    "text": "仕訳明細"
+  },
+  "kindClearing": {
+    "text": "消込"
+  },
+  "kindReconciliation": {
+    "text": "照合"
+  },
+  "kindResource": {
+    "text": "経済的資源"
+  },
+  "kindImport": {
+    "text": "取込"
+  },
+  "kindAccount": {
+    "text": "勘定科目"
+  },
+  "kindClose": {
+    "text": "締め"
+  },
+  "kindReport": {
+    "text": "報告"
+  },
+  "kindFigure": {
+    "text": "表示行"
+  },
+  "kindOffice": {
+    "text": "拠点"
+  },
+  "kindCounterparty": {
+    "text": "取引先"
+  },
+  "kindSubaccount": {
+    "text": "補助科目"
+  },
+  "statusActive": {
+    "text": "有効"
+  },
+  "statusDraft": {
+    "text": "下書き"
+  },
+  "statusPosted": {
+    "text": "確定"
+  },
+  "statusCancelled": {
+    "text": "取消済み"
+  },
+  "statusSuperseded": {
+    "text": "置換え済み"
+  },
+  "statusWithdrawn": {
+    "text": "取下げ済み"
+  },
+  "statusRetracted": {
+    "text": "取消済み"
+  },
+  "statusReopened": {
+    "text": "再開済み"
+  },
+  "statusInactive": {
+    "text": "使用停止"
+  },
+  "statusMissing": {
+    "text": "参照先なし"
+  },
+  "gapNoDecision": {
+    "text": "会計判断がない（手動仕訳または開始残高）"
+  },
+  "gapNoFact": {
+    "text": "判断の根拠となる経済的事実がない"
+  },
+  "gapNoPolicy": {
+    "text": "適用した方針が記録されていない、またはその版が見つからない"
+  },
+  "gapNoCalculation": {
+    "text": "測定・見積りの計算過程が記録されていない"
+  },
+  "gapEvidenceMissing": {
+    "text": "証憑未登録（未調査）"
+  },
+  "gapEvidenceWaived": {
+    "$params": {
+      "kind": "Text",
+      "reason": "Text"
+    },
+    "text": "証憑が存在しない理由の宣言（{kind}）: {reason}"
+  },
+  "gapEvidenceFileMissing": {
+    "text": "記録された所在に証憑の原本がない"
+  },
+  "gapEvidenceFileAltered": {
+    "text": "証憑の原本が記録されたハッシュと一致しない"
+  },
+  "gapEvidenceNotChecked": {
+    "text": "証憑の原本の所在・ハッシュを確認していない"
+  },
+  "gapDangling": {
+    "$params": {
+      "ref": "Text"
+    },
+    "text": "参照先が存在しない: {ref}"
+  },
+  "gapTxUnknown": {
+    "text": "記録 Tx が分からない（状態だけから構築）"
+  },
+  "gapUnexplained": {
+    "$params": {
+      "amount": "Text"
+    },
+    "text": "寄与額と影響額で説明できない金額: {amount}"
+  },
+  "waiverNotRequired": {
+    "text": "不要"
+  },
+  "waiverUnobtainable": {
+    "text": "取得不能"
+  },
+  "waiverNotYetObtained": {
+    "text": "未入手"
+  },
+  "waiverLost": {
+    "text": "紛失"
+  },
+  "waiverLegalException": {
+    "text": "法令上の例外"
+  },
+  "decisionRecognition": {
+    "text": "認識"
+  },
+  "decisionNonRecognition": {
+    "text": "非認識"
+  },
+  "decisionMeasurement": {
+    "text": "測定"
+  },
+  "decisionClassification": {
+    "text": "分類"
+  },
+  "decisionEstimate": {
+    "text": "見積り"
+  },
+  "decisionSettlement": {
+    "text": "決済"
+  },
+  "treatmentExpense": {
+    "text": "費用"
+  },
+  "treatmentCapitalize": {
+    "text": "有形固定資産計上"
+  },
+  "treatmentPayable": {
+    "text": "未払計上"
+  },
+  "treatmentReceivable": {
+    "text": "未収計上"
+  },
+  "treatmentRevenue": {
+    "text": "収益認識"
+  },
+  "treatmentSettle": {
+    "text": "未消込決済"
+  },
+  "treatmentTransfer": {
+    "text": "資金移動"
+  },
+  "treatmentOwnerEquity": {
+    "text": "事業主資本"
+  },
+  "treatmentBorrow": {
+    "text": "借入"
+  },
+  "treatmentRepay": {
+    "text": "返済"
+  },
+  "treatmentNoEntry": {
+    "text": "仕訳なし"
+  },
+  "treatmentDepreciate": {
+    "text": "減価償却"
+  },
+  "treatmentDispose": {
+    "text": "処分"
+  },
+  "treatmentOther": {
+    "text": "その他：{detail}",
+    "$params": {
+      "detail": "Text"
+    }
+  },
+  "decisionProposed": {
+    "text": "提案"
+  },
+  "decisionConfirmed": {
+    "text": "確定"
+  },
+  "decisionSuperseded": {
+    "text": "置換え済み"
+  },
+  "decisionWithdrawn": {
+    "text": "取下げ済み"
+  },
+  "reportTrial": {
+    "text": "試算表"
+  },
+  "reportBalanceSheet": {
+    "text": "貸借対照表"
+  },
+  "reportIncome": {
+    "text": "損益計算書"
+  },
+  "basisPosted": {
+    "text": "確定のみ"
+  },
+  "basisDrafts": {
+    "text": "下書き含む"
+  }
+}

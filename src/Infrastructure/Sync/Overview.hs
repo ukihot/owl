@@ -23,7 +23,7 @@ import Data.Map.Strict qualified as Map
 import Application.Command.Merge (ConflictReport (..))
 import Domain.Book (bookMembership)
 import Domain.Membership (findAllMembers, memberPeer, memberRevokedAt, membershipOrganization)
-import Domain.Shared.Actor (Actor (User))
+import Domain.Shared.Actor (declaredUser)
 import Domain.Shared.Id (Id (..))
 import Infrastructure.Crypto.KeyStore (KeyStore)
 import Infrastructure.OpenBook.Session (OpenBook (..), openBook)
@@ -62,7 +62,7 @@ syncCounts :: KeyStore -> FilePath -> UUID -> IO SyncCounts
 syncCounts keys root peer = do
     quarantined <- listQuarantine root
     conflicts <- syncConflicts keys root peer
-    opened <- openBook keys peer (User "owner") root
+    opened <- openBook keys peer (declaredUser "owner") root
     (unsynced, atLeast, manifestTimes) <- case opened of
         Left _ -> pure (Nothing, 0, [])
         Right session -> case openedRepository session of

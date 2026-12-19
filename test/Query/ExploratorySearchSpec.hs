@@ -64,6 +64,8 @@ confirm evidence =
         , cfIssuer = Just "ふくろう発行所"
         , cfRecipient = Nothing
         , cfRegistrationNumber = Just "T1234567890123"
+        , cfContent = Just "機材"
+        , cfTaxBreakdown = Just [(1 / 10, 100000, 10000)]
         }
 
 

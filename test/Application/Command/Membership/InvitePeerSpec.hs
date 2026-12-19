@@ -105,10 +105,10 @@ spec = do
                     (RecoverOwnerRequest thirdPeer (signingKey 6) (exchangeKey 7) signature)
                 )
         let
-            after = bookMembership (committedState recovered)
-        currentMember thirdPeer after `shouldSatisfy` maybe False ((== Owner) . memberRole)
-        currentMember dummyPeer after `shouldBe` Nothing
-        currentMember secondPeer after `shouldBe` Nothing
+            afterRecovery = bookMembership (committedState recovered)
+        currentMember thirdPeer afterRecovery `shouldSatisfy` maybe False ((== Owner) . memberRole)
+        currentMember dummyPeer afterRecovery `shouldBe` Nothing
+        currentMember secondPeer afterRecovery `shouldBe` Nothing
     it "署名が違う復旧を拒否する" do
         state <- joinedState
         recoverOwner

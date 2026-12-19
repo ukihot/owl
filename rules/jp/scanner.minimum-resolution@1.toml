@@ -1,0 +1,24 @@
+# スキャナの解像度の下限：25.4ミリメートル当たり200ドット（200dpi）以上で読み取ること。
+id = "scanner.minimum-resolution"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+
+[applies-to]
+acquisitions = ["scanned-paper"]
+
+[effective]
+enacted-on = 2024-01-01
+applies-from = 2024-01-01
+
+[value]
+kind = "minimum-count"
+count = 200
+
+[source]
+authority = "e-Gov 法令検索（デジタル庁）"
+title = "電子計算機を使用して作成する国税関係帳簿書類の保存方法等の特例に関する法律施行規則（平成十年大蔵省令第四十三号）"
+url = "https://laws.e-gov.go.jp/law/410M50000040043"
+published-on = 1998-03-31
+provision = "第2条第6項第2号イ（1）"
+verified-on = 2026-12-19

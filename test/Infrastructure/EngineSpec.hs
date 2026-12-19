@@ -25,7 +25,7 @@ import Application.Command.Env (CommandEnv, Committed)
 import Application.Command.Error (AppError)
 import Application.Command.Transaction.RecordTransaction (recordTransaction)
 import Domain.Book (BookState)
-import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.Actor (declaredUser)
 import Infrastructure.Engine
 import Infrastructure.Ipc.Message
 import Infrastructure.OpenBook (Failure, OpenBook, openBook, runUseCase)
@@ -281,7 +281,7 @@ runUseCase'
     -> IO (Either Failure (OpenBook, r))
 runUseCase' book useCase = do
     initializeTestBook peerA book
-    openBook testKeys peerA (User "owner") book >>= either (fail . show) (`runUseCase` useCase)
+    openBook testKeys peerA (declaredUser "owner") book >>= either (fail . show) (`runUseCase` useCase)
 
 
 recorded :: Either Failure (OpenBook, r) -> IO OpenBook

@@ -1,0 +1,28 @@
+{
+  "title": {
+    "text": "Expand a journal template into a draft"
+  },
+  "field": {
+    "applyJournalTemplateTemplate": {
+      "text": "Journal template"
+    },
+    "applyJournalTemplateDate": {
+      "text": "Date"
+    },
+    "applyJournalTemplateDescription": {
+      "text": "Description (empty: use the template)"
+    },
+    "applyJournalTemplateAmounts": {
+      "text": "Amounts: line=amount, comma-separated (for empty or changed amounts)"
+    },
+    "applyJournalTemplateReason": {
+      "text": "Reason (kept as the origin of the manual draft)"
+    }
+  },
+  "done": {
+    "$params": {
+      "entry": "Text"
+    },
+    "text": "Created draft {entry} from the template. It is not posted yet; review and post it explicitly."
+  }
+}

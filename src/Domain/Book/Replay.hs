@@ -37,6 +37,8 @@ data TransactionError
     | MergeWithSingleParent
     | -- | Membership の変更の作者に権限がない、または復旧の署名が一致しない（6.22.3）
       MembershipTxRejected
+    | -- | 本人確認の検証に落ちた（6.25.4）
+      ActorTxRejected
     deriving stock (Data, Eq, Generic, Show)
 
 

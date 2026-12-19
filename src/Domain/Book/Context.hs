@@ -10,18 +10,19 @@ module Domain.Book.Context
     , bookPoliciesDuring
     , reconciliationContext
     , accountUsage
+    , ruleProposalFor
     )
 where
 
 import Data.Foldable (find)
-import Data.Maybe (isJust)
+import Data.Maybe (isJust, listToMaybe)
 import Data.Time.Calendar (Day)
 import Data.Time.Clock (utctDay)
 
 import Data.Map.Strict qualified as Map
 
 import Domain.Book.State
-import Domain.Shared.DateRange (DateRange, containsDay, mkDateRange)
+import Domain.Shared.DateRange (DateRange, containsDay, mkDateRange, rangeStart)
 import Domain.Shared.Id
 import Domain.Shared.Money (minor, toMoney)
 import Domain.Shared.Ref (EntityRef (..))
@@ -42,6 +43,7 @@ import Domain.Preservation qualified as Preservation
 import Domain.Reconciliation qualified as Reconciliation
 import Domain.Redaction qualified as Redaction
 import Domain.Reporting qualified as Report
+import Domain.Shared.Money qualified as Money
 import Domain.Storage qualified as Storage
 import Domain.Tax qualified as Tax
 import Domain.Taxpayer qualified as Taxpayer
@@ -64,6 +66,20 @@ taxContext state =
         (flip entityExists state . RefEvidence)
         (\p -> Taxpayer.findTaxpayer (bookTaxpayer state) >>= Taxpayer.findProfile p)
         (`LegalRule.findRuleSet` bookLegalRules state)
+        (flip entityExists state . RefCounterparty)
+        ( \p ->
+            Taxpayer.selectedMethod . Taxpayer.methodSelection
+                <$> (Taxpayer.findTaxpayer (bookTaxpayer state) >>= listToMaybe . Taxpayer.methodHistory p)
+        )
+        ( \p ->
+            maybe
+                Money.Down
+                (Policy.policyRounding . Policy.versionContent)
+                ( do
+                    profile <- Taxpayer.findTaxpayer (bookTaxpayer state) >>= Taxpayer.findProfile p
+                    Policy.applicablePolicy (rangeStart (Taxpayer.profileRange profile)) (bookPolicies state)
+                )
+        )
 
 
 -- | 法定保存の判断に必要な、他の集約の事実（証憑・納税者の属性・規則の組・事業年度・所在）。
@@ -78,6 +94,8 @@ preservationContext state =
                 ( Preservation.EvidenceFacts
                     (Evidence.acquisitionMethod acquisition)
                     (utctDay (Evidence.acquiredAt acquisition))
+                    (Evidence.acquisitionScan acquisition)
+                    (Just (Evidence.evidenceKind evidence))
                 )
         , Preservation.profileOf = \p -> taxpayer >>= Taxpayer.findProfile p
         , Preservation.profileOn = \d -> taxpayer >>= Taxpayer.findProfileOn d
@@ -234,3 +252,19 @@ accountUsage state account = Account.AccountUsage balanceIsZero (any hasRemainin
                     in
                         allocated < minor (toMoney (Clearing.originalAmount item))
             _ -> False
+
+
+{- | 事実に対する判断規則の提案（6.7.5）。事実の発生日に適用される方針の版で評価する。
+提案は確定せず、複数一致では提案を作らない。
+-}
+ruleProposalFor :: BookState -> Fact.FactId -> Maybe Account.AccountId -> Policy.RuleApplication
+ruleProposalFor state factId sourceAccount =
+    case Fact.findFact factId (bookFacts state) of
+        Nothing -> Policy.NoRuleMatched
+        Just fact ->
+            let
+                content = Fact.revisionContent (Fact.currentRevision fact)
+            in
+                case Policy.applicablePolicy (Fact.occurredOn (Fact.dates content)) (bookPolicies state) of
+                    Nothing -> Policy.NoRuleMatched
+                    Just version -> Policy.applyRules version (Policy.RuleInput content sourceAccount)

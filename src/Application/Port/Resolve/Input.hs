@@ -34,6 +34,9 @@ module Application.Port.Resolve.Input
     , toOfficeInput
     , CounterpartyRequest (..)
     , resolveCounterpartyInput
+    , TemplateLineRequest (..)
+    , JournalTemplateRequest (..)
+    , resolveJournalTemplateInput
     )
 where
 
@@ -79,11 +82,6 @@ import Domain.Book
 import Domain.Book.Account (Side)
 import Domain.Clearing (AllocationInput (..), ClearingInput (..))
 import Domain.Closing (Ack (..))
-import Domain.Counterparty
-    ( CounterpartyInput (..)
-    , CounterpartyRole
-    , mkInvoiceRegistrationNumber
-    )
 import Domain.Decision
     ( Amends (..)
     , DecisionInput (..)
@@ -98,6 +96,7 @@ import Domain.Evidence
     , ArtifactId
     , DocumentKind
     , EvidenceInput (..)
+    , ScanInfo
     )
 import Domain.Fact (FactContent (..), FactDates, FactKind, KnowledgeInput)
 import Domain.Ledger.Journal
@@ -107,7 +106,14 @@ import Domain.Ledger.Journal
     , LineInput (..)
     , correctionGroup
     )
-import Domain.Office (OfficeAddress (..), OfficeInput (..))
+import Domain.Management.Tags (emptyLineTags)
+import Domain.Master.Counterparty
+    ( CounterpartyInput (..)
+    , CounterpartyRole
+    , mkInvoiceRegistrationNumber
+    )
+import Domain.Master.JournalTemplate (JournalTemplateInput (..), TemplateLine (..))
+import Domain.Master.Office (OfficeAddress (..), OfficeInput (..))
 import Domain.Period.FiscalYear (FiscalYearId (..))
 import Domain.Policy (StandardRef, Treatment)
 import Domain.Shared.Actor (Actor)
@@ -176,6 +182,7 @@ resolveLineInput state request =
             , liDueDate = lrDueDate request
             , liMemo = lrMemo request
             , liResource = resource
+            , liTags = emptyLineTags
             }
     )
         <$> resolved accountOf
@@ -440,6 +447,8 @@ data EvidenceFileRequest = EvidenceFileRequest {
     , efSource :: Maybe Text
     -- ^ 取得元（送信者・URL など）
     , efNote :: Maybe Text
+    , efScan :: Maybe ScanInfo
+    -- ^ スキャナ保存の読み取り情報（スキャンした紙のときだけ）
     }
     deriving stock (Eq, Show)
 
@@ -455,7 +464,7 @@ resolveEvidenceInput artifact actor at request =
             , eiSize = efSize request
             , eiMediaType = efMediaType request
             , eiOriginalName = efOriginalName request
-            , eiAcquisition = Acquisition (efMethod request) at actor (efSource request)
+            , eiAcquisition = Acquisition (efMethod request) at actor (efSource request) (efScan request)
             , eiKind = efKind request
             , eiNote = efNote request
             }
@@ -518,3 +527,45 @@ resolveCounterpartyInput request =
     where
         registration raw =
             resolved (maybe (Left [InvalidRegistrationNumber raw]) Right (mkInvoiceRegistrationNumber raw))
+
+
+{- | 仕訳辞書の明細。科目はコード、補助科目は科目の中のコード、取引先は短縮 ID（@CP-@）で指定する。
+金額は空欄にでき、記帳のときに入力する（FR-MST-005）。
+-}
+data TemplateLineRequest = TemplateLineRequest {
+    tlrAccount :: Text
+    , tlrSubaccount :: Maybe Text
+    , tlrCounterparty :: Maybe Text
+    , tlrSide :: Side
+    , tlrAmount :: Maybe Integer
+    }
+    deriving stock (Eq, Show)
+
+
+-- | 仕訳辞書の内容（FR-MST-005）。参照が使えるかはドメインが判断する。
+data JournalTemplateRequest = JournalTemplateRequest {
+    jtrName :: Text
+    , jtrSearchTerms :: [Text]
+    , jtrDescription :: Text
+    , jtrLines :: NonEmpty TemplateLineRequest
+    }
+    deriving stock (Eq, Show)
+
+
+resolveJournalTemplateInput :: BookState -> JournalTemplateRequest -> Resolving JournalTemplateInput
+resolveJournalTemplateInput state request =
+    JournalTemplateInput (jtrName request) (jtrSearchTerms request) (jtrDescription request)
+        <$> traverse lineOf (jtrLines request)
+    where
+        chart = bookChart state
+        lineOf line =
+            ( \(account, subaccount) party amount ->
+                TemplateLine account subaccount party (tlrSide line) amount
+            )
+                <$> resolved accountOf
+                <*> traverse (resolved . resolveCounterparty (bookCounterparties state)) (tlrCounterparty line)
+                <*> traverse (resolved . resolveAmount) (tlrAmount line)
+            where
+                accountOf = do
+                    account <- resolveAccount chart (tlrAccount line)
+                    (account,) <$> traverse (resolveSubaccount chart account (tlrAccount line)) (tlrSubaccount line)

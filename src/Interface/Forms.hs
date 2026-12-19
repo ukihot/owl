@@ -57,9 +57,17 @@ import Interface.Catalog.Chart.SetSubaccountRequirement
     )
 import Interface.Catalog.Journal.ReverseJournal (reversalFieldLabel, reverseJournalTitle)
 import Interface.Catalog.Language (Language)
+import Interface.Catalog.Master.ApplyJournalTemplate
+    ( applyJournalTemplateFieldLabel
+    , applyJournalTemplateTitle
+    )
 import Interface.Catalog.Master.ChangeCounterparty
     ( changeCounterpartyFieldLabel
     , changeCounterpartyTitle
+    )
+import Interface.Catalog.Master.ChangeJournalTemplate
+    ( changeJournalTemplateFieldLabel
+    , changeJournalTemplateTitle
     )
 import Interface.Catalog.Master.ChangeOffice (changeOfficeFieldLabel, changeOfficeTitle)
 import Interface.Catalog.Master.CloseOffice (closeOfficeFieldLabel, closeOfficeTitle)
@@ -67,13 +75,25 @@ import Interface.Catalog.Master.DeactivateCounterparty
     ( deactivateCounterpartyFieldLabel
     , deactivateCounterpartyTitle
     )
+import Interface.Catalog.Master.DeactivateJournalTemplate
+    ( deactivateJournalTemplateFieldLabel
+    , deactivateJournalTemplateTitle
+    )
 import Interface.Catalog.Master.ReactivateCounterparty
     ( reactivateCounterpartyFieldLabel
     , reactivateCounterpartyTitle
     )
+import Interface.Catalog.Master.ReactivateJournalTemplate
+    ( reactivateJournalTemplateFieldLabel
+    , reactivateJournalTemplateTitle
+    )
 import Interface.Catalog.Master.RegisterCounterparty
     ( registerCounterpartyFieldLabel
     , registerCounterpartyTitle
+    )
+import Interface.Catalog.Master.RegisterJournalTemplate
+    ( registerJournalTemplateFieldLabel
+    , registerJournalTemplateTitle
     )
 import Interface.Catalog.Master.RegisterOffice (registerOfficeFieldLabel, registerOfficeTitle)
 import Interface.Catalog.Master.SetPrimaryOffice
@@ -138,10 +158,20 @@ import Interface.Controller.Chart.SetSubaccountRequirement
     )
 import Interface.Controller.Form (FieldError, Form, UseCase)
 import Interface.Controller.Journal.ReverseJournal (ReversalField, reversalUseCase)
+import Interface.Controller.Master.ApplyJournalTemplate
+    ( ApplyJournalTemplateField (..)
+    , applyJournalTemplateFields
+    , applyJournalTemplateUseCase
+    )
 import Interface.Controller.Master.ChangeCounterparty
     ( ChangeCounterpartyField (..)
     , changeCounterpartyFields
     , changeCounterpartyUseCase
+    )
+import Interface.Controller.Master.ChangeJournalTemplate
+    ( ChangeJournalTemplateField (..)
+    , changeJournalTemplateFields
+    , changeJournalTemplateUseCase
     )
 import Interface.Controller.Master.ChangeOffice
     ( ChangeOfficeField (..)
@@ -158,6 +188,12 @@ import Interface.Controller.Master.DeactivateCounterparty
     , deactivateCounterpartyFields
     , deactivateCounterpartyUseCase
     )
+import Interface.Controller.Master.DeactivateJournalTemplate
+    ( DeactivateJournalTemplateField (..)
+    , deactivateJournalTemplateFields
+    , deactivateJournalTemplateUseCase
+    )
+import Interface.Controller.Master.JournalTemplateForm (formatSearchTerms)
 import Interface.Controller.Master.Lookup (Lookup (..))
 import Interface.Controller.Master.MasterList (MasterKey (..), MasterTab (..))
 import Interface.Controller.Master.ReactivateCounterparty
@@ -165,10 +201,20 @@ import Interface.Controller.Master.ReactivateCounterparty
     , reactivateCounterpartyFields
     , reactivateCounterpartyUseCase
     )
+import Interface.Controller.Master.ReactivateJournalTemplate
+    ( ReactivateJournalTemplateField (..)
+    , reactivateJournalTemplateFields
+    , reactivateJournalTemplateUseCase
+    )
 import Interface.Controller.Master.RegisterCounterparty
     ( RegisterCounterpartyField (..)
     , registerCounterpartyFields
     , registerCounterpartyUseCase
+    )
+import Interface.Controller.Master.RegisterJournalTemplate
+    ( RegisterJournalTemplateField (..)
+    , registerJournalTemplateFields
+    , registerJournalTemplateUseCase
     )
 import Interface.Controller.Master.RegisterOffice
     ( RegisterOfficeField (..)
@@ -197,18 +243,29 @@ import Interface.Presenter.Chart.RenameAccount (presentRenameAccount)
 import Interface.Presenter.Chart.SetSubaccountRequirement (presentSetSubaccountRequirement)
 import Interface.Presenter.Failure (labelsFor, presentFailure, presentFieldErrors)
 import Interface.Presenter.Journal.ReverseJournal (presentReversed)
+import Interface.Presenter.Master.ApplyJournalTemplate (presentApplyJournalTemplate)
 import Interface.Presenter.Master.ChangeCounterparty (presentChangeCounterparty)
+import Interface.Presenter.Master.ChangeJournalTemplate (presentChangeJournalTemplate)
 import Interface.Presenter.Master.ChangeOffice (presentChangeOffice)
 import Interface.Presenter.Master.CloseOffice (presentCloseOffice)
 import Interface.Presenter.Master.DeactivateCounterparty (presentDeactivateCounterparty)
+import Interface.Presenter.Master.DeactivateJournalTemplate (presentDeactivateJournalTemplate)
 import Interface.Presenter.Master.MasterList (MasterItem (..))
 import Interface.Presenter.Master.ReactivateCounterparty (presentReactivateCounterparty)
+import Interface.Presenter.Master.ReactivateJournalTemplate (presentReactivateJournalTemplate)
 import Interface.Presenter.Master.RegisterCounterparty (presentRegisterCounterparty)
+import Interface.Presenter.Master.RegisterJournalTemplate (presentRegisterJournalTemplate)
 import Interface.Presenter.Master.RegisterOffice (presentRegisterOffice)
 import Interface.Presenter.Master.SetPrimaryOffice (presentSetPrimaryOffice)
 import Interface.Presenter.Notice (Notice (..), Tone (..))
 import Interface.Presenter.Transaction.RecordTransaction (presentRecorded)
-import Query.MasterView (ChartRow (..), ChartRowKind (..), CounterpartyRow (..), OfficeRow (..))
+import Query.MasterView
+    ( ChartRow (..)
+    , ChartRowKind (..)
+    , CounterpartyRow (..)
+    , JournalTemplateRow (..)
+    , OfficeRow (..)
+    )
 
 
 -- | 入力の画面の種類。入力欄の型 @f@ を画面ごとに決める。
@@ -236,6 +293,11 @@ data FormKind f where
     ChangeSubaccountForm :: FormKind ChangeSubaccountField
     DeactivateSubaccountForm :: FormKind DeactivateSubaccountField
     ReactivateSubaccountForm :: FormKind ReactivateSubaccountField
+    RegisterJournalTemplateForm :: FormKind RegisterJournalTemplateField
+    ChangeJournalTemplateForm :: FormKind ChangeJournalTemplateField
+    DeactivateJournalTemplateForm :: FormKind DeactivateJournalTemplateField
+    ReactivateJournalTemplateForm :: FormKind ReactivateJournalTemplateField
+    ApplyJournalTemplateForm :: FormKind ApplyJournalTemplateField
 
 
 deriving stock instance Eq (FormKind f)
@@ -268,6 +330,11 @@ formTitle lang = \case
     ChangeSubaccountForm -> changeSubaccountTitle lang
     DeactivateSubaccountForm -> deactivateSubaccountTitle lang
     ReactivateSubaccountForm -> reactivateSubaccountTitle lang
+    ApplyJournalTemplateForm -> applyJournalTemplateTitle lang
+    ReactivateJournalTemplateForm -> reactivateJournalTemplateTitle lang
+    DeactivateJournalTemplateForm -> deactivateJournalTemplateTitle lang
+    ChangeJournalTemplateForm -> changeJournalTemplateTitle lang
+    RegisterJournalTemplateForm -> registerJournalTemplateTitle lang
 
 
 -- | 入力欄の上に示す文（復旧コードの確認だけ）。
@@ -302,6 +369,11 @@ formActivity = \case
     ChangeSubaccountForm -> SavingMaster
     DeactivateSubaccountForm -> SavingMaster
     ReactivateSubaccountForm -> SavingMaster
+    ApplyJournalTemplateForm -> SavingMaster
+    ReactivateJournalTemplateForm -> SavingMaster
+    DeactivateJournalTemplateForm -> SavingMaster
+    ChangeJournalTemplateForm -> SavingMaster
+    RegisterJournalTemplateForm -> SavingMaster
 
 
 fieldLabel :: Language -> FormKind f -> f -> Text
@@ -328,6 +400,11 @@ fieldLabel lang = \case
     ChangeSubaccountForm -> changeSubaccountFieldLabel lang
     DeactivateSubaccountForm -> deactivateSubaccountFieldLabel lang
     ReactivateSubaccountForm -> reactivateSubaccountFieldLabel lang
+    ApplyJournalTemplateForm -> applyJournalTemplateFieldLabel lang
+    ReactivateJournalTemplateForm -> reactivateJournalTemplateFieldLabel lang
+    DeactivateJournalTemplateForm -> deactivateJournalTemplateFieldLabel lang
+    ChangeJournalTemplateForm -> changeJournalTemplateFieldLabel lang
+    RegisterJournalTemplateForm -> registerJournalTemplateFieldLabel lang
 
 
 -- | 欄が受けるマスタ。候補と @Ctrl+Space@ のマスタの参照はこの欄でだけ使える（FR-MST-007）。
@@ -375,6 +452,11 @@ submit lang openedBook kind form = case kind of
     ChangeSubaccountForm -> run (presentChangeSubaccount lang) (changeSubaccountUseCase form)
     DeactivateSubaccountForm -> run (presentDeactivateSubaccount lang) (deactivateSubaccountUseCase form)
     ReactivateSubaccountForm -> run (presentReactivateSubaccount lang) (reactivateSubaccountUseCase form)
+    ApplyJournalTemplateForm -> run (presentApplyJournalTemplate lang) (applyJournalTemplateUseCase form)
+    ReactivateJournalTemplateForm -> run (presentReactivateJournalTemplate lang) (reactivateJournalTemplateUseCase form)
+    DeactivateJournalTemplateForm -> run (presentDeactivateJournalTemplate lang) (deactivateJournalTemplateUseCase form)
+    ChangeJournalTemplateForm -> run (presentChangeJournalTemplate lang) (changeJournalTemplateUseCase form)
+    RegisterJournalTemplateForm -> run (presentRegisterJournalTemplate lang) (registerJournalTemplateUseCase form)
     where
         run :: (r -> Notice) -> Either [FieldError f] (UseCase r) -> IO (Maybe OpenBook, Notice)
         run present = \case
@@ -401,7 +483,7 @@ masterForm today tab item key = case (key, item) of
         OfficesTab -> Just (Opening RegisterOfficeForm (registerOfficeFields today))
         AccountsTab -> Just (Opening AddAccountForm (addAccountFields parent))
         CounterpartiesTab -> Just (Opening RegisterCounterpartyForm registerCounterpartyFields)
-        TemplatesTab -> Nothing
+        TemplatesTab -> Just (Opening RegisterJournalTemplateForm registerJournalTemplateFields)
     (EditItem, Just (OfficeItem ref o)) ->
         Just
             ( Opening
@@ -450,6 +532,29 @@ masterForm today tab item key = case (key, item) of
         | counterpartyRowActive c ->
             Just (Opening DeactivateCounterpartyForm (deactivateCounterpartyFields ref))
         | otherwise -> Just (Opening ReactivateCounterpartyForm (reactivateCounterpartyFields ref))
+    (EditItem, Just (TemplateItem ref t lines')) ->
+        Just
+            ( Opening
+                ChangeJournalTemplateForm
+                ( changeJournalTemplateFields
+                    ref
+                    (journalTemplateRowName t)
+                    (formatSearchTerms (journalTemplateRowSearchTerms t))
+                    (journalTemplateRowDescription t)
+                    lines'
+                )
+            )
+    (ToggleItem, Just (TemplateItem ref t _))
+        | journalTemplateRowActive t ->
+            Just (Opening DeactivateJournalTemplateForm (deactivateJournalTemplateFields ref))
+        | otherwise ->
+            Just (Opening ReactivateJournalTemplateForm (reactivateJournalTemplateFields ref))
+    (ApplyItem, Just (TemplateItem ref t _)) ->
+        Just
+            ( Opening
+                ApplyJournalTemplateForm
+                (applyJournalTemplateFields ref today (journalTemplateRowDescription t))
+            )
     _ -> Nothing
     where
         -- 集計用の科目を選んでいれば、その下に足す

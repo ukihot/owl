@@ -50,7 +50,7 @@ spec = do
         it "is left to the input fields on a form" $
             any (\l -> accepts (formKeys English l) (bind 'm')) [False, True] `shouldBe` False
         it "shows the keys in the hint line" $
-            hintLine (keyHints (journalKeys Japanese)) `shouldSatisfy` \line -> all (`elem` T.words line) ["m", "↑", "q/Esc"]
+            hintLine (keyHints (journalKeys Japanese)) `shouldSatisfy` \line -> all (`elem` T.words line) ["m", "↑/k", "↓/j", "?", "q/Esc"]
 
     describe "マスタ画面のタブ" $ do
         it "switches tabs with Tab and Shift+Tab, wrapping at the ends" $ do
@@ -67,15 +67,15 @@ spec = do
 
     describe "FR-MST-008 マスタの編集はタブごとに使える操作だけを受け付け、案内する" $ do
         let
-            offered tab = [c | c <- "nedpvbo", accepts (masterKeys English tab) (bind c)]
+            offered tab = [c | c <- "nedpvboa", accepts (masterKeys English tab) (bind c)]
         it "offers add, change and close on offices, with making the primary office" $
             offered OfficesTab `shouldBe` "nedp"
         it "offers moving accounts and adding sub-accounts and the requirement on accounts" $
             offered AccountsTab `shouldBe` "nedvbo"
         it "offers add, change and stop/resume on counterparties" $
             offered CounterpartiesTab `shouldBe` "ned"
-        it "offers no editing on journal templates (not available yet)" $
-            offered TemplatesTab `shouldBe` ""
+        it "FR-MST-005 offers add, change, stop/resume and expand-to-draft on journal templates" $
+            offered TemplatesTab `shouldBe` "neda"
 
     describe "FR-MST-007 候補とマスタの参照は、マスタを受ける欄だけで受け付ける" $ do
         it "accepts ↓ and Ctrl+Space on a field that takes a master item" $ do

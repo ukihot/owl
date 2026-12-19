@@ -11,11 +11,14 @@ use std::collections::BTreeMap;
 use std::io::ErrorKind;
 
 use hushway::auth::{PeerId, RejectReason, Role};
+use hushway::discovery::{
+    Candidate, HashMode, ScanError, ScanLimits, ScanReport, SkipReason, Skipped,
+};
 use hushway::gossip::ManifestHash;
 use hushway::ipc::wire::{self, from_engine};
 use hushway::ipc::{
     NodeCommand, Request, SessionToken, decode_request, encode_event, encode_hello,
-    encode_start_failed,
+    encode_scan_results, encode_start_failed,
 };
 use hushway::node::{ConnId, Event, Telemetry};
 use prost::Message;
@@ -56,6 +59,7 @@ const A1: PeerId = PeerId([0xa1; 16]);
 const B0: PeerId = PeerId([0xb0; 16]);
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn owl_to_engine_vectors_read_into_the_expected_requests() {
     let hash = |bytes: Vec<u8>| ManifestHash::new(bytes).expect("valid");
     let expected = [
@@ -113,6 +117,7 @@ fn owl_to_engine_vectors_read_into_the_expected_requests() {
                 request: 9,
                 id: [0xa1; 16],
                 bytes: vec![1, 2, 3],
+                priority: true,
             }),
         ),
         (
@@ -148,6 +153,23 @@ fn owl_to_engine_vectors_read_into_the_expected_requests() {
             }),
         ),
         ("sync-now", Request::Command(NodeCommand::SyncNow { conn: Some(ConnId(3)) })),
+        (
+            "lease-announce",
+            Request::Command(NodeCommand::AnnounceLease { announcement: vec![1, 2, 3] }),
+        ),
+        (
+            "scan-storage",
+            Request::Scan {
+                request: 9,
+                root: std::path::PathBuf::from("/mnt/nas"),
+                limits: ScanLimits {
+                    max_entries: 100,
+                    max_depth: 4,
+                    max_file_bytes: 1024,
+                },
+                mode: HashMode::Full,
+            },
+        ),
     ];
     for (name, request) in expected {
         assert_eq!(decode_request(&vector("owl-to-engine", name)), Ok(request), "{name}");
@@ -273,12 +295,55 @@ fn engine_to_owl_vectors_are_what_the_engine_writes() {
             }),
         ),
         (
+            "lease-announced",
+            encode_event(&Event::LeaseAnnounced {
+                conn: ConnId(3),
+                from: A1,
+                announcement: vec![1, 2, 3],
+            }),
+        ),
+        (
             "evidence-failed",
             encode_event(&Event::EvidenceFailed {
                 peer: B0,
                 evidence: [0xc0; 16],
                 reason: 3,
             }),
+        ),
+        (
+            "scan-result",
+            encode_scan_results(
+                9,
+                &Ok(ScanReport {
+                    candidates: vec![Candidate {
+                        locator: "a.bin".to_owned(),
+                        size: 5,
+                        partial_hash: [0x11; 32],
+                        full_hash: Some([0x22; 32]),
+                    }],
+                    skipped: vec![
+                        Skipped {
+                            locator: "x".to_owned(),
+                            reason: SkipReason::Symlink,
+                        },
+                        Skipped {
+                            locator: "y".to_owned(),
+                            reason: SkipReason::Unreadable,
+                        },
+                    ],
+                    truncated: true,
+                }),
+            )
+            .into_iter()
+            .next()
+            .expect("one message"),
+        ),
+        (
+            "scan-failed",
+            encode_scan_results(9, &Err(ScanError::RootMissing))
+                .into_iter()
+                .next()
+                .expect("one message"),
         ),
     ];
     for (name, bytes) in written {
@@ -304,5 +369,5 @@ fn the_auth_challenge_vector_has_the_defined_fields() {
 
 #[test]
 fn every_vector_is_checked() {
-    assert_eq!(vectors().len(), 39, "add a check when a vector is added");
+    assert_eq!(vectors().len(), 44, "add a check when a vector is added");
 }

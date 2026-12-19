@@ -14,6 +14,7 @@ module Interface.Controller.Form
     , text
     , optional
     , required
+    , parsed
     , choice
     , choices
     , date
@@ -37,7 +38,7 @@ import Data.Text qualified as T
 import Application.Command.Env (CommandEnv, Committed)
 import Application.Command.Error (AppError)
 import Domain.Book (BookState)
-import Domain.Shared.Validation (Validation, failure, ok)
+import Domain.Shared.Validation (Validation, failure, ok, toEither)
 import Interface.Catalog.Token (digitSeparator, listSeparator, yesNoTokens)
 
 
@@ -71,6 +72,8 @@ data FieldProblem
     | NotADate
     | NotAnAmount
     | NotOneOf [Text]
+    | NotTemplateLines
+    | NotTemplateAmounts
     deriving stock (Eq, Show)
 
 
@@ -94,6 +97,13 @@ required form key parse problem = case T.strip <$> Map.lookup key form of
     Just v
         | not (T.null v) -> maybe (failure [FieldError key problem]) ok (parse v)
     _ -> failure [FieldError key Missing]
+
+
+-- | 空の欄も含めて読み取る欄（空の意味は読み取り側が決める）。
+parsed :: Ord f => Form f -> f -> (Text -> Maybe a) -> FieldProblem -> Fields f a
+parsed form key parse problem = case toEither (text form key) of
+    Left errors -> failure errors
+    Right raw -> maybe (failure [FieldError key problem]) ok (parse raw)
 
 
 choice :: Ord f => Form f -> f -> [(Text, a)] -> Fields f a

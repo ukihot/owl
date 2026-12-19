@@ -13,6 +13,7 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::ops::RangeInclusive;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use hushway::auth::{PeerId, RejectReason, Role};
@@ -32,14 +33,14 @@ const CAROL: PeerId = PeerId([0xc0; 16]);
 const LIMIT: Duration = Duration::from_secs(10);
 
 /// 偽の owl の振る舞い。
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Policy {
     /// 正しく証明し、正しく判定する
     Honest,
     /// 相手の証明をすべて拒否する
     RefuseAll,
-    /// 最初の接続で作った証明を、他の接続でも使い回す
-    Replay,
+    /// 最初の接続で作った証明を捕まえ、別の端末・接続でも使い回す
+    Replay(Arc<Mutex<Option<Vec<u8>>>>),
     /// 証明を作れないので断る（この端末が登録されていない）
     Decline,
 }
@@ -71,8 +72,13 @@ fn manifest(seq: u64) -> ManifestHash {
 
 /// 接続 `settle` 本が認証済みか閉じるまで、owl の役を務める。
 async fn serve(node: Node, me: PeerId, policy: Policy, settle: usize) -> Log {
+    serve_keep(node, me, policy, settle).await.0
+}
+
+/// `serve` と同じだが、終わっても接続を閉じないよう Node を返す。
+async fn serve_keep(node: Node, me: PeerId, policy: Policy, settle: usize) -> (Log, Node) {
     let (_running, stop) = watch::channel(false);
-    serve_until(node, me, policy, None, stop, move |log| {
+    serve_until_keep(node, me, policy, None, stop, move |log| {
         log.authenticated.len() + log.closed >= settle
     })
     .await
@@ -81,16 +87,28 @@ async fn serve(node: Node, me: PeerId, policy: Policy, settle: usize) -> Log {
 /// `until` が成り立つか `stop` が知らされるまで、owl の役を務める。
 /// `announce` があれば、最初に認証が済んだときにその範囲の seq の Manifest を順に告知する。
 async fn serve_until(
+    node: Node,
+    me: PeerId,
+    policy: Policy,
+    announce: Option<RangeInclusive<u64>>,
+    stop: watch::Receiver<bool>,
+    until: impl Fn(&Log) -> bool,
+) -> Log {
+    serve_until_keep(node, me, policy, announce, stop, until)
+        .await
+        .0
+}
+
+async fn serve_until_keep(
     mut node: Node,
     me: PeerId,
     policy: Policy,
     mut announce: Option<RangeInclusive<u64>>,
     mut stop: watch::Receiver<bool>,
     until: impl Fn(&Log) -> bool,
-) -> Log {
+) -> (Log, Node) {
     let mut log = Log::default();
     let mut claimed: HashMap<ConnId, PeerId> = HashMap::new();
-    let mut first_exporter: Option<Vec<u8>> = None;
     while !until(&log) {
         let event = tokio::select! {
             event = node.events.recv() => event,
@@ -105,8 +123,10 @@ async fn serve_until(
             },
             Event::AuthChallenge { conn, exporter, role: _, claimed: peer } => {
                 let bytes = exporter.as_bytes().to_vec();
-                let signed_with = match policy {
-                    Policy::Replay => first_exporter
+                let signed_with = match &policy {
+                    Policy::Replay(captured) => captured
+                        .lock()
+                        .expect("the captured proof lock")
                         .get_or_insert_with(|| bytes.clone())
                         .clone(),
                     Policy::Honest | Policy::RefuseAll | Policy::Decline => bytes.clone(),
@@ -160,7 +180,8 @@ async fn serve_until(
             | Event::ReceivedManifest { .. }
             | Event::EvidenceRequest { .. }
             | Event::EvidenceChunk { .. }
-            | Event::EvidenceFailed { .. } => None,
+            | Event::EvidenceFailed { .. }
+            | Event::LeaseAnnounced { .. } => None,
             Event::Closed { conn: _ } => {
                 log.closed += 1;
                 None
@@ -177,7 +198,7 @@ async fn serve_until(
                 .expect("the node is running");
         }
     }
-    log
+    (log, node)
 }
 
 /// 2 つの端末を走らせ、両方が落ち着くまで待つ。
@@ -248,19 +269,36 @@ async fn fr_mem_001_a_refused_peer_is_disconnected_without_authentication() -> T
 
 #[tokio::test]
 async fn fr_syn_003_a_proof_replayed_on_another_connection_is_refused() -> TestResult {
+    // 同じ端末からの重複接続は Full Mesh が防ぐため、証明を捕まえた攻撃者が
+    // 別の端末から同じ Peer ID を名乗って再生する形で確かめる。
     let mallory = spawn_node(MALLORY).await?;
+    let impostor = spawn_node(MALLORY).await?;
     let bob = spawn_node(BOB).await?;
     mallory
         .commands
         .send(Command::Connect(bob.addr))
         .await?;
-    mallory
+    impostor
         .commands
         .send(Command::Connect(bob.addr))
         .await?;
-    let (mallory, bob) =
-        both((mallory, MALLORY, Policy::Replay, 2), (bob, BOB, Policy::Honest, 2)).await;
-    let exporters: Vec<_> = mallory.exporters.values().collect();
+    let captured = Arc::new(Mutex::new(None));
+    let mallory =
+        tokio::spawn(serve_keep(mallory, MALLORY, Policy::Replay(Arc::clone(&captured)), 1));
+    let impostor = tokio::spawn(serve_keep(impostor, MALLORY, Policy::Replay(captured), 1));
+    let bob = tokio::spawn(serve_keep(bob, BOB, Policy::Honest, 2));
+    let (mallory, impostor, bob) =
+        timeout(LIMIT, async { (mallory.await, impostor.await, bob.await) })
+            .await
+            .expect("the peers settled");
+    let (mallory, _mallory_node) = mallory.expect("mallory ran");
+    let (impostor, _impostor_node) = impostor.expect("impostor ran");
+    let (bob, _bob_node) = bob.expect("bob ran");
+    let exporters: Vec<_> = mallory
+        .exporters
+        .values()
+        .chain(impostor.exporters.values())
+        .collect();
     assert_eq!(exporters.len(), 2);
     assert_ne!(exporters[0], exporters[1], "each connection has its own binding");
     assert_eq!(bob.authenticated, [MALLORY], "only the connection the proof was made for");

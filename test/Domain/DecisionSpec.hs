@@ -8,9 +8,9 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 
 import Domain.Book.Account (AccountId, Side (..))
-import Domain.Counterparty (emptyCounterparties)
 import Domain.Decision hiding (decisionId)
-import Domain.Shared.Actor (Actor (User))
+import Domain.Master.Counterparty (emptyCounterparties)
+import Domain.Shared.Actor (declaredUser)
 import Domain.Shared.Change (ChangeCategory (..))
 import Domain.Shared.Id (PolicyRef (..))
 import Domain.Shared.Ref (EntityRef (..))
@@ -85,7 +85,7 @@ input =
         , inputBasisFacts = [("資料", "請求書")]
         , inputEstimates = []
         , inputCalculation = Nothing
-        , inputActor = User "owner"
+        , inputActor = declaredUser "owner"
         , inputDecidedOn = day 2027 2 10
         , inputEffectiveOn = day 2027 2 9
         , inputManual = False

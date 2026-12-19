@@ -148,6 +148,7 @@ applyEvent p = \case
     ReportEvent _ -> p
     OfficeEvent _ -> p
     CounterpartyEvent _ -> p
+    JournalTemplateEvent _ -> p
     TaxpayerEvent _ -> p
     PreservationEvent _ -> p
     StorageEvent _ -> p
@@ -155,6 +156,7 @@ applyEvent p = \case
     TaxEvent _ -> p
     RedactionEvent _ -> p
     MembershipEvent _ -> p
+    ActorEvent _ -> p
     JournalEvent e -> p {entries = Journal.applyEvent (entries p) e}
     ClearingEvent (ClearingRecorded c) ->
         p {

@@ -18,6 +18,8 @@ module Domain.Actor.Approval
       -- * 本人確認の検証
     , verifyAssertion
     , ApprovedBy
+    , draftApproval
+    , approvedIsVerified
     , approvedActor
     , approvedCredential
     , approvedRole
@@ -93,25 +95,50 @@ verifyAssertion reg e expected a assertion =
             | otherwise = ok (actor, cred)
 
 
--- | 検証を通った承認。'verifyApproval' でだけ作れる（構成子もフィールドも公開しない。レコード更新で役割を偽れないように）。
-data ApprovedBy = ApprovedBy ActorId CredentialId ActorRole Epoch
+{- | 承認。検証を通ったものは 'verifyApproval' でだけ作れる（構成子もフィールドも公開しない。
+レコード更新で役割を偽れないように）。
+
+'draftApproval' は、承認の対象（Tx の内容）を決めるための下書き専用である。
+下書きの承認では Tx を確定できない（'authorizeOperation' と確定の入口が拒否し、
+受信側も証拠のない承認を受け付けない）。
+-}
+data ApprovedBy = ApprovedBy ActorId CredentialId ActorRole Epoch Bool
     deriving stock (Data, Eq, Generic, Show)
 
 
+{- | 下書き用の承認。その Epoch で有効な利用者とパスキーがあるときだけ作れる。
+確定には使えない（'approvedIsVerified' が偽）。
+-}
+draftApproval :: ActorRegistry -> Epoch -> ActorId -> Maybe ApprovedBy
+draftApproval reg e a = do
+    actor <- findActor a reg
+    role <- roleAt e actor
+    credential <- case activeCredentialsAt e actor of
+        c : _ -> Just c
+        [] -> Nothing
+    if isActorActiveAt e actor
+        then Just (ApprovedBy a (credentialId credential) role e False)
+        else Nothing
+
+
+approvedIsVerified :: ApprovedBy -> Bool
+approvedIsVerified (ApprovedBy _ _ _ _ verified) = verified
+
+
 approvedActor :: ApprovedBy -> ActorId
-approvedActor (ApprovedBy a _ _ _) = a
+approvedActor (ApprovedBy a _ _ _ _) = a
 
 
 approvedCredential :: ApprovedBy -> CredentialId
-approvedCredential (ApprovedBy _ c _ _) = c
+approvedCredential (ApprovedBy _ c _ _ _) = c
 
 
 approvedRole :: ApprovedBy -> ActorRole
-approvedRole (ApprovedBy _ _ r _) = r
+approvedRole (ApprovedBy _ _ r _ _) = r
 
 
 approvedEpoch :: ApprovedBy -> Epoch
-approvedEpoch (ApprovedBy _ _ _ e) = e
+approvedEpoch (ApprovedBy _ _ _ e _) = e
 
 
 -- | Tx の承認を検証する（AU3・AU4）。ApprovalDigest は Tx の正規化した内容から基盤が作る。
@@ -125,7 +152,7 @@ verifyApproval
 verifyApproval reg e digest a assertion = do
     (actor, cred) <- verifyAssertion reg e digest a assertion
     case roleAt e actor of
-        Just role -> Right (ApprovedBy a (credentialId cred) role e)
+        Just role -> Right (ApprovedBy a (credentialId cred) role e True)
         Nothing -> Left [UnknownActor a]
 
 
@@ -165,7 +192,7 @@ data ActorClaim
       SignedIn ActorId SessionId
     | -- | 本人確認のうえ、この Tx の内容を承認した
       Approved ActorId PasskeyEvidence
-    deriving stock (Data, Eq, Generic, Show)
+    deriving stock (Data, Eq, Generic, Ord, Show)
 
 
 -- | 主体の段（AU6）。順序は確かさの順で、表示で下の段を上の段として扱わない。
@@ -270,6 +297,7 @@ authorizeOperation reg e op approval = case policyAt e reg of
     ApprovalRequired -> case approval of
         Nothing -> Left [ApprovalMissing]
         Just by
+            | not (approvedIsVerified by) -> Left [ApprovalMissing]
             | approvedEpoch by /= e -> Left [ApprovalInvalid OtherEpoch]
             | approvedRole by `notElem` requiredRoles op -> Left [ApproverNotPermitted (approvedActor by)]
             | otherwise -> Right ()

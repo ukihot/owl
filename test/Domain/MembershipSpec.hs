@@ -5,6 +5,7 @@ import Data.Maybe (isJust, isNothing)
 import Data.Time.Calendar (fromGregorian)
 import Data.Time.Clock (UTCTime (..), addUTCTime, secondsToDiffTime)
 import Test.Hspec
+import Test.QuickCheck (Gen, checkCoverage, chooseInt, cover, elements, forAll, (.&&.), (===))
 
 import Data.ByteString qualified as BS
 import Data.Set qualified as Set
@@ -109,6 +110,27 @@ joined =
             (AddPeer inviteId secret second (signing 2) (exchange 2) Bookkeeper)
             invited
         )
+
+
+-- | P-21 の入力：役割・役割変更・再登録の有無と、判定する Tx の Epoch・端末。
+data MembershipShape = MembershipShape {
+    shapeRole :: MemberRole
+    , shapeChangeRole :: Bool
+    , shapeRejoin :: Bool
+    , shapeEpoch :: Int
+    , shapePeer :: Int
+    }
+    deriving stock Show
+
+
+membershipShape :: Gen MembershipShape
+membershipShape =
+    MembershipShape
+        <$> elements [Owner, Bookkeeper, Viewer]
+        <*> elements [False, True]
+        <*> elements [False, True]
+        <*> chooseInt (0, 7)
+        <*> elements [0, 0, 0, 1, 2]
 
 
 spec :: Spec
@@ -246,6 +268,86 @@ spec = describe "Membership (6.22)" do
         mkMemberSigningKey (BS.replicate 31 1) `shouldBe` Nothing
         mkMemberExchangeKey (BS.replicate 33 1) `shouldBe` Nothing
         mkInvitationSecret (BS.replicate 31 1) `shouldBe` Nothing
+
+    it "P-21 FR-MEM-003 accepts a Tx exactly in the epochs where its peer was a member" $
+        checkCoverage $
+            forAll membershipShape \shape ->
+                let
+                    joinedAs role =
+                        applyAll
+                            invited
+                            ( mustDecide
+                                (ctx owner)
+                                (AddPeer inviteId secret second (signing 2) (exchange 2) role)
+                                invited
+                            )
+                    changedRole = if shapeRole shape == Viewer then Bookkeeper else Viewer
+                    beforeRevoke =
+                        if shapeChangeRole shape
+                            then
+                                applyAll
+                                    (joinedAs (shapeRole shape))
+                                    ( mustDecide
+                                        (ctx owner)
+                                        (ChangePeerRole second changedRole)
+                                        (joinedAs (shapeRole shape))
+                                    )
+                            else joinedAs (shapeRole shape)
+                    revoked =
+                        applyAll beforeRevoke (mustDecide (ctx owner) (RevokePeer second reason 2) beforeRevoke)
+                    Epoch revokedAt = membershipEpoch revoked
+                    invite2 = Id (uuid 7)
+                    reinvited =
+                        applyAll
+                            revoked
+                            ( mustDecide
+                                (ctx owner)
+                                (InvitePeer invite2 (addUTCTime 900 now) (hashInvitationSecret secret))
+                                revoked
+                            )
+                    rejoined =
+                        applyAll
+                            reinvited
+                            ( mustDecide
+                                (ctx owner)
+                                (AddPeer invite2 secret second (signing 9) (exchange 9) Viewer)
+                                reinvited
+                            )
+                    Epoch rejoinedAt = membershipEpoch rejoined
+                    state = if shapeRejoin shape then rejoined else revoked
+                    e = shapeEpoch shape
+                    peer = case shapePeer shape of 0 -> second; 1 -> owner; _ -> third
+                    inFirstSegment = 2 <= e && e < fromIntegral revokedAt
+                    inSecondSegment = shapeRejoin shape && e >= fromIntegral rejoinedAt
+                    expectedValid = case shapePeer shape of
+                        0 -> inFirstSegment || inSecondSegment
+                        1 -> e >= 1
+                        _ -> False
+                    expectedRole
+                        | shapePeer shape == 1 = Owner
+                        | inSecondSegment = Viewer
+                        | shapeChangeRole shape && e >= 3 = changedRole
+                        | otherwise = shapeRole shape
+                    member = validAt peer (Epoch (fromIntegral e)) state
+                in
+                    cover 10 (shapePeer shape == 0 && e < 2) "before grant"
+                        $ cover 8 (shapePeer shape == 0 && inFirstSegment) "member before revocation"
+                        $ cover
+                            10
+                            (shapePeer shape == 0 && e >= fromIntegral revokedAt && not inSecondSegment)
+                            "at or after revocation"
+                        $ cover 8 (shapePeer shape == 0 && inSecondSegment) "rejoined with new keys"
+                        $ cover 8 (expectedValid && expectedRole == Viewer) "valid but read-only"
+                        $ (isJust member === expectedValid)
+                            .&&. (fmap memberRole member === if expectedValid then Just expectedRole else Nothing)
+                            .&&. ( hasPermissionAt peer WriteAccounting (Epoch (fromIntegral e)) state
+                                    === (expectedValid && expectedRole /= Viewer)
+                                 )
+                            -- 遅れて届いた失効前の Tx は、再登録後も古い鍵で判定できる
+                            .&&. ( if shapeRejoin shape
+                                    then fmap memberSigningKey (validAt second (Epoch 2) state) === Just (signing 2)
+                                    else True === True
+                                 )
     where
         isLeft' = either (const True) (const False)
         isRight' = either (const False) (const True)

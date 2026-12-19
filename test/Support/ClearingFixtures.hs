@@ -10,9 +10,11 @@ import Data.Set qualified as Set
 import Domain.Book.Account hiding (applyEvent, decide)
 import Domain.Clearing
 import Domain.Correction (CorrectionContext (..))
-import Domain.Counterparty (emptyCounterparties)
 import Domain.Event
 import Domain.Ledger.Journal hiding (applyEvent, decide)
+import Domain.Management (emptyManagement)
+import Domain.Master.Counterparty (emptyCounterparties)
+import Domain.Master.Office (emptyOffices)
 import Query.OpenItemView (OpenItemProjection, emptyOpenItemProjection)
 import Support.Fixtures
 import Support.LedgerFixtures
@@ -204,4 +206,6 @@ correctionCtxClosing closed =
         , correctionPeriodOf = \d -> P.findPeriod (Set.fromList closed) d fy2027
         , correctionBookStart = P.findFirstDay fy2027
         , correctionCounterparties = emptyCounterparties
+        , correctionManagement = emptyManagement
+        , correctionOffices = emptyOffices
         }

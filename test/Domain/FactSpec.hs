@@ -5,8 +5,12 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Test.Hspec hiding (context)
 import Test.QuickCheck (checkCoverage, cover, elements, forAll)
 
-import Domain.Counterparty (CounterpartyCommand (..), CounterpartyId, CounterpartyProblem (..))
 import Domain.Fact
+import Domain.Master.Counterparty
+    ( CounterpartyCommand (..)
+    , CounterpartyId
+    , CounterpartyProblem (..)
+    )
 import Domain.Shared.Id
 import Support.Fixtures
 

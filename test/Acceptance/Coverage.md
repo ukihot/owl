@@ -98,8 +98,8 @@ AC-001〜AC-099（要件定義書）と、その ID を含むテストの対応�
 | AC-092 | — | なし |
 | AC-093 | `test/Application/Command/Chart/SetSubaccountRequirementSpec.hs` | あり |
 | AC-094 | `test/Query/SubaccountBalanceViewSpec.hs` | あり |
-| AC-095 | `test/Application/Command/Master/ChangeCounterpartySpec.hs`, `test/Domain/CounterpartySpec.hs` | あり |
-| AC-096 | `test/Application/Command/Master/DeactivateCounterpartySpec.hs`, `test/Domain/CounterpartySpec.hs` | あり |
+| AC-095 | `test/Application/Command/Master/ChangeCounterpartySpec.hs`, `test/Domain/Master/CounterpartySpec.hs` | あり |
+| AC-096 | `test/Application/Command/Master/DeactivateCounterpartySpec.hs`, `test/Domain/Master/CounterpartySpec.hs` | あり |
 | AC-097 | `Interface.Controller.Keys` | あり |
 | AC-098 | `Query.MasterView`・`Interface.Presenter.Master.Lookup` | あり |
 | AC-099 | `Interface.Tui` | あり |

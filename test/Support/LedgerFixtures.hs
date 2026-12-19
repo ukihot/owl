@@ -7,8 +7,11 @@ import Data.Time.Calendar (Day)
 import Data.Set qualified as Set
 
 import Domain.Book.Account hiding (applyEvent, decide)
-import Domain.Counterparty (emptyCounterparties)
 import Domain.Ledger.Journal
+import Domain.Management (ManagementState, emptyManagement)
+import Domain.Management.Tags (emptyLineTags)
+import Domain.Master.Counterparty (emptyCounterparties)
+import Domain.Master.Office (OfficeState, emptyOffices)
 import Domain.Shared.Id
 import Support.Fixtures
 
@@ -44,7 +47,14 @@ ctxClosing c closed =
         , bookStart = P.findFirstDay fy2027
         , findActiveClearingsOnEntry = const []
         , counterparties = emptyCounterparties
+        , management = emptyManagement
+        , offices = emptyOffices
         }
+
+
+ctxWithManagement :: ManagementState -> OfficeState -> ChartState -> PostingContext
+ctxWithManagement managementState officeState chartState =
+    (ctxWith chartState) {management = managementState, offices = officeState}
 
 
 -- | 締め済み期間のない文脈（期首仕訳の検証用）。
@@ -67,6 +77,7 @@ line a s n =
         , liDueDate = Nothing
         , liMemo = Nothing
         , liResource = Nothing
+        , liTags = emptyLineTags
         }
 
 
@@ -79,6 +90,7 @@ draft d t ls =
         , diLines = ls
         , diOrigin = Manual why
         , diPostingKey = Nothing
+        , diReversal = Nothing
         }
 
 

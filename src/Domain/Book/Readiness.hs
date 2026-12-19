@@ -27,13 +27,13 @@ import Domain.Assessment qualified as Assessment
 import Domain.Asset qualified as Asset
 import Domain.Book.Account qualified as Account
 import Domain.Clearing qualified as Clearing
-import Domain.Counterparty qualified as Counterparty
 import Domain.Decision qualified as Decision
 import Domain.Evidence qualified as Evidence
 import Domain.Fact qualified as Fact
 import Domain.Ingestion qualified as Ingestion
 import Domain.Ledger.Journal qualified as Journal
-import Domain.Office qualified as Office
+import Domain.Master.Counterparty qualified as Counterparty
+import Domain.Master.Office qualified as Office
 import Domain.Policy qualified as Policy
 import Domain.Reconciliation qualified as Reconciliation
 

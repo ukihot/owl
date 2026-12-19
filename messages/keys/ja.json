@@ -12,6 +12,7 @@
     "search": { "text": "検索" }
   },
   "journal": {
+    "help": { "text": "ヘルプ" },
     "explore": { "text": "探索検索" },
     "masterData": { "text": "マスタ" },
     "newTransaction": { "text": "取引の記録" },
@@ -30,6 +31,8 @@
     "previous": { "text": "前へ" }
   },
   "master": {
+    "help": { "text": "ヘルプ" },
+    "applyTemplate": { "text": "下書きに展開" },
     "add": { "text": "追加" },
     "addSubAccount": { "text": "補助科目の追加" },
     "back": { "text": "戻る" },
@@ -46,6 +49,7 @@
     "toggleStopResume": { "text": "使用の停止・再開" }
   },
   "settings": {
+    "help": { "text": "ヘルプ" },
     "cancel": { "text": "取消" },
     "masterDataDiscardChanges": { "text": "マスタ（変更を破棄）" },
     "next": { "text": "次へ" },
@@ -53,5 +57,16 @@
     "previous": { "text": "前へ" },
     "previousValue": { "text": "前の値" },
     "save": { "text": "保存" }
+  },
+  "help": {
+    "close": { "text": "閉じる" },
+    "closeKeys": { "text": "? / Esc / q" },
+    "explore": { "text": "探索検索" },
+    "form": { "text": "入力欄" },
+    "journal": { "text": "仕訳" },
+    "lookup": { "text": "マスタから選ぶ" },
+    "master": { "text": "マスタ" },
+    "settings": { "text": "設定" },
+    "title": { "text": "ヘルプ：キー操作" }
   }
 }

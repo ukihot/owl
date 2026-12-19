@@ -1,0 +1,30 @@
+# スキャナ保存・一般書類（見積書・注文書・検収書など）の要件。
+# 重要書類と違い、入力期間と帳簿との相互関連性の要件はなく、代わりに作成・保存に関する
+# 事務手続を明らかにした書類（責任者が定められているもの）の備付けが要る。
+# 前提：事務手続書類の備付け、タイムスタンプの付与又は入力したことの確認、
+# 訂正・削除の履歴が残る（又は訂正・削除ができない）システム、見読可能装置の備付け、
+# システム概要書等の備付け。検索要件は保存措置の記録で評価する。
+id = "scanner.preservation.general"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+preconditions = ["scanner.procedure-document", "scanner.timestamp-or-input-confirmation", "scanner.correction-history", "scanner.readable-display", "scanner.system-documentation"]
+
+[applies-to]
+acquisitions = ["scanned-paper"]
+
+[effective]
+enacted-on = 2024-01-01
+applies-from = 2024-01-01
+
+[value]
+kind = "flag"
+flag = true
+
+[source]
+authority = "e-Gov 法令検索（デジタル庁）"
+title = "電子計算機を使用して作成する国税関係帳簿書類の保存方法等の特例に関する法律施行規則（平成十年大蔵省令第四十三号）"
+url = "https://laws.e-gov.go.jp/law/410M50000040043"
+published-on = 1998-03-31
+provision = "第2条第7項（第6項の読替え）"
+verified-on = 2026-12-19

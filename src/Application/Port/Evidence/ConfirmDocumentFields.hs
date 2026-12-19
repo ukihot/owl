@@ -19,6 +19,9 @@ data ConfirmDocumentFieldsRequest = ConfirmDocumentFieldsRequest {
     , cfIssuer :: Maybe Text
     , cfRecipient :: Maybe Text
     , cfRegistrationNumber :: Maybe Text
+    , cfContent :: Maybe Text
+    , cfTaxBreakdown :: Maybe [(Rational, Integer, Integer)]
+    -- ^ 税率・対価の額（円）・消費税額等（円）
     }
     deriving stock (Eq, Show)
 

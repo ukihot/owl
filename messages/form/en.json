@@ -15,5 +15,13 @@
   "notOneOf": {
     "$params": { "choices": "Text", "label": "Text" },
     "text": "{label}: choose one of {choices}"
+  },
+  "notTemplateLines": {
+    "$params": { "label": "Text" },
+    "text": "{label}: not template lines (account:sub-account:dr/cr:amount:counterparty, separated by ;)"
+  },
+  "notTemplateAmounts": {
+    "$params": { "label": "Text" },
+    "text": "{label}: not amount assignments (line=amount, comma-separated)"
   }
 }

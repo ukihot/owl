@@ -1,0 +1,24 @@
+# 経過措置の上限：一の適格請求書発行事業者以外の者からの課税仕入れの税込合計が、その年又は事業年度で10億円を超える部分には経過措置を使えない。
+# 版は課税期間の開始日で選ぶ（この版は2024-10-01以後に開始する課税期間）。
+id = "consumption-tax.input-credit.transitional-cap"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+preconditions = []
+
+[effective]
+enacted-on = 2023-10-01
+applies-from = 2024-10-01
+applies-until = 2026-09-30
+
+[value]
+kind = "amount-cap"
+yen = 1000000000
+
+[source]
+authority = "国税庁"
+title = "インボイス制度に関するQ&A（問113）"
+url = "https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/qa/01-15.pdf"
+published-on = 2026-04-01
+provision = "平成28年改正法附則第52条・第53条"
+verified-on = 2026-12-19

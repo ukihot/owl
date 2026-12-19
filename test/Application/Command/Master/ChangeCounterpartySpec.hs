@@ -15,7 +15,7 @@ import Application.Port.Transaction.RecordTransaction
     , RecordTransactionResponse (..)
     )
 import Domain.Book (bookCounterparties, bookFacts)
-import Domain.Counterparty (counterpartyContent, counterpartyName, findCounterparty)
+import Domain.Master.Counterparty (counterpartyContent, counterpartyName, findCounterparty)
 import Support.AppFixtures
 
 import Domain.Fact qualified as Fact

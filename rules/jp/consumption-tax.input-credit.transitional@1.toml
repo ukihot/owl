@@ -1,0 +1,24 @@
+# 経過措置：適格請求書発行事業者以外からの課税仕入れは、仕入税額相当額の80%を控除できる（課税仕入れを行った日で決まる）。
+# 前提：帳簿への経過措置の適用を受ける旨の記載、区分記載請求書と同様の事項が記載された請求書等の保存。
+id = "consumption-tax.input-credit.transitional"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+preconditions = ["input-credit.transitional-notation", "input-credit.transitional-invoice-saved"]
+
+[effective]
+enacted-on = 2023-10-01
+applies-from = 2023-10-01
+applies-until = 2026-09-30
+
+[value]
+kind = "percentage"
+rate = "0.8"
+
+[source]
+authority = "国税庁"
+title = "インボイス制度に関するQ&A（問113）"
+url = "https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/qa/01-15.pdf"
+published-on = 2026-04-01
+provision = "平成28年改正法附則第52条・第53条"
+verified-on = 2026-12-19

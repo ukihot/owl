@@ -59,7 +59,12 @@ import Interface.Catalog.Header (crumbSeparator, versionLabel)
 import Interface.Catalog.Keys
     ( exploreKeys
     , formKeys
+    , helpCloseKeysText
+    , helpCloseText
+    , helpSections
+    , helpTitleText
     , hintLine
+    , isHelpCloseKey
     , journalKeys
     , lookupKeys
     , masterKeys
@@ -140,8 +145,9 @@ import Interface.View.Name (Name (..))
 import Interface.View.Network.Pulse (drawPulse)
 import Interface.View.Notice (drawFooter)
 import Interface.View.Preferences.Settings (drawSettings)
+import Interface.View.Retro (helpOverlay)
 import Interface.View.Search.Explore (drawExplore)
-import Interface.View.Theme (attributes)
+import Interface.View.Theme (attributes, borderStyleFor)
 import Paths_owl (version)
 import Query.ExploratorySearch
     ( ExploreUnavailable (..)
@@ -209,6 +215,8 @@ data Tui = Tui {
     , prefsFile :: FilePath
     , pending :: Maybe (Activity, UTCTime)
     -- ^ 待っている遷移と、待ち始めた時刻
+    , helpOpen :: Bool
+    -- ^ ヘルプ（キー案内の一覧）を重ねて開いているか
     , events :: BChan TuiEvent
     , finder :: Finder
     , projections :: MVar [SearchDocument]
@@ -335,27 +343,33 @@ app =
 
 draw :: Tui -> [Widget Name]
 draw t =
-    drawPulse
-        1
-        activities
-        panel
-        : drawFooter footer
-        : underHeader case mode t of
-            Browsing -> [drawJournal (journal t) (selected t) (notice t)]
+    [ helpOverlay
+        (borderStyleFor theme)
+        (helpTitleText lang)
+        (helpSections lang)
+        (helpCloseKeysText lang)
+        (helpCloseText lang)
+        HelpList
+    | helpOpen t
+    ]
+        <> [drawPulse 1 activities panel, drawFooter theme footer]
+        <> underHeader case mode t of
+            Browsing -> [drawJournal theme (journal t) (selected t) (notice t)]
             Filling kind _ ring fields picking ->
                 let
                     context = lookupContext kind ring fields
                     form =
                         withPreface (formPreface lang kind) $
                             drawForm
+                                theme
                                 (formTitle lang kind)
                                 ring
                                 [(fieldLabel lang kind f, e) | (f, e) <- fields]
                                 (notice t)
                     overlay = case (context, picking) of
-                        (Just (_, l, _), Just (Consulting n)) -> [drawLookup (consulted t l) n]
+                        (Just (_, l, _), Just (Consulting n)) -> [drawLookup theme (consulted t l) n]
                         (Just (i, l, typed), _) ->
-                            [ belowField i (drawSuggestions items (suggesting picking))
+                            [ belowField i (drawSuggestions theme items (suggesting picking))
                             | let
                                 items = suggestions t l typed
                             , not (null items)
@@ -363,10 +377,11 @@ draw t =
                         (Nothing, _) -> []
                 in
                     overlay <> [form]
-            Setting row draft -> [drawSettings (presentSettings row draft) (notice t)]
-            Viewing tab row -> [drawMaster (master t tab) row (notice t)]
+            Setting row draft -> [drawSettings theme (presentSettings row draft) (notice t)]
+            Viewing tab row -> [drawMaster theme (master t tab) row (notice t)]
             Exploring editor results ->
                 [ drawExplore
+                    theme
                     (queryLabelText lang)
                     editor
                     (if null results then [noAnswerText lang] else results)
@@ -374,6 +389,7 @@ draw t =
                 ]
     where
         lang = language t
+        theme = prefTheme (shown t)
         lifetime = fromIntegral (prefPulseSeconds (shown t))
         -- 遷移を待つ行と、探索検索の索引の準備の行（FR-SRH-013）
         activities =
@@ -393,6 +409,7 @@ draw t =
                     <> [ padBottom (Pad reserved) $
                             vBox
                                 [ drawHeader
+                                    theme
                                     crumbSeparator
                                     (screenTitle (journal t) : crumbs (mode t))
                                     (versionLabel (T.pack (showVersion version)))
@@ -449,6 +466,12 @@ handle event = do
         (_, AppEvent (Unexplorable why)) -> put t {finder = Unprepared why}
         -- 遷移を待つ間はキーを受け付けない（同じ操作を二重に送らない）
         (_, VtyEvent _) | isJust (pending t) -> pure ()
+        -- ヘルプを開いている間は、閉じるキーだけを受け付ける（元の画面に戻る）
+        (_, VtyEvent (Vty.EvKey key []))
+            | helpOpen t ->
+                if isHelpCloseKey key
+                    then put t {helpOpen = False}
+                    else pure ()
         (Browsing, VtyEvent (Vty.EvKey key [])) -> browse t key
         (Filling kind back ring fields picking, VtyEvent (Vty.EvKey key mods)) -> fill t kind back ring fields picking key mods
         (Setting row draft, VtyEvent (Vty.EvKey key [])) -> setting t row draft key
@@ -467,6 +490,7 @@ handle event = do
                     put
                         t {mode = fillOut ReversalForm ToJournal (reversalFields (rowRef row) (today t)), notice = Nothing}
                 [] -> pure ()
+            JournalHelp -> put t {helpOpen = True}
             OpenSettings -> put t {mode = Setting minBound (prefs t), notice = Nothing}
             OpenMasterFromJournal -> put (openMaster t)
             -- 準備完了の知らせを受けるまでは開かず、進み具合か使えない理由を示す（FR-SRH-013）
@@ -502,6 +526,7 @@ handle event = do
             PreviousTab -> put t {mode = Viewing (previousTab tab) 0}
             MasterNext -> put t {mode = Viewing tab (moveSelection count 1 row)}
             MasterPrevious -> put t {mode = Viewing tab (moveSelection count (-1) row)}
+            MasterHelp -> put t {helpOpen = True}
             CloseMaster -> put t {mode = Browsing, notice = Nothing}
             QuitFromMaster -> halt
             -- 編集の操作：選んだ行の項目の入力欄を開き、閉じたらこの行に戻る（FR-MST-008）
@@ -597,6 +622,7 @@ handle event = do
             put t {mode = Filling kind back ring edited Nothing}
         -- 編集中の設定は保存せずに捨ててマスタ画面を開く
         setting t row draft key = void $ dispatch (settingsKeys (language t)) key [] \case
+            SettingsHelp -> put t {helpOpen = True}
             CancelSettings -> put t {mode = Browsing, notice = Nothing}
             SettingsPrevious -> put t {mode = Setting (moveRow Previous row) draft}
             SettingsNext -> put t {mode = Setting (moveRow Next row) draft}
@@ -765,6 +791,7 @@ runTui feed indexer keys peer root = do
                             chosen
                             file
                             Nothing
+                            False
                             events
                             (Preparing 0 (length documents))
                             projections'

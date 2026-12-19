@@ -6,6 +6,10 @@
     "conflictingOptions": { "text": "--offline・--network-demo・--listen/--dial は組み合わせられません。--listen は一度だけです" },
     "extraArgument": { "text": "開ける帳簿のフォルダは一つです：{argument}" },
     "missingValue": { "text": "{option} には 192.168.1.20:4433 や [2001:db8::1]:4433 のようなアドレスが必要です" },
+    "unknownCommand": {
+      "$params": { "command": "Text" },
+      "text": "知らないコマンド：{command}。帳簿のフォルダなら、存在するか確かめてください。"
+    },
     "unknownOption": { "text": "知らないオプション：{option}" }
   },
   "usageHeading": { "text": "使い方：owl [--offline | --network-demo] [--listen アドレス] [--dial アドレス]... [帳簿のフォルダ]" }

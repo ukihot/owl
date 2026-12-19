@@ -18,6 +18,7 @@ import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 
+import Domain.Actor (ActorEvent)
 import Domain.Assessment (AssessmentEvent)
 import Domain.Asset (AssetEvent)
 import Domain.Book (TxHeader (..), TxLink (..))
@@ -26,7 +27,6 @@ import Domain.Book.Settings (BookEvent)
 import Domain.Clearing.Clearing (ClearingEvent)
 import Domain.Closing (ClosingEvent)
 import Domain.Contract (ContractEvent)
-import Domain.Counterparty (CounterpartyEvent)
 import Domain.Decision (DecisionEvent)
 import Domain.Event (DomainEvent)
 import Domain.Evidence (EvidenceEvent)
@@ -34,8 +34,11 @@ import Domain.Fact (FactEvent)
 import Domain.Ingestion (IngestionEvent)
 import Domain.Ledger.JournalEntry (JournalEvent)
 import Domain.LegalRule (LegalRuleEvent)
+import Domain.Management (ManagementEvent)
+import Domain.Master.Counterparty (CounterpartyEvent)
+import Domain.Master.JournalTemplate (JournalTemplateEvent)
+import Domain.Master.Office (OfficeEvent)
 import Domain.Membership (MembershipEvent)
-import Domain.Office (OfficeEvent)
 import Domain.Period.FiscalYear (PeriodEvent)
 import Domain.Policy (PolicyEvent)
 import Domain.Preservation (PreservationEvent)
@@ -102,6 +105,7 @@ allEventTags =
         , namesOf "ReportEvent" (Proxy :: Proxy ReportEvent)
         , namesOf "OfficeEvent" (Proxy :: Proxy OfficeEvent)
         , namesOf "CounterpartyEvent" (Proxy :: Proxy CounterpartyEvent)
+        , namesOf "JournalTemplateEvent" (Proxy :: Proxy JournalTemplateEvent)
         , namesOf "ContractEvent" (Proxy :: Proxy ContractEvent)
         , namesOf "TaxpayerEvent" (Proxy :: Proxy TaxpayerEvent)
         , namesOf "PreservationEvent" (Proxy :: Proxy PreservationEvent)
@@ -109,6 +113,8 @@ allEventTags =
         , namesOf "TaxEvent" (Proxy :: Proxy TaxEvent)
         , namesOf "RedactionEvent" (Proxy :: Proxy RedactionEvent)
         , namesOf "MembershipEvent" (Proxy :: Proxy MembershipEvent)
+        , namesOf "ActorEvent" (Proxy :: Proxy ActorEvent)
+        , namesOf "ManagementEvent" (Proxy :: Proxy ManagementEvent)
         ]
 
 
@@ -222,7 +228,19 @@ spec = do
                         | bytes <- encodedHistory rich <> encodedHistory closing
                         , Just t <- map eventTags (encodedEvents bytes)
                         ]
-            Set.toList (Set.fromList allEventTags `Set.difference` seen) `shouldBe` []
+            -- 利用者のイベントは、承認・証明を伴うため履歴の手順では作らない。
+            -- 符号化の往復は Infrastructure.ActorTxSpec で確かめる。
+            -- 予算・配賦のイベントは Application の入口がまだないため除く（Phase 17 の残り）。
+            Set.toList
+                ( Set.fromList
+                    [ tag
+                    | tag@(outer, inner) <- allEventTags
+                    , outer /= "ActorEvent"
+                    , inner `notElem` ["BudgetEditionRecorded", "AllocationVersionAdopted"]
+                    ]
+                    `Set.difference` seen
+                )
+                `shouldBe` []
             Set.toList (seen `Set.difference` Set.fromList allEventTags) `shouldBe` []
 
     describe "ST2 §6.1 決定的な形式" $ do
@@ -240,7 +258,7 @@ spec = do
                     T.isInfixOf "\n" text `shouldBe` False
                     T.isInfixOf ": " text `shouldBe` False
                     T.isInfixOf "\"format\":2" text `shouldBe` True
-                    T.isInfixOf "\"v\":1" text `shouldBe` True
+                    T.isInfixOf "\"v\":2" text `shouldBe` True
                     T.isInfixOf "\"genesis\":true" text `shouldBe` True
                     canonicalJson <$> decode @Value bytes `shouldBe` Just bytes
                 [] -> expectationFailure "empty history"
@@ -261,7 +279,48 @@ spec = do
                 decodeTx (tamper (atKey "format" (const (Number 1))) bytes) `shouldSatisfy` rejected
         it "rejects a newer event version" $
             withFirstTx \bytes ->
-                decodeTx (tamper (firstEvent (atKey "v" (const (Number 2)))) bytes) `shouldSatisfy` rejected
+                decodeTx (tamper (firstEvent (atKey "v" (const (Number 3)))) bytes) `shouldSatisfy` rejected
+        it "rejects a version 1 event" $ do
+            h <- closingHistory
+            let
+                downgrade = \case
+                    Object o ->
+                        Object
+                            ( KeyMap.map
+                                downgrade
+                                ( KeyMap.delete
+                                    "reversalPlan"
+                                    ( KeyMap.delete
+                                        "axisRequirements"
+                                        (KeyMap.delete "liTags" (patchLine o))
+                                    )
+                                )
+                            )
+                    Array xs -> Array (fmap downgrade xs)
+                    other -> other
+                patchLine o = case (KeyMap.lookup "tag" o, KeyMap.lookup "contents" o) of
+                    (Just (String "JournalLine"), Just (Array contents)) ->
+                        KeyMap.insert "contents" (Array (take 9 (toList contents) `asArray` contents)) o
+                    _ -> o
+                asArray xs _ = foldr (\x acc -> pure x <> acc) mempty xs
+                toVersion1 bytes =
+                    tamper
+                        ( atKey "events" \case
+                            Array es ->
+                                toJSON
+                                    [ case downgrade event of
+                                        Object o -> Object (KeyMap.insert "v" (Number 1) o)
+                                        other -> other
+                                    | event <- toList es
+                                    ]
+                            other -> other
+                        )
+                        bytes
+            sequence_
+                [ decodeTx (toVersion1 (encodeTx header (toList events)))
+                    `shouldSatisfy` rejected
+                | (header, events) <- historyTxs h
+                ]
         it "rejects an unknown event kind" $
             withFirstTx \bytes ->
                 decodeTx (tamper (firstEvent (atKey "tag" (const (String "BogusEvent")))) bytes)

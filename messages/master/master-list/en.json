@@ -24,9 +24,16 @@
     "primaryColumn": { "text": "Primary" },
     "kanaColumn": { "text": "Reading" },
     "registrationColumn": { "text": "Invoice registration" },
-    "rolesColumn": { "text": "Roles" }
+    "rolesColumn": { "text": "Roles" },
+    "searchTermsColumn": { "text": "Search terms" },
+    "descriptionColumn": { "text": "Description" },
+    "linesColumn": { "text": "Lines" }
   },
   "value": {
+    "templateLineCount": {
+      "$params": { "count": "Int" },
+      "text": "{count} lines"
+    },
     "summaryKind": { "text": "summary" },
     "postableKind": { "text": "postable" },
     "subaccountKind": { "text": "sub-account" },
@@ -46,7 +53,7 @@
     "noCounterpartiesYet": { "text": "No counterparties yet." },
     "noOfficesYet": { "text": "No offices yet." },
     "noAccountsYet": { "text": "No accounts yet." },
-    "templatesUnavailable": { "text": "Journal templates are not available yet." }
+    "noTemplatesYet": { "text": "No journal templates yet." }
   },
   "listedSeparator": { "text": ", " }
 }

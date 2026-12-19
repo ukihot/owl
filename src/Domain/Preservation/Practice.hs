@@ -10,6 +10,10 @@ module Domain.Preservation.Practice
     , salesLimitRule
     , organizedOutputRule
     , graceMeasureRule
+    , scannerImportantRule
+    , scannerGeneralRule
+    , scannerResolutionRule
+    , scannerGradationRule
     )
 where
 
@@ -56,3 +60,23 @@ organizedOutputRule = constantRuleId "etx.search-exemption.organized-output"
 -- | 猶予措置（'Flag'）。
 graceMeasureRule :: RuleId
 graceMeasureRule = constantRuleId "etx.grace-measure"
+
+
+-- | スキャナ保存・重要書類の要件（'Flag'。電子帳簿保存法施行規則 2 条 6 項）。
+scannerImportantRule :: RuleId
+scannerImportantRule = constantRuleId "scanner.preservation.important"
+
+
+-- | スキャナ保存・一般書類の要件（'Flag'。同 2 条 7 項）。
+scannerGeneralRule :: RuleId
+scannerGeneralRule = constantRuleId "scanner.preservation.general"
+
+
+-- | スキャナの解像度の下限（'MinimumCount'：dpi）。
+scannerResolutionRule :: RuleId
+scannerResolutionRule = constantRuleId "scanner.minimum-resolution"
+
+
+-- | スキャナの階調の下限（'MinimumCount'）。
+scannerGradationRule :: RuleId
+scannerGradationRule = constantRuleId "scanner.minimum-gradation"

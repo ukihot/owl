@@ -17,7 +17,7 @@ import Haraglide.TH (defaultSettings, haraglideDispatcher, settingsBaseLocale, s
 import Data.Text qualified as T
 
 import Domain.Book.Account (AccountType (..))
-import Domain.Counterparty (CounterpartyRole (..))
+import Domain.Master.Counterparty (CounterpartyRole (..))
 import Interface.Catalog.Language (Language, localeOf)
 import Interface.Controller.Master.MasterList (MasterTab (..))
 
@@ -47,6 +47,9 @@ data MasterText
     | KanaColumn
     | RegistrationColumn
     | RolesColumn
+    | SearchTermsColumn
+    | DescriptionColumn
+    | LinesColumn
     | -- 値
       SummaryKind
     | PostableKind
@@ -62,7 +65,8 @@ data MasterText
       NoCounterpartiesYet
     | NoOfficesYet
     | NoAccountsYet
-    | TemplatesUnavailable
+    | NoTemplatesYet
+    | TemplateLineCount Int
     deriving stock (Eq, Show)
 
 
@@ -89,6 +93,9 @@ masterText lang = \case
     KanaColumn -> columnKanaColumn (localeOf lang)
     RegistrationColumn -> columnRegistrationColumn (localeOf lang)
     RolesColumn -> columnRolesColumn (localeOf lang)
+    SearchTermsColumn -> columnSearchTermsColumn (localeOf lang)
+    DescriptionColumn -> columnDescriptionColumn (localeOf lang)
+    LinesColumn -> columnLinesColumn (localeOf lang)
     SummaryKind -> valueSummaryKind (localeOf lang)
     PostableKind -> valuePostableKind (localeOf lang)
     SubaccountKind -> valueSubaccountKind (localeOf lang)
@@ -104,7 +111,8 @@ masterText lang = \case
     NoCounterpartiesYet -> emptyNoCounterpartiesYet (localeOf lang)
     NoOfficesYet -> emptyNoOfficesYet (localeOf lang)
     NoAccountsYet -> emptyNoAccountsYet (localeOf lang)
-    TemplatesUnavailable -> emptyTemplatesUnavailable (localeOf lang)
+    NoTemplatesYet -> emptyNoTemplatesYet (localeOf lang)
+    TemplateLineCount n -> valueTemplateLineCount (localeOf lang) n
 
 
 -- | 科目表の階層の字下げ（1 段に 2 文字）。

@@ -26,7 +26,10 @@ pub enum Role {
 /// owl → engine。
 #[derive(Clone, PartialEq, Eq, prost::Message)]
 pub struct ToEngine {
-    #[prost(oneof = "to_engine::Body", tags = "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15")]
+    #[prost(
+        oneof = "to_engine::Body",
+        tags = "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17"
+    )]
     pub body: Option<to_engine::Body>,
 }
 
@@ -67,6 +70,10 @@ pub mod to_engine {
         FetchEvidence(super::FetchEvidence),
         #[prost(message, tag = "15")]
         SyncNow(super::SyncNow),
+        #[prost(message, tag = "16")]
+        LeaseAnnounce(super::LeaseAnnounce),
+        #[prost(message, tag = "17")]
+        ScanStorage(super::ScanStorage),
     }
 }
 
@@ -132,6 +139,9 @@ pub struct ObjectData {
     pub id: Vec<u8>,
     #[prost(bytes = "vec", tag = "3")]
     pub body: Vec<u8>,
+    /// 構成員の変更・鍵の更新を含む Tx か（9.11.5 の優先クラス）
+    #[prost(bool, tag = "4")]
+    pub priority: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, prost::Message)]
@@ -194,12 +204,18 @@ pub struct SyncNow {
     pub conn: u64,
 }
 
+#[derive(Clone, PartialEq, Eq, prost::Message)]
+pub struct LeaseAnnounce {
+    #[prost(bytes = "vec", tag = "1")]
+    pub announcement: Vec<u8>,
+}
+
 /// engine → owl。
 #[derive(Clone, PartialEq, Eq, prost::Message)]
 pub struct FromEngine {
     #[prost(
         oneof = "from_engine::Body",
-        tags = "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17"
+        tags = "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19"
     )]
     pub body: Option<from_engine::Body>,
 }
@@ -245,6 +261,10 @@ pub mod from_engine {
         EvidenceChunk(super::EvidenceChunk),
         #[prost(message, tag = "17")]
         EvidenceFailed(super::EvidenceFailed),
+        #[prost(message, tag = "18")]
+        LeaseAnnounced(super::LeaseAnnounced),
+        #[prost(message, tag = "19")]
+        ScanResult(super::ScanResult),
     }
 }
 
@@ -488,4 +508,68 @@ pub struct EvidenceFailed {
     pub evidence: Vec<u8>,
     #[prost(uint64, tag = "3")]
     pub reason: u64,
+}
+
+#[derive(Clone, PartialEq, Eq, prost::Message)]
+pub struct LeaseAnnounced {
+    #[prost(uint64, tag = "1")]
+    pub conn: u64,
+    #[prost(bytes = "vec", tag = "2")]
+    pub from: Vec<u8>,
+    #[prost(bytes = "vec", tag = "3")]
+    pub announcement: Vec<u8>,
+}
+
+#[derive(Clone, PartialEq, Eq, prost::Message)]
+pub struct ScanStorage {
+    #[prost(uint64, tag = "1")]
+    pub request: u64,
+    #[prost(string, tag = "2")]
+    pub root: String,
+    #[prost(uint64, tag = "3")]
+    pub max_entries: u64,
+    #[prost(uint32, tag = "4")]
+    pub max_depth: u32,
+    #[prost(uint64, tag = "5")]
+    pub max_file_bytes: u64,
+    #[prost(bool, tag = "6")]
+    pub full_hash: bool,
+}
+
+#[derive(Clone, PartialEq, Eq, prost::Message)]
+pub struct ScanCandidate {
+    #[prost(string, tag = "1")]
+    pub locator: String,
+    #[prost(uint64, tag = "2")]
+    pub size: u64,
+    #[prost(bytes = "vec", tag = "3")]
+    pub partial_hash: Vec<u8>,
+    #[prost(bytes = "vec", tag = "4")]
+    pub full_hash: Vec<u8>,
+}
+
+#[derive(Clone, PartialEq, Eq, prost::Message)]
+pub struct ScanResult {
+    #[prost(uint64, tag = "1")]
+    pub request: u64,
+    #[prost(message, repeated, tag = "2")]
+    pub candidates: Vec<ScanCandidate>,
+    #[prost(uint64, tag = "3")]
+    pub skipped: u64,
+    #[prost(bool, tag = "4")]
+    pub truncated: bool,
+    #[prost(enumeration = "ScanFailure", tag = "5")]
+    pub failure: i32,
+    #[prost(bool, tag = "6")]
+    pub done: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, prost::Enumeration)]
+#[repr(i32)]
+pub enum ScanFailure {
+    Unspecified = 0,
+    RootMissing = 1,
+    RootNotDirectory = 2,
+    RootUnreadable = 3,
+    InvalidLimits = 4,
 }

@@ -15,7 +15,7 @@ import Application.Port.Resolve.Input (toOfficeInput)
 import Application.Port.Resolve.Reference (displayOfficeIn, resolveOffice)
 import Application.Port.Resolve.Value (resolveReason)
 import Domain.Book (BookCommand (..), BookState, bookOffices)
-import Domain.Office (OfficeCommand (..))
+import Domain.Master.Office (OfficeCommand (..))
 
 
 changeOffice

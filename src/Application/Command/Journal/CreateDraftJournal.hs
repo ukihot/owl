@@ -39,6 +39,7 @@ createDraftJournal env state request = do
                 , diLines = lines'
                 , diOrigin = Manual reason
                 , diPostingKey = Nothing
+                , diReversal = Nothing
                 }
     committed <- commitCommands env state (WriteJournal (CreateDraft entry draft) :| [])
     pure (respond committed (CreateDraftJournalResponse . flip displayEntryIn entry . bookLedger))

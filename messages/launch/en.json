@@ -21,6 +21,10 @@
       "$params": { "option": "Text" },
       "text": "{option} needs an address such as 192.168.1.20:4433 or [2001:db8::1]:4433"
     },
+    "unknownCommand": {
+      "$params": { "command": "Text" },
+      "text": "unknown command: {command}. If this is a book folder, check that it exists."
+    },
     "unknownOption": {
       "$params": { "option": "Text" },
       "text": "unknown option: {option}"

@@ -1,0 +1,29 @@
+# スキャナ保存・重要書類（契約書・納品書・請求書・領収書など資金・物の流れに直結する書類）の要件。
+# 前提：入力期間内に入力すること、タイムスタンプの付与又は入力期間内に入力したことの確認、
+# 訂正・削除の履歴が残る（又は訂正・削除ができない）システム、帳簿との相互関連性の確認、
+# 見読可能装置の備付け、システム概要書等の備付け。検索要件は保存措置の記録で評価する。
+# OWL が扱う期間の始まり（2024-01-01、令和6年の要件緩和後）から適用する。
+id = "scanner.preservation.important"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+preconditions = ["scanner.input-period", "scanner.timestamp-or-input-confirmation", "scanner.correction-history", "scanner.mutual-reference", "scanner.readable-display", "scanner.system-documentation"]
+
+[applies-to]
+acquisitions = ["scanned-paper"]
+
+[effective]
+enacted-on = 2024-01-01
+applies-from = 2024-01-01
+
+[value]
+kind = "flag"
+flag = true
+
+[source]
+authority = "e-Gov 法令検索（デジタル庁）"
+title = "電子計算機を使用して作成する国税関係帳簿書類の保存方法等の特例に関する法律施行規則（平成十年大蔵省令第四十三号）"
+url = "https://laws.e-gov.go.jp/law/410M50000040043"
+published-on = 1998-03-31
+provision = "第2条第6項"
+verified-on = 2026-12-19

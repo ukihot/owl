@@ -13,7 +13,7 @@ import Application.Port.Master.RegisterCounterparty (RegisterCounterpartyRequest
 import Application.Port.Resolve.Input (CounterpartyRequest (..))
 import Application.Port.Resolve.Reference (resolveOffice)
 import Domain.Book (bookOffices)
-import Domain.Counterparty (CounterpartyRole (..))
+import Domain.Master.Counterparty (CounterpartyRole (..))
 import Interface.Catalog.Language (Language (..))
 import Interface.Controller.Master.Lookup (Lookup (..))
 import Interface.Presenter.Master.Lookup

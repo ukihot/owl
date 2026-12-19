@@ -139,6 +139,7 @@ data StoreReason
     | RecoveryWordListMissing String
     | RecoveryWordListInvalid
     | RecoveryCodeMalformed
+    | BackupManifestMissing
     | BackupSealedInvalid
     | BackupCatalogSignatureMismatch
     | StoredObjectInvalid

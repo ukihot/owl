@@ -5,15 +5,18 @@ import Data.Maybe (fromMaybe, isNothing)
 import Data.Text (Text)
 import Data.Time.Clock (getCurrentTime)
 import Data.UUID.Types (UUID)
+import System.Environment (lookupEnv)
 import System.IO (hFlush, hIsTerminalDevice, stderr, stdin)
 
+import Data.ByteArray qualified as BA
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Data.UUID.Types qualified as UUID
 
 import Application.Port.Resolve.Reference (displayEvidenceIn, resolveEvidence)
 import Domain.Book (bookEvidence, bookStorage)
-import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.Actor (declaredUser)
 import Domain.Shared.Id (Id (..))
 import Domain.Shared.IdResolution (ResolutionResult (..), displayIdAmong, resolveId)
 import Domain.Shared.Money (Currency (..), Money (..))
@@ -32,9 +35,17 @@ import Domain.Storage qualified as S
 
 
 runOriginals
-    :: Language -> KeyStore -> UUID -> FilePath -> Maybe FilePath -> OriginalAction -> IO Outcome
-runOriginals lang keys peer root directory action =
-    openBook keys peer (User defaultActorName) root >>= \case
+    :: Language
+    -> FilePath
+    -- ^ hushway の実行ファイル（走査で使う）
+    -> KeyStore
+    -> UUID
+    -> FilePath
+    -> Maybe FilePath
+    -> OriginalAction
+    -> IO Outcome
+runOriginals lang exe keys peer root directory action =
+    openBook keys peer (declaredUser defaultActorName) root >>= \case
         Left err -> pure (failure (NotSaved err))
         Right b
             | isNothing (openedRepository b) -> pure (failed [noBookText lang])
@@ -47,7 +58,11 @@ runOriginals lang keys peer root directory action =
             CommitFailed err -> failure err
             AlreadyRegistered (Id key) -> failed [alreadyAddedText lang, UUID.toText key]
             NoLocation -> failed [noLocationText lang]
-            err -> failed [T.show err, checkDiskText lang]
+            StorageProblem err -> failed [storageErrorText lang err, checkDiskText lang]
+            KeyUnavailable -> failed [errKeyUnavailableText lang]
+            BadStorageConfig -> failed [errStorageConfigText lang]
+            InvalidPeriod -> failed [errInvalidPeriodText lang]
+            OutputMismatch -> failed [errOutputMismatchText lang]
         status = \case
             Refreshed -> staleIndexText lang
             Unavailable -> noIndexText lang
@@ -72,20 +87,71 @@ runOriginals lang keys peer root directory action =
             SearchElectronic query -> do
                 (fresh, ids) <- searchOriginals b query
                 now <- getCurrentTime
-                pure (done (status fresh : count ids : concatMap (presentOriginal lang now state) ids))
+                pure
+                    ( done
+                        ( [status fresh | fresh `elem` [Refreshed, Unavailable]]
+                            <> (count ids : concatMap (presentOriginal lang now state) ids)
+                        )
+                    )
             RebuildIndex -> do
                 result <- rebuildIndex b
                 pure (if result == Unavailable then failed [checkDiskText lang] else done [status result])
             AddStorage kind dir -> do
                 result <- registerDisk b kind dir
                 pure (either problem (\(_, key) -> done [displayIdAmong (key : stores) key]) result)
+            AddNas isNfs server share dir -> do
+                result <-
+                    registerNas
+                        b
+                        (if isNfs then Nfs else Smb)
+                        server
+                        share
+                        dir
+                pure (either problem (\(_, key) -> done [displayIdAmong (key : stores) key]) result)
+            AddS3 endpoint region bucket prefix -> case mkS3Config endpoint region bucket prefix of
+                Left _ -> pure (failed [errStorageConfigText lang])
+                Right config -> do
+                    keyId <- lookupEnv "OWL_S3_ACCESS_KEY_ID"
+                    secret <- lookupEnv "OWL_S3_SECRET_ACCESS_KEY"
+                    case (keyId, secret) of
+                        (Just keyId', Just secret')
+                            | not (null keyId') && not (null secret') -> do
+                                result <-
+                                    registerS3
+                                        b
+                                        config
+                                        ( S3Credentials
+                                            (T.pack keyId')
+                                            (BA.convert (TE.encodeUtf8 (T.pack secret')))
+                                        )
+                                pure
+                                    ( either
+                                        problem
+                                        (\(_, key) -> done [displayIdAmong (key : stores) key])
+                                        result
+                                    )
+                        _ -> pure (failed [s3CredentialsMissingText lang])
+            PutStorage evidence storage ->
+                case (traverse (resolveEvidence (bookEvidence state)) evidence, traverse resolveStorage storage) of
+                    (Right (Just e), Just (Just s)) -> do
+                        result <- putOriginalToS3 b disk e s
+                        pure (either problem (const (done [putDoneText lang])) result)
+                    _ -> pure (failed [badReferenceText lang])
+            ScanStorageAction storage force ->
+                case traverse resolveStorage storage of
+                    Just (Just s) -> do
+                        result <- scanOriginals exe keys peer b s disk force
+                        pure case result of
+                            Left err -> problem err
+                            Right report -> presentScan state report
+                    _ -> pure (failed [badReferenceText lang])
             ListStorage ->
                 pure
                     ( done
                         [ T.unwords
                             [ displayIdAmong stores (S.storageId p)
-                            , T.show (S.providerType (S.storageInput p))
-                            , T.unwords (map T.show (toList (S.capabilities (S.storageInput p))))
+                            , providerText lang (S.providerType (S.storageInput p))
+                            , T.unwords (map (operationText lang) (toList (S.capabilities (S.storageInput p))))
                             ]
                         | p <- providers
                         ]
@@ -98,7 +164,7 @@ runOriginals lang keys peer root directory action =
                             disk
                             e
                             s
-                            (\(Id key) result -> TIO.hPutStrLn stderr (T.unwords [UUID.toText key, T.show result]))
+                            (\(Id key) result -> TIO.hPutStrLn stderr (T.unwords [UUID.toText key, verifyResultText lang result]))
                     pure (either problem (report . snd) results)
                 _ -> pure (failed [badReferenceText lang])
             ExportElectronic start end out -> do
@@ -122,6 +188,26 @@ runOriginals lang keys peer root directory action =
                     _ -> Nothing
         count :: [a] -> Text
         count rows = T.unwords [rowsLabelText lang, T.show (length rows)]
-        report results = case [T.unwords [T.show i, T.show result] | (i, result) <- zip [1 :: Int ..] results, result /= S.Passed] of
+        presentScan state report = case scanOutcome report of
+            WaitingForLease -> Outcome (Notice Failed [scanWaitingText lang]) 4
+            kind ->
+                done
+                    ( [scanDespiteText lang | kind == ScannedDespiteLease]
+                        <> [ scanDoneText
+                                lang
+                                (scanCandidates report)
+                                (length (scanIdentified report))
+                                (scanRecorded report)
+                                (scanSkipped report)
+                           ]
+                        <> [scanTruncatedText lang | scanTruncated report]
+                        <> [ T.unwords [displayEvidenceIn (bookEvidence state) e, locator]
+                           | (e, locator) <- scanIdentified report
+                           ]
+                    )
+        report results = case [ T.unwords [T.show i, verifyResultText lang result]
+                              | (i, result) <- zip [1 :: Int ..] results
+                              , result /= S.Passed
+                              ] of
             [] -> done [verifiedRowsText lang, count results]
             failures -> failed (checkResultText lang : count results : failures)

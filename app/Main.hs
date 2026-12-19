@@ -10,12 +10,12 @@ module Main (main) where
 import Data.Foldable (traverse_)
 import Data.Text (Text)
 import Data.UUID.Types (UUID)
-import System.Directory (exeExtension)
+import System.Directory (doesDirectoryExist, exeExtension)
 import System.Environment (getArgs, getExecutablePath, lookupEnv)
 import System.Exit (exitWith)
 import System.FilePath (replaceFileName, (<.>))
 
-import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.Actor (declaredUser)
 import Infrastructure.Crypto.KeyStore (osKeyStore)
 import Infrastructure.Device (DeviceError (..), deviceFile, loadPeerId)
 import Infrastructure.Engine
@@ -61,14 +61,17 @@ main = do
             Left (DeviceIdUnreadable path) -> failDevice path
             Left (DeviceIdNotSaved path) -> failDevice path
     case invocation of
-        OpenTui launch -> openTui peer launch
+        OpenTui launch -> do
+            exists <- doesDirectoryExist (launchBook launch)
+            if exists then openTui peer launch else failLaunch (UnknownCommand (launchBook launch))
         ServeBook service -> do
             config <- engineConfig peer (serviceBook service) (serviceListen service) (serviceDial service)
             runService (serveBook osKeyStore (serviceBook service) config) >>= exitWith
         StartSync service -> do
             -- 読めないアドレスは、プロセスを起動する前に断る
             traverse_ address (serviceListen service : serviceDial service)
-            runMaintenance osKeyStore peer invocation >>= exitWith
+            exe <- hushwayPath
+            runMaintenance exe osKeyStore peer invocation >>= exitWith
         Peers book action -> do
             exe <- hushwayPath
             runPeerCommand exe osKeyStore peer book action >>= exitWith
@@ -78,7 +81,9 @@ main = do
         ExploreBook book text limit -> do
             exe <- shittakaPath
             runExploration osKeyStore peer book text limit (exploreOnce exe) >>= exitWith
-        other -> runMaintenance osKeyStore peer other >>= exitWith
+        other -> do
+            exe <- hushwayPath
+            runMaintenance exe osKeyStore peer other >>= exitWith
 
 
 openTui :: UUID -> Launch -> IO ()
@@ -109,7 +114,7 @@ engineConfig peer book listen dial = do
     exe <- hushwayPath
     listenAt <- address listen
     dialAt <- traverse address dial
-    discovery <- discoveryValue osKeyStore book peer (User "owner")
+    discovery <- discoveryValue osKeyStore book peer (declaredUser "owner")
     pure
         ( EngineConfig
             exe
@@ -118,7 +123,7 @@ engineConfig peer book listen dial = do
             dialAt
             (membershipAuthenticator osKeyStore book peer)
             discovery
-            (bookSyncHandler osKeyStore book peer (User "owner"))
+            (bookSyncHandler osKeyStore book peer (declaredUser "owner"))
         )
 
 

@@ -21,6 +21,7 @@ module Domain.Book.State
     , bookReports
     , bookOffices
     , bookCounterparties
+    , bookJournalTemplates
     , bookContracts
     , bookTaxpayer
     , bookPreservation
@@ -28,6 +29,8 @@ module Domain.Book.State
     , bookTax
     , bookRedactions
     , bookMembership
+    , bookActors
+    , bookManagement
     , recordTransaction
     , hasTransaction
     , hasAnyTransaction
@@ -46,9 +49,11 @@ import Data.Map.Strict qualified as Map
 import Domain.Book.Settings hiding (applyEvent)
 import Domain.Book.Transaction
 import Domain.Event
+import Domain.Shared.Epoch (Epoch (..))
 import Domain.Shared.Id
 import Domain.Shared.Ref (EntityRef (..))
 
+import Domain.Actor.Registry qualified as ActorRegistry
 import Domain.Assessment qualified as A
 import Domain.Asset qualified as Asset
 import Domain.Book.Account qualified as Account
@@ -56,15 +61,17 @@ import Domain.Book.Settings qualified as Settings
 import Domain.Clearing qualified as Clearing
 import Domain.Closing qualified as Closing
 import Domain.Contract qualified as Contract
-import Domain.Counterparty qualified as Counterparty
 import Domain.Decision qualified as Decision
 import Domain.Evidence qualified as Evidence
 import Domain.Fact qualified as Fact
 import Domain.Ingestion qualified as Ingestion
 import Domain.Ledger.Journal qualified as Journal
 import Domain.LegalRule qualified as LegalRule
+import Domain.Management qualified as Management
+import Domain.Master.Counterparty qualified as Counterparty
+import Domain.Master.JournalTemplate qualified as JournalTemplate
+import Domain.Master.Office qualified as Office
 import Domain.Membership qualified as Membership
-import Domain.Office qualified as Office
 import Domain.Period.FiscalYear qualified as Period
 import Domain.Policy qualified as Policy
 import Domain.Preservation qualified as Preservation
@@ -95,6 +102,7 @@ data BookState = BookState {
     , reportState :: Report.ReportState
     , officeState :: Office.OfficeState
     , counterpartyState :: Counterparty.CounterpartyState
+    , journalTemplateState :: JournalTemplate.JournalTemplateState
     , contractState :: Contract.ContractState
     , taxpayerState :: Taxpayer.TaxpayerState
     , preservationState :: Preservation.PreservationState
@@ -102,6 +110,12 @@ data BookState = BookState {
     , taxState :: Tax.TaxState
     , redactionState :: Redaction.RedactionState
     , membershipState :: Membership.MembershipState
+    , actorState :: Maybe ActorRegistry.ActorRegistry
+    , managementState :: Management.ManagementState
+    , -- この Tx で Membership の変更により Epoch が進んだか（利用者の変更の適用 Epoch の判定）
+      epochAdvancedInTx :: Bool
+    , -- この Tx に利用者の構成の変更があり、記録のときに Epoch を進めるか
+      actorAdvancePending :: Bool
     , headState :: Maybe (Id 'KTx)
     , transactions :: Map (Id 'KTx) TxHeader
     }
@@ -129,6 +143,7 @@ emptyBookState =
         Report.emptyReports
         Office.emptyOffices
         Counterparty.emptyCounterparties
+        JournalTemplate.emptyJournalTemplates
         Contract.emptyContracts
         Taxpayer.emptyTaxpayers
         Preservation.emptyPreservation
@@ -136,6 +151,10 @@ emptyBookState =
         Tax.emptyTaxState
         Redaction.emptyRedactions
         Membership.emptyMembership
+        Nothing
+        Management.emptyManagement
+        False
+        False
         Nothing
         Map.empty
 
@@ -217,6 +236,10 @@ bookCounterparties :: BookState -> Counterparty.CounterpartyState
 bookCounterparties = counterpartyState
 
 
+bookJournalTemplates :: BookState -> JournalTemplate.JournalTemplateState
+bookJournalTemplates = journalTemplateState
+
+
 bookContracts :: BookState -> Contract.ContractState
 bookContracts = contractState
 
@@ -245,12 +268,31 @@ bookMembership :: BookState -> Membership.MembershipState
 bookMembership = membershipState
 
 
--- | Tx を記録し、末端にする。
+-- | 利用者の登録簿（6.25）。組織を作る前はない。
+bookActors :: BookState -> Maybe ActorRegistry.ActorRegistry
+bookActors = actorState
+
+
+bookManagement :: BookState -> Management.ManagementState
+bookManagement = managementState
+
+
+{- | Tx を記録し、末端にする。
+
+利用者の構成の変更を含む Tx は、Membership の変更で既に進んでいなければ、
+ここで Epoch を一度だけ進める（変更は次の Epoch から効く。6.25.1）。
+-}
 recordTransaction :: TxHeader -> BookState -> BookState
 recordTransaction header state =
     state {
         headState = Just (txId header)
         , transactions = Map.insert (txId header) header (transactions state)
+        , membershipState =
+            if actorAdvancePending state && not (epochAdvancedInTx state)
+                then Membership.advanceEpoch (bookMembership state)
+                else bookMembership state
+        , epochAdvancedInTx = False
+        , actorAdvancePending = False
         }
 
 
@@ -305,6 +347,8 @@ applyEvent state = \case
     OfficeEvent event -> state {officeState = Office.applyEvent (bookOffices state) event}
     CounterpartyEvent event ->
         state {counterpartyState = Counterparty.applyEvent (bookCounterparties state) event}
+    JournalTemplateEvent event ->
+        state {journalTemplateState = JournalTemplate.applyEvent (bookJournalTemplates state) event}
     ContractEvent event -> state {contractState = Contract.applyEvent (bookContracts state) event}
     TaxpayerEvent event -> state {taxpayerState = Taxpayer.applyEvent (bookTaxpayer state) event}
     PreservationEvent event ->
@@ -313,4 +357,41 @@ applyEvent state = \case
     TaxEvent event -> state {taxState = Tax.applyEvent (bookTax state) event}
     RedactionEvent event -> state {redactionState = Redaction.applyEvent (bookRedactions state) event}
     MembershipEvent event ->
-        state {membershipState = Membership.applyEvent (bookMembership state) event}
+        let
+            before = Membership.membershipEpoch (bookMembership state)
+            after = Membership.applyEvent (bookMembership state) event
+            created = case event of
+                Membership.OrganizationCreated org _ _ _ _ ->
+                    Just (ActorRegistry.emptyRegistry org)
+                _ -> actorState state
+        in
+            state {
+                membershipState = after
+                , actorState = created
+                , epochAdvancedInTx =
+                    epochAdvancedInTx state
+                        || Membership.membershipEpoch after > before
+                }
+    ManagementEvent event ->
+        state {managementState = Management.applyEvent (bookManagement state) event}
+    ActorEvent event ->
+        state {
+            actorState =
+                ActorRegistry.applyEvent txEpoch event <$> actorState state
+            , actorAdvancePending =
+                actorAdvancePending state || changesConfiguration event
+            }
+        where
+            -- 適用の基準は Tx の Epoch。同じ Tx で Membership の変更が Epoch を
+            -- 進めていたら、その一つ前が Tx の Epoch である。
+            txEpoch
+                | epochAdvancedInTx state =
+                    case Membership.membershipEpoch (bookMembership state) of
+                        Epoch n | n > 0 -> Epoch (n - 1)
+                        epoch -> epoch
+                | otherwise = Membership.membershipEpoch (bookMembership state)
+            -- サインイン・サインアウトは権限の構成を変えない（6.25.3）
+            changesConfiguration = \case
+                ActorRegistry.ActorSignedIn _ -> False
+                ActorRegistry.ActorSignedOut _ -> False
+                _ -> True

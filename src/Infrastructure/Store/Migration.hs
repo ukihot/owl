@@ -114,7 +114,7 @@ migrateBook keys root peer dry confirm = guarded $ withLock root peer $ runExcep
                 foldM
                     ( \tips tx -> do
                         (events, digest) <- lookupTx table tx
-                        _ <- ExceptT (appendMigratedTx keys (Just digest) stage peer tips tx events)
+                        _ <- ExceptT (appendMigratedTx keys (Just digest) stage peer tips tx events [])
                         let
                             parents = Book.txParents (Book.txLink tx)
                         pure (Book.txId tx : filter (`notElem` parents) tips)

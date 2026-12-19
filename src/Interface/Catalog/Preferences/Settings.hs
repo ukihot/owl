@@ -51,6 +51,7 @@ settingsText lang = \case
     LanguageName Japanese -> languageNameJapanese locale
     ThemeName Phosphor -> themePhosphor locale
     ThemeName Amber -> themeAmber locale
+    ThemeName Retro -> themeRetro locale
     ThemeName Monochrome -> themeMonochrome locale
     Seconds n -> seconds locale n
     SettingsSaved -> saved locale

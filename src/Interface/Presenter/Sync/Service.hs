@@ -248,6 +248,7 @@ presentResolveAmbiguous lang tip =
 presentMergeError :: Language -> MergeError -> Outcome
 presentMergeError lang = \case
     EmptyResolveReason -> Outcome (Notice Failed [resolveEmptyReasonText lang]) 2
+    ResolveApprovalRequired -> Outcome (Notice Failed [resolveApprovalRequiredText lang]) 1
     NothingToMerge -> presentResolveNoConflict lang
     UnknownLocalTip tip -> presentResolveBadTip lang (displayIdAmong [tip] tip)
     err -> Outcome (Notice Failed [resolveFailedText lang (T.show err)]) 1
@@ -298,6 +299,10 @@ reasonText lang = \case
     Just DanglingReference -> reasonDanglingReferenceText lang
     Just AwaitingParent -> reasonAwaitingParentText lang
     Just AwaitingMembership -> reasonAwaitingMembershipText lang
+    Just ApprovalInvalid -> reasonApprovalInvalidText lang
+    Just SessionInvalid -> reasonSessionInvalidText lang
+    Just CredentialProofInvalid -> reasonCredentialProofInvalidText lang
+    Just ApprovalRequired -> reasonApprovalRequiredText lang
 
 
 presentQuarantineDiscarded :: Language -> UUID -> Outcome

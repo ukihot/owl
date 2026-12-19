@@ -26,7 +26,7 @@ import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Data.UUID.Types qualified as UUID
 
-import Domain.Shared.Actor (Actor (User))
+import Domain.Shared.Actor (declaredUser)
 import Domain.Shared.IdResolution (ResolutionResult (..), displayIdAmong, resolveId)
 import Infrastructure.OpenBook
     ( ConflictReport (..)
@@ -93,7 +93,7 @@ runSyncResolve lang keys peer book keep reason =
                 | null (conflictKinds report) -> pure (presentResolveMergeable lang)
                 | otherwise -> case resolveId keep tips of
                     Resolved tip ->
-                        resolveConflict keys book peer (User defaultActorName) tip reason >>= \case
+                        resolveConflict keys book peer (declaredUser defaultActorName) tip reason >>= \case
                             Left err -> pure (storeFailure lang err)
                             Right (Left mergeError) -> pure (presentMergeError lang mergeError)
                             Right (Right ()) ->

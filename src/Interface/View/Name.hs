@@ -11,4 +11,5 @@ data Name
     | MasterList
     | LookupList
     | ExploreField
+    | HelpList
     deriving stock (Eq, Ord, Show)

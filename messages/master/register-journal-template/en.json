@@ -1,0 +1,25 @@
+{
+  "title": {
+    "text": "Add a journal template"
+  },
+  "field": {
+    "registerJournalTemplateName": {
+      "text": "Name"
+    },
+    "registerJournalTemplateSearchTerms": {
+      "text": "Search terms (comma-separated, optional)"
+    },
+    "registerJournalTemplateDescription": {
+      "text": "Description"
+    },
+    "registerJournalTemplateLines": {
+      "text": "Lines: account:sub-account:dr/cr:amount:counterparty, separated by ; (amount may be empty)"
+    }
+  },
+  "done": {
+    "$params": {
+      "template": "Text"
+    },
+    "text": "Added journal template {template}."
+  }
+}

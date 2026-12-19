@@ -52,6 +52,23 @@ spec = describe "KeyStore 9.8.2" $ do
             `shouldReturn` Left InvalidKeySize
         fmap (fmap BA.unpack) <$> readKey (storing (bytes 32)) repository testPeer SigningKey
             `shouldReturn` Right (Just (replicate 32 7))
+    it "FR-STG-007 stores a variable-length storage credential apart from keys" $ do
+        keys <- memoryKeyStore
+        writeCredential keys repository testPeer "storage/abc123" (bytes 40) `shouldReturn` Right ()
+        fmap (fmap BA.unpack) <$> readCredential keys repository testPeer "storage/abc123"
+            `shouldReturn` Right (Just (replicate 40 7))
+        -- 鍵のスロットとは混ざらない
+        fmap (fmap BA.unpack) <$> readKey keys repository testPeer SigningKey `shouldReturn` Right Nothing
+        fmap (fmap BA.unpack) <$> readCredential keys repository testPeer "storage/other"
+            `shouldReturn` Right Nothing
+    it "FR-STG-007 refuses empty, oversized or badly named credentials" $ do
+        keys <- memoryKeyStore
+        writeCredential keys repository testPeer "storage/abc" (bytes 0) `shouldReturn` Left InvalidKeySize
+        writeCredential keys repository testPeer "storage/abc" (bytes 4097)
+            `shouldReturn` Left InvalidKeySize
+        writeCredential keys repository testPeer "../escape" (bytes 40) `shouldReturn` Left InvalidKeySize
+        writeCredential keys repository testPeer "Storage/ABC" (bytes 40) `shouldReturn` Left InvalidKeySize
+        readCredential keys repository testPeer "../escape" `shouldReturn` Left InvalidKeySize
     it "is never the OS credential store in tests and benchmarks (they must not touch the host)" $ do
         files <- concat <$> mapM haskellFiles ["test", "bench"]
         length files `shouldSatisfy` (> 10)

@@ -9,7 +9,7 @@ import Application.Command.Master.CloseOffice
 import Application.Port.Master.CloseOffice
 import Application.Port.Resolve.Error (RequestError (..))
 import Domain.Book (bookOffices)
-import Domain.Office (closedOn, findAllOffices, isOpen)
+import Domain.Master.Office (closedOn, findAllOffices, isOpen)
 import Support.AppFixtures
 
 

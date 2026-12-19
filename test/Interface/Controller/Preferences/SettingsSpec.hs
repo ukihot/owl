@@ -16,8 +16,8 @@ spec = do
                 `shouldBe` [English, Japanese, English]
             prefLanguage (adjust LanguageRow Previous defaultPreferences) `shouldBe` Japanese
         it "steps the theme through every theme" $
-            map prefTheme (take 4 (iterate (adjust ThemeRow Next) defaultPreferences))
-                `shouldBe` [Phosphor, Amber, Monochrome, Phosphor]
+            map prefTheme (take 5 (iterate (adjust ThemeRow Next) defaultPreferences))
+                `shouldBe` [Phosphor, Amber, Retro, Monochrome, Phosphor]
         it "steps the pulse seconds through the choices in order and wraps around" $ do
             let
                 from2 = defaultPreferences {prefPulseSeconds = 2}

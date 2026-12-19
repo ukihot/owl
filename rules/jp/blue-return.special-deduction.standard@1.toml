@@ -1,0 +1,23 @@
+# 青色申告特別控除（令和8年分まで55万円）：正規の簿記・貸借対照表と損益計算書の添付・期限内申告。
+id = "blue-return.special-deduction.standard"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+preconditions = ["blue-return.approved", "blue-return.double-entry", "blue-return.statements-attached", "blue-return.timely-filing"]
+
+[effective]
+enacted-on = 2020-01-01
+applies-from = 2020-01-01
+applies-until = 2026-12-31
+
+[value]
+kind = "amount-cap"
+yen = 550000
+
+[source]
+authority = "国税庁"
+title = "No.2072 青色申告特別控除（令和8年4月1日現在法令等）"
+url = "https://www.nta.go.jp/taxes/shiraberu/taxanswer/shotoku/2072.htm"
+published-on = 2026-04-01
+provision = "租税特別措置法第25条の2"
+verified-on = 2026-12-19

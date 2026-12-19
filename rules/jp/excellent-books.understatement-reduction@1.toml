@@ -1,0 +1,24 @@
+# 優良な電子帳簿による過少申告加算税の軽減：要件を満たして保存し届出がある場合、
+# その帳簿に記録された事項に係る申告漏れの過少申告加算税が5%軽減される（隠蔽・仮装がある場合は適用なし）。
+# 令和4年1月1日以後に法定申告期限が到来する国税から適用。
+id = "excellent-books.understatement-reduction"
+version = 1
+review = "primary-source-checked"
+evaluator = 1
+preconditions = ["excellent-books.requirements-met", "excellent-books.notification-filed", "excellent-books.no-concealment"]
+
+[effective]
+enacted-on = 2022-01-01
+applies-from = 2022-01-01
+
+[value]
+kind = "percentage"
+rate = "0.05"
+
+[source]
+authority = "国税庁"
+title = "電子帳簿保存法が改正されました（令和3年5月、令和3年12月改訂）"
+url = "https://www.nta.go.jp/law/joho-zeikaishaku/sonota/jirei/pdf/0021012-095_03.pdf"
+published-on = 2021-12-01
+provision = "電子帳簿保存法第8条第4項"
+verified-on = 2026-12-19

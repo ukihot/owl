@@ -7,43 +7,39 @@ module Interface.View.Master.MasterList
 where
 
 import Brick.Types (ViewportType (..), Widget)
-import Brick.Widgets.Border (borderWithLabel)
 import Brick.Widgets.Core
     ( Padding (..)
-    , emptyWidget
-    , hBox
-    , padLeftRight
     , padRight
     , txt
     , vBox
     , viewport
     , visible
     , withAttr
-    , (<+>)
     )
 import Brick.Widgets.Table (renderTable, rowBorders, surroundingBorder, table)
 
+import Interface.Preferences (Theme)
 import Interface.Presenter.Master.MasterList (MasterRow (..), MasterScreen (..))
 import Interface.Presenter.Notice (Notice)
 import Interface.View.Name (Name (..))
 import Interface.View.Notice (blankLine, drawNotice)
-import Interface.View.Theme (sectionAttr, selectedAttr, tabAttr)
+import Interface.View.Retro (emptyState, panel, tabStrip)
+import Interface.View.Theme (borderStyleFor, sectionAttr, selectedAttr)
 
 
 -- | @selected@ は見出しの行も数えた、表の行の位置。
-drawMaster :: MasterScreen -> Int -> Maybe Notice -> Widget Name
-drawMaster screen selected notice =
+drawMaster :: Theme -> MasterScreen -> Int -> Maybe Notice -> Widget Name
+drawMaster theme screen selected notice =
     vBox
-        [ hBox (map tab (masterTabs screen))
-        , borderWithLabel (txt (masterTitle screen)) body
+        [ tabStrip (masterTabs screen)
+        , panel (borderStyleFor theme) (masterTitle screen) body
         , drawNotice notice
         , -- 最下行は操作の案内と通信の状態に空けておく
           blankLine
         ]
     where
-        tab (name, chosen) = withAttr (if chosen then selectedAttr else tabAttr) (padLeftRight 1 (txt name))
         body = case masterEmpty screen of
-            Just empty -> txt empty <+> padRight Max emptyWidget
+            Just empty -> emptyState empty
             Nothing ->
                 viewport MasterList Vertical $
                     renderTable

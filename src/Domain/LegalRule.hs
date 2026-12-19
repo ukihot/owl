@@ -119,6 +119,8 @@ data RuleValue
     | AmountCap Money
     | -- | 基準期間の売上高の上限など
       Threshold Money
+    | -- | 解像度（dpi）・階調など、金額でない下限（1 以上）
+      MinimumCount Int
     | Flag Bool
     deriving stock (Data, Eq, Generic, Show)
 
@@ -210,6 +212,7 @@ validateRule r =
             Percentage p -> 0 <= p && p <= 1
             AmountCap m -> minor m >= 0
             Threshold m -> minor m >= 0
+            MinimumCount n -> n >= 1
             Flag _ -> True
         validStart = \case
             DayAfterInNextYear m d -> isJust (fromGregorianValid 2001 m d)

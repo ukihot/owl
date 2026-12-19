@@ -1,0 +1,28 @@
+{
+  "title": {
+    "text": "仕訳辞書の変更"
+  },
+  "field": {
+    "changeJournalTemplateTemplate": {
+      "text": "仕訳辞書"
+    },
+    "changeJournalTemplateName": {
+      "text": "名称"
+    },
+    "changeJournalTemplateSearchTerms": {
+      "text": "検索語（カンマ区切り、任意）"
+    },
+    "changeJournalTemplateDescription": {
+      "text": "摘要"
+    },
+    "changeJournalTemplateLines": {
+      "text": "明細：科目:補助科目:dr/cr:金額:取引先 を ; で区切る（金額は空欄可）"
+    },
+    "changeJournalTemplateReason": {
+      "text": "理由"
+    }
+  },
+  "done": {
+    "text": "仕訳辞書 {template} を変更しました。過去の仕訳は変わりません。"
+  }
+}

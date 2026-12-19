@@ -9,7 +9,7 @@ import Test.Hspec
 
 import Data.Set qualified as Set
 
-import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.Actor (declaredUser)
 import Domain.Shared.Digest (ContentHash, sha256Text)
 import Domain.Shared.Id (Id)
 import Domain.Storage
@@ -69,7 +69,7 @@ verification n kind result observed time =
         , verifiedLocation = mkId 20
         , verificationKind = kind
         , verifiedAt = time
-        , verifiedBy = User "owner"
+        , verifiedBy = declaredUser "owner"
         , verificationMethod = "sha256"
         , expectedHash = Just original
         , observedHash = observed

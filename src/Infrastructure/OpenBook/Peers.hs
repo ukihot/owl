@@ -64,7 +64,7 @@ import Application.Port.Membership.RecoverOwner (RecoverOwnerRequest (..))
 import Application.Port.Membership.RevokePeer (RevokePeerRequest (..))
 import Domain.Book (BookError (..), BookId, BookState, bookMembership)
 import Domain.Membership
-import Domain.Shared.Actor (Actor (User))
+import Domain.Shared.Actor (declaredUser)
 import Domain.Shared.Epoch (Epoch (..))
 import Domain.Shared.Id (Id (..))
 import Domain.Shared.Reason (Reason)
@@ -847,7 +847,7 @@ recoverOwnership keys peer root code = do
     case recovered of
         Left e -> pure (Left (PeerStore e))
         Right () -> do
-            opened <- openBook keys peer (User "owner") root
+            opened <- openBook keys peer (declaredUser "owner") root
             case opened of
                 Left e -> pure (Left (PeerStore e))
                 Right session -> case openedRepository session of

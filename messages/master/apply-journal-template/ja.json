@@ -1,0 +1,25 @@
+{
+  "title": {
+    "text": "仕訳辞書を下書きに展開"
+  },
+  "field": {
+    "applyJournalTemplateTemplate": {
+      "text": "仕訳辞書"
+    },
+    "applyJournalTemplateDate": {
+      "text": "日付"
+    },
+    "applyJournalTemplateDescription": {
+      "text": "摘要（空なら辞書の摘要）"
+    },
+    "applyJournalTemplateAmounts": {
+      "text": "金額：明細番号=金額 をカンマ区切り（空欄・変更する明細）"
+    },
+    "applyJournalTemplateReason": {
+      "text": "理由（手入力の下書きの由来に残る）"
+    }
+  },
+  "done": {
+    "text": "辞書から下書き {entry} を作りました。まだ確定していません。確認して明示的に転記してください。"
+  }
+}

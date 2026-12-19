@@ -6,14 +6,32 @@ import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (sortOn)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
+import Data.Time.Calendar (fromGregorian)
+import Data.Time.Clock (UTCTime (..), secondsToDiffTime)
 import Data.Word (Word64)
 import Test.Hspec
+import Test.QuickCheck
+    ( Gen
+    , checkCoverage
+    , chooseInt
+    , cover
+    , elements
+    , forAll
+    , generate
+    , ioProperty
+    , shuffle
+    , vectorOf
+    , (.&&.)
+    , (===)
+    )
 
+import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
+import Data.Text qualified as T
 
 import Application.Command.Book.CreateBook (createBook)
 import Application.Command.Chart.AddAccount (addAccount)
-import Application.Command.Env (CommandEnv, Committed (..))
+import Application.Command.Env (CommandEnv (..), Committed (..))
 import Application.Command.Error (AppError)
 import Application.Command.Fact.RecordFact (recordFact)
 import Application.Command.Fact.RetractFact (retractFact)
@@ -31,8 +49,11 @@ import Application.Port.Resolve.Input (FactContentRequest (..))
 import Domain.Book hiding (createBook)
 import Domain.Event (DomainEvent (..), isBookWide, touchedRecords)
 import Domain.Fact (InitialFactStatus (..))
+import Domain.Shared.Actor (Actor (..), declaredUser)
 import Domain.Shared.Check (CheckResult (..), CheckStatus (..))
+import Domain.Shared.Digest (sha256Text)
 import Support.AppFixtures (createRequest, draftRequest, purchaseContent)
+import Support.Fixtures (mkId)
 import Support.History
 
 
@@ -84,6 +105,39 @@ mergeAt seed local = mergeBranches (historyEnv seed) (txId local)
 
 rejectedWith :: (MergeError -> Bool) -> Either MergeError Merged -> Bool
 rejectedWith p = either p (const False)
+
+
+-- | P-17 の入力：両系列の長さと、競合（帳簿全体に効く変更）を混ぜるかどうか。
+data BranchShape = BranchShape {
+    shapeLeft :: Int
+    , shapeRight :: Int
+    , shapeConflict :: Bool
+    , shapeSeed :: Word64
+    }
+    deriving stock Show
+
+
+branchShape :: Gen BranchShape
+branchShape =
+    BranchShape
+        <$> chooseInt (1, 3)
+        <*> chooseInt (1, 3)
+        -- 半分は統合できる分岐、半分は競合する分岐（受理・拒否の両方を保証する）
+        <*> elements [False, False, True, True]
+        <*> (fromIntegral <$> chooseInt (0, 100000))
+
+
+-- | 共通の祖先から、事実を @count@ 件記録した系列を作る。先頭だけ競合にできる。
+branchOf :: Word64 -> Int -> Bool -> BookState -> IO (BookState, [StoredTx])
+branchOf seed count conflict state = go seed count state []
+    where
+        go _ 0 s acc = pure (s, reverse acc)
+        go n remaining s acc = do
+            (next, committed) <-
+                if conflict && null acc
+                    then (\c -> (committedState c, stored c)) <$> fork n (addLeaf ("518" <> T.show (n `mod` 10))) s
+                    else (\c -> (committedState c, stored c)) <$> fork n (recordOther ("記録" <> T.show n)) s
+            go (n + 1) (remaining - 1) next (committed : acc)
 
 
 spec :: Spec
@@ -139,6 +193,84 @@ spec = do
             a <- fork 300 (recordOther "A") (historyState h)
             mergeAt 302 (committedTx a) (drop 1 (baseTxs h) <> [stored a])
                 `shouldSatisfy` rejectedWith \case MergeLineage _ -> True; _ -> False
+
+    describe "P-17 FR-DST-010 DEC-008 統合 Tx の決定性" $ do
+        it "gives the same merge Tx and state whichever terminal, actor and time merges, in any Tx order" $
+            checkCoverage $
+                forAll branchShape \shape -> ioProperty do
+                    (h, _) <- base
+                    let
+                        seed = 1000 + shapeSeed shape * 10
+                    (_, left) <- branchOf seed (shapeLeft shape) (shapeConflict shape) (historyState h)
+                    (_, right) <- branchOf (seed + 5) (shapeRight shape) False (historyState h)
+                    let
+                        txs = baseTxs h <> left <> right
+                        leftTip = txId (fst (last left))
+                        rightTip = txId (fst (last right))
+                        -- 端末・主体・時刻だけが違う二つの実行文脈
+                        envA =
+                            (historyEnv seed) {
+                                envActor = declaredUser "端末Aの利用者"
+                                , envRecordedAt = UTCTime (fromGregorian 2027 4 1) (secondsToDiffTime 3600)
+                                }
+                        envB =
+                            (historyEnv (seed + 999)) {
+                                envActor = declaredUser "端末Bの利用者"
+                                , envRecordedAt = UTCTime (fromGregorian 2028 1 1) (secondsToDiffTime 7200)
+                                }
+                        digests =
+                            Map.fromList
+                                [(txId header, sha256Text (T.show (txId header))) | (header, _) <- txs]
+                    shuffled <- generate (shuffle txs)
+                    let
+                        mergedA = mergeBranchesWithDigests leftTip digests shuffled
+                        mergedB = mergeBranchesWithDigests rightTip digests (reverse shuffled)
+                        -- env を受ける入口でも主体・時刻は混ざらない
+                        viaEnvA = mergeBranches envA leftTip shuffled
+                        viaEnvB = mergeBranches envB rightTip shuffled
+                        accepted = either (const False) (const True) mergedA
+                    pure $
+                        cover 30 accepted "mergeable branch" $
+                            cover 30 (not accepted) "conflicting branch" $
+                                (mergedA === mergedB)
+                                    -- digest なしの入口は親 ID だけから導くので、そちら同士でも一致する
+                                    .&&. (viaEnvA === viaEnvB)
+                                    .&&. case mergedA of
+                                        Right merged ->
+                                            -- 統合 Tx は新しい判断を含まず、主体は規則、時刻は固定
+                                            txActor (mergedTx merged) === System mergeRule
+                                                .&&. txRecordedAt (mergedTx merged)
+                                                    === UTCTime (fromGregorian 1970 1 1) 0
+                                        Left reason ->
+                                            -- 競合する分岐は、どの端末でも同じ理由で拒否される
+                                            case left of
+                                                (firstTx, _) : _ ->
+                                                    reason === BookWideChange (txId firstTx :| [])
+                                                [] -> False === True
+        it "derives the merge Tx ID from the parent set alone, and changes it when a parent changes" $
+            checkCoverage $
+                forAll (vectorOf 4 (chooseInt (1, 100000))) \ns ->
+                    let
+                        parents =
+                            [ (mkId n, sha256Text (T.show n))
+                            | n <- ns
+                            ]
+                    in
+                        forAll (shuffle parents) \shuffled ->
+                            let
+                                changedDigest =
+                                    case parents of
+                                        (i, _) : rest -> (i, sha256Text "別の内容") : rest
+                                        [] -> parents
+                                changedParent =
+                                    case parents of
+                                        (_, d) : rest -> (mkId 999999, d) : rest
+                                        [] -> parents
+                            in
+                                cover 50 (length (Set.fromList ns) == 4) "distinct parents" $
+                                    (mergeTxId parents === mergeTxId shuffled)
+                                        .&&. (mergeTxId parents /= mergeTxId changedDigest)
+                                        .&&. (mergeTxId parents /= mergeTxId changedParent)
 
     describe "MG1 §6.5 同じ記録を両方の系列が変更した" $ do
         it "rejects revising and retracting the same fact on the two branches" $ do

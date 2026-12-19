@@ -1,0 +1,19 @@
+{
+  "title": {
+    "text": "Stop using a journal template"
+  },
+  "field": {
+    "deactivateJournalTemplateTemplate": {
+      "text": "Journal template"
+    },
+    "deactivateJournalTemplateReason": {
+      "text": "Reason"
+    }
+  },
+  "done": {
+    "$params": {
+      "template": "Text"
+    },
+    "text": "Stopped using journal template {template}."
+  }
+}

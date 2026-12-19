@@ -46,7 +46,7 @@ import GHC.Generics (Generic)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 
-import Domain.Counterparty (CounterpartyId)
+import Domain.Master.Counterparty (CounterpartyId)
 import Domain.Shared.Id
 import Domain.Shared.Money (Money (..))
 import Domain.Shared.Reason (Reason)

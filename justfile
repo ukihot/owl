@@ -55,3 +55,9 @@ ci: lint test test-without-git bench
 # owl を起動する（引数はそのまま渡す。例：just run --dial 192.168.1.20:4433 books）
 run *args: build
     cabal run owl -- {{args}}
+
+# 配布用に owl・hushway・shittaka を dist/ へ同じフォルダで集める（単体では explore・同期が使えない）
+dist:
+    cargo build --locked --release --manifest-path {{cargo_manifest}} -p hushway -p shittaka
+    cabal build exe:owl
+    {{python}} ci/dist.py

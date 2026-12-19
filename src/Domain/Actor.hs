@@ -42,7 +42,10 @@ data ActorContext = ActorContext {
     -- ^ この Tx の ProofDigest（基盤が正規化した Tx から作る）
     , ctxProofs :: [PasskeyAssertion 'CredentialProofPurpose]
     -- ^ 足すパスキーの所有の証明（基盤が、各証明に書かれた公開鍵で署名を検証したもの）
+    , ctxDraft :: Bool
+    -- ^ 下書きの判断（承認・証明の対象を決めるため）。確定の判断では偽にする
     }
+    deriving stock (Eq, Show)
 
 
 data ActorCommand
@@ -179,7 +182,13 @@ decideCommand ctx cmd reg = case cmd of
     where
         e = ctxEpoch ctx
         blank = T.null . T.strip
-        administer = authorizeOperation reg e ActorAdministration (ctxApproval ctx)
+        administer
+            | ctxDraft ctx = case (policyAt e reg, ctxApproval ctx) of
+                (ApprovalOptional, _) -> Right ()
+                (ApprovalRequired, Just by)
+                    | approvedRole by == Owner && approvedEpoch by == e -> Right ()
+                (ApprovalRequired, _) -> Left [ApprovalMissing]
+            | otherwise = authorizeOperation reg e ActorAdministration (ctxApproval ctx)
         known a = maybe (Left [UnknownActor a]) Right (findActor a reg)
         current a = do
             actor <- known a
@@ -200,6 +209,11 @@ decideCommand ctx cmd reg = case cmd of
                         | otherwise -> Left [CredentialAdditionNotAuthorized a]
                     (ApprovalRequired, Nothing) -> Left [ApprovalMissing]
                     (policy, Just by)
+                        | ctxDraft ctx
+                        , approvedRole by == Owner || approvedActor by == a ->
+                            Right ()
+                        | ctxDraft ctx && policy == ApprovalOptional ->
+                            Left [CredentialAdditionNotAuthorized a]
                         | approvedEpoch by /= e -> Left [ApprovalInvalid OtherEpoch]
                         | approvedRole by == Owner || approvedActor by == a -> Right ()
                         | policy == ApprovalOptional -> Left [CredentialAdditionNotAuthorized a]
@@ -220,4 +234,6 @@ decideCommand ctx cmd reg = case cmd of
                     (\() () () -> ())
                         <$> check (isNothing (findCredentialOwner c reg)) (CredentialAlreadyRegistered c)
                         <*> check (not (blank (newCredentialLabel new))) EmptyCredentialLabel
-                        <*> check (any proven (ctxProofs ctx)) (CredentialProofInvalid c)
+                        <*> check
+                            (ctxDraft ctx || any proven (ctxProofs ctx))
+                            (CredentialProofInvalid c)

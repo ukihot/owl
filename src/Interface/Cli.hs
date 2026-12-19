@@ -19,6 +19,10 @@
 * @owl sync quarantine [--discard ID [--force]] [--book DIR]@：隔離中のデータの確認と破棄（9.11.6）
 * @owl evidence fetch ID [--from 端末] [--dial ADDR]… [--disk DIR] [--book DIR]@：原本の明示的な取得（9.11.8）
 * @owl explore TEXT [--limit N] [--book DIR]@：探索検索（近似。要件定義 8.31）。既定の件数は 10
+* @owl trace ID [--up | --down] [--book DIR]@：由来と訂正の連鎖（設計書 6.13、FR-TRC-011）
+* @owl graph ID [--depth N] [--limit N] [--up | --down] [--as-of DATE | --at TX] [--book DIR]@：会計グラフ（FR-GRP-*）
+* @owl explain ID | balance ACCOUNT [--as-of DATE] | figure REPORT FIGURE-KEY [--book DIR]@：根拠付きの説明（FR-TRC-013・014・020）
+* @owl export journal [--format csv|json] | report [REPORT] [--format csv|json|text] | trace [ID] [--format json] | all [--format json] | inspection [--format json|text] | hledger [--format hledger] | advisor [書類] [--format csv|json|text] [--out NEW_FILE] [--period YYYY-MM | --from DATE --to DATE] [--at TX] [--account ACCOUNT] [--counterparty CP] [--book DIR]@：外部形式への出力（設計書 10.4・6.19.6・6.20.8、FR-EXP-*・FR-INS-005・FR-INT-001・FR-RUL-007）。inspection・hledger・advisor は科目・取引先で絞れない。advisor の書類は blue-return・income-expense・consumption-tax・corporate-statements・account-breakdown・business-overview（省略時は課税期間の属性から決める）。--out がなければ標準出力
 
 通信の選択は値として返すだけで、hushway の起動は起動する側（@app/Main.hs@）が基盤層に任せる。
 -}
@@ -26,6 +30,7 @@ module Interface.Cli
     ( Invocation (..)
     , OriginalAction (..)
     , PeerAction (..)
+    , ActorAction (..)
     , SecretText (..)
     , Service (..)
     , serviceOptions
@@ -33,6 +38,11 @@ module Interface.Cli
     , NetworkChoice (..)
     , LaunchError (..)
     , Command (..)
+    , TraceAction (..)
+    , ExportKindInput (..)
+    , ExportAction (..)
+    , ExplainTarget (..)
+    , AsOfInput (..)
     , parseInvocation
     , defaultExploreLimit
     , parseLaunch
@@ -49,9 +59,13 @@ import Text.Read (readMaybe)
 
 import Data.Text qualified as T
 
+import Domain.Actor.Registry (ActorRole)
 import Domain.Membership (MemberRole (..))
 import Query.EvidenceSearch (Search (..))
+import Query.Export (ExportFormat (..), parseAdvisorDocument)
+import Query.Traceability (Direction (..))
 
+import Domain.Actor.Registry qualified as ActorRegistry
 import Domain.Storage qualified as S
 
 
@@ -85,6 +99,16 @@ data Invocation
       ExploreBook FilePath Text Int
     | -- | 帳簿・端末の操作
       Peers FilePath PeerAction
+    | -- | 帳簿・利用者の操作
+      Actors FilePath ActorAction
+    | -- | 帳簿・利用者（省略時は既定の利用者）
+      SignInBook FilePath (Maybe Text)
+    | SignOutBook FilePath
+    | WhoAmIBook FilePath
+    | -- | 帳簿・説明系の照会（trace・graph・explain）
+      ExplainBook FilePath TraceAction
+    | -- | 帳簿・出力の指定（owl export、設計書 10.4）
+      ExportBook FilePath ExportAction
     deriving stock (Eq, Show)
 
 
@@ -109,6 +133,76 @@ data PeerAction
     deriving stock (Eq, Show)
 
 
+-- | 利用者と本人確認の操作（設計書 6.25.7）。
+data ActorAction
+    = -- | 表示名・パスキーを登録するか・ラベル・承認を必須にするか
+      SetupActorAction Text Bool (Maybe Text) Bool
+    | -- | 新しい利用者の表示名と役割
+      InviteActorAction Text ActorRole
+    | -- | 既存の利用者へのパスキー追加の招待
+      InvitePasskeyAction Text
+    | JoinActorAction SecretText (Maybe Text)
+    | ListActorsAction
+    | ShowActorAction (Maybe Text)
+    | ChangeActorRoleAction Text ActorRole
+    | -- | 利用者・引退の理由
+      RetireActorAction Text Text
+    | -- | 利用者・パスキーのラベル・停止の理由
+      RevokePasskeyAction Text Text Text
+    | -- | 承認を必須にするか
+      ActorPolicyAction Bool
+    deriving stock (Eq, Show)
+
+
+-- | 説明系の照会（設計書 11.2 の trace・graph・explain）。識別子はまだ解決していない文字列。
+data TraceAction
+    = TraceAction Text Direction
+    | -- | 起点・深さ・ノードごとの上限・方向・時点
+      GraphAction Text Int Int Direction AsOfInput
+    | ExplainAction ExplainTarget
+    deriving stock (Eq, Show)
+
+
+data ExplainTarget
+    = ExplainEntity Text
+    | -- | 科目（コード・名称・AC-…）と会計日時点
+      ExplainBalance Text (Maybe Day)
+    | -- | 確定報告と表示行キー
+      ExplainFigure Text Text
+    deriving stock (Eq, Show)
+
+
+data AsOfInput = AsOfCurrent | AsOfDayInput Day | AsOfTxInput Text
+    deriving stock (Eq, Show)
+
+
+-- | 出力の種類（設計書 10.4）。対象は report の報告 ID と trace の起点で、未解決の文字列。
+data ExportKindInput
+    = ExportJournal
+    | ExportReport
+    | ExportTrace
+    | ExportAll
+    | ExportInspection
+    | ExportHledger
+    | ExportAdvisor
+    deriving stock (Eq, Show)
+
+
+data ExportAction = ExportAction {
+    exportKind :: ExportKindInput
+    , exportTarget :: Maybe Text
+    , exportFormat :: ExportFormat
+    , exportOut :: Maybe FilePath
+    , exportPeriod :: Maybe Text
+    , exportFrom :: Maybe Day
+    , exportTo :: Maybe Day
+    , exportAt :: Maybe Text
+    , exportAccount :: Maybe Text
+    , exportCounterparty :: Maybe Text
+    }
+    deriving stock (Eq, Show)
+
+
 -- | 使い方を示すサブコマンド。
 data Command
     = Check
@@ -127,6 +221,12 @@ data Command
     | Sync
     | Explore
     | Peer
+    | Actor
+    | SignIn
+    | Trace
+    | Graph
+    | Explain
+    | Export
     deriving stock (Bounded, Enum, Eq, Show)
 
 
@@ -135,6 +235,14 @@ data OriginalAction
     | SearchElectronic Search
     | VerifyElectronic (Maybe Text) (Maybe Text)
     | AddStorage S.ProviderType FilePath
+    | -- | NAS（NFS か・サーバー・共有名・マウント先）
+      AddNas Bool Text Text FilePath
+    | -- | S3 互換（エンドポイント・リージョン・バケット・prefix）
+      AddS3 Text Text Text Text
+    | -- | 原本を保存先へ暗号化して置く（証憑・保存先）
+      PutStorage (Maybe Text) (Maybe Text)
+    | -- | 保存先を走査する（保存先・明示的な再走査か）
+      ScanStorageAction (Maybe Text) Bool
     | ListStorage
     | RebuildIndex
     | ExportElectronic Day Day FilePath
@@ -150,9 +258,18 @@ originalCommand cmd args = maybe (Left (CommandUsage cmd)) Right do
         (Evidence, "search" : options) ->
             Just (["--date", "--from", "--to", "--amount", "--min", "--max", "--counterparty"], search, options)
         (Storage, "verify" : options) -> Just (["--disk", "--evidence", "--storage"], verify, options)
+        (Storage, "add" : "nas" : dir : options)
+            | not ("--" `isPrefixOf` dir) ->
+                Just (["--server", "--share", "--protocol"], addNas dir, options)
+        (Storage, "add" : "s3" : options) ->
+            Just (["--endpoint", "--bucket", "--region", "--prefix"], addS3, options)
         (Storage, "add" : kind : dir : options) | not ("--" `isPrefixOf` dir) -> do
             storage <- lookup kind [("local", S.LocalFilesystem), ("external", S.ExternalDisk)]
             Just ([], const (Just (AddStorage storage dir)), options)
+        (Storage, "put" : options) ->
+            Just (["--disk", "--evidence", "--storage"], putStorage, options)
+        (Storage, "scan" : options) ->
+            Just (["--disk", "--storage", "--force"], scanStorage, options)
         (Storage, "list" : options) -> Just ([], const (Just ListStorage), options)
         (Compliance, "export" : options) -> Just (["--disk", "--from", "--to", "--out"], export, options)
         (Cache, "rebuild" : options) -> Just ([], const (Just RebuildIndex), options)
@@ -165,6 +282,7 @@ originalCommand cmd args = maybe (Left (CommandUsage cmd)) Right do
             guard (k `elem` allowed)
             (value, rest) <- case (k, xs) of
                 ("--electronic", _) -> Just ("yes", xs)
+                ("--force", _) -> Just ("yes", xs)
                 (_, v : vs) | not ("--" `isPrefixOf` v), not (null v) -> Just (v, vs)
                 _ -> Nothing
             ((k, value) :) <$> pairs (filter (/= k) allowed) rest
@@ -178,6 +296,33 @@ originalCommand cmd args = maybe (Left (CommandUsage cmd)) Right do
                 <*> pure name
         verify opts =
             Just (VerifyElectronic (T.pack <$> lookup "--evidence" opts) (T.pack <$> lookup "--storage" opts))
+        addNas dir opts = do
+            server <- T.pack <$> lookup "--server" opts
+            share <- T.pack <$> lookup "--share" opts
+            protocol <- case lookup "--protocol" opts of
+                Nothing -> Just False
+                Just "smb" -> Just False
+                Just "nfs" -> Just True
+                Just _ -> Nothing
+            pure (AddNas protocol server share dir)
+        addS3 opts = do
+            endpoint <- T.pack <$> lookup "--endpoint" opts
+            bucket <- T.pack <$> lookup "--bucket" opts
+            pure
+                ( AddS3
+                    endpoint
+                    (maybe "us-east-1" T.pack (lookup "--region" opts))
+                    bucket
+                    (maybe "" T.pack (lookup "--prefix" opts))
+                )
+        putStorage opts =
+            Just (PutStorage (T.pack <$> lookup "--evidence" opts) (T.pack <$> lookup "--storage" opts))
+        scanStorage opts =
+            Just
+                ( ScanStorageAction
+                    (T.pack <$> lookup "--storage" opts)
+                    (isJust (lookup "--force" opts))
+                )
         export opts = do
             start <- lookup "--from" opts >>= readMaybe
             end <- lookup "--to" opts >>= readMaybe
@@ -231,7 +376,8 @@ data NetworkChoice
 
 
 data LaunchError
-    = UnknownOption String
+    = UnknownCommand String
+    | UnknownOption String
     | MissingValue String
     | ExtraArgument String
     | ConflictingOptions
@@ -257,6 +403,10 @@ parseInvocation = \case
     "peer" : "recover" : rest -> RecoverBook <$> bookOnly Recover rest
     "peer" : "rotate-keys" : rest -> RotateKeysBook <$> bookOnly RotateKeys rest
     "peer" : rest -> peerCommand rest
+    "actor" : rest -> actorCommand rest
+    "signin" : rest -> signInCommand rest
+    "signout" : rest -> SignOutBook <$> bookOnly SignIn rest
+    "whoami" : rest -> WhoAmIBook <$> bookOnly SignIn rest
     "check" : rest -> CheckBook <$> bookOnly Check rest
     "unlock" : rest -> case partition (== "--force") rest of
         ([_], others) -> UnlockBook <$> bookOnly Unlock others
@@ -274,6 +424,10 @@ parseInvocation = \case
     "sync" : "quarantine" : rest -> syncQuarantine rest
     "sync" : _ -> Left (CommandUsage Sync)
     "explore" : rest -> explore Nothing Nothing Nothing rest
+    "trace" : rest -> traceCommand rest
+    "graph" : rest -> graphCommand rest
+    "explain" : rest -> explainCommand rest
+    "export" : rest -> exportCommand rest
     args -> OpenTui <$> parseLaunch args
     where
         service command args = maybe (Left (CommandUsage command)) Right do
@@ -350,6 +504,111 @@ parseInvocation = \case
                     guard (not (null reason))
                     pure (Peers book (RevokePeerAction (T.pack peer) (T.pack reason)))
                 _ -> Nothing
+        signInCommand args = maybe (Left (CommandUsage SignIn)) Right do
+            (positional, options) <- actorArgs args
+            guard (all (== "--book") (map fst options))
+            case positional of
+                [] -> pure (SignInBook (bookOf options) Nothing)
+                [actor] -> pure (SignInBook (bookOf options) (Just (T.pack actor)))
+                _ -> Nothing
+        actorCommand args = maybe (Left (CommandUsage Actor)) Right do
+            (positional, options, flags) <- actorArgsFull args
+            let
+                book = bookOf options
+                only allowed = all (`elem` allowed) (map fst options)
+                actorRoleOf word = lookup word [("owner", ActorRegistry.Owner), ("member", ActorRegistry.Member)]
+            case positional of
+                ["setup", name] -> do
+                    guard (only ["--book", "--label"])
+                    guard (all (`elem` ["--passkey", "--require-approval"]) flags)
+                    pure
+                        ( Actors
+                            book
+                            ( SetupActorAction
+                                (T.pack name)
+                                ("--passkey" `elem` flags)
+                                (T.pack <$> lookup "--label" options)
+                                ("--require-approval" `elem` flags)
+                            )
+                        )
+                ["invite", name] -> do
+                    guard (only ["--book", "--role"])
+                    guard (null flags)
+                    role <- maybe (Just ActorRegistry.Member) actorRoleOf (lookup "--role" options)
+                    pure (Actors book (InviteActorAction (T.pack name) role))
+                ["invite"] -> do
+                    guard (only ["--book", "--passkey-for"])
+                    guard (null flags)
+                    target <- lookup "--passkey-for" options
+                    pure (Actors book (InvitePasskeyAction (T.pack target)))
+                ["join", code] -> do
+                    guard (only ["--book", "--label"])
+                    guard (null flags)
+                    pure
+                        ( Actors
+                            book
+                            ( JoinActorAction
+                                (SecretText (T.pack code))
+                                (T.pack <$> lookup "--label" options)
+                            )
+                        )
+                ["list"] -> do
+                    guard (only ["--book"] && null flags)
+                    pure (Actors book ListActorsAction)
+                ["show"] -> do
+                    guard (only ["--book"] && null flags)
+                    pure (Actors book (ShowActorAction Nothing))
+                ["show", actor] -> do
+                    guard (only ["--book"] && null flags)
+                    pure (Actors book (ShowActorAction (Just (T.pack actor))))
+                ["role", actor, word] -> do
+                    guard (only ["--book"] && null flags)
+                    role <- actorRoleOf word
+                    pure (Actors book (ChangeActorRoleAction (T.pack actor) role))
+                ["retire", actor] -> do
+                    guard (only ["--book", "--reason"] && null flags)
+                    reason <- lookup "--reason" options
+                    guard (any (not . isSpace) reason)
+                    pure (Actors book (RetireActorAction (T.pack actor) (T.pack reason)))
+                ["passkey", "revoke", actor, label] -> do
+                    guard (only ["--book", "--reason"] && null flags)
+                    reason <- lookup "--reason" options
+                    guard (any (not . isSpace) reason)
+                    pure
+                        ( Actors
+                            book
+                            (RevokePasskeyAction (T.pack actor) (T.pack label) (T.pack reason))
+                        )
+                ["policy", "require"] -> do
+                    guard (only ["--book"] && null flags)
+                    pure (Actors book (ActorPolicyAction True))
+                ["policy", "optional"] -> do
+                    guard (only ["--book"] && null flags)
+                    pure (Actors book (ActorPolicyAction False))
+                _ -> Nothing
+        actorArgs args = do
+            (positional, options, flags) <- actorArgsFull args
+            guard (null flags)
+            pure (positional, options)
+        actorArgsFull = go [] [] []
+            where
+                go positional options flags = \case
+                    [] -> Just (reverse positional, reverse options, reverse flags)
+                    flag : rest
+                        | flag `elem` ["--passkey", "--require-approval"]
+                        , flag `notElem` flags ->
+                            go positional options (flag : flags) rest
+                    option : value : rest
+                        | option
+                            `elem` ["--book", "--role", "--reason", "--label", "--passkey-for"]
+                        , not ("--" `isPrefixOf` value)
+                        , not (null value)
+                        , option `notElem` map fst options ->
+                            go positional ((option, value) : options) flags rest
+                    value : rest
+                        | not ("--" `isPrefixOf` value) ->
+                            go (value : positional) options flags rest
+                    _ -> Nothing
         peerArgs = go [] []
             where
                 go positional options = \case
@@ -430,6 +689,178 @@ parseInvocation = \case
             "--limit" : n : rest | Nothing <- limit, Just l <- readMaybe n -> explore book text (Just l) rest
             t : rest | Nothing <- text, not ("--" `isPrefixOf` t) -> explore book (Just (T.pack t)) limit rest
             _ -> Left (CommandUsage Explore)
+        traceCommand args = maybe (Left (CommandUsage Trace)) Right do
+            (positional, options) <- traceArgs args
+            case positional of
+                [target] -> do
+                    direction <- directionOf options
+                    pure (ExplainBook (bookOf options) (TraceAction (T.pack target) direction))
+                _ -> Nothing
+        graphCommand args = maybe (Left (CommandUsage Graph)) Right do
+            (positional, options) <- traceArgs args
+            case positional of
+                [target] -> do
+                    direction <- directionOf options
+                    depth <- intOption "--depth" 10 options
+                    limit <- intOption "--limit" 50 options
+                    asOf <- asOfOf options
+                    pure
+                        ( ExplainBook
+                            (bookOf options)
+                            (GraphAction (T.pack target) depth limit direction asOf)
+                        )
+                _ -> Nothing
+        explainCommand args = maybe (Left (CommandUsage Explain)) Right do
+            (positional, options) <- traceArgs args
+            target <- case positional of
+                ["balance", account] -> do
+                    day <- traverse readMaybe (lookup "--as-of" options)
+                    pure (ExplainBalance (T.pack account) day)
+                ["figure", report, key] ->
+                    pure (ExplainFigure (T.pack report) (T.pack key))
+                [target]
+                    | target `notElem` ["balance", "figure"] ->
+                        pure (ExplainEntity (T.pack target))
+                _ -> Nothing
+            pure (ExplainBook (bookOf options) (ExplainAction target))
+        bookOf options = fromMaybe "." (lookup "--book" options)
+        directionOf options = case (lookup "--up" options, lookup "--down" options) of
+            (Just _, Just _) -> Nothing
+            (Just _, Nothing) -> Just Upstream
+            (Nothing, Just _) -> Just Downstream
+            (Nothing, Nothing) -> Just Both
+        intOption name fallback options = case lookup name options of
+            Nothing -> Just fallback
+            Just raw -> readMaybe raw
+        asOfOf options = case (lookup "--as-of" options, lookup "--at" options) of
+            (Just _, Just _) -> Nothing
+            (Just raw, Nothing) -> AsOfDayInput <$> readMaybe raw
+            (Nothing, Just tx) -> Just (AsOfTxInput (T.pack tx))
+            (Nothing, Nothing) -> Just AsOfCurrent
+        traceArgs = go [] []
+            where
+                go positional options = \case
+                    [] -> Just (reverse positional, reverse options)
+                    option : rest
+                        | option `elem` ["--up", "--down"]
+                        , option `notElem` map fst options ->
+                            go positional ((option, "") : options) rest
+                    option : value : rest
+                        | option
+                            `elem` ["--book", "--depth", "--limit", "--as-of", "--at"]
+                        , not ("--" `isPrefixOf` value)
+                        , not (null value)
+                        , option `notElem` map fst options ->
+                            go positional ((option, value) : options) rest
+                    value : rest
+                        | not ("--" `isPrefixOf` value) -> go (value : positional) options rest
+                    _ -> Nothing
+        exportCommand args = maybe (Left (CommandUsage Export)) Right do
+            (kind, target, options) <- case args of
+                "journal" : rest -> exportArgs ExportJournal False rest
+                "report" : rest -> exportArgs ExportReport True rest
+                "trace" : rest -> exportArgs ExportTrace True rest
+                "all" : rest -> exportArgs ExportAll False rest
+                "inspection" : rest -> exportArgs ExportInspection False rest
+                "hledger" : rest -> exportArgs ExportHledger False rest
+                "advisor" : rest -> exportArgs ExportAdvisor True rest
+                _ -> Nothing
+            format <- case lookup "--format" options of
+                Nothing -> Just (defaultFormat kind)
+                Just raw ->
+                    lookup
+                        raw
+                        [("csv", ExportCsv), ("json", ExportJson), ("text", ExportText), ("hledger", ExportHledgerFormat)]
+            guard (formatAllowed kind format)
+            period <- traverse validPeriod (lookup "--period" options)
+            from <- traverse readMaybe (lookup "--from" options)
+            to <- traverse readMaybe (lookup "--to" options)
+            guard (isNothing period || (isNothing from && isNothing to))
+            guard (all (\start -> all (start <=) to) from)
+            guard (kind /= ExportReport || isNothing (lookup "--counterparty" options))
+            guard (kind /= ExportTrace || isNothing (lookup "--account" options))
+            guard (kind /= ExportTrace || isNothing (lookup "--counterparty" options))
+            guard
+                ( kind `notElem` [ExportInspection, ExportHledger, ExportAdvisor]
+                    || isNothing (lookup "--account" options)
+                )
+            guard
+                ( kind `notElem` [ExportInspection, ExportHledger, ExportAdvisor]
+                    || isNothing (lookup "--counterparty" options)
+                )
+            guard (kind /= ExportAdvisor || all (isJust . parseAdvisorDocument . T.pack) target)
+            pure
+                ( ExportBook
+                    (fromMaybe "." (lookup "--book" options))
+                    ExportAction {
+                        exportKind = kind
+                        , exportTarget = T.pack <$> target
+                        , exportFormat = format
+                        , exportOut = lookup "--out" options
+                        , exportPeriod = T.pack <$> period
+                        , exportFrom = from
+                        , exportTo = to
+                        , exportAt = T.pack <$> lookup "--at" options
+                        , exportAccount = T.pack <$> lookup "--account" options
+                        , exportCounterparty = T.pack <$> lookup "--counterparty" options
+                        }
+                )
+            where
+                defaultFormat = \case
+                    ExportJournal -> ExportCsv
+                    ExportReport -> ExportCsv
+                    ExportTrace -> ExportJson
+                    ExportAll -> ExportJson
+                    ExportInspection -> ExportJson
+                    ExportHledger -> ExportHledgerFormat
+                    ExportAdvisor -> ExportJson
+                formatAllowed kind format = case kind of
+                    ExportJournal -> format `elem` [ExportCsv, ExportJson]
+                    ExportReport -> format /= ExportHledgerFormat
+                    ExportTrace -> format == ExportJson
+                    ExportAll -> format == ExportJson
+                    ExportInspection -> format `elem` [ExportJson, ExportText]
+                    ExportHledger -> format == ExportHledgerFormat
+                    ExportAdvisor -> format `elem` [ExportCsv, ExportJson, ExportText]
+                validPeriod raw = case raw of
+                    [y1, y2, y3, y4, '-', m1, m2]
+                        | all isDigitChar [y1, y2, y3, y4, m1, m2]
+                        , let
+                            month = read [m1, m2] :: Int
+                        , 1 <= month && month <= 12 ->
+                            Just raw
+                    _ -> Nothing
+                isDigitChar c = '0' <= c && c <= '9'
+                exportArgs kind targetAllowed args' = do
+                    (positional, options) <- go [] [] args'
+                    target <- case positional of
+                        [] -> Just Nothing
+                        [one] | targetAllowed -> Just (Just one)
+                        _ -> Nothing
+                    pure (kind, target, options)
+                    where
+                        go positional options = \case
+                            [] -> Just (reverse positional, reverse options)
+                            option : value : rest
+                                | option
+                                    `elem` [ "--book"
+                                           , "--format"
+                                           , "--out"
+                                           , "--period"
+                                           , "--from"
+                                           , "--to"
+                                           , "--at"
+                                           , "--account"
+                                           , "--counterparty"
+                                           ]
+                                , not ("--" `isPrefixOf` value)
+                                , not (null value)
+                                , option `notElem` map fst options ->
+                                    go positional ((option, value) : options) rest
+                            value : rest
+                                | not ("--" `isPrefixOf` value) ->
+                                    go (value : positional) options rest
+                            _ -> Nothing
         backup book dest originals = \case
             [] -> case dest of
                 Just d -> Right (BackupBook (fromMaybe "." book) d originals)

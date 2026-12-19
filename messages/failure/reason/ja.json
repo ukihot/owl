@@ -91,5 +91,8 @@
   },
   "storedObjectInvalid": {
     "text": "保存オブジェクトが不正です"
+  },
+  "backupManifestMissing": {
+    "text": "バックアップ目録がありません。バックアップのフォルダ自体を指定してください"
   }
 }

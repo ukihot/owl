@@ -16,7 +16,8 @@ use tokio::sync::mpsc;
 use zeroize::Zeroize;
 
 use crate::auth::{MAX_PAIR_PAYLOAD, MAX_PROOF, PeerId, RejectReason, Role};
-use crate::gossip::ManifestHash;
+use crate::discovery::{HashMode, ScanError, ScanLimits, ScanReport};
+use crate::gossip::{MAX_LEASE_ANNOUNCEMENT, ManifestHash};
 use crate::node::{self, Command, ConnId, Event, NodeError, Telemetry};
 use crate::sync::ObjectId;
 
@@ -79,6 +80,17 @@ pub enum Request {
     },
     /// 駆動部への指示
     Command(NodeCommand),
+    /// 保存先のファイル探索（駆動部ではなく走査のスレッドで実行する。6.21.5）
+    Scan {
+        /// 要求番号
+        request: u64,
+        /// 保存先のフォルダ
+        root: std::path::PathBuf,
+        /// 上限
+        limits: ScanLimits,
+        /// ハッシュの読み方
+        mode: HashMode,
+    },
 }
 
 /// 駆動部への指示（[`Command`] の比較できる写し）。
@@ -134,6 +146,8 @@ pub enum NodeCommand {
         id: ObjectId,
         /// バイト列
         bytes: Vec<u8>,
+        /// 構成員の変更・鍵の更新を含む Tx か（9.11.5）
+        priority: bool,
     },
     /// 求められたオブジェクトがない
     ObjectMissing {
@@ -189,6 +203,11 @@ pub enum NodeCommand {
         /// 接続（None はすべて）
         conn: Option<ConnId>,
     },
+    /// Discovery Lease の告知（中身は解釈しない。6.21.5）
+    AnnounceLease {
+        /// owl が署名した告知のバイト列
+        announcement: Vec<u8>,
+    },
 }
 
 impl From<NodeCommand> for Command {
@@ -201,8 +220,8 @@ impl From<NodeCommand> for Command {
             NodeCommand::PairPayload { conn, payload } => Self::PairPayload { conn, payload },
             NodeCommand::Announce { seq, hash } => Self::Announce { seq, hash },
             NodeCommand::Inventory { request, ids } => Self::Inventory { request, ids },
-            NodeCommand::ObjectData { request, id, bytes } => {
-                Self::ObjectData { request, id, bytes }
+            NodeCommand::ObjectData { request, id, bytes, priority } => {
+                Self::ObjectData { request, id, bytes, priority }
             },
             NodeCommand::ObjectMissing { request, id } => Self::ObjectMissing { request, id },
             NodeCommand::ManifestData { request, seq, bytes } => {
@@ -232,6 +251,7 @@ impl From<NodeCommand> for Command {
                 Self::FetchEvidence { peer, evidence, offset }
             },
             NodeCommand::SyncNow { conn } => Self::SyncNow { conn },
+            NodeCommand::AnnounceLease { announcement } => Self::AnnounceLease { announcement },
         }
     }
 }
@@ -269,6 +289,27 @@ impl From<io::Error> for IpcError {
     fn from(e: io::Error) -> Self {
         Self::Io(e.kind())
     }
+}
+
+/// 走査の要求を読み、確かめる（フォルダの形と上限の範囲）。
+fn decode_scan(scan: wire::ScanStorage) -> Result<Request, IpcError> {
+    if scan.root.is_empty() || scan.root.len() > 4096 || scan.root.contains('\0') {
+        return Err(IpcError::Malformed);
+    }
+    Ok(Request::Scan {
+        request: scan.request,
+        root: std::path::PathBuf::from(scan.root),
+        limits: ScanLimits {
+            max_entries: usize::try_from(scan.max_entries).map_err(|_| IpcError::Malformed)?,
+            max_depth: usize::try_from(scan.max_depth).map_err(|_| IpcError::Malformed)?,
+            max_file_bytes: scan.max_file_bytes,
+        },
+        mode: if scan.full_hash {
+            HashMode::Full
+        } else {
+            HashMode::Partial
+        },
+    })
 }
 
 /// owl からのメッセージを読み、確かめる。
@@ -319,6 +360,7 @@ pub fn decode_request(bytes: &[u8]) -> Result<Request, IpcError> {
             request: object.request,
             id: object_id(&object.id)?,
             bytes: object.body,
+            priority: object.priority,
         },
         Body::ObjectMissing(missing) => NodeCommand::ObjectMissing {
             request: missing.request,
@@ -354,7 +396,18 @@ pub fn decode_request(bytes: &[u8]) -> Result<Request, IpcError> {
         Body::SyncNow(sync) => NodeCommand::SyncNow {
             conn: (sync.conn != 0).then_some(ConnId(sync.conn)),
         },
-        Body::AuthProof(_) | Body::PairPayload(_) | Body::Inventory(_) | Body::EvidenceData(_) => {
+        Body::LeaseAnnounce(lease)
+            if !lease.announcement.is_empty()
+                && lease.announcement.len() <= MAX_LEASE_ANNOUNCEMENT =>
+        {
+            NodeCommand::AnnounceLease { announcement: lease.announcement }
+        },
+        Body::ScanStorage(scan) => return decode_scan(scan),
+        Body::AuthProof(_)
+        | Body::PairPayload(_)
+        | Body::Inventory(_)
+        | Body::EvidenceData(_)
+        | Body::LeaseAnnounce(_) => {
             return Err(IpcError::Malformed);
         },
     };
@@ -445,6 +498,65 @@ pub fn encode_start_failed(failure: wire::Failure) -> Vec<u8> {
         failure: failure.into(),
     }))
 }
+
+/// 走査の結果を owl へのメッセージ列にする。候補は分割して送り、最後に `done` を立てる。
+#[must_use]
+pub fn encode_scan_results(request: u64, result: &Result<ScanReport, ScanError>) -> Vec<Vec<u8>> {
+    match result {
+        Err(error) => vec![from_engine(wire::from_engine::Body::ScanResult(wire::ScanResult {
+            request,
+            candidates: Vec::new(),
+            skipped: 0,
+            truncated: false,
+            failure: match error {
+                ScanError::RootMissing => wire::ScanFailure::RootMissing,
+                ScanError::RootNotDirectory => wire::ScanFailure::RootNotDirectory,
+                ScanError::RootUnreadable => wire::ScanFailure::RootUnreadable,
+                ScanError::InvalidLimits => wire::ScanFailure::InvalidLimits,
+            }
+            .into(),
+            done: true,
+        }))],
+        Ok(report) => {
+            let mut messages = Vec::new();
+            let mut chunks: Vec<&[crate::discovery::Candidate]> =
+                report.candidates.chunks(SCAN_CHUNK).collect();
+            if chunks.is_empty() {
+                chunks.push(&[]);
+            }
+            let last = chunks.len() - 1;
+            for (index, chunk) in chunks.into_iter().enumerate() {
+                let done = index == last;
+                messages.push(from_engine(wire::from_engine::Body::ScanResult(wire::ScanResult {
+                    request,
+                    candidates: chunk
+                        .iter()
+                        .map(|candidate| wire::ScanCandidate {
+                            locator: candidate.locator.clone(),
+                            size: candidate.size,
+                            partial_hash: candidate.partial_hash.to_vec(),
+                            full_hash: candidate
+                                .full_hash
+                                .map_or_default(|hash| hash.to_vec()),
+                        })
+                        .collect(),
+                    skipped: if done {
+                        u64::try_from(report.skipped.len()).unwrap_or(u64::MAX)
+                    } else {
+                        0
+                    },
+                    truncated: done && report.truncated,
+                    failure: wire::ScanFailure::Unspecified.into(),
+                    done,
+                })));
+            }
+            messages
+        },
+    }
+}
+
+/// 一つの `ScanResult` に載せる候補の数（メッセージの上限を守る）。
+const SCAN_CHUNK: usize = 256;
 
 /// 駆動部の知らせを owl へのメッセージにする。
 #[must_use]
@@ -548,6 +660,13 @@ pub fn encode_event(event: &Event) -> Vec<u8> {
                 peer: peer.0.to_vec(),
                 evidence: evidence.to_vec(),
                 reason: *reason,
+            }))
+        },
+        Event::LeaseAnnounced { conn, from, announcement } => {
+            from_engine(Body::LeaseAnnounced(wire::LeaseAnnounced {
+                conn: conn.0,
+                from: from.0.to_vec(),
+                announcement: announcement.clone(),
             }))
         },
         Event::Telemetry(telemetry) => from_engine(Body::Telemetry(wire_telemetry(*telemetry))),
@@ -724,15 +843,33 @@ where
     // 読み込みは取り消せないので別のタスクで行い、確かめた指示だけを受け取る
     let (requests, mut inbox) = mpsc::channel(CHANNEL);
     drop(tokio::spawn(read_requests(reader, requests)));
+    let (scans, mut scan_results) = mpsc::channel::<Vec<u8>>(CHANNEL);
     loop {
         tokio::select! {
             request = inbox.recv() => match request {
-                Some(Ok(command)) => {
+                Some(Ok(Request::Command(command))) => {
                     if node.commands.send(command.into()).await.is_err() {
                         return Ok(());
                     }
                 },
+                Some(Ok(Request::Scan { request, root, limits, mode })) => {
+                    // 走査は同期・QUIC の駆動を止めないよう別のスレッドで行う。
+                    let scans = scans.clone();
+                    drop(tokio::task::spawn_blocking(move || {
+                        let result = crate::discovery::scan(&root, limits, mode);
+                        for message in encode_scan_results(request, &result) {
+                            if scans.blocking_send(message).is_err() {
+                                return;
+                            }
+                        }
+                    }));
+                },
+                Some(Ok(Request::Start { .. })) => return Err(IpcError::OutOfOrder),
                 Some(Err(e)) => return Err(e),
+                None => return Ok(()),
+            },
+            message = scan_results.recv() => match message {
+                Some(message) => write_frame(&mut writer, message).await?,
                 None => return Ok(()),
             },
             event = node.events.recv() => match event {
@@ -749,13 +886,13 @@ const CHANNEL: usize = 64;
 /// owl からの指示を読み続ける。閉じたら終わり、読めない・順序の合わない指示なら失敗を渡して終わる。
 async fn read_requests<R: AsyncRead + Unpin>(
     mut reader: R,
-    requests: mpsc::Sender<Result<NodeCommand, IpcError>>,
+    requests: mpsc::Sender<Result<Request, IpcError>>,
 ) {
     loop {
         let request = match read_frame(&mut reader).await {
             Ok(Some(bytes)) => match decode_request(&bytes) {
-                Ok(Request::Command(command)) => Ok(command),
                 Ok(Request::Start { .. }) => Err(IpcError::OutOfOrder),
+                Ok(request) => Ok(request),
                 Err(e) => Err(e),
             },
             Ok(None) => return,

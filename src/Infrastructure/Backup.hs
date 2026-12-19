@@ -219,6 +219,14 @@ backupBook keys book peer withOriginals dest now
 -- | 目録と中身を照合する（鍵は要らない）。照合した保存オブジェクトの数を返す。
 verifyBackup :: FilePath -> IO (Either BackupError Int)
 verifyBackup dir = guardedIO do
+    present <- doesFileExist (backupManifestFile dir)
+    if not present
+        then pure (Left (NotABackup dir BackupManifestMissing))
+        else verifyPresent dir
+
+
+verifyPresent :: FilePath -> IO (Either BackupError Int)
+verifyPresent dir = do
     raw <- try @IOException (readStrict (backupManifestFile dir))
     case first show raw >>= Aeson.eitherDecodeStrict >>= Aeson.parseEither decodeBackup of
         Left reason -> pure (Left (NotABackup dir (detailReason reason)))

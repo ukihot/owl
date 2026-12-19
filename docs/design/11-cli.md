@@ -33,7 +33,7 @@
 | `owl decide <EVT…>` | `--entry <借方科目>=<貸方科目>[:金額] | --line … | --no-entry` `--treatment --reason --estimate --manual --propose --post` | FR-DEC-* | P0 |
 | `owl review` | 未確定事項（下書き事実・提案判断・要再判断・不正な下書き仕訳）の一覧と確定 | FR-DEC-007, FR-DEC-008, 7.2 | P0 |
 | `owl journal` | `new / edit / discard / show / list`。明細は勘定科目と任意の補助科目・取引先 ID を指定。P1 の拠点付与は `new` 時に `--office <OFF>` を指定 | FR-JNL-007, FR-JNL-009, FR-MST-001, FR-MST-003〜004 | P0（拠点付与は P1） |
-| `owl master template` | `add / list / show / change <TPL> --reason / deactivate <TPL> --reason / apply <TPL> [入力欄で修正]` | FR-MST-005 | P1 |
+| `owl master template` | `add / list / show / change <TPL> --reason / deactivate <TPL> --reason / reactivate <TPL> --reason / apply <TPL> [入力欄で修正]` | FR-MST-005 | P1 |
 | `owl post` | `<JE…> | --all-valid [--period]` | FR-JNL-* | P0 |
 | `owl reverse <JE>` | `--date --reason [--cascade]` | FR-COR-001, FR-COR-006 | P0 |
 | `owl amend <ID>` | 種別で振り分け：JE→訂正・差額修正（`--method correct|adjust`）、EVT→改訂（`--corrects|--adds`、`--known-on`）、DEC→判断の改訂（`--change <変更区分>`、＋仕訳の訂正）、CLR→消込の訂正、OBS→関連付けの訂正 | FR-COR-*, FR-CHG-001, FR-EVT-007, FR-DEC-009, FR-CLR-010 | P0 |
@@ -61,11 +61,11 @@
 | `owl alloc` | `rule add|adopt / preview <ALC> --period / draft <ALC> --period` | FR-MGT-006 | P2 |
 | `owl forecast` | `run [--horizon --trials --seed --model km|survival --as-of --at --scenario <名前>] / validate [--origins --horizon] / settlement [--counterparty <CP>]` | FR-MGT-007, FR-MGT-009〜014 | P1（多状態・BSTS・階層ベイズは P2） |
 | `owl sandbox` | `new [--from <TX>] / list / switch <SBX> / diff <SBX> / discard <SBX>` | FR-MGT-008 | P1 |
-| `owl export` | `journal | report | trace | all` `--format csv|json --out` | FR-EXP-* | P0 |
+| `owl export` | `journal \| report [REPORT] \| trace [ID] \| all` `[--format csv\|json\|text] [--out NEW_FILE] [--period YYYY-MM \| --from DATE --to DATE] [--at TX] [--account ACCOUNT] [--counterparty CP]` | FR-EXP-* | P0 |
 | `owl compliance` | `status [--evidence EVD | --period] / retention [EVD] / rules [--show <rule>] / reassess [--scope] / export --from --to --out [--format csv|text]` | FR-PRS-*, FR-ETX-*, FR-RET-*, FR-RUL-*, FR-INS-* | P0（完全な出力は P1） |
 | `owl storage` | `add <種類> <場所> [--encrypt] / list / show / verify [--evidence --storage] / locate <EVD> / retire` | FR-STG-* | P0（ローカル）、P1（NAS・S3） |
 | `owl peer` | `invite [--listen アドレス] [--address アドレス] [--role owner\|bookkeeper\|viewer] / join <コード> / list / show [<peer>] / role <peer> <役割> / revoke <peer> --reason <理由> / rotate-keys / recover`（`show` の省略時は自端末。`<peer>` は短縮 ID でもよい） | FR-MEM-* | P0 |
-| `owl actor` | `setup / invite <表示名> [--role owner|member] / invite --passkey-for <Actor> / join <コード> / list / show <Actor> / role <Actor> <役割> / retire <Actor> --reason / passkey revoke <Actor> <パスキー> --reason / policy require|optional`。承認を求める操作は QR を表示してスマートフォンでの本人確認を待つ。どのコマンドも `--approve` で任意に承認できる | FR-ACT-* | P1 |
+| `owl actor` | `setup / invite <表示名> [--role owner|member] / invite --passkey-for <Actor> / join <コード> / list / show <Actor> / role <Actor> <役割> / retire <Actor> --reason / passkey revoke <Actor> <パスキー> --reason / policy require|optional`。承認を求める操作は QR を表示してスマートフォンでの本人確認を待つ。`setup <表示名> [--passkey] [--label ラベル] [--require-approval]` は最初の Owner の登録と、任意でパスキーの登録・承認必須への切替まで行う。`join <コード> [--label ラベル]`。任意の承認（`--approve`）は未実装 | FR-ACT-* | P1 |
 | `owl signin` / `owl signout` / `owl whoami` | この端末でのサインイン（`signin [<Actor>]`）・サインアウト・今の主体と種類とセッションの期限 | FR-ACT-010 | P1 |
 | `owl serve` | `[--book <dir>] [--listen <アドレス>] [--dial <アドレス>]…`。同期のプロセスを前面で動かし、状態が変わるたびに示す。Ctrl+C か `owl sync stop` で終わる（9.9.1） | FR-SYN-009, FR-DST-002 | P0 |
 | `owl sync` | `start / stop / status / conflicts / resolve --keep <系列> --reason / quarantine [--discard <id>]` | FR-SYN-*, FR-DST-* | P0 |
@@ -169,7 +169,7 @@ EVD-5b7c20d9  Invoice (electronic transaction)            NEEDS REVIEW
 
 - 機能ごとに 1 モジュールとし、まとめファイルを作らない。テストも同じ単位で `test/Interface/...Spec.hs` に置く。
 - 帳簿がまだなければ帳簿作成画面で初回拠点（名称・所在地・開設日を含む）も入力する。仕訳の一覧（`Query.JournalView`）から、取引の記録（`n`）・選んだ仕訳の取消（`r`）・設定（`s`、11.7.2）を行う。
-- `m` は、文字を入力する画面（入力欄）を除くすべての画面からマスタ画面を開く共通キーとする。入力欄では `m` を文字として受け取る。設定の画面から開くと、編集中の設定は保存せずに捨てる。マスタ画面は拠点・科目（会計要素別）・取引先・仕訳辞書のタブを持ち、`Tab` / `Shift+Tab`（`→` / `←` も同じ）で切り替え、端では反対の端に戻る。開いたときは科目のタブを選ぶ。`Esc` / `m` で仕訳の一覧に戻る。仕訳辞書の機能が未実装の段階では空状態を表示し、利用できない操作を提示しない。
+- `m` は、文字を入力する画面（入力欄）を除くすべての画面からマスタ画面を開く共通キーとする。入力欄では `m` を文字として受け取る。設定の画面から開くと、編集中の設定は保存せずに捨てる。マスタ画面は拠点・科目（会計要素別）・取引先・仕訳辞書のタブを持ち、`Tab` / `Shift+Tab`（`→` / `←` も同じ）で切り替え、端では反対の端に戻る。開いたときは科目のタブを選ぶ。`Esc` / `m` で仕訳の一覧に戻る。仕訳辞書のタブでは、追加・変更・使用の停止と再開に加え、`a` で選んだ辞書を編集可能な下書きに展開する（金額・摘要・日付を入力欄で修正できる。確定はしない。MS8）。
 - 画面下部のキー案内は、Controller が実際に受け付けるキー集合から生成する（`Controller.Keys.keyHints`、書式は `Catalog.Keys.hintLine`）。各画面の案内が受理キーと一致することをテストし、マスタ画面への `m` は入力欄を除く全画面で案内する（FR-MST-006）。
 - キー処理は Brick の `Brick.Keybindings` で組む。画面ごとに「操作（`KeyEvent` の型）とその処理」の一覧を一つだけ持ち、`keyDispatcher` と下部の案内の両方をその一覧から作る。既定のキーと操作の説明は Catalog に置く。キーの衝突は `keyDispatcher` が `Left` で返すので、各画面で衝突がないことをテストする。
 - マスタ画面では、選んだタブの項目を編集する（FR-MST-008）：`n` 追加・`e` 変更・`d` 使用の停止と再開（拠点は閉鎖）、拠点は `p` 主たる拠点にする、科目は `v` 移動・`b` 補助科目の追加・`o` 補助科目の指定。補助科目の行を選べば、変更・使用の停止は補助科目に対して行う。使える操作はタブごとに決め、使えない操作は受け付けず案内にも出さない。操作は選んだ項目の今の値を初期値にした入力欄（`Interface.Forms.masterForm`）を開き、閉じると同じ行を選んだマスタ画面に戻る。

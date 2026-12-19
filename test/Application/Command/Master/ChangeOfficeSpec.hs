@@ -10,7 +10,7 @@ import Application.Port.Master.ChangeOffice
 import Application.Port.Resolve.Error (RequestError (..))
 import Application.Port.Resolve.Input (OfficeRequest (..))
 import Domain.Book (bookOffices)
-import Domain.Office (findPrimaryOffice, officeContent, officeId, officeName)
+import Domain.Master.Office (findPrimaryOffice, officeContent, officeId, officeName)
 import Support.AppFixtures
 
 

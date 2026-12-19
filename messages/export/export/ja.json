@@ -1,0 +1,124 @@
+{
+  "badReference": {
+    "$params": {
+      "reference": "Text"
+    },
+    "text": "解決できません：{reference}。owlが表示した短縮ID、科目コード、正式なIDのいずれかを使ってください。"
+  },
+  "copyNotOriginal": {
+    "text": "このファイルはOWL帳簿の写しであり、正本ではありません。"
+  },
+  "diverged": {
+    "text": "帳簿が分岐しているため、現在の状態が定まりません。先に競合を解決するか（owl sync conflicts）、--atで時点を指定してください。"
+  },
+  "historyFailed": {
+    "text": "この出力のためにTx履歴を再生できませんでした。owl checkを実行してください。"
+  },
+  "noBook": {
+    "text": "先に帳簿を作成してください。"
+  },
+  "noFinalizedReport": {
+    "text": "指定の範囲に確定報告がありません。先に報告を確定するか、範囲を広げてください。"
+  },
+  "omission": {
+    "advisorMapping": {
+      "text": "未確定：各数字が申告書類のどの欄に対応するか。数字は科目ごとに根拠付きで並べています。申告書そのもの・専門家の保証・税務当局の認定として扱わないでください。"
+    },
+    "hledgerDetails": {
+      "text": "欠落：hledger形式では判断の根拠・関係・証憑と、貸借の合わない下書き（除外件数はファイル先頭に明示）が出力されません。正本はOWL帳簿です。"
+    },
+    "decisionRationale": {
+      "text": "欠落：会計判断の根拠（JSON形式かowl explainを使ってください）。"
+    },
+    "evidenceOriginals": {
+      "text": "欠落：証憑の原本と所在（調査向けの一式はowl compliance exportを使ってください）。"
+    },
+    "figureContributions": {
+      "text": "欠落：表示行への寄与明細（JSON形式かowl explain figureを使ってください）。"
+    },
+    "otherAggregates": {
+      "text": "欠落：固定資産・消込・照合・契約・納税者と法定保存の記録・保存先・構成員。"
+    },
+    "recordDetails": {
+      "text": "欠落：各記録の内容の全体。ノードは要約です。"
+    },
+    "relations": {
+      "text": "欠落：記録の間の関係の全体（owl export traceを使ってください）。"
+    },
+    "unknown": {
+      "$params": {
+        "code": "Text"
+      },
+      "text": "欠落：{code}。"
+    }
+  },
+  "output": {
+    "exists": {
+      "$params": {
+        "path": "Text"
+      },
+      "text": "書いていません：{path}は既にあり、出力は上書きしません。新しいファイル名を指定してください。"
+    },
+    "insideBook": {
+      "$params": {
+        "path": "Text"
+      },
+      "text": "書いていません：{path}は帳簿フォルダの中です。帳簿の外を指定してください。"
+    },
+    "isDirectory": {
+      "$params": {
+        "path": "Text"
+      },
+      "text": "書いていません：{path}はフォルダです。--outにファイル名を指定してください。"
+    },
+    "parentMissing": {
+      "$params": {
+        "path": "Text"
+      },
+      "text": "書いていません：{path}のフォルダがありません。"
+    },
+    "writeFailed": {
+      "$params": {
+        "path": "Text"
+      },
+      "text": "書いていません：{path}への書込に失敗しました。フォルダと権限を確認してください。"
+    }
+  },
+  "plaintextWarning": {
+    "text": "警告：出力は平文で、暗号化されません。摘要・取引先名・金額・証憑のメタデータを含むことがあります。置き場所を確認してください。"
+  },
+  "reportNotInScope": {
+    "text": "指定の報告は、指定の範囲の外にあります。"
+  },
+  "unknownAccount": {
+    "text": "仕訳明細が科目表にない科目を参照しています。帳簿のデータが不整合です。owl checkを実行してください。"
+  },
+  "unknownCounterparty": {
+    "text": "仕訳明細が未登録の取引先を参照しています。帳簿のデータが不整合です。owl checkを実行してください。"
+  },
+  "unknownPeriod": {
+    "$params": {
+      "period": "Text"
+    },
+    "text": "この帳簿に会計期間{period}はありません。会計年度を確認するか、--fromと--toを使ってください。"
+  },
+  "unknownReport": {
+    "text": "指定の報告は、指定の時点に存在しません。"
+  },
+  "unknownSubaccount": {
+    "text": "仕訳明細が、その科目に属さない補助科目を参照しています。帳簿のデータが不整合です。owl checkを実行してください。"
+  },
+  "unsupportedFormat": {
+    "text": "この出力では、その形式は使えません。"
+  },
+  "written": {
+    "$params": {
+      "count": "Int",
+      "path": "Text"
+    },
+    "text": "{count}行を{path}に書きました。"
+  },
+  "unsupportedScope": {
+    "text": "この出力では--accountと--counterpartyによる絞り込みは受け付けません。部分だけ出すと貸借や全体像が崩れるためです。日付の範囲で絞ってください。"
+  }
+}

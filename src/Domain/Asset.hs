@@ -61,6 +61,7 @@ import Data.UUID.Types qualified as UUID
 
 import Domain.Book.Account (AccountId, Side (..))
 import Domain.Fact (FactId)
+import Domain.Management.Tags (emptyLineTags)
 import Domain.Period.FiscalYear (PeriodId (..), PeriodLookupResult (..), PeriodStatus (..))
 import Domain.Shared.Actor (Actor (System))
 import Domain.Shared.Change (ChangeCategory (EstimateChange))
@@ -789,7 +790,8 @@ carryingAmount valuation ledger date =
 assetLine :: AccountId -> Side -> ResourceId -> Integer -> Either [AssetError] Journal.LineInput
 assetLine account side i amount = do
     positive <- first (const [InvalidAssetJournalAmount]) (mkPositive (Money JPY amount))
-    pure (Journal.LineInput account Nothing side positive Nothing Nothing Nothing (Just i))
+    pure
+        (Journal.LineInput account Nothing side positive Nothing Nothing Nothing (Just i) emptyLineTags)
 
 
 disposalLines

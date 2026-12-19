@@ -13,7 +13,7 @@ import Application.Port.Master.RegisterCounterparty
 import Application.Port.Resolve.Input (resolveCounterpartyInput)
 import Application.Port.Resolve.Reference (displayCounterpartyIn)
 import Domain.Book (BookCommand (..), BookState, bookCounterparties)
-import Domain.Counterparty (CounterpartyCommand (..))
+import Domain.Master.Counterparty (CounterpartyCommand (..))
 
 
 registerCounterparty

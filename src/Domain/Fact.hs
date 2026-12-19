@@ -65,7 +65,7 @@ import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 
-import Domain.Counterparty
+import Domain.Master.Counterparty
     ( CounterpartyId
     , CounterpartyProblem
     , CounterpartyState

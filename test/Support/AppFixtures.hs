@@ -38,6 +38,7 @@ import Application.Command.Ingestion.DefineImportProfile (defineImportProfile)
 import Application.Command.Ingestion.ImportStatement (importStatement)
 import Application.Command.Journal.CreateDraftJournal (createDraftJournal)
 import Application.Command.Master.RegisterCounterparty (registerCounterparty)
+import Application.Command.Master.RegisterJournalTemplate (registerJournalTemplate)
 import Application.Command.Master.RegisterOffice (registerOffice)
 import Application.Command.Transaction.RecordTransaction (recordTransaction)
 import Application.Port.Assessment.ConfirmAssessment (ConfirmAssessmentRequest (..))
@@ -58,6 +59,7 @@ import Application.Port.Ingestion.DefineImportProfile
 import Application.Port.Ingestion.ImportStatement
 import Application.Port.Journal.CreateDraftJournal
 import Application.Port.Master.RegisterCounterparty
+import Application.Port.Master.RegisterJournalTemplate
 import Application.Port.Master.RegisterOffice
     ( RegisterOfficeRequest (..)
     , RegisterOfficeResponse (..)
@@ -112,6 +114,7 @@ import Domain.LegalRule
     , mkRuleSetVersion
     , mkRuleVersion
     )
+import Domain.Master.Office (findPrimaryOffice, officeId)
 import Domain.Membership
     ( OrganizationFounder (..)
     , PeerId
@@ -119,16 +122,16 @@ import Domain.Membership
     , mkMemberSigningKey
     , mkOrganizationRootKey
     )
-import Domain.Office (findPrimaryOffice, officeId)
 import Domain.Policy (StandardRef (IAS8), Treatment (..))
-import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.Actor (declaredUser)
 import Domain.Shared.Check (checkId)
+import Domain.Shared.Digest (sha256)
 import Domain.Shared.Id (Id (..))
 import Interface.Controller.Form (Form)
 import Interface.Controller.Transaction.RecordTransaction (TransactionField (..))
 import Interface.Presenter.Notice (Notice (..))
 
-import Domain.Counterparty qualified as Counterparty
+import Domain.Master.Counterparty qualified as Counterparty
 
 
 -- | 区別できる UUID を返す識別子の供給。@seed@ ごとに上位だけが異なる。
@@ -167,12 +170,17 @@ dummyFounder =
 envOn :: Word64 -> CommandEnv
 envOn seed =
     CommandEnv {
-        envActor = User "owner"
+        envActor = declaredUser "owner"
         , envRecordedAt = at (fromGregorian 2027 3 1)
         , envBookZone = minutesToTimeZone 540
         , envIds = supplyFrom seed
         , envPeer = dummyPeer
         , envFounder = Just dummyFounder
+        , envApproval = Nothing
+        , envCredentialProofs = []
+        , envProofAssertions = []
+        , envProofDigest = sha256 ""
+        , envDraft = False
         }
 
 
@@ -321,6 +329,7 @@ evidenceRequest c =
         , efMethod = EmailAttachment
         , efSource = Just "billing@kizai.example"
         , efNote = Nothing
+        , efScan = Nothing
         }
 
 
@@ -763,3 +772,25 @@ withSupplier = do
     c <-
         expectCommitted (registerCounterparty (envOn 2) s (RegisterCounterpartyRequest supplierRequest))
     pure (committedState c, responseCounterparty (committedResponse c))
+
+
+-- | 仕訳辞書の入力（消耗品費／普通預金、金額は記帳時）。
+templateRequest :: JournalTemplateRequest
+templateRequest =
+    JournalTemplateRequest
+        "消耗品の購入"
+        ["消耗品"]
+        "消耗品の購入"
+        ( TemplateLineRequest "5110" Nothing Nothing Debit Nothing
+            :| [TemplateLineRequest "1012" Nothing Nothing Credit Nothing]
+        )
+
+
+-- | 仕訳辞書を 1 つ登録した帳簿と、その表示用の ID。
+withTemplate :: IO (BookState, Text)
+withTemplate = do
+    s <- bookCreated
+    c <-
+        expectCommitted
+            (registerJournalTemplate (envOn 2) s (RegisterJournalTemplateRequest templateRequest))
+    pure (committedState c, responseJournalTemplate (committedResponse c))

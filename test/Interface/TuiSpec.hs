@@ -18,7 +18,7 @@ import Test.Hspec
 import Data.UUID.Types qualified as UUID
 
 import Domain.Book (bookChart, bookCounterparties, bookLedger)
-import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.Actor (Actor (..), declaredUser)
 import Domain.Shared.Id (Id (..))
 import Infrastructure.OpenBook
 import Interface.Catalog.Language (Language (..))
@@ -54,7 +54,7 @@ today = fromGregorian 2027 3 1
 opened :: FilePath -> IO OpenBook
 opened root = do
     initializeTestBook testPeer root
-    openBook testKeys testPeer (User "owner") root >>= either (fail . show) pure
+    openBook testKeys testPeer (declaredUser "owner") root >>= either (fail . show) pure
 
 
 saved :: (Maybe OpenBook, Notice) -> IO OpenBook
@@ -74,7 +74,7 @@ shopForm =
 
 -- | 鍵のまだない、空の帳簿のフォルダを開く。
 unprepared :: FilePath -> IO OpenBook
-unprepared root = openBook testKeys testPeer (User "owner") root >>= either (fail . show) pure
+unprepared root = openBook testKeys testPeer (declaredUser "owner") root >>= either (fail . show) pure
 
 
 -- | 復旧コードの @n@ 番目（1 から）の語。
@@ -213,7 +213,7 @@ submitSpec = describe "submit" $ do
                 , ("zzzz", wordAt 19 code)
                 ]
             storedTxCount root `shouldReturn` 0
-            fmap openedRepository <$> openBook testKeys testPeer (User "owner") root
+            fmap openedRepository <$> openBook testKeys testPeer (declaredUser "owner") root
                 `shouldReturn` Right Nothing
     it "UC-001 7.1 creates a book and records a transaction from the forms, saving each" $ withTempDir \root -> do
         s0 <- opened root

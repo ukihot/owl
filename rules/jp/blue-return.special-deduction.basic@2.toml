@@ -1,0 +1,22 @@
+# 青色申告特別控除（令和9年分から10万円）：書面申告の上限。前々年の収入金額が1,000万円を超える者は除かれる。
+id = "blue-return.special-deduction.basic"
+version = 2
+review = "primary-source-checked"
+evaluator = 1
+preconditions = ["blue-return.approved", "blue-return.timely-filing", "blue-return.prior-income-within-limit"]
+
+[effective]
+enacted-on = 2027-01-01
+applies-from = 2027-01-01
+
+[value]
+kind = "amount-cap"
+yen = 100000
+
+[source]
+authority = "国税庁"
+title = "電子取引の取引情報に係る電磁的記録に係る重加算税の加重措置の不適用の特例及び75万円の青色申告特別控除（個人事業者）の適用を受ける旨の届出書"
+url = "https://www.nta.go.jp/law/joho-zeikaishaku/sonota/jirei/0026001-065_01.htm"
+published-on = 2026-04-01
+provision = "租税特別措置法第25条の2（令和8年度改正、令和9年分から適用）"
+verified-on = 2026-12-19

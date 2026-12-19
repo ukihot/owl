@@ -11,6 +11,7 @@ module Infrastructure.Storage.Local
     , orphans
     , asResult
     , storageIO
+    , mountedCapabilities
     )
 where
 
@@ -54,6 +55,8 @@ data StorageError
     | UnsupportedOperation S.StorageOperation
     | ProviderFailure
     | BadHash
+    | -- | エンドポイントの方式に対応していない（https 等。黙って平文に落とさない）
+      EndpointUnsupported
     deriving stock (Eq, Show)
 
 
@@ -76,12 +79,25 @@ asResult = \case
     BadHash -> S.Failed S.HashMismatch
     StorageFull -> S.Failed (S.OtherFailure "StorageFull")
     ProviderFailure -> S.Failed S.ReadError
+    EndpointUnsupported -> S.NotPerformed "EndpointUnsupported"
+
+
+-- | マウントされた保存先（ローカル・外付け・NAS）で使える操作。
+mountedCapabilities :: Set.Set S.StorageOperation
+mountedCapabilities = operations
 
 
 operations :: Set.Set S.StorageOperation
 operations =
     Set.fromList
-        [S.ReadObject, S.WriteObject, S.VerifyObject, S.ListObjects, S.GetMetadata, S.CheckAvailability]
+        [ S.ReadObject
+        , S.WriteObject
+        , S.VerifyObject
+        , S.ListObjects
+        , S.GetMetadata
+        , S.CheckAvailability
+        , S.EnumerateCandidates
+        ]
 
 
 requireOperation :: S.StorageOperation -> Either StorageError ()

@@ -99,7 +99,9 @@ spec = do
             opened (masterForm today AccountsTab Nothing EditItem) `shouldBe` Nothing
             fmap fst (opened (masterForm today CounterpartiesTab Nothing AddItem))
                 `shouldBe` Just "RegisterCounterpartyForm"
-            fmap fst (opened (masterForm today TemplatesTab Nothing AddItem)) `shouldBe` Nothing
+            fmap fst (opened (masterForm today TemplatesTab Nothing AddItem))
+                `shouldBe` Just "RegisterJournalTemplateForm"
+            opened (masterForm today TemplatesTab Nothing ApplyItem) `shouldBe` Nothing
 
     describe "FR-MST-007 欄が受けるマスタ" $
         it "offers accounts on the debit and credit fields and counterparties on the counterparty field" $ do

@@ -48,7 +48,7 @@ spec = do
             "loads every bundled rule as one validated set (sources, verification dates, value ranges, no duplicate versions)"
             $ do
                 set <- bundledRules
-                ruleSetVersionText (ruleSetVersion set) `shouldBe` "jp-2026.12"
+                ruleSetVersionText (ruleSetVersion set) `shouldBe` "jp-2026.15"
                 length (ruleSetRules set) `shouldSatisfy` (> 0)
         it
             "gives every primary-source-checked rule a verification date and an e-Gov / NTA / MOF https source"

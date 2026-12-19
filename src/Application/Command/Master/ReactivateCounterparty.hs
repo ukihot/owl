@@ -14,7 +14,7 @@ import Application.Port.Resolve.Error (resolved)
 import Application.Port.Resolve.Reference (displayCounterpartyIn, resolveCounterparty)
 import Application.Port.Resolve.Value (resolveReason)
 import Domain.Book (BookCommand (..), BookState, bookCounterparties)
-import Domain.Counterparty (CounterpartyCommand (..))
+import Domain.Master.Counterparty (CounterpartyCommand (..))
 
 
 reactivateCounterparty

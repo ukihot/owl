@@ -595,6 +595,7 @@ draftFrom decision target lines' source =
         , Journal.diOrigin = source
         , Journal.diPostingKey =
             Just (maybe (Journal.PostingKey ("dec:" <> UUID.toText uuid <> ":1")) id (targetPostingKey target))
+        , Journal.diReversal = Nothing
         }
     where
         Id uuid = decisionId decision

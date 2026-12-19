@@ -22,6 +22,7 @@ import Data.ByteArray qualified as BA
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as LBS
+import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.UUID.Types qualified as UUID
 
@@ -32,6 +33,7 @@ import Domain.Actor.Assertion (PasskeyAssertion (..))
 import Domain.Book
     ( TxHeader (..)
     , bookChart
+    , bookCounterparties
     , bookHead
     , bookLedger
     , bookYears
@@ -39,41 +41,74 @@ import Domain.Book
     , emptyBookState
     , emptyCheckInputs
     )
-import Domain.Book.Account (AccountType (..))
+import Domain.Book.Account (AccountType (..), Side (..))
 import Domain.Book.Transaction (TxLink (..), linearize)
-import Domain.Counterparty (emptyCounterparties)
 import Domain.Decision (PeriodEffect (..))
 import Domain.Event (DomainEvent)
 import Domain.Evidence (hashContent)
 import Domain.Ledger.JournalEntry (LedgerState, findPostedEntries, lineIds)
 import Domain.LegalRule
+import Domain.Master.Counterparty (emptyCounterparties)
 import Domain.Preservation.Retention
     ( DocumentCategory (..)
     , RetentionInput (..)
     , RetentionResult (..)
     , calculateRetention
     )
-import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.Actor (declaredUser)
 import Domain.Shared.DateRange (DateRange)
 import Domain.Shared.Digest (Digest, HashPurpose (..), sha256Text)
 import Domain.Shared.Epoch (Epoch (..))
-import Domain.Shared.Id (Id (..))
-import Domain.Shared.Money (Currency (JPY), Money (..))
+import Domain.Shared.Id (Id (..), Kind (..))
+import Domain.Shared.Money (Currency (JPY), Money (..), Positive, mkPositive)
 import Domain.Shared.Reason (mkReason)
 import Domain.Taxpayer (Filing (..))
 import Infrastructure.Codec (TxBody (..), canonicalJson, decodeTxBody, encodeTxBody)
 import Infrastructure.Crypto (open, seal)
+import Infrastructure.ExportFile (renderExport)
 import Infrastructure.Ipc.Message (ToEngine (..), encodeToEngine, parseAddress, renderAddress)
+import Infrastructure.Storage.S3
+    ( S3Credentials (..)
+    , S3Request (..)
+    , S3Response (..)
+    , mkS3Config
+    , parseHttpResponse
+    , signRequest
+    )
+import Infrastructure.Storage.Sealed (openOriginal, sealOriginal)
 import Interface.Catalog.Language (Language (..))
 import Interface.Presenter.Journal.JournalList (presentJournal)
 import Interface.Presenter.LegalRule.Review (presentRuleBasis)
 import Interface.Presenter.Master.Lookup (presentLookup)
 import Interface.Presenter.Master.MasterList (presentMaster)
 import Interface.View.Notice (wrapLine)
+import Query.Explanation (explainBalance)
+import Query.Export
+    ( AdvisorDocument (AdvisorBlueReturn)
+    , ExportFormat (..)
+    , advisorExport
+    , allExport
+    , emptyExportScope
+    , hledgerExport
+    , inspectionExport
+    , journalExport
+    , traceExport
+    )
 import Query.History (RecordedAt (..), asRecordedAt, knowledgeAt)
 import Query.JournalView (journalView)
+import Query.MasterView (suggestJournalTemplates)
 import Query.OpenItemView (emptyOpenItemProjection)
 import Query.SubaccountBalanceView (subaccountBalanceView)
+import Query.Traceability
+    ( NodeKind (..)
+    , NodeRef
+    , defaultGraphQuery
+    , explore
+    , projectTrace
+    , projectionEdges
+    , projectionNodes
+    , summaryKind
+    )
 import Support.AppFixtures (createRequest, purchase)
 import Support.History
 import Support.Rules (bundledRules)
@@ -84,12 +119,16 @@ import Domain.Book.Account qualified as Account
 import Domain.Contract qualified as Contract
 import Domain.Deadline qualified as Deadline
 import Domain.Evidence qualified as Evidence
+import Domain.Master.JournalTemplate qualified as JournalTemplate
+import Domain.Master.Office qualified as Office
 import Domain.Membership qualified as Membership
-import Domain.Office qualified as Office
 import Domain.Period.FiscalYear qualified as Year
 import Domain.Reporting qualified as Report
+import Domain.Storage.Discovery qualified as Discovery
+import Query.AdvancedForecast qualified as Advanced
 import Query.EvidenceSearch qualified as Search
 import Query.ExploratorySearch qualified as Explore
+import Query.Forecast qualified as Forecast
 import Query.OpenItemView qualified as OpenItems
 
 
@@ -194,7 +233,8 @@ acquired n = foldl' step Evidence.emptyEvidenceState [1 .. n]
                         Evidence.Acquisition
                             Evidence.WebDownload
                             (UTCTime (fromGregorian 2027 1 1) 0)
-                            (User "owner")
+                            (declaredUser "owner")
+                            Nothing
                             Nothing
                     , Evidence.eiKind = Evidence.Invoice
                     , Evidence.eiNote = Nothing
@@ -297,6 +337,30 @@ officeIdOf :: Int -> Office.OfficeId
 officeIdOf i = Id (fromWords 0 0 1 (fromIntegral i))
 
 
+amount :: Positive
+amount = fromMaybe (error "amount") (either (const Nothing) Just (mkPositive (Money JPY 3000)))
+
+
+-- | 仕訳辞書を @n@ 件登録した状態（消耗品費／普通預金、金額は記帳時）。
+templates :: History -> Int -> JournalTemplate.JournalTemplateState
+templates h n =
+    foldl'
+        JournalTemplate.applyEvent
+        JournalTemplate.emptyJournalTemplates
+        [ JournalTemplate.JournalTemplateRegistered
+            (Id (fromWords 0 0 2 (fromIntegral i)))
+            ( JournalTemplate.JournalTemplateInput
+                (T.pack ("template-" <> show i))
+                [T.pack ("term-" <> show i)]
+                "消耗品の購入"
+                ( JournalTemplate.TemplateLine (accountIdOf "5110" h) Nothing Nothing Debit Nothing
+                    :| [JournalTemplate.TemplateLine (accountIdOf "1012" h) Nothing Nothing Credit Nothing]
+                )
+            )
+        | i <- [1 .. n]
+        ]
+
+
 retentionOn :: DateRange -> DocumentCategory -> Day -> RetentionInput
 retentionOn year category base =
     RetentionInput {
@@ -338,6 +402,20 @@ diverged h = txs <> [(branch 9101, []), (branch 9102, [])]
         branch n = (fst (last txs)) {txId = Id (fromWords 0 0 0 n), txLink = Follows tip}
 
 
+benchS3Config = either (error . show) id (mkS3Config "http://127.0.0.1:9000" "us-east-1" "bucket" "owl/")
+
+
+benchS3Credentials = S3Credentials "AKIDEXAMPLE" (BA.convert (BS.replicate 32 9))
+
+
+benchS3Request =
+    S3Request "PUT" "/bucket/owl/object" [] (BS.replicate 65536 42)
+
+
+benchHttpResponse =
+    "HTTP/1.1 200 OK\r\nContent-Length: 65536\r\n\r\n" <> BS.replicate 65536 42
+
+
 main :: IO ()
 main = do
     let
@@ -345,6 +423,13 @@ main = do
         plaintext = BS.replicate 4096 42
         aad = "owl/benchmark"
     (nonce, ciphertext) <- seal cryptoKey aad plaintext >>= either fail pure
+    benchSealed <-
+        sealOriginal
+            (1, BA.convert (BS.replicate 32 7))
+            (Id (fromWords 0 0 0 1))
+            (Id (fromWords 0 0 0 2))
+            (BS.replicate 65536 42)
+            >>= maybe (fail "seal") pure
     rich <- richHistory
     closing <- closingHistory
     many <- transactions 300
@@ -352,6 +437,11 @@ main = do
     year <- calendarYear 2026
     let
         txsOf h = [(header, toList events) | (header, events) <- historyTxs h]
+        journalRoot projection =
+            case [ ref | (ref, summary) <- Map.toList (projectionNodes projection), summaryKind summary == JournalNode
+                 ] of
+                ref : _ -> Just (ref :: NodeRef)
+                [] -> Nothing
         encoded h = map (uncurry encodeTx) (txsOf h)
         latest = AtTime (UTCTime (fromGregorian 2100 1 1) 0)
         ledgerOf = bookLedger . historyState
@@ -360,6 +450,67 @@ main = do
         searchRows = mapMaybe (Search.projectEvidence emptyBookState) (Evidence.findAllEvidence (acquired 400))
     defaultMain
         [ bgroup
+            "management"
+            [ bench
+                "cash flow forecast (1000 runs, 20 items)"
+                ( whnf
+                    ( length
+                        . show
+                        . Forecast.cashFlowForecast
+                            Forecast.ForecastSpec {
+                                Forecast.fsBaseTx = Nothing
+                                , Forecast.fsOrigin = fromGregorian 2027 4 1
+                                , Forecast.fsHorizon = 12
+                                , Forecast.fsStep = Forecast.WeekStep
+                                , Forecast.fsFloor = Money JPY 0
+                                , Forecast.fsRuns = 1000
+                                , Forecast.fsSeed = 42
+                                , Forecast.fsModel = "settlement-dts/1"
+                                , Forecast.fsLevels = [1 / 2, 4 / 5, 19 / 20]
+                                }
+                            (Money JPY 1000000)
+                            Nothing
+                            benchTraining
+                            benchForecastItems
+                    )
+                    []
+                )
+            , bench
+                "kaplan-meier (1000 observations)"
+                (whnf (length . Forecast.kaplanMeier) benchTraining)
+            , bench
+                "bsts forecast (48 points, 500 draws)"
+                ( whnf
+                    ( length
+                        . show
+                        . Advanced.fitBsts (Advanced.BstsSpec 12 12 42 500)
+                    )
+                    [100 + fromIntegral (t `mod` 12) | t <- [0 .. 47 :: Int]]
+                )
+            , bench
+                "hierarchical hazard (400 observations, 500 iterations)"
+                ( whnf
+                    (length . show . Advanced.fitHierarchicalHazard 42 500)
+                    [ Advanced.GroupObservation
+                        (T.pack ("group" <> show (i `mod` 8)))
+                        1
+                        (even i)
+                        []
+                    | i <- [1 .. 400 :: Int]
+                    ]
+                )
+            , bench
+                "absorbing markov (12 bands)"
+                ( whnf
+                    (length . show . uncurry Advanced.absorbingAnalysis)
+                    ( [ [if i == j then 0.5 else if j == i + 1 then 0.3 else 0 | j <- [0 .. 11 :: Int]]
+                      | i <- [0 .. 11 :: Int]
+                      ]
+                    , replicate 12 [0.15, 0.05]
+                    )
+                )
+            ]
+        , bgroup
             "crypto"
             [ bench "seal 4 KiB" (whnfIO (either (const 0) (BS.length . snd) <$> seal cryptoKey aad plaintext))
             , bench "open 4 KiB" (whnf (either (const 0) BS.length . open cryptoKey nonce aad) ciphertext)
@@ -424,6 +575,34 @@ main = do
                 "knowledge at (rich)"
                 (whnf (length . show . knowledgeAt (fromGregorian 2027 12 31)) (historyState rich))
             , bench "lineage (closing)" (whnf (either (const ()) deepForce . linearize . map fst) (txsOf closing))
+            , bench
+                "trace projection (300 transactions)"
+                (whnf (either (const 0) (length . projectionEdges) . projectTrace) (txsOf many))
+            , bench
+                "trace graph (rich)"
+                ( whnf
+                    ( \h -> case projectTrace (txsOf h) of
+                        Left _ -> 0
+                        Right projection -> case journalRoot projection of
+                            Nothing -> 0
+                            Just root ->
+                                either (const 0) (length . show) (explore (defaultGraphQuery root) projection)
+                    )
+                    rich
+                )
+            , bench
+                "explain balance (300 transactions)"
+                ( whnf
+                    ( \h -> case projectTrace (txsOf h) of
+                        Left _ -> 0
+                        Right projection ->
+                            either
+                                (const 0)
+                                (length . show)
+                                (explainBalance projection (accountIdOf "1012" h) Nothing)
+                    )
+                    many
+                )
             ]
         , bgroup
             "sync"
@@ -452,6 +631,81 @@ main = do
                 (whnf (either (const ()) deepForce . amend many reclassification) (issuedOf many))
             ]
         , bgroup
+            "export"
+            [ bench
+                "journal csv (300 transactions)"
+                ( whnf
+                    ( either (const 0) (BS.length . renderExport [])
+                        . journalExport ExportCsv emptyExportScope
+                        . historyState
+                    )
+                    many
+                )
+            , bench
+                "journal json (300 transactions)"
+                ( whnf
+                    ( either (const 0) (BS.length . renderExport [])
+                        . journalExport ExportJson emptyExportScope
+                        . historyState
+                    )
+                    many
+                )
+            , bench
+                "trace json (rich)"
+                ( whnf
+                    ( \h -> case projectTrace (txsOf h) of
+                        Left _ -> 0
+                        Right projection ->
+                            BS.length (renderExport [] (traceExport emptyExportScope Nothing projection))
+                    )
+                    rich
+                )
+            , bench
+                "inspection json (rich)"
+                ( whnf
+                    ( \h -> case projectTrace (txsOf h) of
+                        Left _ -> 0
+                        Right projection ->
+                            either
+                                (const 0)
+                                (BS.length . renderExport [])
+                                (inspectionExport ExportJson emptyExportScope (historyState h) projection)
+                    )
+                    rich
+                )
+            , bench
+                "hledger (300 transactions)"
+                ( whnf
+                    ( either (const 0) (BS.length . renderExport [])
+                        . hledgerExport emptyExportScope
+                        . historyState
+                    )
+                    many
+                )
+            , bench
+                "advisor json (300 transactions)"
+                ( whnf
+                    ( either (const 0) (BS.length . renderExport [])
+                        . advisorExport ExportJson emptyExportScope (Just AdvisorBlueReturn)
+                        . historyState
+                    )
+                    many
+                )
+            , bench
+                "all json (rich)"
+                ( whnf
+                    ( \h -> case projectTrace (txsOf h) of
+                        Left _ -> 0
+                        Right projection ->
+                            either
+                                (const 0)
+                                (BS.length . renderExport [])
+                                (allExport emptyExportScope (historyState h) projection)
+                    )
+                    rich
+                )
+            ]
+        , bgroup
             "master"
             [ bench
                 "close the primary office among 200"
@@ -468,6 +722,35 @@ main = do
                     (offices 200)
                 )
             , bench "check 200 offices" (whnf (length . Office.validateOffices) (offices 200))
+            , bench
+                "suggest journal templates among 500"
+                ( whnf
+                    (length . suggestJournalTemplates "term-49" (bookChart (historyState rich)))
+                    (templates rich 500)
+                )
+            , bench
+                "expand a journal template into a draft"
+                ( whnf
+                    ( \state -> case JournalTemplate.findAllJournalTemplates state of
+                        template : _ ->
+                            either
+                                (const 0)
+                                (length . show)
+                                ( JournalTemplate.expandTemplate
+                                    ( JournalTemplate.JournalTemplateContext
+                                        (bookChart (historyState rich))
+                                        (bookCounterparties (historyState rich))
+                                    )
+                                    (fromGregorian 2027 4 5)
+                                    Nothing
+                                    [(1, amount), (2, amount)]
+                                    (fromMaybe (error "reason") (either (const Nothing) Just (mkReason "辞書から")))
+                                    template
+                                )
+                        [] -> 0
+                    )
+                    (templates rich 1)
+                )
             , bench
                 "check the book (300 transactions)"
                 (whnf (length . show . checkBook emptyCheckInputs) (historyState many))
@@ -539,6 +822,56 @@ main = do
             "actor"
             [ bench "register 200 actors with passkeys" (whnf (length . show . actorRegistry) 200)
             , bench "verify 200 approvals" (whnf verifyApprovals (actorRegistry 200))
+            ]
+        , bgroup
+            "discovery lease"
+            [ bench
+                "decide among 256 leases"
+                ( whnf
+                    (length . show . Discovery.decideDiscovery benchNow 900 Nothing benchPeer benchScope)
+                    benchLeases
+                )
+            , bench
+                "narrow 1000 candidates"
+                (whnf (length . Discovery.narrowed . Discovery.narrowCandidates benchWanted) benchCandidates)
+            ]
+        , bgroup
+            "storage provider"
+            [ bench
+                "sign S3 request"
+                ( whnf
+                    (length . show . signRequest benchS3Config benchS3Credentials benchNow)
+                    benchS3Request
+                )
+            , bench
+                "parse HTTP response 64 KiB"
+                (whnf (either (const 0) (BS.length . responseBody) . parseHttpResponse) benchHttpResponse)
+            , bench
+                "seal original 64 KiB"
+                ( whnfIO
+                    ( fmap
+                        (maybe 0 BS.length)
+                        ( sealOriginal
+                            (1, BA.convert (BS.replicate 32 7))
+                            (Id (fromWords 0 0 0 1))
+                            (Id (fromWords 0 0 0 2))
+                            (BS.replicate 65536 42)
+                        )
+                    )
+                )
+            , bench
+                "open original 64 KiB"
+                ( whnfIO
+                    ( fmap
+                        (maybe 0 BS.length)
+                        ( openOriginal
+                            (\_ -> pure (Just (BA.convert (BS.replicate 32 7))))
+                            (Id (fromWords 0 0 0 1))
+                            (Id (fromWords 0 0 0 2))
+                            benchSealed
+                        )
+                    )
+                )
             ]
         , bgroup
             "membership"
@@ -682,6 +1015,7 @@ actorContext e =
         , Actor.ctxRootSigned = False
         , Actor.ctxProofDigest = actorProofDigest
         , Actor.ctxProofs = []
+        , Actor.ctxDraft = False
         }
 
 
@@ -779,3 +1113,77 @@ decideRevocation state =
             )
             state
         )
+
+
+benchNow :: UTCTime
+benchNow = UTCTime (fromGregorian 2026 12 11) 0
+
+
+benchPeer :: Id 'KPeer
+benchPeer = Id (fromWords 1 1 1 1)
+
+
+benchScope :: Discovery.LeaseScope
+benchScope =
+    Discovery.LeaseScope
+        (Id (fromWords 1 2 3 4))
+        (Id (fromWords 5 6 7 8))
+        (Id (fromWords 9 10 11 12))
+
+
+benchLeases :: [Discovery.DiscoveryLease]
+benchLeases =
+    [ lease
+    | i <- [1 .. 256 :: Int]
+    , Just lease <-
+        [ Discovery.mkDiscoveryLease
+            benchScope
+            (Id (fromWords 2 2 2 (fromIntegral i)))
+            (fromIntegral i)
+            benchNow
+            (UTCTime (fromGregorian 2026 12 11) 3600)
+        ]
+    ]
+
+
+benchWanted :: Discovery.WantedOriginal
+benchWanted =
+    Discovery.WantedOriginal
+        (Just 4096)
+        (Just "application/pdf")
+        (Just "abcd")
+        (hashContent "bench original")
+
+
+benchCandidates :: [Discovery.Candidate]
+benchCandidates =
+    [ Discovery.Candidate
+        ("file-" <> T.show i)
+        (Just (fromIntegral i))
+        (Just "application/pdf")
+        (Just "abcd")
+        Nothing
+        (i == 4096)
+        True
+    | i <- [1 .. 1000 :: Int]
+    ]
+
+
+benchTraining :: [Forecast.SettlementObservation]
+benchTraining =
+    [ Forecast.SettlementObservation
+        "bench"
+        Nothing
+        100000
+        (10 + i `mod` 50)
+        (i `mod` 5 /= 0)
+        [fromIntegral (i `mod` 2)]
+    | i <- [1 .. 1000 :: Int]
+    ]
+
+
+benchForecastItems :: [Forecast.ForecastItem]
+benchForecastItems =
+    [ Forecast.ForecastItem "bench" (100000 * fromIntegral i) 10 2 [0] Nothing
+    | i <- [1 .. 20 :: Int]
+    ]

@@ -10,6 +10,11 @@ module Interface.Catalog.Token
     , treatmentTokens
     , entityKindTokens
     , roleTokens
+    , sideTokens
+    , templateLineSeparator
+    , templateFieldSeparator
+    , amountAssignmentSeparator
+    , spaceSeparator
     , defaultRoles
     , defaultFactKind
     , defaultTreatment
@@ -31,9 +36,10 @@ import Data.Text (Text)
 
 import Data.Text qualified as T
 
+import Domain.Book.Account (Side (..))
 import Domain.Book.Settings (EntityKind (..))
-import Domain.Counterparty (CounterpartyRole (..))
 import Domain.Fact (FactKind (..))
+import Domain.Master.Counterparty (CounterpartyRole (..))
 import Domain.Policy (Treatment (..))
 
 
@@ -100,6 +106,31 @@ roleTokens = [("customer", Customer), ("supplier", Supplier), ("other", Other)]
 
 defaultRoles :: [CounterpartyRole]
 defaultRoles = [Supplier]
+
+
+-- | 仕訳辞書の明細の貸借（FR-MST-005）。
+sideTokens :: [(Text, Side)]
+sideTokens = [("dr", Debit), ("cr", Credit)]
+
+
+-- | 仕訳辞書の明細を一つの欄に並べるときの区切り。
+templateLineSeparator :: Char
+templateLineSeparator = ';'
+
+
+-- | 仕訳辞書の明細の中で、科目・補助科目・貸借・金額・取引先を分ける区切り。
+templateFieldSeparator :: Char
+templateFieldSeparator = ':'
+
+
+-- | 展開のときに明細番号と金額を結ぶ区切り（@2=5000@）。
+amountAssignmentSeparator :: Char
+amountAssignmentSeparator = '='
+
+
+-- | 区切りの後に置く空白。
+spaceSeparator :: Text
+spaceSeparator = " "
 
 
 -- | 一つの欄に複数の語を書くときの区切り。

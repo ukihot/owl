@@ -58,7 +58,7 @@ spec = do
                 [row] -> cellsOf row `shouldSatisfy` elem "primary"
                 other -> expectationFailure ("expected one office, got " <> show other)
         it
-            "shows an empty state for counterparties of a new book and for journal templates (not yet available)"
+            "shows an empty state for counterparties and journal templates of a new book"
             $ do
                 s <- bookCreated
                 masterEmpty (presentMaster English CounterpartiesTab s) `shouldSatisfy` (/= Nothing)

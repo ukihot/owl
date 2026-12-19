@@ -45,6 +45,8 @@ message ToEngine {
     EvidenceRefused evidence_refused = 13;
     FetchEvidence fetch_evidence = 14;
     SyncNow sync_now = 15;
+    LeaseAnnounce lease_announce = 16;
+    ScanStorage scan_storage = 17;
   }
 }
 
@@ -98,6 +100,7 @@ message ObjectData {
   uint64 request = 1;
   bytes id = 2;               // 16 バイト
   bytes body = 3;
+  bool priority = 4;          // 構成員の変更・鍵の更新を含む Tx（9.11.5）
 }
 
 message ObjectMissing {
@@ -138,6 +141,12 @@ message SyncNow {
   uint64 conn = 1;
 }
 
+// Discovery Lease の告知（6.21.5）。announcement は owl が署名した不透明なバイト列で、
+// hushway は中身を解釈せず認証済みの端末へ中継するだけ（1〜1024 バイト）。
+message LeaseAnnounce {
+  bytes announcement = 1;
+}
+
 // ---- engine → owl ----
 
 message FromEngine {
@@ -159,6 +168,8 @@ message FromEngine {
     EvidenceRequest evidence_request = 15;
     EvidenceChunk evidence_chunk = 16;
     EvidenceFailed evidence_failed = 17;
+    LeaseAnnounced lease_announced = 18;
+    ScanResult scan_result = 19;
   }
 }
 
@@ -314,4 +325,48 @@ message EvidenceFailed {
   bytes peer = 1;             // 16 バイト
   bytes evidence = 2;         // 16 バイト
   uint64 reason = 3;
+}
+
+// Discovery Lease の告知が届いた（6.21.5）。署名と Membership の検証は owl が行う。
+message LeaseAnnounced {
+  uint64 conn = 1;
+  bytes from = 2;             // 送ってきた端末（16 バイト）
+  bytes announcement = 3;     // 不透明な告知（1〜1024 バイト）
+}
+
+// 保存先のファイル探索（6.21.5・9.9.2、Phase 13）。owl が根と上限を指定し、
+// hushway は候補の場所・大きさ・ハッシュだけを返す。平文の中身と鍵は流さない。
+// シンボリックリンクは辿らない。上限に達したら truncated を立てて打ち切る。
+message ScanStorage {
+  uint64 request = 1;
+  string root = 2;            // 保存先のフォルダ（1〜4096 バイト、NUL なし）
+  uint64 max_entries = 3;     // 1〜100000
+  uint32 max_depth = 4;       // 1〜32
+  uint64 max_file_bytes = 5;  // 全体ハッシュを読む大きさの上限
+  bool full_hash = 6;         // 全体の SHA-256 も計算するか
+}
+
+message ScanCandidate {
+  string locator = 1;         // 根からの相対パス（/ 区切り）
+  uint64 size = 2;
+  bytes partial_hash = 3;     // 32 バイト（大きさと先頭・末尾。同一性の確定には使わない）
+  bytes full_hash = 4;        // 32 バイト、読んでいなければ空
+}
+
+// 走査の結果。候補が多い場合は done=false のメッセージを複数送り、最後に done=true を送る。
+message ScanResult {
+  uint64 request = 1;
+  repeated ScanCandidate candidates = 2;
+  uint64 skipped = 3;         // 飛ばした項目の数（リンク・権限・深さ等。最後のメッセージだけ）
+  bool truncated = 4;         // 上限で打ち切った（最後のメッセージだけ）
+  ScanFailure failure = 5;    // 失敗のときは候補なしで done=true
+  bool done = 6;
+}
+
+enum ScanFailure {
+  SCAN_FAILURE_UNSPECIFIED = 0;
+  SCAN_FAILURE_ROOT_MISSING = 1;
+  SCAN_FAILURE_ROOT_NOT_DIRECTORY = 2;
+  SCAN_FAILURE_ROOT_UNREADABLE = 3;
+  SCAN_FAILURE_INVALID_LIMITS = 4;
 }

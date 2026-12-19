@@ -1,0 +1,16 @@
+{
+  "title": {
+    "text": "仕訳辞書の使用停止"
+  },
+  "field": {
+    "deactivateJournalTemplateTemplate": {
+      "text": "仕訳辞書"
+    },
+    "deactivateJournalTemplateReason": {
+      "text": "理由"
+    }
+  },
+  "done": {
+    "text": "仕訳辞書 {template} の使用を停止しました。"
+  }
+}

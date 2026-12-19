@@ -13,7 +13,7 @@ import Application.Command.Env (Committed)
 import Application.Command.Error (AppError (..))
 import Application.Command.Transaction.RecordTransaction (recordTransaction)
 import Domain.Book (bookLedger, emptyBookState)
-import Domain.Shared.Actor (Actor (..))
+import Domain.Shared.Actor (Actor (..), declaredUser)
 import Infrastructure.OpenBook
 import Infrastructure.Store.Manifest (saveSeen, seenFile)
 import Infrastructure.Store.Object (objectPath)
@@ -29,7 +29,7 @@ import Domain.Ledger.Journal qualified as Journal
 opened :: FilePath -> IO OpenBook
 opened root = do
     initializeTestBook testPeer root
-    openBook testKeys testPeer (User "owner") root >>= either (fail . show) pure
+    openBook testKeys testPeer (declaredUser "owner") root >>= either (fail . show) pure
 
 
 ran :: IO (Either Failure (OpenBook, r)) -> IO OpenBook

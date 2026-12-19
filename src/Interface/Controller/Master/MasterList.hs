@@ -29,6 +29,9 @@ data MasterKey
     | MoveItem
     | AddSubItem
     | RequirementItem
+    | -- | 仕訳辞書を下書きに展開する（MS8）
+      ApplyItem
+    | MasterHelp
     | CloseMaster
     | QuitFromMaster
     deriving stock (Bounded, Enum, Eq, Ord, Show)

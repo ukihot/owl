@@ -15,8 +15,8 @@ import Data.Time.Calendar (Day, fromGregorian)
 
 import Data.Text qualified as T
 
-import Domain.Counterparty (mkInvoiceRegistrationNumber)
 import Domain.LegalRule (RuleSetVersion, TaxpayerType (..), mkRuleSetVersion)
+import Domain.Master.Counterparty (mkInvoiceRegistrationNumber)
 import Domain.Period.FiscalYear (FiscalYearId (..))
 import Domain.Shared.DateRange (DateRange, mkDateRange)
 import Domain.Shared.Money (Currency (..), Money (..))
@@ -45,7 +45,7 @@ periodId t = maybe (fail ("tax period id: " <> show t)) pure (mkTaxPeriodId t)
 
 -- | 同梱する規則の組の版（@rules/jp/rule-set.toml@ と同じ）。
 bundledVersion :: MonadFail m => m RuleSetVersion
-bundledVersion = maybe (fail "rule set version") pure (mkRuleSetVersion "jp-2026.12")
+bundledVersion = maybe (fail "rule set version") pure (mkRuleSetVersion "jp-2026.15")
 
 
 -- | 個人事業者の暦年の課税期間：青色申告・課税事業者・その年の初日から登録・基準期間の課税売上高と売上高は 800 万円。

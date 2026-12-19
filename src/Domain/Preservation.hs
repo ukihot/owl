@@ -28,6 +28,11 @@ module Domain.Preservation
     , findDeclaration
     , findAssessment
     , findAssessmentsOf
+    , allClassifications
+    , allObligations
+    , allPreservationRecords
+    , allDeclarations
+    , allComplianceAssessments
     , EvidenceFacts (..)
     , PreservationContext (..)
     , PreservationCommand (..)
@@ -53,7 +58,7 @@ import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text qualified as T
 
-import Domain.Evidence (AcquisitionMethod)
+import Domain.Evidence (AcquisitionMethod, DocumentKind, ScanInfo)
 import Domain.LegalRule (LegalRuleRef, RuleSet, RuleSetVersion)
 import Domain.Preservation.Classification
 import Domain.Preservation.Compliance
@@ -128,6 +133,31 @@ findAssessment :: ComplianceId -> PreservationState -> Maybe ComplianceAssessmen
 findAssessment i = Map.lookup i . assessments
 
 
+-- | すべての保存区分の履歴（証憑ごと、新しい記録が先頭。完全な税務調査向けの出力用）。
+allClassifications :: PreservationState -> [(Id 'KEvidence, [Classification])]
+allClassifications = map (fmap toList) . Map.toList . classifications
+
+
+-- | すべての保存義務（義務 ID の順）。
+allObligations :: PreservationState -> [PreservationObligation]
+allObligations = Map.elems . obligations
+
+
+-- | すべての保存措置の記録（記録 ID の順）。
+allPreservationRecords :: PreservationState -> [PreservationRecord]
+allPreservationRecords = Map.elems . records
+
+
+-- | すべての運用の申告（課税期間ごと、新しい記録が先頭）。
+allDeclarations :: PreservationState -> [(TaxPeriodId, [PracticeDeclaration])]
+allDeclarations = map (fmap toList) . Map.toList . declarations
+
+
+-- | すべての法定保存の評価（評価 ID の順）。
+allComplianceAssessments :: PreservationState -> [ComplianceAssessment]
+allComplianceAssessments = Map.elems . assessments
+
+
 -- | 証憑の評価（新しい評価が先頭）。
 findAssessmentsOf :: Id 'KEvidence -> PreservationState -> [ComplianceAssessment]
 findAssessmentsOf e s =
@@ -142,6 +172,10 @@ data EvidenceFacts = EvidenceFacts {
     factAcquisition :: AcquisitionMethod
     , factAcquiredOn :: Day
     -- ^ 取得（授受）した日。電子取引の取引の日として使う
+    , factScan :: Maybe ScanInfo
+    -- ^ スキャンした原本の読み取りの事実（スキャナ保存の評価に使う）
+    , factDocumentKind :: Maybe DocumentKind
+    -- ^ 書類の業務上の種類（重要書類・一般書類の判定に使う）
     }
 
 
@@ -346,6 +380,8 @@ decide context command state = case command of
                     , ciTransactionDay = day
                     , ciNow = at
                     , ciFreshness = freshness
+                    , ciScan = factScan facts
+                    , ciDocumentKind = factDocumentKind facts
                     }
             (result, refs, findings) = assessCompliance set input
         pure
